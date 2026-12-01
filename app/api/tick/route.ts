@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
 import { getEnv } from "@/src/server/env";
+import { executarTickTodosGrupos } from "@/src/server/tick";
 
 const semCache = { "Cache-Control": "no-store" };
 
@@ -37,8 +38,22 @@ export async function GET(request: Request) {
 
   if (!token || !tokensIguais(token, segredo)) return naoAutorizado();
 
-  return Response.json(
-    { ok: true, agora: new Date().toISOString() },
-    { headers: semCache },
-  );
+  const agora = new Date();
+  try {
+    const resultados = await executarTickTodosGrupos(agora);
+    return Response.json(
+      {
+        ok: true,
+        agora: agora.toISOString(),
+        gruposProcessados: resultados.length,
+        abertosAgora: resultados.filter((r) => r.abriuAgora).length,
+      },
+      { headers: semCache },
+    );
+  } catch {
+    return Response.json(
+      { erro: "falha_tick", codigo: "500" },
+      { status: 500, headers: semCache },
+    );
+  }
 }

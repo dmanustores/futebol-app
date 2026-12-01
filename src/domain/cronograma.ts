@@ -1,0 +1,193 @@
+import {
+  criarDataNoFuso,
+  obterPartesNoFuso,
+  parseHoraMinuto,
+  somarDiasCivis,
+} from "@/src/domain/tempo";
+
+export interface ConfigCronograma {
+  dia_jogo: number; // 0..6 (padrão 1 = segunda)
+  hora_jogo: string; // HH:MM (padrão 19:00)
+  dia_abertura: number; // 0..6 (padrão 5 = sexta)
+  hora_abertura: string; // HH:MM (padrão 10:00)
+  hora_prazo_pagamento: string; // HH:MM no dia do jogo (padrão 16:00)
+  valor: number; // padrão 13.00
+}
+
+export interface RodadaCalculada {
+  dataHoraJogo: Date;
+  dataHoraAbertura: Date;
+  dataHoraPrazoPagamento: Date;
+  deveEstarAberto: boolean;
+  valor: number;
+}
+
+export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
+  const obj =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+
+  const diaJogo =
+    typeof obj.dia_jogo === "number" &&
+    Number.isInteger(obj.dia_jogo) &&
+    obj.dia_jogo >= 0 &&
+    obj.dia_jogo <= 6
+      ? obj.dia_jogo
+      : 1; // Segunda-feira
+
+  const horaJogo =
+    typeof obj.hora_jogo === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_jogo.trim())
+      ? obj.hora_jogo.trim()
+      : "19:00";
+
+  // Padrão: abertura 3 dias antes do jogo (ex.: segunda -> sexta) às 10:00
+  const diaAberturaPadrao = (diaJogo + 4) % 7;
+  const diaAbertura =
+    typeof obj.dia_abertura === "number" &&
+    Number.isInteger(obj.dia_abertura) &&
+    obj.dia_abertura >= 0 &&
+    obj.dia_abertura <= 6
+      ? obj.dia_abertura
+      : diaAberturaPadrao;
+
+  const horaAbertura =
+    typeof obj.hora_abertura === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_abertura.trim())
+      ? obj.hora_abertura.trim()
+      : "10:00";
+
+  const horaPrazoPagamento =
+    typeof obj.hora_prazo_pagamento === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_prazo_pagamento.trim())
+      ? obj.hora_prazo_pagamento.trim()
+      : "16:00";
+
+  const valor =
+    typeof obj.valor === "number" && Number.isFinite(obj.valor) && obj.valor >= 0
+      ? Number(obj.valor.toFixed(2))
+      : 13;
+
+  return {
+    dia_jogo: diaJogo,
+    hora_jogo: horaJogo,
+    dia_abertura: diaAbertura,
+    hora_abertura: horaAbertura,
+    hora_prazo_pagamento: horaPrazoPagamento,
+    valor,
+  };
+}
+
+/**
+ * Calcula a rodada atual/próxima do grupo no fuso configurado.
+ * Mantém o jogo do dia como "atual" até 3 horas após o horário de início.
+ */
+export function calcularRodadaAtual(
+  agora: Date,
+  configRaw: unknown,
+  fuso = "America/Sao_Paulo",
+): RodadaCalculada {
+  const cfg = extrairConfigCronograma(configRaw);
+  const pAgora = obterPartesNoFuso(agora, fuso);
+  const { hora: hJogo, minuto: mJogo } = parseHoraMinuto(cfg.hora_jogo, 19, 0);
+  const { hora: hAbertura, minuto: mAbertura } = parseHoraMinuto(
+    cfg.hora_abertura,
+    10,
+    0,
+  );
+  const { hora: hPrazo, minuto: mPrazo } = parseHoraMinuto(
+    cfg.hora_prazo_pagamento,
+    16,
+    0,
+  );
+
+  // Quantos dias faltam até o próximo dia_jogo (0..6)
+  let diasAteJogo = (cfg.dia_jogo - pAgora.diaSemana + 7) % 7;
+  let dataCivilJogo = somarDiasCivis(
+    pAgora.ano,
+    pAgora.mes,
+    pAgora.dia,
+    diasAteJogo,
+  );
+  let dataHoraJogo = criarDataNoFuso(
+    dataCivilJogo.ano,
+    dataCivilJogo.mes,
+    dataCivilJogo.dia,
+    hJogo,
+    mJogo,
+    fuso,
+  );
+
+  // Se o jogo de hoje já passou há mais de 3 horas, avança para a próxima semana
+  const toleranciaEncerramentoMs = 3 * 60 * 60 * 1000;
+  if (agora.getTime() > dataHoraJogo.getTime() + toleranciaEncerramentoMs) {
+    diasAteJogo += 7;
+    dataCivilJogo = somarDiasCivis(
+      pAgora.ano,
+      pAgora.mes,
+      pAgora.dia,
+      diasAteJogo,
+    );
+    dataHoraJogo = criarDataNoFuso(
+      dataCivilJogo.ano,
+      dataCivilJogo.mes,
+      dataCivilJogo.dia,
+      hJogo,
+      mJogo,
+      fuso,
+    );
+  }
+
+  // Abertura: o dia_abertura imediatamente anterior ao dia do jogo
+  let diasAntesAbertura = (cfg.dia_jogo - cfg.dia_abertura + 7) % 7;
+  if (diasAntesAbertura === 0) {
+    // Se abre no mesmo dia do jogo, garante que seja antes da hora do jogo (senão 7 dias antes)
+    const mesmoDiaAbertura = criarDataNoFuso(
+      dataCivilJogo.ano,
+      dataCivilJogo.mes,
+      dataCivilJogo.dia,
+      hAbertura,
+      mAbertura,
+      fuso,
+    );
+    if (mesmoDiaAbertura.getTime() >= dataHoraJogo.getTime()) {
+      diasAntesAbertura = 7;
+    }
+  }
+
+  const dataCivilAbertura = somarDiasCivis(
+    dataCivilJogo.ano,
+    dataCivilJogo.mes,
+    dataCivilJogo.dia,
+    -diasAntesAbertura,
+  );
+  const dataHoraAbertura = criarDataNoFuso(
+    dataCivilAbertura.ano,
+    dataCivilAbertura.mes,
+    dataCivilAbertura.dia,
+    hAbertura,
+    mAbertura,
+    fuso,
+  );
+
+  const dataHoraPrazoPagamento = criarDataNoFuso(
+    dataCivilJogo.ano,
+    dataCivilJogo.mes,
+    dataCivilJogo.dia,
+    hPrazo,
+    mPrazo,
+    fuso,
+  );
+
+  const deveEstarAberto =
+    agora.getTime() >= dataHoraAbertura.getTime() &&
+    agora.getTime() < dataHoraJogo.getTime();
+
+  return {
+    dataHoraJogo,
+    dataHoraAbertura,
+    dataHoraPrazoPagamento,
+    deveEstarAberto,
+    valor: cfg.valor,
+  };
+}

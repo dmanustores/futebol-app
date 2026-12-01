@@ -1,0 +1,151 @@
+import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { criarInscricaoSchema } from "@/src/schemas/jogos";
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
+import { executarTickGrupo } from "@/src/server/tick";
+
+const MENSAGENS_ERRO_RPC: Record<string, { texto: string; status: number }> = {
+  jogo_nao_encontrado: { texto: "Jogo não encontrado.", status: 404 },
+  lista_nao_aberta: {
+    texto: "A lista não está aberta para inscrições no momento.",
+    status: 409,
+  },
+  membro_nao_ativo: {
+    texto: "Você precisa ser membro ativo do grupo para se inscrever.",
+    status: 403,
+  },
+  ja_inscrito: { texto: "Você já está inscrito neste jogo.", status: 409 },
+  lista_lotada: {
+    texto: "A lista já atingiu o limite de 20 inscritos.",
+    status: 409,
+  },
+  forma_pagamento_invalida: {
+    texto: "Forma de pagamento inválida.",
+    status: 400,
+  },
+};
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ jogoId: string }> },
+) {
+  const { jogoId } = await context.params;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonErro("json_invalido", 400);
+  }
+
+  const parsed = criarInscricaoSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
+  }
+
+  const db = getDb();
+  const { data: jogo, error: erroJogo } = await db
+    .from("jogos")
+    .select("id, grupo_id, data_hora, status")
+    .eq("id", jogoId)
+    .maybeSingle();
+
+  if (erroJogo) return jsonErro("falha_banco", 500);
+  if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
+
+  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
+  if (!auth.ok) return auth.resposta;
+
+  const membro = auth.dados.membro;
+  if (!membro || membro.status !== "ativo") {
+    return jsonErro(
+      "Você precisa ser membro ativo deste grupo para se inscrever na lista.",
+      403,
+      "membro_nao_ativo",
+    );
+  }
+
+  const agora = new Date();
+  await executarTickGrupo(jogo.grupo_id, agora);
+
+  const { data: grupo } = await db
+    .from("grupos")
+    .select("fuso, config")
+    .eq("id", jogo.grupo_id)
+    .single();
+
+  const rodada = calcularRodadaAtual(
+    agora,
+    grupo?.config,
+    grupo?.fuso || "America/Sao_Paulo",
+  );
+
+  // Executa a função SQL transacional com SELECT ... FOR UPDATE na linha do jogo
+  const { data: resultado, error: erroRpc } = await db.rpc("inscrever", {
+    p_jogo_id: jogoId,
+    p_membro_id: membro.id,
+    p_forma_pagamento: parsed.data.forma_pagamento,
+    p_prazo_pagamento: rodada.dataHoraPrazoPagamento.toISOString(),
+  });
+
+  if (erroRpc || !resultado) {
+    return jsonErro("Não foi possível concluir sua inscrição.", 500, "falha_banco");
+  }
+
+  const res = resultado as {
+    ok: boolean;
+    erro?: string;
+    codigo?: string;
+    inscricao_id?: string;
+    tipo?: "titular" | "suplente";
+    ordem?: number;
+    posicao?: "linha" | "goleiro";
+    status_pagamento?: string;
+    lista_fechou?: boolean;
+  };
+
+  if (!res.ok) {
+    const mapeado = MENSAGENS_ERRO_RPC[res.erro ?? ""] ?? {
+      texto: "Não foi possível realizar a inscrição.",
+      status: 400,
+    };
+    return jsonErro(mapeado.texto, mapeado.status, res.erro ?? "erro");
+  }
+
+  await registrarLog({
+    grupoId: jogo.grupo_id,
+    usuarioId: auth.dados.usuario.id,
+    acao: "inscricao_criada",
+    entidade: "inscricoes",
+    entidadeId: res.inscricao_id ?? null,
+    depois: {
+      jogo_id: jogoId,
+      tipo: res.tipo,
+      ordem: res.ordem,
+      posicao: res.posicao,
+      forma_pagamento: parsed.data.forma_pagamento,
+      status_pagamento: res.status_pagamento,
+    },
+  });
+
+  return jsonOk(
+    {
+      ok: true,
+      inscricao: {
+        id: res.inscricao_id,
+        tipo: res.tipo,
+        ordem: res.ordem,
+        posicao: res.posicao,
+        forma_pagamento: parsed.data.forma_pagamento,
+        status_pagamento: res.status_pagamento,
+      },
+      lista_fechou: Boolean(res.lista_fechou),
+    },
+    201,
+  );
+}

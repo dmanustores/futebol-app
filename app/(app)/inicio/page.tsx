@@ -149,22 +149,36 @@ async function InicioConteudo() {
                       </div>
                     )}
                   </div>
-                  {(usuario.is_superadmin || g.papel.includes("ADM")) && (
-                    <div className="flex flex-wrap gap-2">
-                      <Link
-                        href={`/gestao/configuracoes?grupoId=${g.id}`}
-                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                      >
-                        Configurações
-                      </Link>
-                      <Link
-                        href={`/gestao/pendentes?grupoId=${g.id}`}
-                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                      >
-                        Cadastros pendentes
-                      </Link>
-                    </div>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={`/lista?grupoId=${g.id}`}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      Lista
+                    </Link>
+                    <Link
+                      href={`/minha-inscricao?grupoId=${g.id}`}
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      Inscrição
+                    </Link>
+                    {(usuario.is_superadmin || g.papel.includes("ADM")) && (
+                      <>
+                        <Link
+                          href={`/gestao/configuracoes?grupoId=${g.id}`}
+                          className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                        >
+                          Configurações
+                        </Link>
+                        <Link
+                          href={`/gestao/pendentes?grupoId=${g.id}`}
+                          className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                        >
+                          Pendentes
+                        </Link>
+                      </>
+                    )}
+                  </div>
                 </li>
               );
             })}

@@ -46,6 +46,24 @@ export async function PATCH(request: Request) {
     return jsonOk({ ok: true, posicao });
   }
 
+  // PRD 5.1: posição fica travada enquanto o jogador tiver inscrição ativa em jogo não encerrado
+  const { data: inscricaoAtiva } = await db
+    .from("inscricoes")
+    .select("id, jogos!inner(status)")
+    .eq("membro_id", membro.id)
+    .eq("situacao", "ativa")
+    .in("jogos.status", ["agendado", "aberto", "fechado", "sorteado"])
+    .limit(1)
+    .maybeSingle();
+
+  if (inscricaoAtiva) {
+    return jsonErro(
+      "Sua posição fica travada enquanto você estiver inscrito no jogo atual.",
+      409,
+      "posicao_travada_inscricao",
+    );
+  }
+
   const { error: erroUpdate } = await db
     .from("membros")
     .update({ posicao })

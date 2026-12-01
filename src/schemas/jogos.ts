@@ -1,0 +1,7 @@
+import { z } from "zod";
+
+export const criarInscricaoSchema = z.object({
+  forma_pagamento: z.enum(["pix", "dinheiro", "cartao"], {
+    message: "Escolha Pix, Dinheiro ou Cartão.",
+  }),
+});
