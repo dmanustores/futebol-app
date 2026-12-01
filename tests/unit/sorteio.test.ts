@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { gerarSorteioAutomatico } from "../../src/domain/sorteio/gerar.ts";
+import { calcularPenalidades } from "../../src/domain/sorteio/penalidades.ts";
+import {
+  avaliarAlertaRepeticao,
+  calcularIndiceRepeticao,
+} from "../../src/domain/sorteio/repeticao.ts";
+import {
+  type AlocacaoSorteio,
+  type JogadorSorteio,
+} from "../../src/domain/sorteio/tipos.ts";
+import { validarRegrasDuras } from "../../src/domain/sorteio/validar.ts";
+
+function criarTitulares(
+  qtdGoleiros: number,
+  estrelasLinha: number[],
+): JogadorSorteio[] {
+  const lista: JogadorSorteio[] = [];
+  for (let i = 0; i < qtdGoleiros; i++) {
+    lista.push({
+      inscricaoId: `g-${i + 1}`,
+      membroId: `mg-${i + 1}`,
+      apelido: `Goleiro ${i + 1}`,
+      posicao: "goleiro",
+      estrelas: null,
+    });
+  }
+  for (let i = 0; i < estrelasLinha.length; i++) {
+    lista.push({
+      inscricaoId: `l-${i + 1}`,
+      membroId: `ml-${i + 1}`,
+      apelido: `Linha ${i + 1}`,
+      posicao: "linha",
+      estrelas: estrelasLinha[i],
+    });
+  }
+  return lista;
+}
+
+describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
+  it("bloqueia sorteio automático com 0, 1, 2 ou 4 goleiros", () => {
+    for (const qtdG of [0, 1, 2, 4, 5]) {
+      const estrelas = Array.from({ length: 15 - qtdG }, () => 3);
+      const res = gerarSorteioAutomatico(criarTitulares(qtdG, estrelas));
+      assert.equal(res.ok, false);
+      if (!res.ok) {
+        assert.equal(res.codigo, "goleiros_incompativeis");
+      }
+    }
+  });
+
+  it("1.000 sorteios automáticos gerados nunca violam as regras duras R1 a R4", () => {
+    const perfis = [
+      [5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 1],
+      [5, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1], // 4 jogadores de 5 estrelas!
+      [5, 4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 1],
+      [5, 5, 4, 4, 4, 3, 3, 2, 2, 2, 1, 1],
+    ];
+
+    for (let i = 0; i < 1000; i++) {
+      const titulares = criarTitulares(3, perfis[i % perfis.length]);
+      const res = gerarSorteioAutomatico(titulares);
+      assert.equal(res.ok, true, `Falhou na iteração ${i}`);
+      if (res.ok) {
+        const val = validarRegrasDuras(res.alocacoes);
+        assert.equal(
+          val.valido,
+          true,
+          `Violou regras duras na iteração ${i}: ${JSON.stringify(val.violacoes)}`,
+        );
+      }
+    }
+  });
+
+  it("valida R4 corretamente para <= 3 e > 3 jogadores de 5 estrelas", () => {
+    // 2 jogadores 5★ no Time A (com apenas 2 no total) → viola R4
+    const invalido: AlocacaoSorteio[] = [
+      { inscricaoId: "g1", membroId: "mg1", time: "A", papel: "goleiro", estrelas: null },
+      { inscricaoId: "g2", membroId: "mg2", time: "B", papel: "goleiro", estrelas: null },
+      { inscricaoId: "g3", membroId: "mg3", time: "C", papel: "goleiro", estrelas: null },
+      { inscricaoId: "l1", membroId: "ml1", time: "A", papel: "linha", estrelas: 5 },
+      { inscricaoId: "l2", membroId: "ml2", time: "A", papel: "linha", estrelas: 5 },
+      { inscricaoId: "l3", membroId: "ml3", time: "A", papel: "linha", estrelas: 3 },
+      { inscricaoId: "l4", membroId: "ml4", time: "A", papel: "linha", estrelas: 2 },
+      { inscricaoId: "l5", membroId: "ml5", time: "B", papel: "linha", estrelas: 4 },
+      { inscricaoId: "l6", membroId: "ml6", time: "B", papel: "linha", estrelas: 3 },
+      { inscricaoId: "l7", membroId: "ml7", time: "B", papel: "linha", estrelas: 3 },
+      { inscricaoId: "l8", membroId: "ml8", time: "B", papel: "linha", estrelas: 2 },
+      { inscricaoId: "l9", membroId: "ml9", time: "C", papel: "linha", estrelas: 4 },
+      { inscricaoId: "l10", membroId: "ml10", time: "C", papel: "linha", estrelas: 3 },
+      { inscricaoId: "l11", membroId: "ml11", time: "C", papel: "linha", estrelas: 3 },
+      { inscricaoId: "l12", membroId: "ml12", time: "C", papel: "linha", estrelas: 2 },
+    ];
+    const v1 = validarRegrasDuras(invalido);
+    assert.equal(v1.valido, false);
+    assert.ok(v1.violacoes.some((v) => v.codigo === "R4"));
+
+    // Com 4 jogadores 5★ distribuídos 2-1-1 → diferença máxima 1 → válido!
+    const valido4Cinco = invalido.map((a) =>
+      a.inscricaoId === "l5" || a.inscricaoId === "l9"
+        ? { ...a, estrelas: 5 }
+        : a,
+    );
+    const v2 = validarRegrasDuras(valido4Cinco);
+    assert.equal(v2.valido, true);
+  });
+
+  it("calcula penalidades E1 a E5 corretamente", () => {
+    const alocacoes: AlocacaoSorteio[] = [
+      { inscricaoId: "g1", membroId: "mg1", time: "A", papel: "goleiro", estrelas: null },
+      { inscricaoId: "g2", membroId: "mg2", time: "B", papel: "goleiro", estrelas: null },
+      { inscricaoId: "g3", membroId: "mg3", time: "C", papel: "goleiro", estrelas: null },
+      // Time A muito forte: 5 + 4 + 4 + 3 = 16 (dispara E1, E3 e E4)
+      { inscricaoId: "l1", membroId: "ml1", time: "A", papel: "linha", estrelas: 5 },
+      { inscricaoId: "l2", membroId: "ml2", time: "A", papel: "linha", estrelas: 4 },
+      { inscricaoId: "l3", membroId: "ml3", time: "A", papel: "linha", estrelas: 4 },
+      { inscricaoId: "l4", membroId: "ml4", time: "A", papel: "linha", estrelas: 3 },
+      // Time B médio: 3 + 3 + 2 + 2 = 10
+      { inscricaoId: "l5", membroId: "ml5", time: "B", papel: "linha", estrelas: 3 },
+      { inscricaoId: "l6", membroId: "ml6", time: "B", papel: "linha", estrelas: 3 },
+      { inscricaoId: "l7", membroId: "ml7", time: "B", papel: "linha", estrelas: 2 },
+      { inscricaoId: "l8", membroId: "ml8", time: "B", papel: "linha", estrelas: 2 },
+      // Time C fraco: 2 + 2 + 1 + 1 = 6
+      { inscricaoId: "l9", membroId: "ml9", time: "C", papel: "linha", estrelas: 2 },
+      { inscricaoId: "l10", membroId: "ml10", time: "C", papel: "linha", estrelas: 2 },
+      { inscricaoId: "l11", membroId: "ml11", time: "C", papel: "linha", estrelas: 1 },
+      { inscricaoId: "l12", membroId: "ml12", time: "C", papel: "linha", estrelas: 1 },
+    ];
+
+    const pen = calcularPenalidades(alocacoes, 75);
+    assert.equal(pen.somaPorTime.A, 16);
+    assert.equal(pen.somaPorTime.B, 10);
+    assert.equal(pen.somaPorTime.C, 6);
+    assert.ok(pen.detalhes.some((d) => d.codigo === "E1"));
+    assert.ok(pen.detalhes.some((d) => d.codigo === "E3"));
+    assert.ok(pen.detalhes.some((d) => d.codigo === "E4"));
+    assert.ok(pen.detalhes.some((d) => d.codigo === "E5"));
+  });
+
+  it("calcula índice de repetição independente do nome do time e gera alertas amarelo/vermelho", () => {
+    const anterior = [
+      { membroId: "m1", time: "A" as const },
+      { membroId: "m2", time: "A" as const },
+      { membroId: "m3", time: "B" as const },
+      { membroId: "m4", time: "B" as const },
+    ];
+    // Mesmo grupo, mas trocou Time A por Time C → 100% repetido
+    const atual = [
+      { membroId: "m1", time: "C" as const },
+      { membroId: "m2", time: "C" as const },
+      { membroId: "m3", time: "A" as const },
+      { membroId: "m4", time: "A" as const },
+    ];
+
+    assert.equal(calcularIndiceRepeticao(atual, anterior).indicePercentual, 100);
+    // Sem pares de referência → 0%
+    assert.equal(calcularIndiceRepeticao(atual, []).indicePercentual, 0);
+
+    // Alertas
+    assert.equal(avaliarAlertaRepeticao(40, 20, 60).nivel, "nenhum");
+    const amarelo = avaliarAlertaRepeticao(65, 30, 60);
+    assert.equal(amarelo.nivel, "amarelo");
+    assert.equal(amarelo.exigeJustificativa, false);
+
+    const vermelho = avaliarAlertaRepeticao(65, 70, 60);
+    assert.equal(vermelho.nivel, "vermelho");
+    assert.equal(vermelho.exigeJustificativa, true);
+  });
+});

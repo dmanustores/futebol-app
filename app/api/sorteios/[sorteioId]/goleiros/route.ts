@@ -1,0 +1,82 @@
+import { TIMES } from "@/src/domain/sorteio/tipos";
+import { definirGoleirosSchema } from "@/src/schemas/sorteio";
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
+import { avaliarSorteioCompleto } from "@/src/server/sorteio";
+
+/**
+ * POST /api/sorteios/[sorteioId]/goleiros
+ * PRD 9.5: Define quais jogadores serão os goleiros (nos times A, B e C) quando
+ * não há exatamente 3 goleiros titulares. Fica registrado no log.
+ */
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ sorteioId: string }> },
+) {
+  const { sorteioId } = await context.params;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonErro("json_invalido", 400);
+  }
+
+  const parsed = definirGoleirosSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
+  }
+
+  const db = getDb();
+  const { data: sorteio, error } = await db
+    .from("sorteios")
+    .select("id, jogo_id, jogos!inner(grupo_id)")
+    .eq("id", sorteioId)
+    .maybeSingle();
+
+  if (error) return jsonErro("falha_banco", 500);
+  if (!sorteio) return jsonErro("sorteio_nao_encontrado", 404);
+
+  const jogo = Array.isArray(sorteio.jogos) ? sorteio.jogos[0] : sorteio.jogos;
+  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  if (!auth.ok) return auth.resposta;
+
+  const ids = Array.from(new Set(parsed.data.goleirosInscricaoIds));
+
+  // Rebaixa eventuais goleiros anteriores deste sorteio para linha
+  await db
+    .from("sorteio_alocacoes")
+    .update({ papel: "linha" })
+    .eq("sorteio_id", sorteioId)
+    .eq("papel", "goleiro");
+
+  // Aloca os goleiros escolhidos em A, B, C
+  for (let i = 0; i < ids.length; i++) {
+    await db.from("sorteio_alocacoes").upsert(
+      {
+        sorteio_id: sorteioId,
+        inscricao_id: ids[i],
+        time: TIMES[i],
+        papel: "goleiro",
+      },
+      { onConflict: "sorteio_id,inscricao_id" },
+    );
+  }
+
+  await registrarLog({
+    grupoId: jogo.grupo_id,
+    usuarioId: auth.dados.usuario.id,
+    acao: "sorteio_goleiros_definidos",
+    entidade: "sorteios",
+    entidadeId: sorteioId,
+    depois: { goleiros_inscricao_ids: ids },
+  });
+
+  const avaliacao = await avaliarSorteioCompleto(sorteioId);
+  return jsonOk({ ok: true, ...avaliacao });
+}

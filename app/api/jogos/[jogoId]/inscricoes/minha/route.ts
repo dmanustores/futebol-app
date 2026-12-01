@@ -4,6 +4,7 @@ import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
+import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 
 /**
  * DELETE /api/jogos/[jogoId]/inscricoes/minha
@@ -94,11 +95,16 @@ export async function DELETE(
     depois: { situacao: "cancelada" },
   });
 
-  // Se era titular, promove automaticamente o primeiro suplente da fila
+  // Se era titular, promove automaticamente o primeiro suplente da fila e marca sorteio desatualizado
   let promovidos = 0;
   if (inscricao.tipo === "titular") {
     const resumo = await executarPromocoesERemocoesJogo(jogoId, agora);
     promovidos = resumo.promovidos;
+    await marcarSorteioDesatualizadoSeConfirmado(
+      jogoId,
+      jogo.grupo_id,
+      auth.dados.usuario.id,
+    );
   }
 
   return jsonOk({ ok: true, promovidos });

@@ -1,0 +1,109 @@
+import {
+  CONFIG_SORTEIO_PADRAO,
+  TIMES,
+  type AlocacaoSorteio,
+  type ConfigSorteio,
+  type TimeLetra,
+} from "./tipos.ts";
+
+export interface DetalhePenalidade {
+  codigo: "E1" | "E2" | "E3" | "E4" | "E5";
+  descricao: string;
+  pontos: number;
+}
+
+export interface ResultadoPenalidades {
+  total: number;
+  detalhes: DetalhePenalidade[];
+  somaPorTime: Record<TimeLetra, number>;
+  niveisPorTime: Record<TimeLetra, number[]>;
+}
+
+/**
+ * PRD 9.4 — Regras de equilíbrio (penalizam, mas não bloqueiam):
+ * A soma de estrelas considera apenas quem está alocado na linha (goleiro não entra).
+ */
+export function calcularPenalidades(
+  alocacoes: AlocacaoSorteio[],
+  indiceRepeticaoAnterior = 0,
+  config: ConfigSorteio = CONFIG_SORTEIO_PADRAO,
+): ResultadoPenalidades {
+  const detalhes: DetalhePenalidade[] = [];
+  const somaPorTime: Record<TimeLetra, number> = { A: 0, B: 0, C: 0 };
+  const niveisPorTime: Record<TimeLetra, number[]> = { A: [], B: [], C: [] };
+
+  const contagemNivelPorTime: Record<TimeLetra, Record<number, number>> = {
+    A: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    B: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    C: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  };
+
+  for (const a of alocacoes) {
+    if (a.papel !== "linha" || a.estrelas === null) continue;
+    somaPorTime[a.time] += a.estrelas;
+    niveisPorTime[a.time].push(a.estrelas);
+    if (a.estrelas >= 1 && a.estrelas <= 5) {
+      contagemNivelPorTime[a.time][a.estrelas] += 1;
+    }
+  }
+
+  for (const t of TIMES) {
+    niveisPorTime[t].sort((x, y) => y - x);
+    const qtd5 = contagemNivelPorTime[t][5];
+    const qtd4 = contagemNivelPorTime[t][4];
+
+    // E1: Time com um jogador de 5 estrelas e dois (ou mais) de 4 estrelas
+    if (qtd5 >= 1 && qtd4 >= 2) {
+      detalhes.push({
+        codigo: "E1",
+        descricao: `Time ${t} tem jogador(es) 5★ junto com ${qtd4} jogadores de 4★.`,
+        pontos: config.pesos.e1,
+      });
+    } else if (qtd4 >= 2) {
+      // E2: Time com dois (ou mais) jogadores de 4 estrelas
+      detalhes.push({
+        codigo: "E2",
+        descricao: `Time ${t} tem ${qtd4} jogadores de 4★.`,
+        pontos: config.pesos.e2,
+      });
+    }
+  }
+
+  // E3: Nível de estrelas mal distribuído (um time com >= 2 de um nível enquanto outro tem 0)
+  for (let nivel = 1; nivel <= 5; nivel++) {
+    const counts = TIMES.map((t) => contagemNivelPorTime[t][nivel]);
+    const temDoisOuMais = counts.some((c) => c >= 2);
+    const temZero = counts.some((c) => c === 0);
+    if (temDoisOuMais && temZero) {
+      detalhes.push({
+        codigo: "E3",
+        descricao: `Nível ${nivel}★ concentrado em um time enquanto outro não tem nenhum.`,
+        pontos: config.pesos.e3,
+      });
+    }
+  }
+
+  // E4: Diferença entre a soma de estrelas do time mais forte e do mais fraco acima da tolerância
+  const somas = TIMES.map((t) => somaPorTime[t]);
+  const diferenca = Math.max(...somas) - Math.min(...somas);
+  if (diferenca > config.toleranciaEstrelas) {
+    const excesso = diferenca - config.toleranciaEstrelas;
+    detalhes.push({
+      codigo: "E4",
+      descricao: `Diferença de soma de estrelas entre times é ${diferenca} (tolerância: ${config.toleranciaEstrelas}).`,
+      pontos: config.pesos.e4 * excesso,
+    });
+  }
+
+  // E5: Índice de repetição acima do limite
+  if (indiceRepeticaoAnterior >= config.limiteRepeticao) {
+    detalhes.push({
+      codigo: "E5",
+      descricao: `Repetição de ${indiceRepeticaoAnterior}% em relação à semana passada (limite: ${config.limiteRepeticao}%).`,
+      pontos: config.pesos.e5,
+    });
+  }
+
+  const total = detalhes.reduce((s, d) => s + d.pontos, 0);
+  return { total, detalhes, somaPorTime, niveisPorTime };
+}

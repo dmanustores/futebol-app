@@ -1,0 +1,71 @@
+export type TimeLetra = "A" | "B" | "C";
+export type PapelAlocacao = "goleiro" | "linha";
+
+export const TIMES: readonly TimeLetra[] = ["A", "B", "C"] as const;
+
+export interface JogadorSorteio {
+  inscricaoId: string;
+  membroId: string;
+  apelido: string;
+  posicao: PapelAlocacao;
+  estrelas: number | null;
+}
+
+export interface AlocacaoSorteio {
+  inscricaoId: string;
+  membroId: string;
+  time: TimeLetra;
+  papel: PapelAlocacao;
+  estrelas: number | null;
+}
+
+export interface ConfigSorteio {
+  toleranciaEstrelas: number; // padrão 2
+  limiteRepeticao: number; // padrão 60 (%)
+  pesos: {
+    e1: number; // 5★ + dois 4★
+    e2: number; // dois 4★
+    e3: number; // nível mal distribuído
+    e4: number; // diferença soma > tolerância
+    e5: number; // repetição >= limite
+  };
+}
+
+export const CONFIG_SORTEIO_PADRAO: ConfigSorteio = {
+  toleranciaEstrelas: 2,
+  limiteRepeticao: 60,
+  pesos: {
+    e1: 30,
+    e2: 15,
+    e3: 12,
+    e4: 25,
+    e5: 15,
+  },
+};
+
+export function extrairConfigSorteio(raw: unknown): ConfigSorteio {
+  const obj =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+
+  const tolerancia =
+    typeof obj.tolerancia_estrelas === "number" &&
+    obj.tolerancia_estrelas >= 0 &&
+    obj.tolerancia_estrelas <= 10
+      ? obj.tolerancia_estrelas
+      : CONFIG_SORTEIO_PADRAO.toleranciaEstrelas;
+
+  const limiteRep =
+    typeof obj.limite_repeticao === "number" &&
+    obj.limite_repeticao >= 10 &&
+    obj.limite_repeticao <= 100
+      ? obj.limite_repeticao
+      : CONFIG_SORTEIO_PADRAO.limiteRepeticao;
+
+  return {
+    toleranciaEstrelas: tolerancia,
+    limiteRepeticao: limiteRep,
+    pesos: { ...CONFIG_SORTEIO_PADRAO.pesos },
+  };
+}

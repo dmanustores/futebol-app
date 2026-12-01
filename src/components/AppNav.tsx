@@ -17,6 +17,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
     { href: "/inicio", label: "Início" },
     { href: "/lista", label: "Lista" },
     { href: "/minha-inscricao", label: "Inscrição" },
+    { href: "/times", label: "Times" },
     ...(podeGestao ? [{ href: "/gestao/pendentes", label: "Gestão" }] : []),
     ...(isSuperadmin ? [{ href: "/superadmin/grupos", label: "Admin" }] : []),
     { href: "/perfil", label: "Perfil" },

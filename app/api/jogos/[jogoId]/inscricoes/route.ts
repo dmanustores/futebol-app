@@ -3,6 +3,7 @@ import { criarInscricaoSchema } from "@/src/schemas/jogos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 import { executarTickGrupo } from "@/src/server/tick";
 
 const MENSAGENS_ERRO_RPC: Record<string, { texto: string; status: number }> = {
@@ -132,6 +133,14 @@ export async function POST(
       status_pagamento: res.status_pagamento,
     },
   });
+
+  if (res.tipo === "titular") {
+    await marcarSorteioDesatualizadoSeConfirmado(
+      jogoId,
+      jogo.grupo_id,
+      auth.dados.usuario.id,
+    );
+  }
 
   return jsonOk(
     {
