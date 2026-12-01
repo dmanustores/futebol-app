@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lista de Futebol
 
-## Getting Started
+Sistema web (PWA) para organizar a lista semanal de futebol de um grupo: inscrição, suplentes, pagamento, sorteio de times e avisos. A especificação completa está em [docs/PRD.md](docs/PRD.md).
 
-First, run the development server:
+Stack: Next.js (App Router, TypeScript), Tailwind CSS, Zod e Supabase. Hospedagem na Vercel.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Rodar localmente
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Pré-requisitos: Node.js 20 ou superior e npm.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Instale as dependências:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```bash
+   npm install
+   ```
 
-## Learn More
+2. Copie o arquivo de exemplo de variáveis e preencha os valores:
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   cp .env.example .env.local
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   No Windows (PowerShell): `Copy-Item .env.example .env.local`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   | Variável | Onde obter |
+   |---|---|
+   | `SUPABASE_URL` | Supabase > Project Settings > API > Project URL |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase > Project Settings > API > chave `service_role` (secreta) |
+   | `CRON_SECRET` | Texto aleatório com pelo menos 16 caracteres (ex.: `openssl rand -hex 32`) |
+   | `APP_URL` | `http://localhost:3000` localmente; a URL de produção na Vercel |
+   | `FUSO` | `America/Sao_Paulo` (padrão) |
 
-## Deploy on Vercel
+   > O arquivo `.env.local` nunca vai para o Git. Nunca use o prefixo `NEXT_PUBLIC_` para essas variáveis.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. Rode o servidor de desenvolvimento:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```bash
+   npm run dev
+   ```
+
+   Acesse http://localhost:3000.
+
+4. Teste as rotas do sistema:
+
+   ```bash
+   # Conexão com o banco
+   curl http://localhost:3000/api/health
+
+   # Tick sem token (deve retornar 401)
+   curl -i http://localhost:3000/api/tick
+
+   # Tick com token (deve retornar 200)
+   curl -i -H "Authorization: Bearer SEU_CRON_SECRET" http://localhost:3000/api/tick
+   ```
+
+Outros comandos: `npm run build` (build de produção) e `npm run lint` (verificação de código).
+
+## Aplicar a migração no Supabase
+
+1. Abra o projeto no painel do Supabase.
+2. Vá em **SQL Editor** > **New query**.
+3. Copie todo o conteúdo de [supabase/migrations/0001_base.sql](supabase/migrations/0001_base.sql), cole no editor e clique em **Run**.
+4. Confira em **Table Editor** se a tabela `grupos` foi criada com RLS ativo.
+
+As migrações devem ser aplicadas em ordem numérica (`0001`, `0002`, ...). O script usa `create table if not exists`, então pode ser executado novamente sem erro.
+
+## Variáveis de ambiente na Vercel
+
+1. Abra o projeto na Vercel > **Settings** > **Environment Variables**.
+2. Cadastre cada variável abaixo, marcando os ambientes **Production** e **Preview**:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY` (marque como **Sensitive**)
+   - `CRON_SECRET` (marque como **Sensitive**)
+   - `APP_URL` (em Production, a URL de produção; em Preview, pode usar a mesma ou a URL do preview)
+   - `FUSO` = `America/Sao_Paulo`
+3. Faça um novo deploy (**Deployments** > **Redeploy**) para que as variáveis passem a valer.
+4. Teste em produção: `https://SEU-DOMINIO/api/health` deve responder `{"ok": true, "banco": "conectado"}`.
+
+## Estrutura
+
+- `app/`: páginas e rotas de API (`app/api/health`, `app/api/tick`).
+- `src/server/`: código que roda só no servidor (`env.ts`, `db.ts`).
+- `supabase/migrations/`: SQL versionado.
+- `docs/PRD.md`: documento de requisitos.
