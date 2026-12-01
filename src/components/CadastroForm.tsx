@@ -81,19 +81,19 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
 
   if (carregandoConvite) {
     return (
-      <p className="text-center text-sm text-zinc-500">Validando convite...</p>
+      <p className="text-center text-sm text-[#5a6270]">Validando convite...</p>
     );
   }
 
   if (erroConvite) {
     return (
       <div className="space-y-4 text-center">
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
           {erroConvite}
         </div>
         <Link
           href="/login"
-          className="inline-block text-sm font-medium text-emerald-700 hover:underline"
+          className="inline-block text-sm font-bold text-[#007a38] hover:underline"
         >
           Ir para o login
         </Link>
@@ -104,13 +104,13 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
   if (sucesso) {
     return (
       <div className="space-y-4 text-center">
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-          <p className="font-semibold">Cadastro recebido!</p>
+        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] p-4 text-sm text-[#03173d]">
+          <p className="font-bold text-[#007a38]">Cadastro recebido!</p>
           <p className="mt-1">{sucesso}</p>
         </div>
         <Link
           href="/login"
-          className="inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="inline-block rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c]"
         >
           Ir para o login
         </Link>
@@ -121,20 +121,20 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
   return (
     <div>
       <div className="mb-5 text-center">
-        <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+        <span className="inline-block rounded-full bg-[#e8f4ee] px-3 py-1 text-xs font-bold text-[#007a38]">
           Convite para {nomeGrupo}
         </span>
-        <h1 className="mt-2 text-xl font-bold text-zinc-900">
+        <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
           Solicitar cadastro
         </h1>
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-[#5a6270]">
           Seu cadastro será liberado após aprovação do ADM do grupo.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
-          <label className="block text-sm font-medium text-zinc-700">
+          <label className="block text-sm font-semibold text-[#1a1a2e]">
             Nome completo
           </label>
           <input
@@ -142,12 +142,12 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
             required
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-zinc-700">
+          <label className="block text-sm font-semibold text-[#1a1a2e]">
             Apelido (como aparece na lista)
           </label>
           <input
@@ -155,12 +155,12 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
             required
             value={apelido}
             onChange={(e) => setApelido(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-zinc-700">
+          <label className="block text-sm font-semibold text-[#1a1a2e]">
             Telefone (WhatsApp com DDD)
           </label>
           <input
@@ -170,12 +170,12 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
             placeholder="(11) 99999-8888"
             value={telefone}
             onChange={(e) => setTelefone(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-zinc-700">
+          <label className="block text-sm font-semibold text-[#1a1a2e]">
             Posição
           </label>
           <div className="mt-1 grid grid-cols-2 gap-2">
@@ -184,10 +184,10 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
                 key={op}
                 type="button"
                 onClick={() => setPosicao(op)}
-                className={`rounded-lg border px-3 py-2 text-sm font-medium capitalize transition ${
+                className={`rounded-xl border px-3 py-2.5 text-sm font-bold capitalize transition ${
                   posicao === op
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                    : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+                    ? "border-[#007a38] bg-[#e8f4ee] text-[#007a38]"
+                    : "border-[#cbd5e1] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
                 }`}
               >
                 {op}
@@ -197,19 +197,19 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-zinc-700">
-            E-mail <span className="text-zinc-400">(opcional)</span>
+          <label className="block text-sm font-semibold text-[#1a1a2e]">
+            E-mail <span className="font-normal text-[#5a6270]">(opcional)</span>
           </label>
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-zinc-700">
+          <label className="block text-sm font-semibold text-[#1a1a2e]">
             Senha (mínimo 6 caracteres)
           </label>
           <input
@@ -218,12 +218,12 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
             minLength={6}
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
           />
         </div>
 
         {erro && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
             {erro}
           </div>
         )}
@@ -231,15 +231,15 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
         <button
           type="submit"
           disabled={enviando}
-          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          className="h-12 w-full rounded-xl bg-[#007a38] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
         >
           {enviando ? "Enviando..." : "Enviar cadastro"}
         </button>
       </form>
 
-      <p className="mt-4 text-center text-xs text-zinc-500">
+      <p className="mt-4 text-center text-xs text-[#5a6270]">
         Já tem conta aprovada?{" "}
-        <Link href="/login" className="font-medium text-emerald-700 hover:underline">
+        <Link href="/login" className="font-bold text-[#007a38] hover:underline">
           Entrar
         </Link>
       </p>

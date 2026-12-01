@@ -1,0 +1,868 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  CATEGORIAS_ENTRADA,
+  CATEGORIAS_SAIDA,
+  formatarMesReferencia,
+  navegarMes,
+  obterLabelCategoriaCaixa,
+  type ResumoCaixaMes,
+} from "@/src/domain/caixa";
+import { formatarDataHoraFuso } from "@/src/domain/tempo";
+
+interface CaixaMesDados {
+  id: string;
+  ano: number;
+  mes: number;
+  status: "aberto" | "fechado";
+  saldo_inicial: number;
+  saldo_final: number | null;
+  observacao_abertura: string | null;
+  observacao_fechamento: string | null;
+  aberto_em: string;
+  fechado_em: string | null;
+}
+
+interface MovimentacaoItem {
+  id: string;
+  tipo: "entrada" | "saida";
+  categoria: string;
+  descricao: string;
+  valor: number;
+  data_movimentacao: string;
+  criado_em: string;
+  criado_por_nome: string | null;
+}
+
+interface MesDisponivel {
+  id: string;
+  ano: number;
+  mes: number;
+  status: "aberto" | "fechado";
+  saldo_inicial: number;
+  saldo_final: number | null;
+}
+
+interface CaixaResponse {
+  grupo: { id: string; nome: string; fuso: string };
+  periodo: { ano: number; mes: number };
+  caixaMes: CaixaMesDados | null;
+  resumo: ResumoCaixaMes | null;
+  movimentacoes: MovimentacaoItem[];
+  sugestaoSaldoInicial: number;
+  mesAnteriorFechado: { ano: number; mes: number } | null;
+  pixPrevistoNoMes: { total: number; quantidade: number };
+  mesesDisponiveis: MesDisponivel[];
+  permissoes: { podeGerenciarAdm: boolean };
+}
+
+function real(v: number): string {
+  const sinal = v < 0 ? "-" : "";
+  return `${sinal}R$ ${Math.abs(v).toFixed(2).replace(".", ",")}`;
+}
+
+function formatarDataCurta(yyyyMmDd: string): string {
+  const partes = yyyyMmDd.split("-");
+  if (partes.length !== 3) return yyyyMmDd;
+  return `${partes[2]}/${partes[1]}/${partes[0]}`;
+}
+
+function dataPadraoParaPeriodo(ano: number, mes: number): string {
+  const hoje = new Date();
+  if (hoje.getFullYear() === ano && hoje.getMonth() + 1 === mes) {
+    const d = String(hoje.getDate()).padStart(2, "0");
+    const m = String(mes).padStart(2, "0");
+    return `${ano}-${m}-${d}`;
+  }
+  return `${ano}-${String(mes).padStart(2, "0")}-01`;
+}
+
+function parseValorMonetario(texto: string): number {
+  const limpo = texto.trim().replace(/\s+/g, "").replace(",", ".");
+  return Number(limpo);
+}
+
+interface Props {
+  grupoId: string;
+  onNotificar: (msg: string, tipo: "sucesso" | "erro") => void;
+}
+
+export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
+  const agora = new Date();
+  const [ano, setAno] = useState(agora.getFullYear());
+  const [mes, setMes] = useState(agora.getMonth() + 1);
+  const [dados, setDados] = useState<CaixaResponse | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [enviando, setEnviando] = useState(false);
+
+  // Formulário de abertura
+  const [saldoInicialInput, setSaldoInicialInput] = useState("0,00");
+  const [obsAbertura, setObsAbertura] = useState("");
+
+  // Formulário de movimentação
+  const [tipoMov, setTipoMov] = useState<"saida" | "entrada">("saida");
+  const [categoriaMov, setCategoriaMov] = useState<string>("aluguel_campo");
+  const [valorMov, setValorMov] = useState("");
+  const [descricaoMov, setDescricaoMov] = useState("");
+  const [dataMov, setDataMov] = useState(() =>
+    dataPadraoParaPeriodo(agora.getFullYear(), agora.getMonth() + 1),
+  );
+
+  // Confirmação de fechamento inline
+  const [confirmandoFechamento, setConfirmandoFechamento] = useState(false);
+  const [obsFechamento, setObsFechamento] = useState("");
+
+  const carregar = useCallback(
+    async (idGrupo: string, anoAlvo: number, mesAlvo: number) => {
+      try {
+        const res = await fetch(
+          `/api/grupos/${idGrupo}/caixa?ano=${anoAlvo}&mes=${mesAlvo}`,
+        );
+        const json = await res.json();
+        if (!res.ok) {
+          onNotificar(json.erro || "Erro ao carregar caixa do mês.", "erro");
+          setDados(null);
+          return;
+        }
+        const resposta = json as CaixaResponse;
+        setDados(resposta);
+        setSaldoInicialInput(
+          resposta.sugestaoSaldoInicial.toFixed(2).replace(".", ","),
+        );
+        setDataMov(dataPadraoParaPeriodo(anoAlvo, mesAlvo));
+        setConfirmandoFechamento(false);
+        setObsFechamento("");
+      } catch {
+        onNotificar("Erro de conexão ao carregar o caixa.", "erro");
+      } finally {
+        setCarregando(false);
+      }
+    },
+    [onNotificar],
+  );
+
+  useEffect(() => {
+    if (!grupoId) return;
+    let ativo = true;
+    (async () => {
+      await carregar(grupoId, ano, mes);
+      if (!ativo) return;
+    })();
+    return () => {
+      ativo = false;
+    };
+  }, [grupoId, ano, mes, carregar]);
+
+  function mudarPeriodo(novoAno: number, novoMes: number) {
+    setCarregando(true);
+    setAno(novoAno);
+    setMes(novoMes);
+  }
+
+  function trocarTipoMov(novoTipo: "saida" | "entrada") {
+    setTipoMov(novoTipo);
+    setCategoriaMov(
+      novoTipo === "saida"
+        ? CATEGORIAS_SAIDA[0].valor
+        : CATEGORIAS_ENTRADA[0].valor,
+    );
+  }
+
+  async function abrirMes(e: React.FormEvent) {
+    e.preventDefault();
+    const saldoNum = parseValorMonetario(saldoInicialInput);
+    if (Number.isNaN(saldoNum)) {
+      onNotificar("Informe um saldo inicial válido (ex.: 150,00).", "erro");
+      return;
+    }
+
+    setEnviando(true);
+    try {
+      const res = await fetch(`/api/grupos/${grupoId}/caixa`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ano,
+          mes,
+          saldo_inicial: saldoNum,
+          observacao_abertura: obsAbertura.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        onNotificar(json.erro || "Não foi possível abrir o mês.", "erro");
+        return;
+      }
+      setObsAbertura("");
+      onNotificar(
+        `Caixa de ${formatarMesReferencia(ano, mes)} aberto com sucesso.`,
+        "sucesso",
+      );
+      await carregar(grupoId, ano, mes);
+    } catch {
+      onNotificar("Erro de conexão.", "erro");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function registrarMovimentacao(e: React.FormEvent) {
+    e.preventDefault();
+    if (!dados?.caixaMes) return;
+
+    const valorNum = parseValorMonetario(valorMov);
+    if (Number.isNaN(valorNum) || valorNum <= 0) {
+      onNotificar("Informe um valor maior que zero.", "erro");
+      return;
+    }
+    if (descricaoMov.trim().length < 2) {
+      onNotificar("Informe uma descrição para o lançamento.", "erro");
+      return;
+    }
+
+    setEnviando(true);
+    try {
+      const res = await fetch(
+        `/api/grupos/${grupoId}/caixa/${dados.caixaMes.id}/movimentacoes`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tipo: tipoMov,
+            categoria: categoriaMov,
+            descricao: descricaoMov.trim(),
+            valor: valorNum,
+            data_movimentacao: dataMov,
+          }),
+        },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        onNotificar(json.erro || "Não foi possível registrar.", "erro");
+        return;
+      }
+      setValorMov("");
+      setDescricaoMov("");
+      onNotificar(
+        tipoMov === "saida" ? "Saída registrada no caixa." : "Entrada registrada no caixa.",
+        "sucesso",
+      );
+      await carregar(grupoId, ano, mes);
+    } catch {
+      onNotificar("Erro de conexão.", "erro");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function excluirMovimentacao(mov: MovimentacaoItem) {
+    if (!dados?.caixaMes) return;
+    if (!window.confirm(`Excluir lançamento "${mov.descricao}" (${real(mov.valor)})?`)) {
+      return;
+    }
+
+    setEnviando(true);
+    try {
+      const res = await fetch(
+        `/api/grupos/${grupoId}/caixa/${dados.caixaMes.id}/movimentacoes/${mov.id}`,
+        { method: "DELETE" },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        onNotificar(json.erro || "Não foi possível excluir.", "erro");
+        return;
+      }
+      onNotificar("Lançamento excluído.", "sucesso");
+      await carregar(grupoId, ano, mes);
+    } catch {
+      onNotificar("Erro de conexão.", "erro");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function fecharMes() {
+    if (!dados?.caixaMes) return;
+    setEnviando(true);
+    try {
+      const res = await fetch(
+        `/api/grupos/${grupoId}/caixa/${dados.caixaMes.id}/fechar`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            observacao_fechamento: obsFechamento.trim() || undefined,
+          }),
+        },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        onNotificar(json.erro || "Não foi possível fechar o mês.", "erro");
+        return;
+      }
+      onNotificar(
+        `Caixa de ${formatarMesReferencia(ano, mes)} fechado.`,
+        "sucesso",
+      );
+      await carregar(grupoId, ano, mes);
+    } catch {
+      onNotificar("Erro de conexão.", "erro");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function reabrirMes() {
+    if (!dados?.caixaMes) return;
+    if (
+      !window.confirm(
+        `Reabrir o caixa de ${formatarMesReferencia(ano, mes)} para ajustes?`,
+      )
+    ) {
+      return;
+    }
+
+    setEnviando(true);
+    try {
+      const res = await fetch(
+        `/api/grupos/${grupoId}/caixa/${dados.caixaMes.id}/reabrir`,
+        { method: "POST" },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        onNotificar(json.erro || "Não foi possível reabrir o mês.", "erro");
+        return;
+      }
+      onNotificar("Mês reaberto para lançamentos.", "sucesso");
+      await carregar(grupoId, ano, mes);
+    } catch {
+      onNotificar("Erro de conexão.", "erro");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const anterior = navegarMes(ano, mes, -1);
+  const proximo = navegarMes(ano, mes, 1);
+  const categoriasAtuais =
+    tipoMov === "saida" ? CATEGORIAS_SAIDA : CATEGORIAS_ENTRADA;
+
+  return (
+    <div className="space-y-5">
+      {/* Navegação de período */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => mudarPeriodo(anterior.ano, anterior.mes)}
+            className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+            aria-label="Mês anterior"
+          >
+            ←
+          </button>
+          <div className="min-w-[150px] text-center">
+            <p className="text-base font-extrabold text-[#1a1a2e]">
+              {formatarMesReferencia(ano, mes)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => mudarPeriodo(proximo.ano, proximo.mes)}
+            className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+            aria-label="Próximo mês"
+          >
+            →
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {dados?.caixaMes ? (
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                dados.caixaMes.status === "aberto"
+                  ? "bg-[#e8f4ee] text-[#007a38]"
+                  : "bg-[#e2e8f0] text-[#03173d]"
+              }`}
+            >
+              {dados.caixaMes.status === "aberto" ? "Mês aberto" : "Mês fechado"}
+            </span>
+          ) : (
+            !carregando && (
+              <span className="rounded-full bg-[#f5f7fa] px-3 py-1 text-xs font-semibold text-[#5a6270]">
+                Não aberto
+              </span>
+            )
+          )}
+
+          {dados?.permissoes.podeGerenciarAdm &&
+            dados.caixaMes?.status === "aberto" && (
+              <button
+                type="button"
+                disabled={enviando}
+                onClick={() => setConfirmandoFechamento((v) => !v)}
+                className="rounded-xl border border-[#03173d] bg-[#03173d] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
+              >
+                Fechar mês
+              </button>
+            )}
+
+          {dados?.permissoes.podeGerenciarAdm &&
+            dados.caixaMes?.status === "fechado" && (
+              <button
+                type="button"
+                disabled={enviando}
+                onClick={reabrirMes}
+                className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa] disabled:opacity-50"
+              >
+                Reabrir mês
+              </button>
+            )}
+        </div>
+      </div>
+
+      {/* Histórico rápido de meses existentes */}
+      {dados && dados.mesesDisponiveis.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+            Histórico:
+          </span>
+          {dados.mesesDisponiveis.slice(0, 8).map((m) => {
+            const ativo = m.ano === ano && m.mes === mes;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => mudarPeriodo(m.ano, m.mes)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  ativo
+                    ? "bg-[#03173d] text-white"
+                    : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
+                }`}
+              >
+                {String(m.mes).padStart(2, "0")}/{m.ano}{" "}
+                {m.status === "fechado" ? "•" : ""}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {carregando ? (
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Carregando caixa...
+        </div>
+      ) : !dados ? (
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Não foi possível carregar o caixa deste grupo.
+        </div>
+      ) : !dados.caixaMes ? (
+        /* Mês ainda não aberto */
+        <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-[#1a1a2e]">
+              Abrir caixa de {formatarMesReferencia(ano, mes)}
+            </h2>
+            <p className="mt-1 text-sm text-[#5a6270]">
+              Os recebimentos Pix válidos deste mês entram automaticamente no
+              caixa.{" "}
+              {dados.pixPrevistoNoMes.quantidade > 0 && (
+                <span className="font-semibold text-[#007a38]">
+                  Já há {dados.pixPrevistoNoMes.quantidade} Pix somando{" "}
+                  {real(dados.pixPrevistoNoMes.total)} neste período.
+                </span>
+              )}
+            </p>
+          </div>
+
+          {dados.permissoes.podeGerenciarAdm ? (
+            <form onSubmit={abrirMes} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                    Saldo inicial em caixa (R$)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={saldoInicialInput}
+                    onChange={(e) => setSaldoInicialInput(e.target.value)}
+                    placeholder="0,00"
+                    className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                    required
+                  />
+                  <p className="mt-1 text-[11px] text-[#5a6270]">
+                    {dados.mesAnteriorFechado
+                      ? `Sugerido do fechamento de ${formatarMesReferencia(
+                          dados.mesAnteriorFechado.ano,
+                          dados.mesAnteriorFechado.mes,
+                        )}.`
+                      : "Informe quanto dinheiro já existe em caixa hoje (ou 0,00)."}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                    Observação de abertura (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={obsAbertura}
+                    onChange={(e) => setObsAbertura(e.target.value)}
+                    placeholder="Ex.: Sobra em espécie / conta Pix"
+                    maxLength={300}
+                    className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={enviando}
+                className="rounded-xl bg-[#007a38] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#00602c] disabled:opacity-50"
+              >
+                {enviando
+                  ? "Abrindo..."
+                  : `Abrir caixa de ${formatarMesReferencia(ano, mes)}`}
+              </button>
+            </form>
+          ) : (
+            <p className="rounded-xl bg-[#f5f7fa] p-4 text-sm text-[#5a6270]">
+              O administrador ainda não abriu o caixa deste mês.
+            </p>
+          )}
+        </section>
+      ) : (
+        /* Mês aberto ou fechado */
+        <>
+          {/* Painel de confirmação de fechamento */}
+          {confirmandoFechamento && dados.resumo && (
+            <section className="rounded-2xl border border-[#03173d]/20 bg-[#f8fafc] p-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#03173d]">
+                  Confirmar fechamento de {formatarMesReferencia(ano, mes)}
+                </h3>
+                <p className="mt-1 text-xs text-[#5a6270]">
+                  O saldo final de{" "}
+                  <strong className="text-[#1a1a2e]">
+                    {real(dados.resumo.saldoAtual)}
+                  </strong>{" "}
+                  será congelado e usado como sugestão de saldo inicial para o
+                  próximo mês.
+                </p>
+              </div>
+
+              <input
+                type="text"
+                value={obsFechamento}
+                onChange={(e) => setObsFechamento(e.target.value)}
+                placeholder="Observação do fechamento (opcional)"
+                maxLength={300}
+                className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+              />
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={enviando}
+                  onClick={fecharMes}
+                  className="rounded-xl bg-[#03173d] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
+                >
+                  {enviando ? "Fechando..." : "Confirmar fechamento"}
+                </button>
+                <button
+                  type="button"
+                  disabled={enviando}
+                  onClick={() => setConfirmandoFechamento(false)}
+                  className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f1f5f9]"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* Banner quando mês fechado */}
+          {dados.caixaMes.status === "fechado" && (
+            <div className="rounded-2xl border border-[#cbd5e1] bg-[#f8fafc] p-4 text-xs text-[#5a6270]">
+              <p className="font-semibold text-[#03173d]">
+                Mês fechado
+                {dados.caixaMes.fechado_em
+                  ? ` em ${formatarDataHoraFuso(
+                      dados.caixaMes.fechado_em,
+                      dados.grupo.fuso,
+                    )}`
+                  : ""}
+                .
+              </p>
+              {dados.caixaMes.observacao_fechamento && (
+                <p className="mt-1">
+                  Observação: {dados.caixaMes.observacao_fechamento}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Cards de resumo */}
+          {dados.resumo && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                  Saldo inicial
+                </p>
+                <p className="mt-1.5 text-xl font-extrabold text-[#1a1a2e]">
+                  {real(dados.resumo.saldoInicial)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                  abertura do mês
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                  Entradas
+                </p>
+                <p className="mt-1.5 text-xl font-extrabold text-[#007a38]">
+                  {real(dados.resumo.totalEntradas)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                  Pix {real(dados.resumo.totalPixMes)} ({dados.resumo.quantidadePixMes})
+                  {dados.resumo.totalEntradasManuais > 0
+                    ? ` + Man. ${real(dados.resumo.totalEntradasManuais)}`
+                    : ""}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                  Saídas
+                </p>
+                <p className="mt-1.5 text-xl font-extrabold text-red-700">
+                  {real(dados.resumo.totalSaidas)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                  campo / retiradas
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                  Saldo em caixa
+                </p>
+                <p
+                  className={`mt-1.5 text-xl font-extrabold ${
+                    dados.resumo.saldoAtual >= 0
+                      ? "text-[#03173d]"
+                      : "text-red-700"
+                  }`}
+                >
+                  {real(dados.resumo.saldoAtual)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                  {dados.caixaMes.status === "fechado"
+                    ? "fechamento final"
+                    : "saldo atual"}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Formulário de nova movimentação (ADM + mês aberto) */}
+          {dados.permissoes.podeGerenciarAdm &&
+            dados.caixaMes.status === "aberto" && (
+              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                    Registrar movimentação
+                  </h2>
+                  <div className="inline-flex rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] p-1">
+                    <button
+                      type="button"
+                      onClick={() => trocarTipoMov("saida")}
+                      className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                        tipoMov === "saida"
+                          ? "bg-red-700 text-white shadow-sm"
+                          : "text-[#5a6270] hover:text-[#1a1a2e]"
+                      }`}
+                    >
+                      Saída (Aluguel / Despesa)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => trocarTipoMov("entrada")}
+                      className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                        tipoMov === "entrada"
+                          ? "bg-[#007a38] text-white shadow-sm"
+                          : "text-[#5a6270] hover:text-[#1a1a2e]"
+                      }`}
+                    >
+                      Entrada (Local / Extra)
+                    </button>
+                  </div>
+                </div>
+
+                <form onSubmit={registrarMovimentacao} className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                        Categoria
+                      </label>
+                      <select
+                        value={categoriaMov}
+                        onChange={(e) => setCategoriaMov(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                      >
+                        {categoriasAtuais.map((c) => (
+                          <option key={c.valor} value={c.valor}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                        Valor (R$)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={valorMov}
+                        onChange={(e) => setValorMov(e.target.value)}
+                        placeholder="0,00"
+                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                        Data
+                      </label>
+                      <input
+                        type="date"
+                        value={dataMov}
+                        onChange={(e) => setDataMov(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <input
+                      type="text"
+                      value={descricaoMov}
+                      onChange={(e) => setDescricaoMov(e.target.value)}
+                      placeholder={
+                        tipoMov === "saida"
+                          ? "Ex.: Pagamento do aluguel do campo"
+                          : "Ex.: Pagamentos recebidos em dinheiro no local"
+                      }
+                      maxLength={200}
+                      className="flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={enviando}
+                      className={`rounded-xl px-4 py-2 text-sm font-bold text-white transition disabled:opacity-50 ${
+                        tipoMov === "saida"
+                          ? "bg-red-700 hover:bg-red-800"
+                          : "bg-[#007a38] hover:bg-[#00602c]"
+                      }`}
+                    >
+                      {enviando
+                        ? "Salvando..."
+                        : tipoMov === "saida"
+                          ? "Lançar saída"
+                          : "Lançar entrada"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
+
+          {/* Extrato do mês */}
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+              Extrato de {formatarMesReferencia(ano, mes)}
+            </h2>
+
+            <ul className="divide-y divide-[#f1f5f9]">
+              {/* Linha consolidada dos recebimentos Pix do mês */}
+              {dados.resumo && (
+                <li className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-[#1a1a2e]">
+                      Recebimentos Pix do mês
+                      <span className="ml-2 rounded-full bg-[#e8f4ee] px-2 py-0.5 text-[10px] font-bold uppercase text-[#007a38]">
+                        Automático
+                      </span>
+                    </p>
+                    <p className="text-xs text-[#5a6270]">
+                      {dados.resumo.quantidadePixMes} comprovante(s) Pix
+                      válidos no período (exclui contestados e estornados)
+                    </p>
+                  </div>
+                  <p className="text-sm font-extrabold text-[#007a38]">
+                    + {real(dados.resumo.totalPixMes)}
+                  </p>
+                </li>
+              )}
+
+              {dados.movimentacoes.length === 0 ? (
+                <li className="py-4 text-center text-xs text-[#5a6270]">
+                  Nenhuma entrada ou saída manual lançada neste mês ainda.
+                </li>
+              ) : (
+                dados.movimentacoes.map((m) => (
+                  <li
+                    key={m.id}
+                    className="flex flex-col gap-2 py-3 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-bold text-[#1a1a2e]">
+                        {m.descricao}
+                      </p>
+                      <p className="text-xs text-[#5a6270]">
+                        {formatarDataCurta(m.data_movimentacao)} ·{" "}
+                        {obterLabelCategoriaCaixa(m.categoria)}
+                        {m.criado_por_nome ? ` · por ${m.criado_por_nome}` : ""}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`text-sm font-extrabold ${
+                          m.tipo === "entrada"
+                            ? "text-[#007a38]"
+                            : "text-red-700"
+                        }`}
+                      >
+                        {m.tipo === "entrada" ? "+ " : "- "}
+                        {real(m.valor)}
+                      </span>
+
+                      {dados.permissoes.podeGerenciarAdm &&
+                        dados.caixaMes?.status === "aberto" && (
+                          <button
+                            type="button"
+                            disabled={enviando}
+                            onClick={() => excluirMovimentacao(m)}
+                            className="rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Excluir
+                          </button>
+                        )}
+                    </div>
+                  </li>
+                ))
+              )}
+            </ul>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

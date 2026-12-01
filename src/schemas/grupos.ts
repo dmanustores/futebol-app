@@ -10,6 +10,11 @@ export const DIAS_SEMANA = [
   { valor: 6, label: "Sábado" },
 ] as const;
 
+export type RegraEmpateGrupo =
+  | "sai_quem_estava_ganhando"
+  | "sai_quem_entrou_por_ultimo"
+  | "manual";
+
 export interface GrupoConfigDados {
   chave_pix: string;
   dia_jogo: number | null;
@@ -18,6 +23,9 @@ export interface GrupoConfigDados {
   local_url: string;
   local_lat: number | null;
   local_lng: number | null;
+  tempo_partida_minutos?: number;
+  limite_gols?: number | null;
+  regra_empate?: RegraEmpateGrupo;
 }
 
 export function gerarUrlGoogleMaps(lat: number, lng: number): string {
@@ -82,6 +90,21 @@ export const camposConfigGrupoSchema = z.object({
   local_url: localUrlSchema,
   local_lat: coordenadaSchema(-90, 90),
   local_lng: coordenadaSchema(-180, 180),
+  tempo_partida_minutos: z
+    .number()
+    .int()
+    .min(1, "Tempo mínimo de 1 minuto.")
+    .max(60, "Tempo máximo de 60 minutos.")
+    .optional()
+    .default(10),
+  limite_gols: z
+    .union([z.number().int().min(1).max(20), z.null()])
+    .optional()
+    .default(2),
+  regra_empate: z
+    .enum(["sai_quem_estava_ganhando", "sai_quem_entrou_por_ultimo", "manual"])
+    .optional()
+    .default("sai_quem_estava_ganhando"),
 });
 
 export const criarGrupoComConfigSchema = camposConfigGrupoSchema.extend({
@@ -127,6 +150,33 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       ? obj.local_lng
       : null;
 
+  const tempoPartida =
+    typeof obj.tempo_partida_minutos === "number" &&
+    Number.isInteger(obj.tempo_partida_minutos) &&
+    obj.tempo_partida_minutos >= 1 &&
+    obj.tempo_partida_minutos <= 60
+      ? obj.tempo_partida_minutos
+      : 10;
+
+  let limiteGols: number | null = 2;
+  if (obj.limite_gols === null || obj.limite_gols === 0) {
+    limiteGols = null;
+  } else if (
+    typeof obj.limite_gols === "number" &&
+    Number.isInteger(obj.limite_gols) &&
+    obj.limite_gols >= 1 &&
+    obj.limite_gols <= 20
+  ) {
+    limiteGols = obj.limite_gols;
+  }
+
+  const regraEmpate: RegraEmpateGrupo =
+    obj.regra_empate === "sai_quem_estava_ganhando" ||
+    obj.regra_empate === "sai_quem_entrou_por_ultimo" ||
+    obj.regra_empate === "manual"
+      ? obj.regra_empate
+      : "sai_quem_estava_ganhando";
+
   return {
     chave_pix: typeof obj.chave_pix === "string" ? obj.chave_pix : "",
     dia_jogo: dia,
@@ -135,6 +185,9 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     local_url: typeof obj.local_url === "string" ? obj.local_url : "",
     local_lat: lat,
     local_lng: lng,
+    tempo_partida_minutos: tempoPartida,
+    limite_gols: limiteGols,
+    regra_empate: regraEmpate,
   };
 }
 

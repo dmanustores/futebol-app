@@ -96,6 +96,9 @@ export async function PATCH(
     local_url,
     local_lat,
     local_lng,
+    tempo_partida_minutos,
+    limite_gols,
+    regra_empate,
   } = parsed.data;
 
   const novaConfigBruta: Record<string, unknown> = {
@@ -107,6 +110,9 @@ export async function PATCH(
     local_url,
     local_lat,
     local_lng,
+    tempo_partida_minutos,
+    limite_gols,
+    regra_empate,
   };
 
   const { data: atualizado, error: erroUpdate } = await db

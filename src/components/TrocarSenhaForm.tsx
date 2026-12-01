@@ -59,7 +59,7 @@ export function TrocarSenhaForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-zinc-700">
+        <label className="block text-sm font-semibold text-[#1a1a2e]">
           {obrigatoria ? "Senha temporária recebida" : "Senha atual"}
         </label>
         <input
@@ -67,12 +67,12 @@ export function TrocarSenhaForm({
           required
           value={senhaAtual}
           onChange={(e) => setSenhaAtual(e.target.value)}
-          className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+          className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-zinc-700">
+        <label className="block text-sm font-semibold text-[#1a1a2e]">
           Nova senha (mínimo 6 caracteres)
         </label>
         <input
@@ -81,12 +81,12 @@ export function TrocarSenhaForm({
           minLength={6}
           value={novaSenha}
           onChange={(e) => setNovaSenha(e.target.value)}
-          className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+          className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-zinc-700">
+        <label className="block text-sm font-semibold text-[#1a1a2e]">
           Confirmar nova senha
         </label>
         <input
@@ -95,18 +95,18 @@ export function TrocarSenhaForm({
           minLength={6}
           value={confirmacao}
           onChange={(e) => setConfirmacao(e.target.value)}
-          className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+          className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
         />
       </div>
 
       {erro && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
           {erro}
         </div>
       )}
 
       {sucesso && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
           Senha alterada com sucesso!
         </div>
       )}
@@ -114,7 +114,7 @@ export function TrocarSenhaForm({
       <button
         type="submit"
         disabled={enviando}
-        className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+        className="h-11 w-full rounded-xl bg-[#007a38] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
       >
         {enviando ? "Salvando..." : "Salvar nova senha"}
       </button>

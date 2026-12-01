@@ -29,14 +29,26 @@ export async function GET(
   const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
   if (!auth.ok) return auth.resposta;
 
-  await executarTickGrupo(jogo.grupo_id);
+  const tick = await executarTickGrupo(jogo.grupo_id);
 
-  // Recarrega status do jogo caso o tick tenha alterado
-  const { data: jogoAtualizado } = await db
-    .from("jogos")
-    .select("id, grupo_id, data_hora, valor, status, aberto_em")
-    .eq("id", jogoId)
-    .single();
+  // Reaproveita o jogo atualizado do tick sem fazer nova consulta quando for o mesmo jogo
+  const jogoAtualizado =
+    tick.jogo && tick.jogo.id === jogoId
+      ? {
+          id: tick.jogo.id,
+          grupo_id: tick.jogo.grupo_id,
+          data_hora: tick.jogo.data_hora,
+          valor: tick.jogo.valor,
+          status: tick.jogo.status,
+          aberto_em: tick.jogo.aberto_em,
+        }
+      : (
+          await db
+            .from("jogos")
+            .select("id, grupo_id, data_hora, valor, status, aberto_em")
+            .eq("id", jogoId)
+            .single()
+        ).data;
 
   const { data: inscricoes, error: erroLista } = await db
     .from("inscricoes")

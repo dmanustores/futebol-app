@@ -164,21 +164,23 @@ export default function SuperadminGruposPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-zinc-900">Grupos</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+          Grupos
+        </h1>
+        <p className="mt-1 text-sm text-[#5a6270]">
           Crie grupos e gerencie nome, chave Pix, dia/horário e local dos jogos.
         </p>
       </div>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-zinc-900">
+          <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
             Criar novo grupo
           </h2>
           <button
             type="button"
             onClick={() => setMostrarCamposExtrasCriacao((v) => !v)}
-            className="text-xs font-medium text-emerald-700 hover:underline"
+            className="text-xs font-bold text-[#007a38] hover:underline"
           >
             {mostrarCamposExtrasCriacao
               ? "Ocultar dados opcionais"
@@ -199,7 +201,7 @@ export default function SuperadminGruposPage() {
                 <button
                   type="submit"
                   disabled={criando}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
                 >
                   {criando ? "Criando..." : "Criar grupo"}
                 </button>
@@ -217,12 +219,12 @@ export default function SuperadminGruposPage() {
                 onChange={(e) =>
                   setNovoGrupo({ ...novoGrupo, nome: e.target.value })
                 }
-                className="min-w-[220px] flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                className="min-w-[220px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white"
               />
               <button
                 type="submit"
                 disabled={criando}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
               >
                 {criando ? "Criando..." : "Criar grupo"}
               </button>
@@ -232,23 +234,25 @@ export default function SuperadminGruposPage() {
       </section>
 
       {mensagem && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
           {mensagem}
         </div>
       )}
       {erro && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
           {erro}
         </div>
       )}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregando ? (
-          <p className="text-sm text-zinc-500">Carregando...</p>
+          <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : grupos.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhum grupo cadastrado.</p>
+          <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+            Nenhum grupo cadastrado.
+          </p>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-[#f1f5f9]">
             {grupos.map((g) => {
               const emEdicao = editandoId === g.id;
               const diaTexto = formatarDiaSemana(g.config?.dia_jogo ?? null);
@@ -260,26 +264,26 @@ export default function SuperadminGruposPage() {
                 .join(" ");
 
               return (
-                <li
-                  key={g.id}
-                  className="py-4 first:pt-0 last:pb-0"
-                >
+                <li key={g.id} className="py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <p className="font-semibold text-zinc-900">{g.nome}</p>
-                      <p className="text-xs text-zinc-500">
+                      <p className="font-bold text-[#1a1a2e]">{g.nome}</p>
+                      <p className="text-xs text-[#5a6270]">
                         {g.ativos} ativo(s) · {g.pendentes} pendente(s) ·
-                        Convite: <code>/cadastro/{g.codigo_convite}</code>
+                        Convite:{" "}
+                        <code className="rounded bg-[#f5f7fa] px-1.5 py-0.5 text-[#1a1a2e]">
+                          /cadastro/{g.codigo_convite}
+                        </code>
                       </p>
 
                       {(horarioTexto ||
                         g.config?.chave_pix ||
                         g.config?.local_nome ||
                         g.config?.local_url) && (
-                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600">
+                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#5a6270]">
                           {horarioTexto && (
                             <span>
-                              <strong className="font-medium text-zinc-800">
+                              <strong className="font-semibold text-[#1a1a2e]">
                                 Jogo:
                               </strong>{" "}
                               {horarioTexto}
@@ -287,10 +291,10 @@ export default function SuperadminGruposPage() {
                           )}
                           {g.config?.chave_pix && (
                             <span className="inline-flex items-center gap-1.5">
-                              <strong className="font-medium text-zinc-800">
+                              <strong className="font-semibold text-[#1a1a2e]">
                                 Pix:
                               </strong>{" "}
-                              <code className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-800">
+                              <code className="rounded bg-[#f5f7fa] px-1.5 py-0.5 text-[#1a1a2e]">
                                 {g.config.chave_pix}
                               </code>
                               <button
@@ -301,7 +305,7 @@ export default function SuperadminGruposPage() {
                                     "Chave Pix copiada!",
                                   )
                                 }
-                                className="text-emerald-700 hover:underline"
+                                className="font-bold text-[#007a38] hover:underline"
                               >
                                 Copiar
                               </button>
@@ -309,7 +313,7 @@ export default function SuperadminGruposPage() {
                           )}
                           {(g.config?.local_nome || g.config?.local_url) && (
                             <span className="inline-flex items-center gap-1.5">
-                              <strong className="font-medium text-zinc-800">
+                              <strong className="font-semibold text-[#1a1a2e]">
                                 Local:
                               </strong>{" "}
                               {g.config?.local_nome || "Localização cadastrada"}
@@ -318,7 +322,7 @@ export default function SuperadminGruposPage() {
                                   href={g.config.local_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="font-medium text-emerald-700 hover:underline"
+                                  className="font-bold text-[#007a38] hover:underline"
                                 >
                                   Ver no mapa ↗
                                 </a>
@@ -335,7 +339,7 @@ export default function SuperadminGruposPage() {
                         onClick={() =>
                           emEdicao ? cancelarEdicao() : iniciarEdicao(g)
                         }
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
                       >
                         {emEdicao ? "Fechar edição" : "Editar dados"}
                       </button>
@@ -347,13 +351,13 @@ export default function SuperadminGruposPage() {
                             "Link de convite copiado!",
                           )
                         }
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
                       >
                         Copiar link
                       </button>
                       <Link
                         href={`/gestao/pendentes?grupoId=${g.id}`}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        className="rounded-xl bg-[#007a38] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c]"
                       >
                         Pendentes ({g.pendentes})
                       </Link>
@@ -363,10 +367,10 @@ export default function SuperadminGruposPage() {
                   {emEdicao && (
                     <form
                       onSubmit={(e) => salvarEdicao(e, g.id)}
-                      className="mt-4 space-y-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4"
+                      className="mt-4 space-y-4 rounded-2xl border border-[#e2e8f0] bg-[#f5f7fa] p-4"
                     >
                       <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-semibold text-zinc-900">
+                        <h3 className="text-sm font-bold text-[#1a1a2e]">
                           Editar dados do grupo
                         </h3>
                       </div>
@@ -383,14 +387,14 @@ export default function SuperadminGruposPage() {
                           type="button"
                           onClick={cancelarEdicao}
                           disabled={salvandoEdicao}
-                          className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
+                          className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f8fafc] disabled:opacity-60"
                         >
                           Cancelar
                         </button>
                         <button
                           type="submit"
                           disabled={salvandoEdicao}
-                          className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                          className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
                         >
                           {salvandoEdicao ? "Salvando..." : "Salvar alterações"}
                         </button>

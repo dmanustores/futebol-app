@@ -40,9 +40,9 @@ export function MuralAvisosClient({
   if (grupos.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-zinc-900">
+        <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
           Mural de avisos
         </h2>
         {grupos.length > 1 && (
@@ -52,7 +52,7 @@ export function MuralAvisosClient({
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -64,23 +64,23 @@ export function MuralAvisosClient({
       </div>
 
       {carregando ? (
-        <p className="text-xs text-zinc-500">Carregando avisos...</p>
+        <p className="text-xs text-[#5a6270]">Carregando avisos...</p>
       ) : avisos.length === 0 ? (
-        <p className="text-xs text-zinc-500">
+        <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-xs text-[#5a6270]">
           Nenhum aviso publicado neste grupo ainda.
         </p>
       ) : (
-        <ul className="divide-y divide-zinc-100">
+        <ul className="divide-y divide-[#f1f5f9]">
           {avisos.slice(0, 10).map((a) => (
             <li
               key={a.id}
               className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
             >
               <div className="min-w-0">
-                <p className="whitespace-pre-line text-sm text-zinc-800">
+                <p className="whitespace-pre-line text-sm text-[#1a1a2e]">
                   {a.texto}
                 </p>
-                <p className="mt-1 text-[11px] capitalize text-zinc-400">
+                <p className="mt-1 text-[11px] capitalize text-[#5a6270]">
                   {formatarDataHoraFuso(a.criado_em)}
                 </p>
               </div>
@@ -88,9 +88,9 @@ export function MuralAvisosClient({
                 href={a.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 self-start rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                className="shrink-0 self-start rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3 py-1.5 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2]"
               >
-                Enviar no WhatsApp ↗
+                WhatsApp ↗
               </a>
             </li>
           ))}

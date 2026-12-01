@@ -368,9 +368,11 @@ export function MinhaInscricaoClient() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Minha inscrição</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+            Minha inscrição
+          </h1>
           {dados?.grupo && (
-            <p className="text-sm text-zinc-500">{dados.grupo.nome}</p>
+            <p className="text-sm text-[#5a6270]">{dados.grupo.nome}</p>
           )}
         </div>
 
@@ -381,7 +383,7 @@ export function MinhaInscricaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -393,320 +395,339 @@ export function MinhaInscricaoClient() {
       </div>
 
       {carregando ? (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-500">
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
           Carregando...
         </div>
       ) : !jogo ? (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-500">
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
           Nenhum jogo encontrado para este grupo.
         </div>
       ) : (
-        <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-          <div className="border-b border-zinc-100 pb-3">
-            <p className="text-base font-semibold capitalize text-zinc-900">
+        <div className="space-y-4">
+          {/* Hero do Jogo */}
+          <section className="rounded-2xl bg-gradient-to-br from-[#03173d] via-[#06204f] to-[#0a2a5e] p-5 text-white shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+              Rodada atual
+            </p>
+            <p className="mt-1 text-lg font-extrabold capitalize tracking-tight text-white">
               {formatarDataHoraFuso(jogo.data_hora, fuso)}
             </p>
-            <p className="mt-0.5 text-xs text-zinc-500">
-              Valor: R$ {jogo.valor.toFixed(2).replace(".", ",")} · Vagas:{" "}
-              {jogo.titulares}/15 titulares, {jogo.suplentes}/5 suplentes
+            <p className="mt-1 text-xs text-[#c5d5e9]">
+              Valor:{" "}
+              <strong className="text-white">
+                R$ {jogo.valor.toFixed(2).replace(".", ",")}
+              </strong>{" "}
+              · Vagas: {jogo.titulares}/15 titulares, {jogo.suplentes}/5 suplentes
             </p>
-          </div>
+          </section>
 
-          {!dados?.permissoes.podeInscrever ? (
-            <p className="text-sm text-zinc-600">
-              Você está visualizando este grupo como Superadmin, sem cadastro de
-              jogador nele. Para jogar, entre pelo link de convite do grupo.
-            </p>
-          ) : inscricao ? (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                <p className="text-sm font-semibold text-emerald-900">
-                  Você está na lista como{" "}
-                  {inscricao.tipo === "titular"
-                    ? `Titular #${inscricao.ordem}`
-                    : `Suplente #${inscricao.ordem}`}
-                </p>
-                <p className="mt-1 text-xs text-emerald-800">
-                  Posição travada:{" "}
-                  <span className="font-semibold capitalize">
-                    {inscricao.posicao}
-                  </span>{" "}
-                  · Pagamento:{" "}
-                  <span className="font-semibold uppercase">
-                    {inscricao.forma_pagamento}
-                  </span>{" "}
-                  (
-                  {inscricao.status_pagamento === "local"
-                    ? "Pagamento no local"
-                    : inscricao.status_pagamento === "pago"
-                      ? "Pago (Pix)"
-                      : inscricao.status_pagamento === "contestado"
-                        ? "Comprovante contestado"
-                        : "Pendente"}
-                  )
-                </p>
-                {inscricao.prazo_pagamento &&
-                  inscricao.status_pagamento === "pendente" && (
-                    <p className="mt-1 text-xs text-emerald-800">
-                      Prazo de pagamento:{" "}
-                      {formatarDataHoraFuso(inscricao.prazo_pagamento, fuso)}
+          <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5">
+            {!dados?.permissoes.podeInscrever ? (
+              <p className="text-sm text-[#5a6270]">
+                Você está visualizando este grupo como Superadmin, sem cadastro de
+                jogador nele. Para jogar, entre pelo link de convite do grupo.
+              </p>
+            ) : inscricao ? (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] p-4">
+                  <p className="text-sm font-bold text-[#03173d]">
+                    Você está na lista como{" "}
+                    <span className="text-[#007a38]">
+                      {inscricao.tipo === "titular"
+                        ? `Titular #${inscricao.ordem}`
+                        : `Suplente #${inscricao.ordem}`}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs text-[#1a1a2e]/80">
+                    Posição travada:{" "}
+                    <span className="font-bold capitalize text-[#1a1a2e]">
+                      {inscricao.posicao}
+                    </span>{" "}
+                    · Pagamento:{" "}
+                    <span className="font-bold uppercase text-[#1a1a2e]">
+                      {inscricao.forma_pagamento}
+                    </span>{" "}
+                    (
+                    {inscricao.status_pagamento === "local"
+                      ? "Pagamento no local"
+                      : inscricao.status_pagamento === "pago"
+                        ? "Pago (Pix)"
+                        : inscricao.status_pagamento === "contestado"
+                          ? "Comprovante contestado"
+                          : "Pendente"}
+                    )
+                  </p>
+                  {inscricao.prazo_pagamento &&
+                    inscricao.status_pagamento === "pendente" && (
+                      <p className="mt-1 text-xs font-medium text-[#007a38]">
+                        Prazo de pagamento:{" "}
+                        {formatarDataHoraFuso(inscricao.prazo_pagamento, fuso)}
+                      </p>
+                    )}
+                </div>
+
+                {/* Aviso de contestação */}
+                {inscricao.status_pagamento === "contestado" && ultimoPag && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
+                    <p className="font-bold">
+                      Seu comprovante Pix foi contestado pelo ADM.
                     </p>
+                    {ultimoPag.motivo_contestacao && (
+                      <p className="mt-1">Motivo: {ultimoPag.motivo_contestacao}</p>
+                    )}
+                    <p className="mt-1">
+                      Envie um novo comprovante abaixo para regularizar.
+                    </p>
+                  </div>
+                )}
+
+                {/* Confirmação do Pix pago */}
+                {inscricao.status_pagamento === "pago" && ultimoPag && (
+                  <div className="rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] p-3.5 text-xs text-[#5a6270]">
+                    <p className="font-bold text-[#1a1a2e]">
+                      Comprovante Pix registrado
+                    </p>
+                    <p className="mt-1">
+                      Código:{" "}
+                      <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-[#1a1a2e]">
+                        {ultimoPag.codigo_transacao}
+                      </code>
+                    </p>
+                    <p className="mt-0.5">
+                      Data/hora:{" "}
+                      {formatarDataHoraFuso(ultimoPag.data_hora_pix, fuso)} · R${" "}
+                      {ultimoPag.valor.toFixed(2).replace(".", ",")}
+                    </p>
+                    {ultimoPag.estornado && (
+                      <p className="mt-1 font-semibold text-amber-700">
+                        Pagamento marcado como estornado no histórico.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Troca de forma de pagamento (até o prazo, se ainda não pago) */}
+                {dados.permissoes.podeTrocarForma && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                      Trocar forma de pagamento
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(["pix", "dinheiro", "cartao"] as const).map((forma) => {
+                        const ativo = inscricao.forma_pagamento === forma;
+                        return (
+                          <button
+                            key={forma}
+                            type="button"
+                            disabled={enviando}
+                            onClick={() => trocarFormaPagamento(forma)}
+                            className={`rounded-xl border px-2 py-2.5 text-xs font-bold capitalize transition ${
+                              ativo
+                                ? "border-[#007a38] bg-[#007a38] text-white shadow-sm"
+                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f5f7fa]"
+                            } disabled:opacity-60`}
+                          >
+                            {forma === "cartao" ? "Cartão" : forma}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Formulário de envio de comprovante Pix */}
+                {inscricao.forma_pagamento === "pix" &&
+                  (inscricao.status_pagamento === "pendente" ||
+                    inscricao.status_pagamento === "contestado") && (
+                    <form
+                      onSubmit={enviarComprovante}
+                      className="space-y-3.5 rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] p-4"
+                    >
+                      <p className="text-sm font-bold text-[#1a1a2e]">
+                        Enviar comprovante Pix
+                      </p>
+
+                      {dados.grupo.chave_pix && (
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2.5 text-xs">
+                          <span className="truncate text-[#5a6270]">
+                            Chave Pix:{" "}
+                            <strong className="text-[#1a1a2e]">
+                              {dados.grupo.chave_pix}
+                            </strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={copiarChavePix}
+                            className="shrink-0 rounded-lg bg-[#e8f4ee] px-2.5 py-1 font-bold text-[#007a38] hover:bg-[#d8eee2]"
+                          >
+                            Copiar
+                          </button>
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#1a1a2e]">
+                          Comprovante (JPG, PNG ou PDF, até 2 MB)
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,application/pdf"
+                          required
+                          onChange={(e) =>
+                            setArquivo(e.target.files?.[0] ?? null)
+                          }
+                          className="mt-1.5 block w-full text-xs text-[#5a6270] file:mr-3 file:rounded-xl file:border-0 file:bg-[#03173d] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#0a2a5e]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#1a1a2e]">
+                          Código / ID da transação Pix
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          minLength={4}
+                          placeholder="Ex.: E1234567820261207..."
+                          value={codigoTransacao}
+                          onChange={(e) => setCodigoTransacao(e.target.value)}
+                          className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:ring-2 focus:ring-[#007a38]/20"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#1a1a2e]">
+                          Data e hora do Pix
+                        </label>
+                        <input
+                          type="datetime-local"
+                          required
+                          value={dataHoraPix}
+                          onChange={(e) => setDataHoraPix(e.target.value)}
+                          className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:ring-2 focus:ring-[#007a38]/20"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={enviandoComprovante}
+                        className="h-11 w-full rounded-xl bg-[#007a38] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                      >
+                        {enviandoComprovante
+                          ? "Enviando comprovante..."
+                          : "Confirmar pagamento Pix"}
+                      </button>
+                    </form>
                   )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <Link
+                    href={`/lista?grupoId=${grupoId}`}
+                    className="text-xs font-bold text-[#007a38] hover:underline"
+                  >
+                    Ver lista completa →
+                  </Link>
+
+                  {dados.permissoes.podeCancelar ? (
+                    <button
+                      type="button"
+                      disabled={enviando}
+                      onClick={cancelarInscricao}
+                      className="rounded-xl border border-red-200 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                    >
+                      {enviando ? "Cancelando..." : "Cancelar minha inscrição"}
+                    </button>
+                  ) : (
+                    <span className="text-xs text-[#5a6270]">
+                      Prazo para cancelar encerrado. Fale com o ADM.
+                    </span>
+                  )}
+                </div>
               </div>
-
-              {/* Aviso de contestação */}
-              {inscricao.status_pagamento === "contestado" && ultimoPag && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
-                  <p className="font-semibold">
-                    Seu comprovante Pix foi contestado pelo ADM.
-                  </p>
-                  {ultimoPag.motivo_contestacao && (
-                    <p className="mt-1">Motivo: {ultimoPag.motivo_contestacao}</p>
-                  )}
-                  <p className="mt-1">
-                    Envie um novo comprovante abaixo para regularizar.
-                  </p>
+            ) : jogo.status === "agendado" ? (
+              <div className="space-y-3">
+                <p className="text-sm text-[#5a6270]">
+                  A lista ainda não abriu. Abertura prevista:{" "}
+                  <strong className="capitalize text-[#1a1a2e]">
+                    {formatarDataHoraFuso(jogo.abertura_prevista, fuso)}
+                  </strong>
+                  .
+                </p>
+                {dados.permissoes.podeLiberar && (
+                  <button
+                    type="button"
+                    disabled={enviando}
+                    onClick={liberarLista}
+                    className="rounded-xl bg-[#007a38] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                  >
+                    {enviando ? "Liberando..." : "Liberar lista agora"}
+                  </button>
+                )}
+              </div>
+            ) : jogo.status !== "aberto" ? (
+              <p className="text-sm text-[#5a6270]">
+                A lista está fechada no momento ({jogo.titulares + jogo.suplentes}
+                /20 inscritos).
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between rounded-xl bg-[#f5f7fa] px-4 py-3 text-xs">
+                  <span className="text-[#5a6270]">
+                    Sua posição atual:{" "}
+                    <strong className="capitalize text-[#1a1a2e]">
+                      {dados.membro?.posicao}
+                    </strong>
+                  </span>
+                  <Link
+                    href="/perfil"
+                    className="font-bold text-[#007a38] hover:underline"
+                  >
+                    Trocar antes de entrar
+                  </Link>
                 </div>
-              )}
 
-              {/* Confirmação do Pix pago */}
-              {inscricao.status_pagamento === "pago" && ultimoPag && (
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-xs text-zinc-700">
-                  <p className="font-semibold text-zinc-900">
-                    Comprovante Pix registrado
-                  </p>
-                  <p className="mt-1">
-                    Código: <code>{ultimoPag.codigo_transacao}</code>
-                  </p>
-                  <p className="mt-0.5">
-                    Data/hora:{" "}
-                    {formatarDataHoraFuso(ultimoPag.data_hora_pix, fuso)} · R${" "}
-                    {ultimoPag.valor.toFixed(2).replace(".", ",")}
-                  </p>
-                  {ultimoPag.estornado && (
-                    <p className="mt-1 font-semibold text-amber-700">
-                      Pagamento marcado como estornado no histórico.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Troca de forma de pagamento (até o prazo, se ainda não pago) */}
-              {dados.permissoes.podeTrocarForma && (
                 <div>
-                  <p className="mb-1.5 text-xs font-medium text-zinc-600">
-                    Trocar forma de pagamento
+                  <p className="mb-2 text-sm font-bold text-[#1a1a2e]">
+                    Escolha a forma de pagamento
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(["pix", "dinheiro", "cartao"] as const).map((forma) => {
-                      const ativo = inscricao.forma_pagamento === forma;
+                  <div className="space-y-2.5">
+                    {OPCOES_PAGAMENTO.map((op) => {
+                      const ativo = formaPagamento === op.valor;
                       return (
                         <button
-                          key={forma}
+                          key={op.valor}
                           type="button"
-                          disabled={enviando}
-                          onClick={() => trocarFormaPagamento(forma)}
-                          className={`rounded-lg border px-2 py-2 text-xs font-semibold capitalize transition ${
+                          onClick={() => setFormaPagamento(op.valor)}
+                          className={`w-full rounded-xl border p-3.5 text-left transition ${
                             ativo
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                          } disabled:opacity-60`}
+                              ? "border-[#007a38] bg-[#e8f4ee]"
+                              : "border-[#e2e8f0] bg-white hover:bg-[#f5f7fa]"
+                          }`}
                         >
-                          {forma === "cartao" ? "Cartão" : forma}
+                          <p className="text-sm font-bold text-[#1a1a2e]">
+                            {op.titulo}
+                          </p>
+                          <p className="text-xs text-[#5a6270]">
+                            {op.descricao}
+                          </p>
                         </button>
                       );
                     })}
                   </div>
                 </div>
-              )}
 
-              {/* Formulário de envio de comprovante Pix */}
-              {inscricao.forma_pagamento === "pix" &&
-                (inscricao.status_pagamento === "pendente" ||
-                  inscricao.status_pagamento === "contestado") && (
-                  <form
-                    onSubmit={enviarComprovante}
-                    className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4"
-                  >
-                    <p className="text-sm font-semibold text-zinc-900">
-                      Enviar comprovante Pix
-                    </p>
-
-                    {dados.grupo.chave_pix && (
-                      <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
-                        <span className="truncate text-zinc-700">
-                          Chave Pix: <strong>{dados.grupo.chave_pix}</strong>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={copiarChavePix}
-                          className="shrink-0 font-semibold text-emerald-700 hover:underline"
-                        >
-                          Copiar
-                        </button>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700">
-                        Comprovante (JPG, PNG ou PDF, até 2 MB)
-                      </label>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,application/pdf"
-                        required
-                        onChange={(e) =>
-                          setArquivo(e.target.files?.[0] ?? null)
-                        }
-                        className="mt-1 block w-full text-xs text-zinc-700 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-emerald-700"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700">
-                        Código / ID da transação Pix
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        minLength={4}
-                        placeholder="Ex.: E1234567820261207..."
-                        value={codigoTransacao}
-                        onChange={(e) => setCodigoTransacao(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-emerald-600"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700">
-                        Data e hora do Pix
-                      </label>
-                      <input
-                        type="datetime-local"
-                        required
-                        value={dataHoraPix}
-                        onChange={(e) => setDataHoraPix(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-emerald-600"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={enviandoComprovante}
-                      className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                    >
-                      {enviandoComprovante
-                        ? "Enviando comprovante..."
-                        : "Confirmar pagamento Pix"}
-                    </button>
-                  </form>
-                )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <Link
-                  href={`/lista?grupoId=${grupoId}`}
-                  className="text-xs font-semibold text-emerald-700 hover:underline"
-                >
-                  Ver lista completa →
-                </Link>
-
-                {dados.permissoes.podeCancelar ? (
-                  <button
-                    type="button"
-                    disabled={enviando}
-                    onClick={cancelarInscricao}
-                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
-                  >
-                    {enviando ? "Cancelando..." : "Cancelar minha inscrição"}
-                  </button>
-                ) : (
-                  <span className="text-xs text-zinc-500">
-                    Prazo para cancelar encerrado. Fale com o ADM.
-                  </span>
-                )}
-              </div>
-            </div>
-          ) : jogo.status === "agendado" ? (
-            <div className="space-y-3">
-              <p className="text-sm text-zinc-600">
-                A lista ainda não abriu. Abertura prevista:{" "}
-                <strong className="capitalize text-zinc-900">
-                  {formatarDataHoraFuso(jogo.abertura_prevista, fuso)}
-                </strong>
-                .
-              </p>
-              {dados.permissoes.podeLiberar && (
                 <button
                   type="button"
                   disabled={enviando}
-                  onClick={liberarLista}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  onClick={confirmarInscricao}
+                  className="h-12 w-full rounded-xl bg-[#007a38] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
                 >
-                  {enviando ? "Liberando..." : "Liberar lista agora"}
+                  {enviando ? "Inscrevendo..." : "✓ Confirmar inscrição"}
                 </button>
-              )}
-            </div>
-          ) : jogo.status !== "aberto" ? (
-            <p className="text-sm text-zinc-600">
-              A lista está fechada no momento ({jogo.titulares + jogo.suplentes}
-              /20 inscritos).
-            </p>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3.5 py-2.5 text-xs">
-                <span className="text-zinc-600">
-                  Sua posição atual:{" "}
-                  <strong className="capitalize text-zinc-900">
-                    {dados.membro?.posicao}
-                  </strong>
-                </span>
-                <Link
-                  href="/perfil"
-                  className="font-semibold text-emerald-700 hover:underline"
-                >
-                  Trocar antes de entrar
-                </Link>
               </div>
-
-              <div>
-                <p className="mb-2 text-sm font-medium text-zinc-800">
-                  Escolha a forma de pagamento
-                </p>
-                <div className="space-y-2">
-                  {OPCOES_PAGAMENTO.map((op) => {
-                    const ativo = formaPagamento === op.valor;
-                    return (
-                      <button
-                        key={op.valor}
-                        type="button"
-                        onClick={() => setFormaPagamento(op.valor)}
-                        className={`w-full rounded-xl border p-3 text-left transition ${
-                          ativo
-                            ? "border-emerald-600 bg-emerald-50"
-                            : "border-zinc-200 bg-white hover:bg-zinc-50"
-                        }`}
-                      >
-                        <p className="text-sm font-semibold text-zinc-900">
-                          {op.titulo}
-                        </p>
-                        <p className="text-xs text-zinc-500">{op.descricao}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={enviando}
-                onClick={confirmarInscricao}
-                className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-              >
-                {enviando ? "Inscrevendo..." : "Confirmar inscrição"}
-              </button>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );

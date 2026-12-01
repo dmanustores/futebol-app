@@ -97,8 +97,10 @@ export function LogsGestaoClient() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Logs de auditoria</h1>
-          <p className="text-sm text-zinc-500">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+            Logs de auditoria
+          </h1>
+          <p className="text-sm text-[#5a6270]">
             Registro imutável (somente inserção) de ações no grupo.
           </p>
         </div>
@@ -110,7 +112,7 @@ export function LogsGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -128,10 +130,10 @@ export function LogsGestaoClient() {
           setCarregando(true);
           buscar(grupoId, acaoFiltro, deFiltro, ateFiltro);
         }}
-        className="flex flex-wrap items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
+        className="flex flex-wrap items-end gap-2.5 rounded-2xl border border-[#e2e8f0] bg-white p-4"
       >
         <div className="min-w-[160px] flex-1">
-          <label className="block text-[11px] font-medium text-zinc-500">
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
             Ação
           </label>
           <input
@@ -139,71 +141,71 @@ export function LogsGestaoClient() {
             placeholder="Ex.: sorteio, estrelas, presenca..."
             value={acaoFiltro}
             onChange={(e) => setAcaoFiltro(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
+            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
           />
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-zinc-500">
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
             De
           </label>
           <input
             type="date"
             value={deFiltro}
             onChange={(e) => setDeFiltro(e.target.value)}
-            className="mt-1 block rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs"
+            className="mt-1 block rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
           />
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-zinc-500">
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
             Até
           </label>
           <input
             type="date"
             value={ateFiltro}
             onChange={(e) => setAteFiltro(e.target.value)}
-            className="mt-1 block rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs"
+            className="mt-1 block rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
           />
         </div>
         <button
           type="submit"
-          className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+          className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c]"
         >
           Filtrar
         </button>
       </form>
 
-      <section className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-sm">
+      <section className="overflow-x-auto rounded-2xl border border-[#e2e8f0] bg-white">
         {carregando ? (
-          <p className="p-5 text-sm text-zinc-500">Carregando logs...</p>
+          <p className="p-5 text-sm text-[#5a6270]">Carregando logs...</p>
         ) : logs.length === 0 ? (
-          <p className="p-5 text-sm text-zinc-500">
+          <p className="p-6 text-center text-sm text-[#5a6270]">
             Nenhum registro encontrado para os filtros selecionados.
           </p>
         ) : (
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] uppercase text-zinc-500">
+            <thead className="border-b border-[#e2e8f0] bg-[#f5f7fa] text-[11px] font-bold uppercase tracking-wider text-[#5a6270]">
               <tr>
-                <th className="px-4 py-2.5">Data/Hora</th>
-                <th className="px-4 py-2.5">Usuário</th>
-                <th className="px-4 py-2.5">Ação</th>
-                <th className="px-4 py-2.5">Detalhes</th>
+                <th className="px-4 py-3">Data/Hora</th>
+                <th className="px-4 py-3">Usuário</th>
+                <th className="px-4 py-3">Ação</th>
+                <th className="px-4 py-3">Detalhes</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-[#f1f5f9]">
               {logs.map((l) => (
-                <tr key={l.id}>
-                  <td className="whitespace-nowrap px-4 py-2.5 capitalize text-zinc-500">
+                <tr key={l.id} className="hover:bg-[#f8fafc]">
+                  <td className="whitespace-nowrap px-4 py-2.5 capitalize text-[#5a6270]">
                     {formatarDataHoraFuso(l.criado_em)}
                   </td>
-                  <td className="px-4 py-2.5 font-medium text-zinc-900">
+                  <td className="px-4 py-2.5 font-semibold text-[#1a1a2e]">
                     {l.usuario_nome}
                   </td>
                   <td className="px-4 py-2.5">
-                    <code className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-800">
+                    <code className="rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-semibold text-[#03173d]">
                       {l.acao}
                     </code>
                   </td>
-                  <td className="max-w-xs truncate px-4 py-2.5 text-zinc-500">
+                  <td className="max-w-xs truncate px-4 py-2.5 text-[#5a6270]">
                     {l.depois ? JSON.stringify(l.depois) : l.entidade}
                   </td>
                 </tr>

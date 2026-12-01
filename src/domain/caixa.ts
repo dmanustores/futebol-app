@@ -1,0 +1,145 @@
+import { criarDataNoFuso } from "./tempo.ts";
+
+export const CATEGORIAS_SAIDA = [
+  { valor: "aluguel_campo", label: "Aluguel do campo / quadra" },
+  { valor: "material", label: "Bola / colete / material" },
+  { valor: "arbitragem", label: "Arbitragem" },
+  { valor: "confraternizacao", label: "Bebida / confraternização" },
+  { valor: "estorno", label: "Estorno / devolução" },
+  { valor: "outros", label: "Outras saídas" },
+] as const;
+
+export const CATEGORIAS_ENTRADA = [
+  { valor: "pagamento_local", label: "Pagamento no local (dinheiro/cartão)" },
+  { valor: "mensalidade", label: "Mensalidade / avulso" },
+  { valor: "sobra_caixa", label: "Sobra / reforço de caixa" },
+  { valor: "patrocinio", label: "Patrocínio / apoio" },
+  { valor: "outros", label: "Outras entradas" },
+] as const;
+
+export const TODAS_CATEGORIAS_CAIXA = [
+  ...CATEGORIAS_SAIDA,
+  ...CATEGORIAS_ENTRADA,
+] as const;
+
+const MAPA_LABELS_CATEGORIA: Record<string, string> = Object.fromEntries(
+  TODAS_CATEGORIAS_CAIXA.map((c) => [c.valor, c.label]),
+);
+
+export function obterLabelCategoriaCaixa(categoria: string): string {
+  return MAPA_LABELS_CATEGORIA[categoria] ?? categoria;
+}
+
+const NOMES_MESES = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+export function formatarMesReferencia(ano: number, mes: number): string {
+  const nome = NOMES_MESES[mes - 1] ?? String(mes).padStart(2, "0");
+  return `${nome}/${ano}`;
+}
+
+export function navegarMes(
+  ano: number,
+  mes: number,
+  delta: number,
+): { ano: number; mes: number } {
+  const totalMeses = ano * 12 + (mes - 1) + delta;
+  const novoAno = Math.floor(totalMeses / 12);
+  const novoMes = (totalMeses % 12) + 1;
+  return { ano: novoAno, mes: novoMes };
+}
+
+/**
+ * Retorna os limites UTC [inicioIso, fimIso) correspondentes ao mês civil (ano, mes)
+ * no fuso horário do grupo.
+ */
+export function calcularIntervaloMesNoFuso(
+  ano: number,
+  mes: number,
+  fuso = "America/Sao_Paulo",
+): { inicioIso: string; fimIso: string } {
+  const inicio = criarDataNoFuso(ano, mes, 1, 0, 0, fuso);
+  const prox = navegarMes(ano, mes, 1);
+  const fim = criarDataNoFuso(prox.ano, prox.mes, 1, 0, 0, fuso);
+  return {
+    inicioIso: inicio.toISOString(),
+    fimIso: fim.toISOString(),
+  };
+}
+
+export interface ResumoCaixaMes {
+  saldoInicial: number;
+  totalPixMes: number;
+  quantidadePixMes: number;
+  totalEntradasManuais: number;
+  totalEntradas: number;
+  totalSaidas: number;
+  saldoAtual: number;
+}
+
+function arredondarMoeda(valor: number): number {
+  return Math.round((valor + Number.EPSILON) * 100) / 100;
+}
+
+export function calcularResumoCaixaMes(params: {
+  saldoInicial: number;
+  pagamentosPix: Array<{
+    valor: number;
+    contestado: boolean;
+    estornado: boolean;
+  }>;
+  movimentacoes: Array<{
+    tipo: "entrada" | "saida";
+    valor: number;
+  }>;
+}): ResumoCaixaMes {
+  const saldoInicial = arredondarMoeda(Number(params.saldoInicial) || 0);
+
+  let totalPixMes = 0;
+  let quantidadePixMes = 0;
+  for (const p of params.pagamentosPix) {
+    if (p.contestado || p.estornado) continue;
+    totalPixMes += Number(p.valor) || 0;
+    quantidadePixMes += 1;
+  }
+
+  let totalEntradasManuais = 0;
+  let totalSaidas = 0;
+  for (const m of params.movimentacoes) {
+    const v = Number(m.valor) || 0;
+    if (m.tipo === "entrada") {
+      totalEntradasManuais += v;
+    } else if (m.tipo === "saida") {
+      totalSaidas += v;
+    }
+  }
+
+  totalPixMes = arredondarMoeda(totalPixMes);
+  totalEntradasManuais = arredondarMoeda(totalEntradasManuais);
+  totalSaidas = arredondarMoeda(totalSaidas);
+
+  const totalEntradas = arredondarMoeda(totalPixMes + totalEntradasManuais);
+  const saldoAtual = arredondarMoeda(saldoInicial + totalEntradas - totalSaidas);
+
+  return {
+    saldoInicial,
+    totalPixMes,
+    quantidadePixMes,
+    totalEntradasManuais,
+    totalEntradas,
+    totalSaidas,
+    saldoAtual,
+  };
+}

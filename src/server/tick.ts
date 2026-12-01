@@ -5,6 +5,23 @@ import { registrarLog } from "@/src/server/logs";
 import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
 import { executarLimpezaComprovantesGrupo } from "@/src/server/storage";
 
+export interface GrupoTick {
+  id: string;
+  nome: string;
+  fuso: string | null;
+  config: unknown;
+}
+
+export interface JogoTick {
+  id: string;
+  grupo_id: string;
+  data_hora: string;
+  valor: number | string;
+  status: string;
+  aberto_em: string | null;
+  aberto_por: string | null;
+}
+
 export interface ResultadoTickGrupo {
   grupoId: string;
   jogoId: string | null;
@@ -14,6 +31,65 @@ export interface ResultadoTickGrupo {
   removidosNaoPagos: number;
   suplentesPromovidos: number;
   comprovantesLimpos: number;
+  grupo: GrupoTick | null;
+  jogo: JogoTick | null;
+}
+
+export interface OpcoesTickGrupo {
+  /** Força execução das rotinas periódicas (encerramento de antigos, limpeza de comprovantes e retenção 90 dias). */
+  forcarManutencao?: boolean;
+}
+
+const INTERVALO_MANUTENCAO_MS = 15 * 60 * 1000; // 15 minutos
+const ultimaManutencaoPorGrupo = new Map<string, number>();
+
+async function executarManutencaoGrupo(
+  grupoId: string,
+  fuso: string,
+  agora: Date,
+): Promise<{ encerrados: number; comprovantesLimpos: number }> {
+  const db = getDb();
+
+  const limiteEncerrar = new Date(
+    agora.getTime() - 3 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const limite90Dias = new Date(
+    agora.getTime() - 90 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const [encerradosRes, comprovantesLimpos, jogosAntigosRes] =
+    await Promise.all([
+      db
+        .from("jogos")
+        .update({ status: "encerrado" })
+        .eq("grupo_id", grupoId)
+        .in("status", ["agendado", "aberto", "fechado", "sorteado"])
+        .lt("data_hora", limiteEncerrar)
+        .select("id"),
+      executarLimpezaComprovantesGrupo(grupoId, fuso, agora),
+      db
+        .from("jogos")
+        .delete()
+        .eq("grupo_id", grupoId)
+        .lt("data_hora", limite90Dias)
+        .select("id"),
+    ]);
+
+  const jogosAntigos = jogosAntigosRes.data;
+  if (jogosAntigos && jogosAntigos.length > 0) {
+    await registrarLog({
+      grupoId,
+      acao: "retencao_90_dias_executada",
+      entidade: "jogos",
+      depois: { jogos_excluidos: jogosAntigos.length },
+    });
+  }
+
+  return {
+    encerrados: encerradosRes.data?.length ?? 0,
+    comprovantesLimpos,
+  };
 }
 
 /**
@@ -23,12 +99,13 @@ export interface ResultadoTickGrupo {
 export async function executarTickGrupo(
   grupoId: string,
   agora = new Date(),
+  opcoes?: OpcoesTickGrupo,
 ): Promise<ResultadoTickGrupo> {
   const db = getDb();
 
   const { data: grupo } = await db
     .from("grupos")
-    .select("id, fuso, config")
+    .select("id, nome, fuso, config")
     .eq("id", grupoId)
     .maybeSingle();
 
@@ -42,81 +119,102 @@ export async function executarTickGrupo(
       removidosNaoPagos: 0,
       suplentesPromovidos: 0,
       comprovantesLimpos: 0,
+      grupo: null,
+      jogo: null,
     };
   }
 
   const fuso = grupo.fuso || "America/Sao_Paulo";
   const rodada = calcularRodadaAtual(agora, grupo.config, fuso);
-
-  // 1. Encerra jogos anteriores que já passaram há mais de 3 horas
-  const limiteEncerrar = new Date(
-    agora.getTime() - 3 * 60 * 60 * 1000,
-  ).toISOString();
-
-  const { data: encerradosRows } = await db
-    .from("jogos")
-    .update({ status: "encerrado" })
-    .eq("grupo_id", grupoId)
-    .in("status", ["agendado", "aberto", "fechado", "sorteado"])
-    .lt("data_hora", limiteEncerrar)
-    .select("id");
-
-  // 2. Garante a existência do jogo da rodada atual (idempotente via unique grupo_id, data_hora)
   const dataHoraIso = rodada.dataHoraJogo.toISOString();
-  await db.from("jogos").upsert(
-    {
-      grupo_id: grupoId,
-      data_hora: dataHoraIso,
-      valor: rodada.valor,
-      status: "agendado",
-    },
-    { onConflict: "grupo_id,data_hora", ignoreDuplicates: true },
-  );
 
-  const { data: jogo } = await db
-    .from("jogos")
-    .select("id, status, data_hora, valor, aberto_em")
-    .eq("grupo_id", grupoId)
-    .eq("data_hora", dataHoraIso)
-    .maybeSingle();
+  const agoraMs = agora.getTime();
+  const ultimaManutencao = ultimaManutencaoPorGrupo.get(grupoId) ?? 0;
+  const deveExecutarManutencao =
+    Boolean(opcoes?.forcarManutencao) ||
+    agoraMs - ultimaManutencao >= INTERVALO_MANUTENCAO_MS;
+
+  if (deveExecutarManutencao) {
+    ultimaManutencaoPorGrupo.set(grupoId, agoraMs);
+  }
+
+  // Busca o jogo da rodada atual (e roda manutenção em paralelo apenas quando necessário)
+  const [jogoExistenteRes, manutencao] = await Promise.all([
+    db
+      .from("jogos")
+      .select("id, grupo_id, data_hora, valor, status, aberto_em, aberto_por")
+      .eq("grupo_id", grupoId)
+      .eq("data_hora", dataHoraIso)
+      .maybeSingle(),
+    deveExecutarManutencao
+      ? executarManutencaoGrupo(grupoId, fuso, agora)
+      : Promise.resolve({ encerrados: 0, comprovantesLimpos: 0 }),
+  ]);
+
+  let jogo: JogoTick | null = (jogoExistenteRes.data as JogoTick | null) ?? null;
+
+  // Garante a existência do jogo da rodada atual somente se ainda não existir
+  if (!jogo) {
+    await db.from("jogos").upsert(
+      {
+        grupo_id: grupoId,
+        data_hora: dataHoraIso,
+        valor: rodada.valor,
+        status: "agendado",
+      },
+      { onConflict: "grupo_id,data_hora", ignoreDuplicates: true },
+    );
+
+    const { data: jogoCriado } = await db
+      .from("jogos")
+      .select("id, grupo_id, data_hora, valor, status, aberto_em, aberto_por")
+      .eq("grupo_id", grupoId)
+      .eq("data_hora", dataHoraIso)
+      .maybeSingle();
+
+    jogo = (jogoCriado as JogoTick | null) ?? null;
+  }
 
   if (!jogo) {
-    const comprovantesLimpos = await executarLimpezaComprovantesGrupo(
-      grupoId,
-      fuso,
-      agora,
-    );
     return {
       grupoId,
       jogoId: null,
       status: null,
       abriuAgora: false,
-      encerrados: encerradosRows?.length ?? 0,
+      encerrados: manutencao.encerrados,
       removidosNaoPagos: 0,
       suplentesPromovidos: 0,
-      comprovantesLimpos,
+      comprovantesLimpos: manutencao.comprovantesLimpos,
+      grupo,
+      jogo: null,
     };
   }
 
-  // 3. Abre a lista automaticamente se chegou no horário de abertura e o jogo ainda está agendado
+  // Abre a lista automaticamente se chegou no horário de abertura e o jogo ainda está agendado
   let abriuAgora = false;
   let statusFinal = jogo.status;
 
   if (jogo.status === "agendado" && rodada.deveEstarAberto) {
+    const abertoEm = agora.toISOString();
     const { data: atualizado } = await db
       .from("jogos")
       .update({
         status: "aberto",
-        aberto_em: agora.toISOString(),
+        aberto_em: abertoEm,
       })
       .eq("id", jogo.id)
       .eq("status", "agendado")
-      .select("id, status")
+      .select("id, status, aberto_em")
       .maybeSingle();
 
     if (atualizado) {
       abriuAgora = true;
       statusFinal = atualizado.status;
+      jogo = {
+        ...jogo,
+        status: atualizado.status,
+        aberto_em: atualizado.aberto_em,
+      };
       await registrarLog({
         grupoId,
         acao: "lista_aberta_automaticamente",
@@ -128,42 +226,25 @@ export async function executarTickGrupo(
     }
   }
 
-  // 4. Processa remoções por não pagamento (16:00 / 10 min) e promoções de suplentes (até 16:20)
+  // Processa remoções por não pagamento (16:00 / 10 min) e promoções de suplentes (até 16:20)
   let removidosNaoPagos = 0;
   let suplentesPromovidos = 0;
 
   if (statusFinal === "aberto" || statusFinal === "fechado") {
-    const resumo = await executarPromocoesERemocoesJogo(jogo.id, agora);
+    const resumo = await executarPromocoesERemocoesJogo(jogo.id, agora, {
+      jogo: {
+        id: jogo.id,
+        grupo_id: jogo.grupo_id,
+        data_hora: jogo.data_hora,
+        status: statusFinal,
+      },
+      grupo: {
+        fuso: grupo.fuso,
+        config: grupo.config,
+      },
+    });
     removidosNaoPagos = resumo.removidos;
     suplentesPromovidos = resumo.promovidos;
-  }
-
-  // 5. Limpeza de comprovantes na quinta-feira 00:00 (PRD 12.3)
-  const comprovantesLimpos = await executarLimpezaComprovantesGrupo(
-    grupoId,
-    fuso,
-    agora,
-  );
-
-  // 6. Retenção de 90 dias (PRD 12.3): exclui jogos com mais de 90 dias (cascade limpa inscrições, pagamentos e sorteios)
-  const limite90Dias = new Date(
-    agora.getTime() - 90 * 24 * 60 * 60 * 1000,
-  ).toISOString();
-
-  const { data: jogosAntigos } = await db
-    .from("jogos")
-    .delete()
-    .eq("grupo_id", grupoId)
-    .lt("data_hora", limite90Dias)
-    .select("id");
-
-  if (jogosAntigos && jogosAntigos.length > 0) {
-    await registrarLog({
-      grupoId,
-      acao: "retencao_90_dias_executada",
-      entidade: "jogos",
-      depois: { jogos_excluidos: jogosAntigos.length },
-    });
   }
 
   return {
@@ -171,10 +252,12 @@ export async function executarTickGrupo(
     jogoId: jogo.id,
     status: statusFinal,
     abriuAgora,
-    encerrados: encerradosRows?.length ?? 0,
+    encerrados: manutencao.encerrados,
     removidosNaoPagos,
     suplentesPromovidos,
-    comprovantesLimpos,
+    comprovantesLimpos: manutencao.comprovantesLimpos,
+    grupo,
+    jogo,
   };
 }
 
@@ -189,7 +272,9 @@ export async function executarTickTodosGrupos(agora = new Date()) {
 
   const resultados: ResultadoTickGrupo[] = [];
   for (const g of grupos) {
-    resultados.push(await executarTickGrupo(g.id, agora));
+    resultados.push(
+      await executarTickGrupo(g.id, agora, { forcarManutencao: true }),
+    );
   }
   return resultados;
 }

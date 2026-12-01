@@ -255,8 +255,10 @@ export function MembrosGestaoClient() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Membros do grupo</h1>
-          <p className="text-sm text-zinc-500">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+            Membros do grupo
+          </h1>
+          <p className="text-sm text-[#5a6270]">
             {podeEditar
               ? "Gerencie estrelas, papéis (Fiscal/ADM) e senha temporária."
               : "Visualização de membros e estrelas para montagem dos times."}
@@ -270,7 +272,7 @@ export function MembrosGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -282,18 +284,18 @@ export function MembrosGestaoClient() {
       </div>
 
       {senhaGerada && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-          <p className="font-semibold">
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-bold">
             Senha temporária gerada para {senhaGerada.apelido}:
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="rounded bg-white px-3 py-1.5 font-mono text-base font-bold">
+            <code className="rounded-xl bg-white px-3.5 py-1.5 font-mono text-base font-bold">
               {senhaGerada.senha}
             </code>
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(senhaGerada.senha)}
-              className="rounded-lg border border-amber-400 px-3 py-1.5 text-xs font-semibold hover:bg-amber-100"
+              className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold hover:bg-amber-100"
             >
               Copiar
             </button>
@@ -304,46 +306,46 @@ export function MembrosGestaoClient() {
         </div>
       )}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregando ? (
-          <p className="text-sm text-zinc-500">Carregando...</p>
+          <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : membros.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
             Nenhum membro ativo neste grupo ainda.
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-[#f1f5f9]">
             {membros.map((m) => (
               <li
                 key={m.id}
                 className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="font-semibold text-zinc-900">
+                  <p className="font-bold text-[#1a1a2e]">
                     {m.apelido}{" "}
-                    <span className="font-normal text-zinc-500">
+                    <span className="font-normal text-[#5a6270]">
                       ({m.usuario.nome})
                     </span>
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-[#5a6270]">
                     {formatarTelefone(m.usuario.telefone)} · Posição:{" "}
-                    <span className="font-medium capitalize text-zinc-700">
+                    <span className="font-semibold capitalize text-[#1a1a2e]">
                       {m.posicao}
                     </span>
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {m.papel_adm && (
-                      <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      <span className="rounded-full bg-[#e8f4ee] px-2.5 py-0.5 text-[11px] font-bold text-[#007a38]">
                         ADM
                       </span>
                     )}
                     {!m.papel_adm && m.papel_fiscal && (
-                      <span className="rounded bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
+                      <span className="rounded-full bg-[#e0ecff] px-2.5 py-0.5 text-[11px] font-bold text-[#03173d]">
                         Fiscal
                       </span>
                     )}
                     {!m.papel_adm && !m.papel_fiscal && (
-                      <span className="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                      <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]">
                         Jogador
                       </span>
                     )}
@@ -353,7 +355,7 @@ export function MembrosGestaoClient() {
                 <div className="flex flex-wrap items-center gap-2">
                   {podeVerEstrelas && (
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-zinc-500">Estrelas:</span>
+                      <span className="text-xs text-[#5a6270]">Estrelas:</span>
                       {podeEditar ? (
                         <select
                           aria-label={`Estrelas de ${m.apelido}`}
@@ -362,7 +364,7 @@ export function MembrosGestaoClient() {
                           onChange={(e) =>
                             alterarEstrelas(m.id, e.target.value)
                           }
-                          className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800"
+                          className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
                         >
                           <option value="">Sem nota</option>
                           <option value="1">1 ★</option>
@@ -372,7 +374,7 @@ export function MembrosGestaoClient() {
                           <option value="5">5 ★★★★★</option>
                         </select>
                       ) : (
-                        <span className="rounded bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">
+                        <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
                           {m.estrelas ? `${m.estrelas} ★` : "Sem nota"}
                         </span>
                       )}
@@ -386,10 +388,10 @@ export function MembrosGestaoClient() {
                           type="button"
                           disabled={salvandoId === m.id}
                           onClick={() => alternarPapel(m, "papel_fiscal")}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                             m.papel_fiscal
-                              ? "border-blue-300 bg-blue-50 text-blue-800"
-                              : "border-zinc-300 text-zinc-600 hover:bg-zinc-50"
+                              ? "border-[#03173d]/30 bg-[#e0ecff] text-[#03173d]"
+                              : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
                           }`}
                         >
                           {m.papel_fiscal ? "Remover Fiscal" : "Tornar Fiscal"}
@@ -400,10 +402,10 @@ export function MembrosGestaoClient() {
                         type="button"
                         disabled={salvandoId === m.id}
                         onClick={() => alternarPapel(m, "papel_adm")}
-                        className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                           m.papel_adm
-                            ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                            : "border-zinc-300 text-zinc-600 hover:bg-zinc-50"
+                            ? "border-[#cfe6dc] bg-[#e8f4ee] text-[#007a38]"
+                            : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
                         }`}
                       >
                         {m.papel_adm ? "Remover ADM" : "Tornar ADM"}
@@ -413,7 +415,7 @@ export function MembrosGestaoClient() {
                         type="button"
                         disabled={salvandoId === m.id}
                         onClick={() => resetarSenha(m)}
-                        className="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
                       >
                         Resetar senha
                       </button>

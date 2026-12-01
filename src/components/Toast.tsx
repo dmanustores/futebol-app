@@ -24,13 +24,13 @@ export function Toast({ mensagem, tipo = "sucesso", onFechar }: ToastProps) {
   const estilos =
     tipo === "erro"
       ? "bg-red-600 text-white"
-      : "bg-zinc-900 text-white";
+      : "bg-[#03173d] text-white ring-1 ring-[#8de6ad]/40";
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`pointer-events-none fixed inset-x-4 bottom-16 z-50 mx-auto w-fit max-w-sm rounded-full px-4 py-2 text-center text-xs font-medium shadow-lg md:inset-x-auto md:right-6 md:bottom-6 ${estilos}`}
+      className={`pointer-events-none fixed inset-x-4 bottom-20 z-50 mx-auto w-fit max-w-sm rounded-full px-4 py-2.5 text-center text-xs font-semibold shadow-lg md:inset-x-auto md:right-6 md:bottom-6 ${estilos}`}
     >
       {mensagem}
     </div>

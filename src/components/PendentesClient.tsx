@@ -145,10 +145,10 @@ export function PendentesClient() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
             Cadastros pendentes
           </h1>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-[#5a6270]">
             Aprove ou recuse solicitações de entrada no grupo.
           </p>
         </div>
@@ -157,7 +157,7 @@ export function PendentesClient() {
           <select
             value={grupoId}
             onChange={(e) => setGrupoId(e.target.value)}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -169,25 +169,25 @@ export function PendentesClient() {
       </div>
 
       {grupoAtual?.codigo_convite && (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <section className="rounded-2xl bg-gradient-to-br from-[#03173d] via-[#06204f] to-[#0a2a5e] p-5 text-white shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
             Link de convite — {grupoAtual.nome}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <code className="flex-1 truncate rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-800">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <code className="flex-1 truncate rounded-xl border border-[#3c506f] bg-[#03173d]/60 px-3.5 py-2 text-xs text-[#c5d5e9]">
               /cadastro/{grupoAtual.codigo_convite}
             </code>
             <button
               type="button"
               onClick={copiarLinkConvite}
-              className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c]"
             >
               Copiar link
             </button>
             <button
               type="button"
               onClick={renovarConvite}
-              className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              className="rounded-xl border border-[#3c506f] bg-[#0a2a5e]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a5e] hover:text-white"
             >
               Renovar código
             </button>
@@ -196,44 +196,46 @@ export function PendentesClient() {
       )}
 
       {mensagem && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
           {mensagem}
         </div>
       )}
       {erro && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
           {erro}
         </div>
       )}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregando ? (
-          <p className="text-sm text-zinc-500">Carregando...</p>
+          <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : grupos.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-[#5a6270]">
             Você não é ADM de nenhum grupo.
           </p>
         ) : pendentes.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
             Nenhum cadastro pendente neste grupo.
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-[#f1f5f9]">
             {pendentes.map((p) => (
               <li
                 key={p.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div>
-                  <p className="font-semibold text-zinc-900">
+                  <p className="font-bold text-[#1a1a2e]">
                     {p.usuario.nome}{" "}
-                    <span className="font-normal text-zinc-500">
+                    <span className="font-normal text-[#5a6270]">
                       ({p.apelido})
                     </span>
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-[#5a6270]">
                     {formatarTelefone(p.usuario.telefone)} · Posição:{" "}
-                    <span className="capitalize">{p.posicao}</span>
+                    <span className="font-semibold capitalize text-[#1a1a2e]">
+                      {p.posicao}
+                    </span>
                   </p>
                 </div>
 
@@ -242,7 +244,7 @@ export function PendentesClient() {
                     type="button"
                     disabled={acaoId === p.id}
                     onClick={() => decidir(p.id, "aprovar")}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                    className="rounded-xl bg-[#007a38] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
                   >
                     Aprovar
                   </button>
@@ -250,7 +252,7 @@ export function PendentesClient() {
                     type="button"
                     disabled={acaoId === p.id}
                     onClick={() => decidir(p.id, "recusar")}
-                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                    className="rounded-xl border border-red-200 px-3.5 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
                   >
                     Recusar
                   </button>

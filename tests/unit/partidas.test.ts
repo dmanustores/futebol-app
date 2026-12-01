@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  calcularClassificacaoDia,
+  calcularRankingJogadores,
+  decidirProximaPartida,
+  interpretarComandoVoz,
+} from "../../src/domain/partidas.ts";
+
+describe("Regras de partidas ao vivo, empate e comando de voz", () => {
+  it("quando empata na regra 'sai_quem_estava_ganhando', sai o defensor e não contabiliza vitória", () => {
+    // Partida 1: Time A venceu Time B (2x1) → Time A fica como defensor contra Time C
+    const p1 = decidirProximaPartida({
+      timeCasa: "A",
+      timeVisitante: "B",
+      golsCasa: 2,
+      golsVisitante: 1,
+      timeDefensor: null,
+      regraEmpate: "sai_quem_estava_ganhando",
+    });
+    assert.equal(p1.vencedor, "A");
+    assert.equal(p1.proximoCasa, "A");
+    assert.equal(p1.proximoVisitante, "C");
+    assert.equal(p1.proximoDefensor, "A");
+
+    // Partida 2: Time A (defensor) empata com Time C (1x1) → Time A sai e Time C fica contra Time B
+    const p2 = decidirProximaPartida({
+      timeCasa: "A",
+      timeVisitante: "C",
+      golsCasa: 1,
+      golsVisitante: 1,
+      timeDefensor: p1.proximoDefensor,
+      regraEmpate: "sai_quem_estava_ganhando",
+    });
+    assert.equal(p2.vencedor, "empate");
+    assert.equal(p2.quemSai, "A");
+    assert.equal(p2.quemFica, "C");
+    assert.equal(p2.proximoCasa, "C");
+    assert.equal(p2.proximoVisitante, "B");
+  });
+
+  it("classificação do dia não soma ponto de vitória em empate", () => {
+    const classif = calcularClassificacaoDia([
+      { time_casa: "A", time_visitante: "B", gols_casa: 2, gols_visitante: 0, vencedor: "A" },
+      { time_casa: "A", time_visitante: "C", gols_casa: 1, gols_visitante: 1, vencedor: "empate" },
+      { time_casa: "C", time_visitante: "B", gols_casa: 2, gols_visitante: 1, vencedor: "C" },
+    ]);
+
+    const a = classif.find((x) => x.time === "A")!;
+    const b = classif.find((x) => x.time === "B")!;
+    const c = classif.find((x) => x.time === "C")!;
+
+    assert.equal(a.vitorias, 1);
+    assert.equal(a.empates, 1);
+    assert.equal(c.vitorias, 1);
+    assert.equal(c.empates, 1);
+    assert.equal(b.vitorias, 0);
+    assert.equal(b.derrotas, 2);
+    // A tem saldo +2, C tem saldo +1 → A fica em 1º
+    assert.equal(classif[0].time, "A");
+  });
+
+  it("calcula artilharia e assistências ignorando gol contra na artilharia", () => {
+    const ranking = calcularRankingJogadores(
+      [
+        { tipo: "gol", autor_inscricao_id: "i1", assistencia_inscricao_id: "i2" },
+        { tipo: "gol", autor_inscricao_id: "i1", assistencia_inscricao_id: null },
+        { tipo: "gol_contra", autor_inscricao_id: "i3", assistencia_inscricao_id: null },
+      ],
+      [
+        { inscricaoId: "i1", apelido: "Magoo", time: "A" },
+        { inscricaoId: "i2", apelido: "João", time: "A" },
+        { inscricaoId: "i3", apelido: "Pedro", time: "B" },
+      ],
+    );
+
+    assert.equal(ranking.length, 2);
+    assert.equal(ranking[0].apelido, "Magoo");
+    assert.equal(ranking[0].gols, 2);
+    assert.equal(ranking[1].apelido, "João");
+    assert.equal(ranking[1].assistencias, 1);
+  });
+
+  it("interpreta comando de voz em pt-BR para gol e assistência", () => {
+    const jogadores = [
+      { inscricaoId: "i1", apelido: "Magoo", time: "A" as const },
+      { inscricaoId: "i2", apelido: "João", time: "A" as const },
+      { inscricaoId: "i3", apelido: "Carlos", time: "B" as const },
+    ];
+
+    const cmd = interpretarComandoVoz(
+      "Gol do Magoo assistência do João",
+      jogadores,
+      "A",
+      "B",
+    );
+    assert.ok(cmd);
+    assert.equal(cmd.tipo, "gol");
+    assert.equal(cmd.autorInscricaoId, "i1");
+    assert.equal(cmd.assistenciaInscricaoId, "i2");
+    assert.equal(cmd.timeBeneficiado, "A");
+
+    const contra = interpretarComandoVoz(
+      "Gol contra do Carlos",
+      jogadores,
+      "A",
+      "B",
+    );
+    assert.ok(contra);
+    assert.equal(contra.tipo, "gol_contra");
+    assert.equal(contra.timeBeneficiado, "A");
+  });
+});

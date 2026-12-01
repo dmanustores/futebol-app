@@ -153,7 +153,7 @@ export function PosicaoPerfilClient({
         onFechar={fecharToast}
       />
 
-      <ul className="divide-y divide-zinc-100">
+      <ul className="divide-y divide-[#f1f5f9]">
         {vinculos.map((v) => {
           const editando = editandoApelidoGrupo === v.grupoId;
           const salvandoApelido = salvandoApelidoGrupo === v.grupoId;
@@ -164,7 +164,7 @@ export function PosicaoPerfilClient({
               className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
             >
               <div className="min-w-0 flex-1">
-                <p className="font-medium text-zinc-900">{v.grupoNome}</p>
+                <p className="font-bold text-[#1a1a2e]">{v.grupoNome}</p>
 
                 {editando ? (
                   <form
@@ -184,12 +184,12 @@ export function PosicaoPerfilClient({
                       autoFocus
                       disabled={salvandoApelido}
                       aria-label={`Apelido em ${v.grupoNome}`}
-                      className="w-44 rounded-lg border border-zinc-300 px-2.5 py-1 text-xs text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-60"
+                      className="w-44 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:opacity-60"
                     />
                     <button
                       type="submit"
                       disabled={salvandoApelido}
-                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                      className="rounded-xl bg-[#007a38] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#00602c] disabled:opacity-60"
                     >
                       {salvandoApelido ? "Salvando..." : "Salvar"}
                     </button>
@@ -197,20 +197,23 @@ export function PosicaoPerfilClient({
                       type="button"
                       disabled={salvandoApelido}
                       onClick={cancelarEdicaoApelido}
-                      className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-60"
+                      className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] disabled:opacity-60"
                     >
                       Cancelar
                     </button>
                   </form>
                 ) : (
                   <div className="mt-0.5 flex items-center gap-2">
-                    <p className="text-xs text-zinc-500">
-                      Apelido: <span className="font-medium text-zinc-700">{v.apelido}</span>
+                    <p className="text-xs text-[#5a6270]">
+                      Apelido:{" "}
+                      <span className="font-semibold text-[#1a1a2e]">
+                        {v.apelido}
+                      </span>
                     </p>
                     <button
                       type="button"
                       onClick={() => iniciarEdicaoApelido(v)}
-                      className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
+                      className="text-xs font-bold text-[#007a38] hover:underline"
                     >
                       Editar
                     </button>
@@ -227,10 +230,10 @@ export function PosicaoPerfilClient({
                       type="button"
                       disabled={salvandoPosicaoGrupo === v.grupoId}
                       onClick={() => trocarPosicao(v.grupoId, pos)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold capitalize transition ${
+                      className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold capitalize transition ${
                         ativo
-                          ? "border-emerald-600 bg-emerald-600 text-white"
-                          : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+                          ? "border-[#007a38] bg-[#007a38] text-white shadow-sm"
+                          : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
                       } disabled:opacity-60`}
                     >
                       {pos}

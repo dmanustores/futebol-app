@@ -255,14 +255,22 @@ export function SorteioGestaoClient() {
     (dados?.alocacoes ?? []).map((a) => [a.inscricaoId, a]),
   );
 
+  const HEADER_TIME: Record<"A" | "B" | "C", string> = {
+    A: "bg-[#03173d] text-white",
+    B: "bg-[#007a38] text-white",
+    C: "bg-amber-600 text-white",
+  };
+
   return (
     <div className="space-y-6">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Sorteio de times</h1>
-          <p className="text-sm text-zinc-500">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+            Sorteio de times
+          </h1>
+          <p className="text-sm text-[#5a6270]">
             {titulares.length}/15 titulares · {qtdGoleiros} goleiro(s)
           </p>
         </div>
@@ -274,7 +282,7 @@ export function SorteioGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -286,18 +294,22 @@ export function SorteioGestaoClient() {
       </div>
 
       {carregando ? (
-        <p className="text-sm text-zinc-500">Carregando...</p>
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Carregando...
+        </div>
       ) : !dados ? (
-        <p className="text-sm text-zinc-500">Nenhum jogo encontrado.</p>
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Nenhum jogo encontrado.
+        </div>
       ) : (
         <>
           {/* Barra de ações */}
-          <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+          <section className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#e2e8f0] bg-white p-4">
             <button
               type="button"
               disabled={processando || titulares.length !== 15 || qtdGoleiros !== 3}
               onClick={sortearAutomatico}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="rounded-xl bg-[#007a38] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-50"
             >
               {dados.sorteio ? "Sortear de novo (automático)" : "Sortear automaticamente"}
             </button>
@@ -306,7 +318,7 @@ export function SorteioGestaoClient() {
               type="button"
               disabled={processando || titulares.length < 15}
               onClick={() => criarRascunhoManual(false)}
-              className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+              className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f5f7fa] disabled:opacity-50"
             >
               Montagem manual
             </button>
@@ -318,14 +330,14 @@ export function SorteioGestaoClient() {
                   type="button"
                   disabled={processando}
                   onClick={() => criarRascunhoManual(true)}
-                  className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                  className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
                 >
                   Liberar manual incompleto ({titulares.length}/15 · ADM)
                 </button>
               )}
 
             {titulares.length === 15 && qtdGoleiros !== 3 && (
-              <span className="text-xs text-amber-700">
+              <span className="text-xs font-medium text-amber-700">
                 Automático bloqueado ({qtdGoleiros} goleiros). Use a montagem manual.
               </span>
             )}
@@ -334,39 +346,45 @@ export function SorteioGestaoClient() {
           {dados.sorteio && (
             <>
               {/* Painel de validação ao vivo */}
-              <section className="space-y-2.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+              <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-zinc-900">
+                    <span className="text-sm font-bold text-[#1a1a2e]">
                       Versão #{dados.sorteio.versao} ({dados.sorteio.tipo})
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                         dados.sorteio.status === "confirmado"
-                          ? "bg-emerald-100 text-emerald-800"
+                          ? "bg-[#e8f4ee] text-[#007a38]"
                           : dados.sorteio.status === "desatualizado"
                             ? "bg-red-100 text-red-700"
-                            : "bg-zinc-100 text-zinc-700"
+                            : "bg-[#f1f5f9] text-[#5a6270]"
                       }`}
                     >
                       {dados.sorteio.status}
                     </span>
                   </div>
-                  <p className="text-xs text-zinc-600">
-                    Repetição: <strong>{dados.sorteio.indice_repeticao}%</strong> ·
-                    Penalidade: <strong>{dados.sorteio.penalidade_total}</strong>
+                  <p className="text-xs text-[#5a6270]">
+                    Repetição:{" "}
+                    <strong className="text-[#1a1a2e]">
+                      {dados.sorteio.indice_repeticao}%
+                    </strong>{" "}
+                    · Penalidade:{" "}
+                    <strong className="text-[#1a1a2e]">
+                      {dados.sorteio.penalidade_total}
+                    </strong>
                   </p>
                 </div>
 
                 {dados.sorteio.permitir_incompleto && (
-                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <p className="rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
                     Aviso: montagem manual com times incompletos liberada pelo ADM.
                   </p>
                 )}
 
                 {dados.validacaoDura && !dados.validacaoDura.valido && (
-                  <div className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                    <p className="font-semibold">
+                  <div className="space-y-1 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
+                    <p className="font-bold">
                       Regras obrigatórias pendentes (bloqueiam confirmação):
                     </p>
                     {dados.validacaoDura.violacoes.map((v, idx) => (
@@ -378,8 +396,8 @@ export function SorteioGestaoClient() {
                 )}
 
                 {dados.penalidades && dados.penalidades.detalhes.length > 0 && (
-                  <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                    <p className="font-semibold">Alertas de equilíbrio:</p>
+                  <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+                    <p className="font-bold">Alertas de equilíbrio:</p>
                     {dados.penalidades.detalhes.map((d, idx) => (
                       <p key={idx}>
                         • [{d.codigo}] {d.descricao}
@@ -390,13 +408,13 @@ export function SorteioGestaoClient() {
 
                 {dados.repeticao?.alerta.mensagem && (
                   <div
-                    className={`rounded-lg border p-3 text-xs ${
+                    className={`rounded-xl border p-3.5 text-xs ${
                       dados.repeticao.alerta.nivel === "vermelho"
                         ? "border-red-300 bg-red-50 text-red-800"
                         : "border-amber-300 bg-amber-50 text-amber-900"
                     }`}
                   >
-                    <p className="font-semibold">
+                    <p className="font-bold">
                       {dados.repeticao.alerta.mensagem}
                     </p>
                     {dados.repeticao.alerta.exigeJustificativa && (
@@ -405,7 +423,7 @@ export function SorteioGestaoClient() {
                         placeholder="Informe a justificativa obrigatória para confirmar..."
                         value={justificativa}
                         onChange={(e) => setJustificativa(e.target.value)}
-                        className="mt-2 block w-full rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs text-zinc-900 outline-none"
+                        className="mt-2 block w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-xs text-[#1a1a2e] outline-none"
                       />
                     )}
                   </div>
@@ -420,10 +438,10 @@ export function SorteioGestaoClient() {
                       dados.sorteio.status === "confirmado"
                     }
                     onClick={confirmarSorteio}
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="rounded-xl bg-[#007a38] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-50"
                   >
                     {dados.sorteio.status === "confirmado"
-                      ? "Sorteio confirmado"
+                      ? "✓ Sorteio confirmado"
                       : "Confirmar sorteio"}
                   </button>
                 </div>
@@ -442,129 +460,135 @@ export function SorteioGestaoClient() {
                   return (
                     <section
                       key={letra}
-                      className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
+                      className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm"
                     >
-                      <div className="mb-3 flex items-center justify-between border-b border-zinc-100 pb-2">
-                        <h2 className="font-bold text-emerald-700">
+                      <div
+                        className={`flex items-center justify-between px-4 py-3 ${HEADER_TIME[letra]}`}
+                      >
+                        <h2 className="text-sm font-extrabold tracking-tight">
                           Time {letra} ({membrosTime.length}/5)
                         </h2>
-                        <span className="text-xs font-semibold text-zinc-600">
+                        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">
                           {soma} ★
                         </span>
                       </div>
 
-                      {membrosTime.length === 0 ? (
-                        <p className="text-xs text-zinc-400">Vazio</p>
-                      ) : (
-                        <ul className="space-y-2">
-                          {membrosTime.map((j) => (
-                            <li
-                              key={j.inscricaoId}
-                              className="rounded-lg border border-zinc-100 bg-zinc-50 p-2 text-xs"
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="font-semibold text-zinc-900">
-                                  {j.apelido}
-                                  {j.papel === "linha" && j.estrelas
-                                    ? ` (${j.estrelas}★)`
-                                    : ""}
-                                </span>
-                                <button
-                                  type="button"
-                                  disabled={processando}
-                                  onClick={() =>
-                                    moverJogador(
-                                      j.inscricaoId,
-                                      letra,
-                                      j.papel === "goleiro"
-                                        ? "linha"
-                                        : "goleiro",
-                                    )
-                                  }
-                                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                                    j.papel === "goleiro"
-                                      ? "bg-amber-200 text-amber-900"
-                                      : "bg-zinc-200 text-zinc-700"
-                                  }`}
-                                >
-                                  {j.papel}
-                                </button>
-                              </div>
-                              <div className="mt-1.5 flex gap-1">
-                                {TIMES.filter((t) => t !== letra).map((dest) => (
+                      <div className="p-3.5">
+                        {membrosTime.length === 0 ? (
+                          <p className="py-2 text-center text-xs text-[#5a6270]">
+                            Vazio
+                          </p>
+                        ) : (
+                          <ul className="space-y-2">
+                            {membrosTime.map((j) => (
+                              <li
+                                key={j.inscricaoId}
+                                className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 text-xs"
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-bold text-[#1a1a2e]">
+                                    {j.apelido}
+                                    {j.papel === "linha" && j.estrelas
+                                      ? ` (${j.estrelas}★)`
+                                      : ""}
+                                  </span>
                                   <button
-                                    key={dest}
                                     type="button"
                                     disabled={processando}
                                     onClick={() =>
-                                      moverJogador(j.inscricaoId, dest, j.papel)
+                                      moverJogador(
+                                        j.inscricaoId,
+                                        letra,
+                                        j.papel === "goleiro"
+                                          ? "linha"
+                                          : "goleiro",
+                                      )
                                     }
-                                    className="rounded border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-700 hover:bg-zinc-100"
+                                    className={`rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                      j.papel === "goleiro"
+                                        ? "bg-amber-200 text-amber-900"
+                                        : "bg-[#e2e8f0] text-[#1a1a2e]"
+                                    }`}
                                   >
-                                    → {dest}
+                                    {j.papel}
                                   </button>
-                                ))}
-                                <button
-                                  type="button"
-                                  disabled={processando}
-                                  onClick={() =>
-                                    moverJogador(j.inscricaoId, null)
-                                  }
-                                  className="ml-auto rounded border border-red-200 bg-white px-1.5 py-0.5 text-[10px] text-red-600 hover:bg-red-50"
-                                >
-                                  Tirar
-                                </button>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                                </div>
+                                <div className="mt-2 flex gap-1.5">
+                                  {TIMES.filter((t) => t !== letra).map((dest) => (
+                                    <button
+                                      key={dest}
+                                      type="button"
+                                      disabled={processando}
+                                      onClick={() =>
+                                        moverJogador(j.inscricaoId, dest, j.papel)
+                                      }
+                                      className="rounded-lg border border-[#cbd5e1] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+                                    >
+                                      → {dest}
+                                    </button>
+                                  ))}
+                                  <button
+                                    type="button"
+                                    disabled={processando}
+                                    onClick={() =>
+                                      moverJogador(j.inscricaoId, null)
+                                    }
+                                    className="ml-auto rounded-lg border border-red-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-red-600 transition hover:bg-red-50"
+                                  >
+                                    Tirar
+                                  </button>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                     </section>
                   );
                 })}
               </div>
 
               {/* Lista de titulares (alocados aparecem riscados — PRD 9.7) */}
-              <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
-                <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-zinc-600">
+              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+                <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#5a6270]">
                   Titulares ({titulares.length}) — toque em A, B ou C para alocar
                 </h2>
-                <ul className="divide-y divide-zinc-100">
+                <ul className="divide-y divide-[#f1f5f9]">
                   {titulares.map((t) => {
                     const aloc = alocadosMap.get(t.inscricaoId);
                     return (
                       <li
                         key={t.inscricaoId}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                       >
                         <div className="text-xs">
                           <span
-                            className={`font-semibold ${
+                            className={`font-bold ${
                               aloc
-                                ? "text-zinc-400 line-through"
-                                : "text-zinc-900"
+                                ? "text-[#94a3b8] line-through"
+                                : "text-[#1a1a2e]"
                             }`}
                           >
                             {t.apelido}
                           </span>{" "}
-                          <span className="capitalize text-zinc-500">
+                          <span className="capitalize text-[#5a6270]">
                             · {t.posicao}
                             {t.estrelas ? ` · ${t.estrelas}★` : ""}
                             {aloc ? ` · Time ${aloc.time}` : ""}
                           </span>
                         </div>
 
-                        <div className="flex gap-1">
+                        <div className="flex gap-1.5">
                           {TIMES.map((letra) => (
                             <button
                               key={letra}
                               type="button"
                               disabled={processando}
                               onClick={() => moverJogador(t.inscricaoId, letra)}
-                              className={`rounded border px-2.5 py-1 text-xs font-semibold ${
+                              className={`rounded-lg border px-3 py-1 text-xs font-bold transition ${
                                 aloc?.time === letra
-                                  ? "border-emerald-600 bg-emerald-600 text-white"
-                                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                                  ? "border-[#007a38] bg-[#007a38] text-white"
+                                  : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f5f7fa]"
                               }`}
                             >
                               {letra}

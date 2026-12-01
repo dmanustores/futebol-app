@@ -10,9 +10,11 @@ async function TrocarSenhaConteudo() {
   }
 
   return (
-    <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-      <h1 className="text-xl font-bold text-zinc-900">Trocar senha</h1>
-      <p className="mt-1 mb-5 text-sm text-zinc-500">
+    <div className="w-full max-w-sm rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xl sm:p-7">
+      <h1 className="text-xl font-extrabold tracking-tight text-[#1a1a2e]">
+        Trocar senha
+      </h1>
+      <p className="mt-1 mb-5 text-sm text-[#5a6270]">
         {sessao.usuario.senha_temporaria
           ? "Você entrou com uma senha temporária. Defina uma nova senha para continuar."
           : "Escolha uma nova senha para sua conta."}
@@ -24,9 +26,9 @@ async function TrocarSenhaConteudo() {
 
 export default function TrocarSenhaPage() {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-10">
+    <main className="flex flex-1 items-center justify-center bg-gradient-to-b from-[#03173d] via-[#06204f] to-[#0a2a5e] px-4 py-10">
       <Suspense
-        fallback={<p className="text-sm text-zinc-500">Carregando...</p>}
+        fallback={<p className="text-sm text-[#c5d5e9]">Carregando...</p>}
       >
         <TrocarSenhaConteudo />
       </Suspense>

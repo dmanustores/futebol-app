@@ -1,0 +1,208 @@
+import { connection } from "next/server";
+import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+
+/**
+ * GET /api/grupos/[grupoId]/historico
+ * Lista rodadas encerradas (últimos 90 dias) e retorna os detalhes somente leitura
+ * (lista final + times sorteados) da rodada selecionada (ou da mais recente).
+ * Nunca expõe estrelas nem métricas internas de gestão.
+ */
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ grupoId: string }> },
+) {
+  await connection();
+  const { grupoId } = await context.params;
+  const jogoIdQuery = new URL(request.url).searchParams.get("jogoId");
+
+  const auth = await exigirPermissaoGrupo(grupoId, "membro");
+  if (!auth.ok) return auth.resposta;
+
+  const db = getDb();
+
+  const [grupoRes, jogosRes] = await Promise.all([
+    db
+      .from("grupos")
+      .select("id, nome, fuso")
+      .eq("id", grupoId)
+      .maybeSingle(),
+    db
+      .from("jogos")
+      .select("id, data_hora, valor, status")
+      .eq("grupo_id", grupoId)
+      .eq("status", "encerrado")
+      .order("data_hora", { ascending: false })
+      .limit(20),
+  ]);
+
+  if (grupoRes.error || jogosRes.error) {
+    return jsonErro("falha_banco", 500);
+  }
+  if (!grupoRes.data) {
+    return jsonErro("grupo_nao_encontrado", 404);
+  }
+
+  const grupo = {
+    id: grupoRes.data.id,
+    nome: grupoRes.data.nome,
+    fuso: grupoRes.data.fuso || "America/Sao_Paulo",
+  };
+
+  const jogos = jogosRes.data ?? [];
+  if (jogos.length === 0) {
+    return jsonOk({
+      grupo,
+      rodadas: [],
+      detalhe: null,
+    });
+  }
+
+  const jogoIds = jogos.map((j) => j.id);
+  const jogoSelecionado =
+    (jogoIdQuery ? jogos.find((j) => j.id === jogoIdQuery) : null) ?? jogos[0];
+
+  const [resumoInscricoesRes, resumoSorteiosRes, inscricoesDetalheRes, sorteioDetalheRes] =
+    await Promise.all([
+      db
+        .from("inscricoes")
+        .select("jogo_id, tipo")
+        .in("jogo_id", jogoIds)
+        .eq("situacao", "ativa"),
+      db
+        .from("sorteios")
+        .select("jogo_id")
+        .in("jogo_id", jogoIds)
+        .in("status", ["confirmado", "desatualizado"]),
+      db
+        .from("inscricoes")
+        .select(
+          "id, tipo, ordem, posicao, situacao, status_pagamento, com_advertencia, membros!inner(apelido)",
+        )
+        .eq("jogo_id", jogoSelecionado.id)
+        .in("situacao", ["ativa", "removida_nao_pago"])
+        .order("ordem", { ascending: true }),
+      db
+        .from("sorteios")
+        .select("id, versao, status, confirmado_em")
+        .eq("jogo_id", jogoSelecionado.id)
+        .in("status", ["confirmado", "desatualizado"])
+        .order("versao", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+  if (inscricoesDetalheRes.error || sorteioDetalheRes.error) {
+    return jsonErro("falha_banco", 500);
+  }
+
+  const contagemPorJogo = new Map<
+    string,
+    { titulares: number; suplentes: number }
+  >();
+  for (const row of resumoInscricoesRes.data ?? []) {
+    const atual = contagemPorJogo.get(row.jogo_id) ?? {
+      titulares: 0,
+      suplentes: 0,
+    };
+    if (row.tipo === "titular") atual.titulares += 1;
+    else if (row.tipo === "suplente") atual.suplentes += 1;
+    contagemPorJogo.set(row.jogo_id, atual);
+  }
+
+  const jogosComSorteio = new Set(
+    (resumoSorteiosRes.data ?? []).map((s) => s.jogo_id),
+  );
+
+  const rodadas = jogos.map((j) => {
+    const cont = contagemPorJogo.get(j.id) ?? { titulares: 0, suplentes: 0 };
+    return {
+      id: j.id,
+      data_hora: j.data_hora,
+      valor: Number(j.valor),
+      status: j.status,
+      titulares: cont.titulares,
+      suplentes: cont.suplentes,
+      temSorteio: jogosComSorteio.has(j.id),
+    };
+  });
+
+  const todasInscricoes = (inscricoesDetalheRes.data ?? []).map((item) => {
+    const m = Array.isArray(item.membros) ? item.membros[0] : item.membros;
+    return {
+      id: item.id,
+      tipo: item.tipo as "titular" | "suplente",
+      ordem: item.ordem,
+      posicao: item.posicao as "linha" | "goleiro",
+      situacao: item.situacao as "ativa" | "removida_nao_pago",
+      status_pagamento: item.status_pagamento as
+        | "pendente"
+        | "pago"
+        | "local"
+        | "contestado",
+      com_advertencia: Boolean(item.com_advertencia),
+      apelido: m.apelido,
+    };
+  });
+
+  const titulares = todasInscricoes.filter(
+    (i) => i.situacao === "ativa" && i.tipo === "titular",
+  );
+  const suplentes = ordenarFilaSuplentes(
+    todasInscricoes.filter(
+      (i) => i.situacao === "ativa" && i.tipo === "suplente",
+    ),
+  );
+  const naoPagos = todasInscricoes.filter(
+    (i) => i.situacao === "removida_nao_pago",
+  );
+
+  const sorteio = sorteioDetalheRes.data ?? null;
+  let alocacoes: Array<{
+    inscricaoId: string;
+    apelido: string;
+    time: "A" | "B" | "C";
+    papel: "goleiro" | "linha";
+  }> = [];
+
+  if (sorteio) {
+    const { data: alocRows } = await db
+      .from("sorteio_alocacoes")
+      .select("inscricao_id, time, papel, inscricoes!inner(membros!inner(apelido))")
+      .eq("sorteio_id", sorteio.id);
+
+    alocacoes = (alocRows ?? []).map((row) => {
+      const insc = Array.isArray(row.inscricoes)
+        ? row.inscricoes[0]
+        : row.inscricoes;
+      const membro = Array.isArray(insc.membros)
+        ? insc.membros[0]
+        : insc.membros;
+      return {
+        inscricaoId: row.inscricao_id,
+        apelido: membro.apelido,
+        time: row.time as "A" | "B" | "C",
+        papel: row.papel as "goleiro" | "linha",
+      };
+    });
+  }
+
+  return jsonOk({
+    grupo,
+    rodadas,
+    detalhe: {
+      jogo: {
+        id: jogoSelecionado.id,
+        data_hora: jogoSelecionado.data_hora,
+        valor: Number(jogoSelecionado.valor),
+        status: jogoSelecionado.status,
+      },
+      titulares,
+      suplentes,
+      naoPagos,
+      sorteio,
+      alocacoes,
+    },
+  });
+}

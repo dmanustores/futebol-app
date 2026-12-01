@@ -124,7 +124,9 @@ export default function SuperadminUsuariosPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-zinc-900">Usuários</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+        Usuários
+      </h1>
 
       <form
         onSubmit={(e) => {
@@ -138,29 +140,29 @@ export default function SuperadminUsuariosPage() {
           placeholder="Buscar por nome ou telefone..."
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600"
+          className="flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
         />
         <button
           type="submit"
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c]"
         >
           Buscar
         </button>
       </form>
 
       {senhaGerada && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-          <p className="font-semibold">
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-bold">
             Senha temporária gerada para {senhaGerada.nome}:
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="rounded bg-white px-3 py-1.5 font-mono text-base font-bold">
+            <code className="rounded-xl bg-white px-3.5 py-1.5 font-mono text-base font-bold">
               {senhaGerada.senha}
             </code>
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(senhaGerada.senha)}
-              className="rounded-lg border border-amber-400 px-3 py-1.5 text-xs font-semibold hover:bg-amber-100"
+              className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold hover:bg-amber-100"
             >
               Copiar
             </button>
@@ -172,38 +174,40 @@ export default function SuperadminUsuariosPage() {
       )}
 
       {erro && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
           {erro}
         </div>
       )}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregando ? (
-          <p className="text-sm text-zinc-500">Carregando...</p>
+          <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : usuarios.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhum usuário encontrado.</p>
+          <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+            Nenhum usuário encontrado.
+          </p>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-[#f1f5f9]">
             {usuarios.map((u) => (
               <li
                 key={u.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div>
-                  <p className="font-semibold text-zinc-900">
+                  <p className="font-bold text-[#1a1a2e]">
                     {u.nome}{" "}
                     {u.is_superadmin && (
-                      <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                      <span className="ml-1 rounded-full bg-[#e8f4ee] px-2 py-0.5 text-[10px] font-bold text-[#007a38]">
                         SUPERADMIN
                       </span>
                     )}
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-[#5a6270]">
                     {formatarTelefone(u.telefone)}
                     {u.email ? ` · ${u.email}` : ""}
                   </p>
                   {u.membros && u.membros.length > 0 && (
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-[#5a6270]">
                       Grupos:{" "}
                       {u.membros
                         .map((m) => {
@@ -222,7 +226,7 @@ export default function SuperadminUsuariosPage() {
                     type="button"
                     disabled={resetandoId === u.id}
                     onClick={() => resetarSenha(u)}
-                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
+                    className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa] disabled:opacity-60"
                   >
                     {resetandoId === u.id
                       ? "Aguarde..."
@@ -233,7 +237,7 @@ export default function SuperadminUsuariosPage() {
                       type="button"
                       disabled={resetandoId === u.id}
                       onClick={() => anonimizarConta(u)}
-                      className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+                      className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
                     >
                       Anonimizar (LGPD)
                     </button>

@@ -20,10 +20,10 @@ export function SuperadminNav() {
           <Link
             key={item.href}
             href={item.href}
-            className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition ${
               ativo
-                ? "bg-emerald-600 text-white"
-                : "text-zinc-700 hover:bg-zinc-100"
+                ? "bg-[#007a38] text-white shadow-sm"
+                : "text-[#c5d5e9] hover:bg-[#0a2a5e] hover:text-white"
             }`}
           >
             {item.label}

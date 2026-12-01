@@ -37,44 +37,43 @@ async function PerfilConteudo() {
     };
   });
 
-  return (
-    <div className="mx-auto max-w-xl space-y-6">
-      <h1 className="text-2xl font-bold text-zinc-900">Meu perfil</h1>
+  const inicial = (usuario.nome.trim()[0] || "J").toUpperCase();
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-semibold text-zinc-900">Dados</h2>
-        <dl className="mt-3 space-y-2 text-sm">
-          <div className="flex justify-between">
-            <dt className="text-zinc-500">Nome</dt>
-            <dd className="font-medium text-zinc-900">{usuario.nome}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-zinc-500">Telefone</dt>
-            <dd className="font-medium text-zinc-900">
+  return (
+    <div className="mx-auto max-w-xl space-y-5">
+      {/* Hero do Perfil */}
+      <section className="rounded-2xl bg-gradient-to-br from-[#03173d] via-[#06204f] to-[#0a2a5e] p-5 text-white shadow-sm">
+        <div className="flex items-center gap-4">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#007a38] text-xl font-extrabold text-white ring-2 ring-[#8de6ad]/40">
+            {inicial}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+              Meu perfil
+            </p>
+            <h1 className="truncate text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+              {usuario.nome}
+            </h1>
+            <p className="text-xs text-[#c5d5e9]">
               {formatarTelefone(usuario.telefone)}
-            </dd>
+              {usuario.email ? ` · ${usuario.email}` : ""}
+            </p>
           </div>
-          {usuario.email && (
-            <div className="flex justify-between">
-              <dt className="text-zinc-500">E-mail</dt>
-              <dd className="font-medium text-zinc-900">{usuario.email}</dd>
-            </div>
-          )}
-        </dl>
+        </div>
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-1 text-base font-semibold text-zinc-900">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+        <h2 className="mb-1 text-base font-bold tracking-tight text-[#1a1a2e]">
           Apelido e posição
         </h2>
-        <p className="mb-4 text-xs text-zinc-500">
+        <p className="mb-4 text-xs text-[#5a6270]">
           Altere seu apelido quando quiser ou alterne entre Linha e Goleiro antes de se inscrever no jogo.
         </p>
         <PosicaoPerfilClient vinculosIniciais={vinculos} />
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-base font-semibold text-zinc-900">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+        <h2 className="mb-4 text-base font-bold tracking-tight text-[#1a1a2e]">
           Trocar senha
         </h2>
         <TrocarSenhaForm />

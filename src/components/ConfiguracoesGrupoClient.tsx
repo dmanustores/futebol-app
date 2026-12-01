@@ -132,10 +132,10 @@ export function ConfiguracoesGrupoClient() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
             Configurações do grupo
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-[#5a6270]">
             Edite o nome do grupo, chave Pix, dia e horário do jogo e local com
             localização.
           </p>
@@ -149,7 +149,7 @@ export function ConfiguracoesGrupoClient() {
               setMensagem(null);
               setGrupoId(e.target.value);
             }}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -161,25 +161,25 @@ export function ConfiguracoesGrupoClient() {
       </div>
 
       {mensagem && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
           {mensagem}
         </div>
       )}
       {erro && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
           {erro}
         </div>
       )}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregandoGrupos || carregandoConfig ? (
-          <p className="text-sm text-zinc-500">Carregando...</p>
+          <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : !grupoId ? (
-          <p className="text-sm text-zinc-500">Nenhum grupo disponível.</p>
+          <p className="text-sm text-[#5a6270]">Nenhum grupo disponível.</p>
         ) : (
           <form onSubmit={salvar} className="space-y-4">
             {!podeEditar && (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
                 Apenas administradores do grupo podem alterar estas
                 configurações.
               </p>
@@ -198,7 +198,7 @@ export function ConfiguracoesGrupoClient() {
                   href={form.local_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-emerald-700 hover:underline"
+                  className="font-bold text-[#007a38] hover:underline"
                 >
                   Abrir link da localização em nova aba ↗
                 </a>
@@ -210,7 +210,7 @@ export function ConfiguracoesGrupoClient() {
                 <button
                   type="submit"
                   disabled={salvando}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
                 >
                   {salvando ? "Salvando..." : "Salvar configurações"}
                 </button>

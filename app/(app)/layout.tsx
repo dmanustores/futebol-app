@@ -25,13 +25,13 @@ async function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#f5f7fa] md:flex-row">
       <AppNav
         nomeUsuario={sessao.usuario.nome}
         podeGestao={podeGestao}
         isSuperadmin={sessao.usuario.is_superadmin}
       />
-      <main className="flex-1 p-4 pb-20 md:p-8 md:pb-8">{children}</main>
+      <main className="flex-1 px-4 pt-5 pb-24 md:p-8 md:pb-10">{children}</main>
     </div>
   );
 }

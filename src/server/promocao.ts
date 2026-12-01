@@ -12,6 +12,19 @@ export interface ResumoPromocaoServidor {
   promovidos: number;
 }
 
+export interface ContextoPromocaoPreCarregado {
+  jogo: {
+    id: string;
+    grupo_id: string;
+    data_hora: string;
+    status: string;
+  };
+  grupo: {
+    fuso: string | null;
+    config: unknown;
+  };
+}
+
 /**
  * Executa de forma idempotente as remoções por prazo vencido e promoções
  * automáticas de suplentes para um jogo aberto ou fechado.
@@ -19,24 +32,33 @@ export interface ResumoPromocaoServidor {
 export async function executarPromocoesERemocoesJogo(
   jogoId: string,
   agora = new Date(),
+  contexto?: ContextoPromocaoPreCarregado,
 ): Promise<ResumoPromocaoServidor> {
   const db = getDb();
 
-  const { data: jogo } = await db
-    .from("jogos")
-    .select("id, grupo_id, data_hora, status")
-    .eq("id", jogoId)
-    .maybeSingle();
+  const jogo =
+    contexto?.jogo ??
+    (
+      await db
+        .from("jogos")
+        .select("id, grupo_id, data_hora, status")
+        .eq("id", jogoId)
+        .maybeSingle()
+    ).data;
 
   if (!jogo || !["aberto", "fechado"].includes(jogo.status)) {
     return { removidos: 0, promovidos: 0 };
   }
 
-  const { data: grupo } = await db
-    .from("grupos")
-    .select("fuso, config")
-    .eq("id", jogo.grupo_id)
-    .maybeSingle();
+  const grupo =
+    contexto?.grupo ??
+    (
+      await db
+        .from("grupos")
+        .select("fuso, config")
+        .eq("id", jogo.grupo_id)
+        .maybeSingle()
+    ).data;
 
   const fuso = grupo?.fuso || "America/Sao_Paulo";
   const rodada = calcularRodadaAtual(

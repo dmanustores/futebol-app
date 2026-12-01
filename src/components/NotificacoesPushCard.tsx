@@ -129,37 +129,40 @@ export function NotificacoesPushCard() {
   if (carregando) return null;
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+    <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
       {isIosNaoInstalado ? (
-        <div className="space-y-1 text-xs text-zinc-700">
-          <p className="font-semibold text-zinc-900">
+        <div className="space-y-1 text-xs text-[#5a6270]">
+          <p className="font-bold text-[#1a1a2e]">
             Receba avisos no iPhone
           </p>
           <p>
             No iPhone (iOS 16.4+), para ativar notificações push, toque em{" "}
-            <strong>Compartilhar</strong> no Safari, escolha{" "}
-            <strong>Adicionar à Tela de Início</strong> e abra o app pelo
-            ícone instalado.
+            <strong className="text-[#1a1a2e]">Compartilhar</strong> no Safari,
+            escolha{" "}
+            <strong className="text-[#1a1a2e]">
+              Adicionar à Tela de Início
+            </strong>{" "}
+            e abra o app pelo ícone instalado.
           </p>
         </div>
       ) : !suportaPush ? (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-[#5a6270]">
           Este navegador não suporta notificações push.
         </p>
       ) : !configurado ? (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-[#5a6270]">
           Notificações push ainda não configuradas (chaves VAPID pendentes no
           servidor).
         </p>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-zinc-900">
+            <p className="text-sm font-bold text-[#1a1a2e]">
               Notificações no celular
             </p>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-[#5a6270]">
               {inscrito
                 ? "Ativadas neste dispositivo."
                 : "Receba avisos de lista aberta, promoção e times sorteados."}
@@ -169,10 +172,10 @@ export function NotificacoesPushCard() {
             type="button"
             disabled={processando}
             onClick={inscrito ? desativarPush : ativarPush}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition disabled:opacity-60 ${
               inscrito
-                ? "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
-                : "bg-emerald-600 text-white hover:bg-emerald-700"
+                ? "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
+                : "bg-[#007a38] text-white shadow-sm hover:bg-[#00602c]"
             }`}
           >
             {processando

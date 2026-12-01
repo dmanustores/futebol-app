@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Lista semanal, pagamentos e sorteio equilibrado de times de futebol.",
     start_url: "/inicio",
     display: "standalone",
-    background_color: "#fafafa",
-    theme_color: "#059669",
+    background_color: "#f5f7fa",
+    theme_color: "#03173d",
     lang: "pt-BR",
     icons: [
       {

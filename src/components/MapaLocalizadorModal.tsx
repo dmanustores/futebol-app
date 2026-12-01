@@ -358,13 +358,13 @@ export function MapaLocalizadorModal({
       aria-modal="true"
       aria-label="Selecionar localização no mapa"
     >
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5">
+      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xl">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[#03173d] to-[#0a2a5e] px-5 py-4 text-white">
           <div>
-            <h3 className="text-base font-semibold text-zinc-900">
+            <h3 className="text-base font-extrabold tracking-tight text-white">
               Apontar localização do jogo
             </h3>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-[#c5d5e9]">
               Busque o endereço ou clique/arraste o pino no mapa. O link do
               Google Maps é gerado automaticamente.
             </p>
@@ -372,7 +372,7 @@ export function MapaLocalizadorModal({
           <button
             type="button"
             onClick={onFechar}
-            className="rounded-lg px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+            className="rounded-lg px-2.5 py-1 text-sm text-[#c5d5e9] transition hover:bg-white/10 hover:text-white"
           >
             ✕
           </button>
@@ -391,42 +391,42 @@ export function MapaLocalizadorModal({
                 }
               }}
               placeholder="Buscar rua, arena, bairro ou cidade (ex.: R. Benedito Eleutério, Bauru)..."
-              className="min-w-[200px] flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+              className="min-w-[200px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
             />
             <button
               type="button"
               onClick={() => void pesquisarEndereco()}
               disabled={buscando}
-              className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
             >
               {buscando ? "Buscando..." : "Buscar"}
             </button>
             <button
               type="button"
               onClick={usarMinhaLocalizacao}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
             >
               Minha localização
             </button>
           </div>
 
           {erroBusca && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
               {erroBusca}
             </p>
           )}
 
           {resultados.length > 0 && (
-            <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-zinc-50">
+            <ul className="divide-y divide-[#f1f5f9] rounded-xl border border-[#e2e8f0] bg-[#f8fafc]">
               {resultados.map((item, idx) => (
                 <li key={`${item.lat}-${item.lng}-${idx}`}>
                   <button
                     type="button"
                     onClick={() => selecionarResultado(item)}
-                    className="w-full px-3 py-2 text-left text-xs hover:bg-emerald-50"
+                    className="w-full px-3.5 py-2 text-left text-xs transition hover:bg-[#e8f4ee]"
                   >
-                    <p className="font-medium text-zinc-900">{item.titulo}</p>
-                    <p className="truncate text-zinc-500">{item.completo}</p>
+                    <p className="font-bold text-[#1a1a2e]">{item.titulo}</p>
+                    <p className="truncate text-[#5a6270]">{item.completo}</p>
                   </button>
                 </li>
               ))}
@@ -436,16 +436,16 @@ export function MapaLocalizadorModal({
           <div className="relative">
             <div
               ref={containerRef}
-              className="h-72 w-full overflow-hidden rounded-xl border border-zinc-200 sm:h-80"
+              className="h-72 w-full overflow-hidden rounded-xl border border-[#e2e8f0] sm:h-80"
             />
-            <div className="absolute right-2.5 top-2.5 z-[400] flex overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
+            <div className="absolute right-2.5 top-2.5 z-[400] flex overflow-hidden rounded-xl border border-[#cbd5e1] bg-white shadow-sm">
               <button
                 type="button"
                 onClick={() => alternarEstiloMapa("mapa")}
-                className={`px-2.5 py-1 text-xs font-medium transition ${
+                className={`px-3 py-1 text-xs font-bold transition ${
                   estiloMapa === "mapa"
-                    ? "bg-emerald-600 text-white"
-                    : "text-zinc-700 hover:bg-zinc-100"
+                    ? "bg-[#03173d] text-white"
+                    : "text-[#5a6270] hover:bg-[#f5f7fa]"
                 }`}
               >
                 Mapa
@@ -453,10 +453,10 @@ export function MapaLocalizadorModal({
               <button
                 type="button"
                 onClick={() => alternarEstiloMapa("satelite")}
-                className={`px-2.5 py-1 text-xs font-medium transition ${
+                className={`px-3 py-1 text-xs font-bold transition ${
                   estiloMapa === "satelite"
-                    ? "bg-emerald-600 text-white"
-                    : "text-zinc-700 hover:bg-zinc-100"
+                    ? "bg-[#03173d] text-white"
+                    : "text-[#5a6270] hover:bg-[#f5f7fa]"
                 }`}
               >
                 Satélite
@@ -464,11 +464,11 @@ export function MapaLocalizadorModal({
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs">
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] px-3.5 py-2.5 text-xs">
             {ponto ? (
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-zinc-800">
+                  <span className="font-bold text-[#1a1a2e]">
                     {buscandoEndereco
                       ? "Identificando endereço..."
                       : enderecoDetectado || "Ponto selecionado no mapa"}
@@ -478,22 +478,22 @@ export function MapaLocalizadorModal({
                       href={urlPreview}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-medium text-emerald-700 hover:underline"
+                      className="font-bold text-[#007a38] hover:underline"
                     >
                       Conferir no Google Maps ↗
                     </a>
                   )}
                 </div>
-                <p className="text-[11px] text-zinc-500">
+                <p className="text-[11px] text-[#5a6270]">
                   Coordenadas: {ponto.lat.toFixed(6)}, {ponto.lng.toFixed(6)}
                 </p>
                 {enderecoDetectado && (
-                  <label className="flex items-center gap-2 pt-1 text-zinc-700">
+                  <label className="flex items-center gap-2 pt-1 text-[#1a1a2e]">
                     <input
                       type="checkbox"
                       checked={aplicarEndereco}
                       onChange={(e) => setAplicarEndereco(e.target.checked)}
-                      className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-600"
+                      className="rounded border-[#cbd5e1] text-[#007a38] focus:ring-[#007a38]"
                     />
                     Preencher o campo &quot;Local do jogo&quot; com este
                     endereço
@@ -501,7 +501,7 @@ export function MapaLocalizadorModal({
                 )}
               </div>
             ) : (
-              <p className="text-zinc-500">
+              <p className="text-[#5a6270]">
                 Clique em qualquer ponto do mapa ou busque um endereço acima
                 para marcar o local do jogo.
               </p>
@@ -509,11 +509,11 @@ export function MapaLocalizadorModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-zinc-200 px-5 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] px-5 py-3.5">
           <button
             type="button"
             onClick={onFechar}
-            className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa]"
           >
             Cancelar
           </button>
@@ -521,7 +521,7 @@ export function MapaLocalizadorModal({
             type="button"
             disabled={!ponto}
             onClick={confirmar}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-50"
           >
             Confirmar localização
           </button>

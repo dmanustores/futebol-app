@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { CaixaMensalClient } from "@/src/components/CaixaMensalClient";
 import { Toast } from "@/src/components/Toast";
 
 interface GrupoItem {
@@ -52,6 +53,7 @@ export function FinanceiroGestaoClient() {
 
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState("");
+  const [abaAtiva, setAbaAtiva] = useState<"caixa" | "jogo">("caixa");
   const [fuso, setFuso] = useState("America/Sao_Paulo");
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -60,6 +62,10 @@ export function FinanceiroGestaoClient() {
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
 
   const fecharToast = useCallback(() => setToastMsg(null), []);
+  const notificar = useCallback((msg: string, tipo: "sucesso" | "erro") => {
+    setToastTipo(tipo);
+    setToastMsg(msg);
+  }, []);
 
   const carregar = useCallback(async (idGrupo: string) => {
     try {
@@ -191,9 +197,12 @@ export function FinanceiroGestaoClient() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Financeiro</h1>
-          <p className="text-sm text-zinc-500">
-            Comprovantes Pix, contestação e registro de estornos do jogo atual.
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+            Financeiro
+          </h1>
+          <p className="text-sm text-[#5a6270]">
+            Controle de caixa mensal (abertura, entradas, saídas e fechamento) e
+            comprovantes Pix do jogo atual.
           </p>
         </div>
 
@@ -204,7 +213,7 @@ export function FinanceiroGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -215,82 +224,135 @@ export function FinanceiroGestaoClient() {
         )}
       </div>
 
-      {carregando ? (
-        <p className="text-sm text-zinc-500">Carregando...</p>
+      {/* Sub-abas do Financeiro */}
+      <div className="inline-flex rounded-xl border border-[#e2e8f0] bg-white p-1">
+        <button
+          type="button"
+          onClick={() => setAbaAtiva("caixa")}
+          className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+            abaAtiva === "caixa"
+              ? "bg-[#03173d] text-white shadow-sm"
+              : "text-[#5a6270] hover:text-[#1a1a2e]"
+          }`}
+        >
+          Caixa do Mês
+        </button>
+        <button
+          type="button"
+          onClick={() => setAbaAtiva("jogo")}
+          className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+            abaAtiva === "jogo"
+              ? "bg-[#03173d] text-white shadow-sm"
+              : "text-[#5a6270] hover:text-[#1a1a2e]"
+          }`}
+        >
+          Pagamentos do Jogo
+        </button>
+      </div>
+
+      {abaAtiva === "caixa" ? (
+        grupoId ? (
+          <CaixaMensalClient grupoId={grupoId} onNotificar={notificar} />
+        ) : carregando ? (
+          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+            Carregando...
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+            Nenhum grupo encontrado.
+          </div>
+        )
+      ) : carregando ? (
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Carregando...
+        </div>
       ) : !dados ? (
-        <p className="text-sm text-zinc-500">Nenhum jogo encontrado.</p>
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Nenhum jogo encontrado.
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-sm">
-              <p className="text-xs text-zinc-500">Pix arrecadado</p>
-              <p className="mt-1 text-lg font-bold text-emerald-700">
+            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                Pix arrecadado
+              </p>
+              <p className="mt-1.5 text-xl font-extrabold text-[#007a38]">
                 {real(dados.resumo.totalPixArrecadado)}
               </p>
-              <p className="text-[11px] text-zinc-500">
+              <p className="mt-0.5 text-[11px] text-[#5a6270]">
                 {dados.resumo.quantidadePagosPix} pago(s)
               </p>
             </div>
-            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-sm">
-              <p className="text-xs text-zinc-500">No local</p>
-              <p className="mt-1 text-lg font-bold text-blue-700">
+            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                No local
+              </p>
+              <p className="mt-1.5 text-xl font-extrabold text-[#03173d]">
                 {real(dados.resumo.totalLocalPrevisto)}
               </p>
-              <p className="text-[11px] text-zinc-500">
+              <p className="mt-0.5 text-[11px] text-[#5a6270]">
                 {dados.resumo.quantidadeLocal} titular(es)
               </p>
             </div>
-            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-sm">
-              <p className="text-xs text-zinc-500">Pendentes / Contest.</p>
-              <p className="mt-1 text-lg font-bold text-amber-700">
+            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                Pendentes / Contest.
+              </p>
+              <p className="mt-1.5 text-xl font-extrabold text-amber-600">
                 {dados.resumo.quantidadePendentes} /{" "}
                 {dados.resumo.quantidadeContestados}
               </p>
-              <p className="text-[11px] text-zinc-500">titulares</p>
+              <p className="mt-0.5 text-[11px] text-[#5a6270]">titulares</p>
             </div>
-            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-sm">
-              <p className="text-xs text-zinc-500">Estornados</p>
-              <p className="mt-1 text-lg font-bold text-zinc-800">
+            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                Estornados
+              </p>
+              <p className="mt-1.5 text-xl font-extrabold text-[#1a1a2e]">
                 {real(dados.resumo.totalEstornado)}
               </p>
-              <p className="text-[11px] text-zinc-500">histórico</p>
+              <p className="mt-0.5 text-[11px] text-[#5a6270]">histórico</p>
             </div>
           </div>
 
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-700">
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
               Comprovantes Pix enviados ({dados.pagamentos.length})
             </h2>
 
             {dados.pagamentos.length === 0 ? (
-              <p className="text-sm text-zinc-500">
+              <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
                 Nenhum comprovante Pix enviado neste jogo ainda.
               </p>
             ) : (
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-[#f1f5f9]">
                 {dados.pagamentos.map((p) => (
                   <li
                     key={p.id}
                     className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="space-y-0.5">
-                      <p className="text-sm font-semibold text-zinc-900">
+                      <p className="text-sm font-bold text-[#1a1a2e]">
                         {p.apelido}{" "}
-                        <span className="font-normal text-zinc-500">
+                        <span className="font-medium text-[#5a6270]">
                           · {real(p.valor)}
                         </span>
                       </p>
-                      <p className="text-xs text-zinc-600">
-                        Código: <code>{p.codigo_transacao}</code> ·{" "}
-                        {formatarDataHoraFuso(p.data_hora_pix, fuso)}
+                      <p className="text-xs text-[#5a6270]">
+                        Código:{" "}
+                        <code className="rounded bg-[#f5f7fa] px-1.5 py-0.5 font-semibold text-[#1a1a2e]">
+                          {p.codigo_transacao}
+                        </code>{" "}
+                        · {formatarDataHoraFuso(p.data_hora_pix, fuso)}
                       </p>
                       {p.contestado && (
-                        <p className="text-xs font-medium text-red-700">
+                        <p className="text-xs font-semibold text-red-700">
                           Contestado: {p.motivo_contestacao}
                         </p>
                       )}
                       {p.estornado && (
-                        <p className="text-xs font-medium text-amber-700">
+                        <p className="text-xs font-semibold text-amber-700">
                           Estornado: {p.motivo_estorno}
                         </p>
                       )}
@@ -302,12 +364,12 @@ export function FinanceiroGestaoClient() {
                           href={p.comprovante_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                          className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#03173d] transition hover:bg-[#f1f5f9]"
                         >
                           Ver comprovante ↗
                         </a>
                       ) : (
-                        <span className="rounded bg-zinc-100 px-2 py-1 text-[11px] text-zinc-500">
+                        <span className="rounded-lg bg-[#f5f7fa] px-2.5 py-1 text-[11px] font-medium text-[#5a6270]">
                           Arquivo limpo
                         </span>
                       )}
@@ -317,7 +379,7 @@ export function FinanceiroGestaoClient() {
                           type="button"
                           disabled={acaoId === p.id}
                           onClick={() => contestar(p)}
-                          className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
                         >
                           Contestar
                         </button>
@@ -328,7 +390,7 @@ export function FinanceiroGestaoClient() {
                           type="button"
                           disabled={acaoId === p.id}
                           onClick={() => estornar(p)}
-                          className="rounded-lg border border-amber-300 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                          className="rounded-xl border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
                         >
                           Estornar
                         </button>

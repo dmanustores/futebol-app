@@ -1,0 +1,284 @@
+import { connection } from "next/server";
+import {
+  calcularClassificacaoDia,
+  calcularRankingJogadores,
+  decidirProximaPartida,
+  extrairConfigPartidas,
+  gerarTextoResumoPartidas,
+  type TimeLetra,
+} from "@/src/domain/partidas";
+import { iniciarPartidaSchema } from "@/src/schemas/partidas";
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
+import { gerarLinkWhatsapp } from "@/src/server/notificacoes";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ jogoId: string }> },
+) {
+  await connection();
+  const { jogoId } = await context.params;
+  const db = getDb();
+
+  const { data: jogo, error } = await db
+    .from("jogos")
+    .select("id, grupo_id, data_hora, status, grupos!inner(nome, fuso, config)")
+    .eq("id", jogoId)
+    .maybeSingle();
+
+  if (error) return jsonErro("falha_banco", 500);
+  if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
+
+  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
+  if (!auth.ok) return auth.resposta;
+
+  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const configPartidas = extrairConfigPartidas(grupo?.config);
+
+  const podeControlar =
+    auth.dados.usuario.is_superadmin ||
+    Boolean(auth.dados.membro?.papel_adm) ||
+    Boolean(auth.dados.membro?.papel_fiscal);
+
+  // Busca último sorteio confirmado (ou desatualizado) para saber os jogadores de cada time
+  const { data: sorteio } = await db
+    .from("sorteios")
+    .select("id, status")
+    .eq("jogo_id", jogoId)
+    .in("status", ["confirmado", "desatualizado"])
+    .order("versao", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  let jogadoresTimes: Array<{
+    inscricaoId: string;
+    apelido: string;
+    time: TimeLetra;
+    papel: "goleiro" | "linha";
+  }> = [];
+
+  if (sorteio) {
+    const { data: alocs } = await db
+      .from("sorteio_alocacoes")
+      .select("inscricao_id, time, papel, inscricoes!inner(membros!inner(apelido))")
+      .eq("sorteio_id", sorteio.id);
+
+    jogadoresTimes = (alocs ?? []).map((a) => {
+      const insc = Array.isArray(a.inscricoes) ? a.inscricoes[0] : a.inscricoes;
+      const m = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
+      return {
+        inscricaoId: a.inscricao_id as string,
+        apelido: m.apelido as string,
+        time: a.time as TimeLetra,
+        papel: a.papel as "goleiro" | "linha",
+      };
+    });
+  }
+
+  const { data: partidasRows } = await db
+    .from("partidas")
+    .select("*")
+    .eq("jogo_id", jogoId)
+    .order("numero", { ascending: true });
+
+  const partidas = partidasRows ?? [];
+  const partidaIds = partidas.map((p) => p.id as string);
+
+  const { data: eventosRows } =
+    partidaIds.length > 0
+      ? await db
+          .from("partida_eventos")
+          .select("*")
+          .in("partida_id", partidaIds)
+          .order("criado_em", { ascending: true })
+      : { data: [] };
+
+  const mapaJog = new Map(jogadoresTimes.map((j) => [j.inscricaoId, j]));
+  const eventos = (eventosRows ?? []).map((e) => ({
+    id: e.id as string,
+    partida_id: e.partida_id as string,
+    tipo: e.tipo as "gol" | "gol_contra",
+    time_beneficiado: e.time_beneficiado as TimeLetra,
+    autor_inscricao_id: (e.autor_inscricao_id as string | null) ?? null,
+    autor_apelido: e.autor_inscricao_id
+      ? (mapaJog.get(e.autor_inscricao_id)?.apelido ?? "Jogador")
+      : null,
+    assistencia_inscricao_id:
+      (e.assistencia_inscricao_id as string | null) ?? null,
+    assistencia_apelido: e.assistencia_inscricao_id
+      ? (mapaJog.get(e.assistencia_inscricao_id)?.apelido ?? "Jogador")
+      : null,
+    segundo_partida: Number(e.segundo_partida) || 0,
+    criado_em: e.criado_em as string,
+  }));
+
+  const encerradas = partidas.filter((p) => p.status === "encerrada");
+  const partidaAtiva =
+    partidas.find((p) => p.status !== "encerrada") ?? null;
+
+  // Sugestão para próxima partida
+  let sugestaoProxima: {
+    time_casa: TimeLetra;
+    time_visitante: TimeLetra;
+    time_defensor: TimeLetra | null;
+  } = {
+    time_casa: "A",
+    time_visitante: "B",
+    time_defensor: null,
+  };
+
+  if (encerradas.length > 0) {
+    const ultima = encerradas[encerradas.length - 1];
+    const dec = decidirProximaPartida({
+      timeCasa: ultima.time_casa as TimeLetra,
+      timeVisitante: ultima.time_visitante as TimeLetra,
+      golsCasa: Number(ultima.gols_casa),
+      golsVisitante: Number(ultima.gols_visitante),
+      timeDefensor: (ultima.time_defensor as TimeLetra | null) ?? null,
+      regraEmpate: configPartidas.regra_empate,
+      quemSaiManual: (ultima.proximo_fora as TimeLetra | null) ?? null,
+    });
+    sugestaoProxima = {
+      time_casa: dec.proximoCasa,
+      time_visitante: dec.proximoVisitante,
+      time_defensor: dec.proximoDefensor,
+    };
+  }
+
+  const classificacao = calcularClassificacaoDia(
+    encerradas.map((p) => ({
+      time_casa: p.time_casa as TimeLetra,
+      time_visitante: p.time_visitante as TimeLetra,
+      gols_casa: Number(p.gols_casa),
+      gols_visitante: Number(p.gols_visitante),
+      vencedor: (p.vencedor as TimeLetra | "empate" | null) ?? null,
+    })),
+  );
+
+  const ranking = calcularRankingJogadores(eventos, jogadoresTimes);
+  const textoResumo = gerarTextoResumoPartidas({
+    grupoNome: grupo?.nome ?? "Futebol",
+    classificacao,
+    ranking,
+    totalPartidas: encerradas.length,
+  });
+
+  return jsonOk({
+    grupo: { nome: grupo?.nome ?? "", fuso: grupo?.fuso || "America/Sao_Paulo" },
+    configPartidas,
+    permissoes: { podeControlar },
+    temTimesConfirmados: Boolean(sorteio),
+    jogadoresTimes,
+    partidaAtiva,
+    partidas,
+    eventos,
+    sugestaoProxima,
+    classificacao,
+    ranking,
+    whatsappResumoUrl: gerarLinkWhatsapp(textoResumo),
+  });
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ jogoId: string }> },
+) {
+  const { jogoId } = await context.params;
+  const db = getDb();
+
+  const { data: jogo, error } = await db
+    .from("jogos")
+    .select("id, grupo_id, grupos!inner(config)")
+    .eq("id", jogoId)
+    .maybeSingle();
+
+  if (error) return jsonErro("falha_banco", 500);
+  if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
+
+  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  if (!auth.ok) return auth.resposta;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonErro("json_invalido", 400);
+  }
+
+  const parsed = iniciarPartidaSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
+  }
+
+  // Verifica se já há partida em andamento
+  const { data: ativa } = await db
+    .from("partidas")
+    .select("id")
+    .eq("jogo_id", jogoId)
+    .in("status", ["em_andamento", "pausada"])
+    .limit(1)
+    .maybeSingle();
+
+  if (ativa) {
+    return jsonErro(
+      "Encerre a partida atual antes de iniciar outra.",
+      409,
+      "partida_ja_ativa",
+    );
+  }
+
+  const { data: ultima } = await db
+    .from("partidas")
+    .select("numero")
+    .eq("jogo_id", jogoId)
+    .order("numero", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const numero = (ultima?.numero ?? 0) + 1;
+  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const cfg = extrairConfigPartidas(grupo?.config);
+  const agora = new Date().toISOString();
+
+  const { data: partida, error: erroInsert } = await db
+    .from("partidas")
+    .insert({
+      jogo_id: jogoId,
+      numero,
+      time_casa: parsed.data.time_casa,
+      time_visitante: parsed.data.time_visitante,
+      time_defensor: parsed.data.time_defensor ?? null,
+      status: "em_andamento",
+      duracao_segundos: cfg.tempo_partida_minutos * 60,
+      limite_gols: cfg.limite_gols,
+      segundos_acumulados: 0,
+      iniciada_em: agora,
+      retomada_em: agora,
+      criado_por: auth.dados.usuario.id,
+    })
+    .select("*")
+    .single();
+
+  if (erroInsert || !partida) {
+    return jsonErro("Não foi possível iniciar a partida.", 500, "falha_banco");
+  }
+
+  await registrarLog({
+    grupoId: jogo.grupo_id,
+    usuarioId: auth.dados.usuario.id,
+    acao: "partida_iniciada",
+    entidade: "partidas",
+    entidadeId: partida.id,
+    depois: {
+      numero,
+      confronto: `${parsed.data.time_casa} x ${parsed.data.time_visitante}`,
+    },
+  });
+
+  return jsonOk({ ok: true, partida }, 201);
+}

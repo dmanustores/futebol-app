@@ -255,10 +255,10 @@ export function PresencaGestaoClient() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
             Presença e advertências
           </h1>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-[#5a6270]">
             Falta de quem marcou pagamento no local gera advertência automática
             para o próximo jogo.
           </p>
@@ -271,7 +271,7 @@ export function PresencaGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -283,48 +283,52 @@ export function PresencaGestaoClient() {
       </div>
 
       {carregando ? (
-        <p className="text-sm text-zinc-500">Carregando...</p>
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Carregando...
+        </div>
       ) : !dados ? (
-        <p className="text-sm text-zinc-500">Nenhum dado encontrado.</p>
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Nenhum dado encontrado.
+        </div>
       ) : (
         <>
           {/* Lista de titulares para presença */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
             {dados.jogo ? (
               <>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#f1f5f9] pb-3">
                   <div>
-                    <p className="text-sm font-semibold capitalize text-zinc-900">
+                    <p className="text-sm font-bold capitalize text-[#1a1a2e]">
                       Jogo: {formatarDataHoraFuso(dados.jogo.data_hora, fuso)}
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-[#5a6270]">
                       Prazo para marcar:{" "}
                       {formatarDataHoraFuso(dados.jogo.prazo_presenca, fuso)}
                     </p>
                   </div>
                   {!dados.jogo.dentro_prazo && (
-                    <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-600">
+                    <span className="rounded-full bg-[#f1f5f9] px-3 py-1 text-xs font-semibold text-[#5a6270]">
                       Prazo encerrado
                     </span>
                   )}
                 </div>
 
                 {dados.titulares.length === 0 ? (
-                  <p className="text-sm text-zinc-500">
+                  <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
                     Nenhum titular ativo neste jogo.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-zinc-100">
+                  <ul className="divide-y divide-[#f1f5f9]">
                     {dados.titulares.map((t, idx) => (
                       <li
                         key={t.id}
                         className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                       >
                         <div>
-                          <p className="text-sm font-medium text-zinc-900">
+                          <p className="text-sm font-semibold text-[#1a1a2e]">
                             {idx + 1}. {t.apelido}
                           </p>
-                          <p className="text-xs text-zinc-500">
+                          <p className="text-xs text-[#5a6270]">
                             {t.status_pagamento === "local"
                               ? "Pagamento no local (falta gera advertência)"
                               : "Pix"}
@@ -338,13 +342,13 @@ export function PresencaGestaoClient() {
                               !dados.jogo?.dentro_prazo || salvandoId === t.id
                             }
                             onClick={() => marcarPresenca(t, "presente")}
-                            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                            className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
                               t.presenca === "presente"
-                                ? "border-emerald-600 bg-emerald-600 text-white"
-                                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                                ? "border-[#007a38] bg-[#007a38] text-white shadow-sm"
+                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f5f7fa]"
                             } disabled:opacity-50`}
                           >
-                            Presente
+                            ✓ Presente
                           </button>
                           <button
                             type="button"
@@ -352,13 +356,13 @@ export function PresencaGestaoClient() {
                               !dados.jogo?.dentro_prazo || salvandoId === t.id
                             }
                             onClick={() => marcarPresenca(t, "falta")}
-                            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                            className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
                               t.presenca === "falta"
-                                ? "border-red-600 bg-red-600 text-white"
-                                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                                ? "border-red-600 bg-red-600 text-white shadow-sm"
+                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f5f7fa]"
                             } disabled:opacity-50`}
                           >
-                            Falta
+                            ✕ Falta
                           </button>
                         </div>
                       </li>
@@ -367,39 +371,39 @@ export function PresencaGestaoClient() {
                 )}
               </>
             ) : (
-              <p className="text-sm text-zinc-500">Nenhum jogo encontrado.</p>
+              <p className="text-sm text-[#5a6270]">Nenhum jogo encontrado.</p>
             )}
           </section>
 
           {/* Advertências ativas */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-700">
+          <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
               Advertências ativas ({dados.advertenciasAtivas.length})
             </h2>
 
             {dados.advertenciasAtivas.length === 0 ? (
-              <p className="text-sm text-zinc-500">
+              <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
                 Nenhuma advertência ativa no grupo.
               </p>
             ) : (
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-[#f1f5f9]">
                 {dados.advertenciasAtivas.map((adv) => (
                   <li
                     key={adv.id}
                     className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                   >
                     <div>
-                      <p className="text-sm font-semibold text-zinc-900">
+                      <p className="text-sm font-bold text-[#1a1a2e]">
                         {adv.apelido}
                       </p>
-                      <p className="text-xs text-zinc-500">{adv.motivo}</p>
+                      <p className="text-xs text-[#5a6270]">{adv.motivo}</p>
                     </div>
                     {dados.permissoes.podeGerenciarAdm && (
                       <button
                         type="button"
                         disabled={salvandoId === adv.id}
                         onClick={() => revogarAdvertencia(adv)}
-                        className="rounded-lg border border-zinc-300 px-3 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                        className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa] disabled:opacity-50"
                       >
                         Revogar
                       </button>
@@ -413,9 +417,9 @@ export function PresencaGestaoClient() {
               dados.membrosAtivos.length > 0 && (
                 <form
                   onSubmit={aplicarAdvertenciaManual}
-                  className="border-t border-zinc-100 pt-4 space-y-2.5"
+                  className="space-y-2.5 border-t border-[#f1f5f9] pt-4"
                 >
-                  <p className="text-xs font-semibold text-zinc-700">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
                     Aplicar advertência manual (ADM)
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -423,7 +427,7 @@ export function PresencaGestaoClient() {
                       required
                       value={membroAdvId}
                       onChange={(e) => setMembroAdvId(e.target.value)}
-                      className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
+                      className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
                     >
                       <option value="">Escolha o membro...</option>
                       {dados.membrosAtivos.map((m) => (
@@ -439,12 +443,12 @@ export function PresencaGestaoClient() {
                       placeholder="Motivo da advertência"
                       value={motivoAdv}
                       onChange={(e) => setMotivoAdv(e.target.value)}
-                      className="min-w-[200px] flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-xs outline-none focus:border-emerald-600"
+                      className="min-w-[200px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
                     />
                     <button
                       type="submit"
                       disabled={aplicandoAdv}
-                      className="rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                      className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:opacity-60"
                     >
                       {aplicandoAdv ? "Aplicando..." : "Aplicar"}
                     </button>

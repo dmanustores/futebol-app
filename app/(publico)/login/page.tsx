@@ -42,76 +42,103 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-        <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+    <main className="flex flex-1 flex-col items-center justify-center bg-gradient-to-b from-[#03173d] via-[#06204f] to-[#0a2a5e] px-4 py-10">
+      <div className="w-full max-w-md space-y-6">
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007a38] text-white shadow-lg ring-1 ring-[#8de6ad]/40">
+            <svg
+              className="h-7 w-7"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="12 7.5 15.8 10.2 14.4 14.7 9.6 14.7 8.2 10.2" />
+              <path d="M12 3v4.5M20.5 9.2l-4.7 1M17.3 19.3l-2.9-4.6M6.7 19.3l2.9-4.6M3.5 9.2l4.7 1" />
+            </svg>
+          </div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+            Seu grupo. Seu futebol.
+          </p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">
             Lista de Futebol
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Entre com seu telefone (WhatsApp) e senha
+          <p className="mt-1.5 text-sm text-[#c5d5e9]">
+            Entre com seu WhatsApp para confirmar presença e acompanhar os times
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="telefone"
-              className="block text-sm font-medium text-zinc-700"
-            >
-              Telefone (WhatsApp com DDD)
-            </label>
-            <input
-              id="telefone"
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel"
-              required
-              placeholder="(11) 99999-8888"
-              value={telefone}
-              onChange={(e) => setTelefone(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="senha"
-              className="block text-sm font-medium text-zinc-700"
-            >
-              Senha
-            </label>
-            <input
-              id="senha"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
-            />
-          </div>
-
-          {erro && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {erro}
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xl sm:p-7">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label
+                htmlFor="telefone"
+                className="block text-sm font-semibold text-[#1a1a2e]"
+              >
+                Telefone (WhatsApp com DDD)
+              </label>
+              <input
+                id="telefone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                required
+                placeholder="(11) 99999-8888"
+                value={telefone}
+                onChange={(e) => setTelefone(e.target.value)}
+                className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
+              />
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={carregando}
-            className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-          >
-            {carregando ? "Entrando..." : "Entrar"}
-          </button>
-        </form>
+            <div>
+              <label
+                htmlFor="senha"
+                className="block text-sm font-semibold text-[#1a1a2e]"
+              >
+                Senha
+              </label>
+              <input
+                id="senha"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
+              />
+            </div>
 
-        <p className="mt-6 text-center text-xs text-zinc-500">
-          Ainda não tem conta? Peça o link de convite ao ADM do seu grupo.
-          <br />
-          Esqueceu a senha? Peça uma senha temporária ao ADM.
-        </p>
+            {erro && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
+                {erro}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={carregando}
+              className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-[#007a38] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+            >
+              {carregando ? "Entrando..." : "Entrar no meu racha"}
+            </button>
+          </form>
+
+          <div className="mt-6 rounded-xl bg-[#f5f7fa] p-3.5 text-center text-xs leading-relaxed text-[#5a6270]">
+            <p>
+              Ainda não tem conta? Peça o{" "}
+              <strong className="text-[#1a1a2e]">link de convite</strong> ao ADM
+              do seu grupo.
+            </p>
+            <p className="mt-1">
+              Esqueceu a senha? Solicite uma{" "}
+              <strong className="text-[#1a1a2e]">senha temporária</strong> ao
+              ADM.
+            </p>
+          </div>
+        </div>
       </div>
     </main>
   );
