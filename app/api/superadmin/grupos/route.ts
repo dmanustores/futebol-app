@@ -1,0 +1,37 @@
+import { connection } from "next/server";
+import { getDb } from "@/src/server/db";
+import { exigirSuperadmin, jsonErro, jsonOk } from "@/src/server/guards";
+
+export async function GET() {
+  await connection();
+  const auth = await exigirSuperadmin();
+  if (!auth.ok) return auth.resposta;
+
+  const db = getDb();
+  const { data: grupos, error } = await db
+    .from("grupos")
+    .select("id, nome, codigo_convite, fuso, criado_em")
+    .order("criado_em", { ascending: false });
+
+  if (error) return jsonErro("falha_banco", 500);
+
+  const { data: membros } = await db
+    .from("membros")
+    .select("grupo_id, status");
+
+  const contagem = new Map<string, { ativos: number; pendentes: number }>();
+  for (const m of membros ?? []) {
+    const atual = contagem.get(m.grupo_id) ?? { ativos: 0, pendentes: 0 };
+    if (m.status === "ativo") atual.ativos += 1;
+    if (m.status === "pendente") atual.pendentes += 1;
+    contagem.set(m.grupo_id, atual);
+  }
+
+  return jsonOk({
+    grupos: (grupos ?? []).map((g) => ({
+      ...g,
+      ativos: contagem.get(g.id)?.ativos ?? 0,
+      pendentes: contagem.get(g.id)?.pendentes ?? 0,
+    })),
+  });
+}

@@ -1,0 +1,177 @@
+import { cadastroSchema } from "@/src/schemas/auth";
+import { getDb } from "@/src/server/db";
+import { hashSenha, verificarSenha } from "@/src/server/auth/senha";
+import { jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
+
+export async function POST(request: Request) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonErro("json_invalido", 400);
+  }
+
+  const parsed = cadastroSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
+  }
+
+  const { codigoConvite, nome, telefone, apelido, posicao, senha, email } =
+    parsed.data;
+
+  const db = getDb();
+
+  // 1. Verifica o código de convite do grupo
+  const { data: grupo, error: erroGrupo } = await db
+    .from("grupos")
+    .select("id, nome")
+    .eq("codigo_convite", codigoConvite)
+    .maybeSingle();
+
+  if (erroGrupo) return jsonErro("falha_banco", 500);
+  if (!grupo) return jsonErro("Código de convite inválido ou expirado.", 404, "convite_invalido");
+
+  // 2. Verifica se já existe usuário com esse telefone
+  const { data: usuarioExistente, error: erroUsuario } = await db
+    .from("usuarios")
+    .select("id, nome, senha_hash, status")
+    .eq("telefone", telefone)
+    .maybeSingle();
+
+  if (erroUsuario) return jsonErro("falha_banco", 500);
+
+  let usuarioId: string;
+
+  if (usuarioExistente) {
+    // PRD 11.1: quem já tem conta pode pedir entrada em outro grupo sem criar outra conta.
+    if (usuarioExistente.status !== "ativo") {
+      return jsonErro("Esta conta está bloqueada.", 403, "conta_bloqueada");
+    }
+
+    const senhaConfere = await verificarSenha(senha, usuarioExistente.senha_hash);
+    if (!senhaConfere) {
+      return jsonErro(
+        "Este telefone já possui conta. Informe sua senha atual para pedir entrada neste grupo.",
+        401,
+        "telefone_ja_cadastrado",
+      );
+    }
+
+    const { data: membroExistente } = await db
+      .from("membros")
+      .select("id, status")
+      .eq("usuario_id", usuarioExistente.id)
+      .eq("grupo_id", grupo.id)
+      .maybeSingle();
+
+    if (membroExistente) {
+      if (membroExistente.status === "pendente") {
+        return jsonErro(
+          "Seu cadastro neste grupo já está aguardando aprovação do ADM.",
+          409,
+          "cadastro_ja_pendente",
+        );
+      }
+      if (membroExistente.status === "ativo") {
+        return jsonErro(
+          "Você já faz parte deste grupo. Faça login normalmente.",
+          409,
+          "ja_membro",
+        );
+      }
+      // Se estava recusado ou inativo, reabre pedido como pendente
+      const { error: erroReabrir } = await db
+        .from("membros")
+        .update({ apelido, posicao, status: "pendente" })
+        .eq("id", membroExistente.id);
+
+      if (erroReabrir) return jsonErro("falha_banco", 500);
+
+      await registrarLog({
+        grupoId: grupo.id,
+        usuarioId: usuarioExistente.id,
+        acao: "cadastro_solicitado",
+        entidade: "membros",
+        entidadeId: membroExistente.id,
+        depois: { status: "pendente", apelido, posicao },
+      });
+
+      return jsonOk(
+        {
+          ok: true,
+          status: "pendente",
+          grupo: grupo.nome,
+          mensagem: "Solicitação enviada! Aguarde a aprovação do ADM do grupo.",
+        },
+        201,
+      );
+    }
+
+    usuarioId = usuarioExistente.id;
+  } else {
+    // Novo usuário
+    const senhaHash = await hashSenha(senha);
+    const { data: novoUsuario, error: erroInsertUsuario } = await db
+      .from("usuarios")
+      .insert({
+        telefone,
+        nome,
+        email: email ?? null,
+        senha_hash: senhaHash,
+        senha_temporaria: false,
+        status: "ativo",
+        is_superadmin: false,
+      })
+      .select("id")
+      .single();
+
+    if (erroInsertUsuario || !novoUsuario) {
+      return jsonErro("Não foi possível concluir o cadastro.", 500, "falha_banco");
+    }
+
+    usuarioId = novoUsuario.id;
+  }
+
+  // 3. Cria vínculo de membro como pendente
+  const { data: novoMembro, error: erroMembro } = await db
+    .from("membros")
+    .insert({
+      usuario_id: usuarioId,
+      grupo_id: grupo.id,
+      apelido,
+      posicao,
+      status: "pendente",
+      papel_adm: false,
+      papel_fiscal: false,
+    })
+    .select("id")
+    .single();
+
+  if (erroMembro || !novoMembro) {
+    return jsonErro("Não foi possível registrar a solicitação no grupo.", 500, "falha_banco");
+  }
+
+  await registrarLog({
+    grupoId: grupo.id,
+    usuarioId,
+    acao: "cadastro_solicitado",
+    entidade: "membros",
+    entidadeId: novoMembro.id,
+    depois: { nome, apelido, posicao, status: "pendente" },
+  });
+
+  return jsonOk(
+    {
+      ok: true,
+      status: "pendente",
+      grupo: grupo.nome,
+      mensagem: "Cadastro enviado! Aguarde a aprovação do ADM do grupo.",
+    },
+    201,
+  );
+}

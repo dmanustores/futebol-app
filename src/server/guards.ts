@@ -1,0 +1,98 @@
+import "server-only";
+import { getDb } from "@/src/server/db";
+import { obterSessao, type UsuarioSessao } from "@/src/server/auth/sessao";
+
+export const HEADERS_SEM_CACHE = { "Cache-Control": "no-store" };
+
+export function jsonOk(dados: unknown, status = 200): Response {
+  return Response.json(dados, { status, headers: HEADERS_SEM_CACHE });
+}
+
+export function jsonErro(erro: string, status: number, codigo?: string): Response {
+  return Response.json(
+    { erro, codigo: codigo ?? String(status) },
+    { status, headers: HEADERS_SEM_CACHE },
+  );
+}
+
+export interface MembroGrupo {
+  id: string;
+  usuario_id: string;
+  grupo_id: string;
+  apelido: string;
+  posicao: "linha" | "goleiro";
+  estrelas: number | null;
+  papel_adm: boolean;
+  papel_fiscal: boolean;
+  status: "pendente" | "ativo" | "recusado" | "inativo";
+}
+
+type ResultadoGuard<T> = { ok: true; dados: T } | { ok: false; resposta: Response };
+
+export async function exigirSessao(opcoes?: {
+  permitirSenhaTemporaria?: boolean;
+}): Promise<ResultadoGuard<UsuarioSessao>> {
+  const sessao = await obterSessao();
+  if (!sessao) {
+    return { ok: false, resposta: jsonErro("nao_autenticado", 401) };
+  }
+
+  if (sessao.usuario.senha_temporaria && !opcoes?.permitirSenhaTemporaria) {
+    return {
+      ok: false,
+      resposta: jsonErro("troca_senha_obrigatoria", 403),
+    };
+  }
+
+  return { ok: true, dados: sessao.usuario };
+}
+
+export async function exigirSuperadmin(): Promise<ResultadoGuard<UsuarioSessao>> {
+  const res = await exigirSessao();
+  if (!res.ok) return res;
+
+  if (!res.dados.is_superadmin) {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  return res;
+}
+
+export async function exigirPermissaoGrupo(
+  grupoId: string,
+  papel: "membro" | "fiscal" | "adm",
+): Promise<ResultadoGuard<{ usuario: UsuarioSessao; membro: MembroGrupo | null }>> {
+  const res = await exigirSessao();
+  if (!res.ok) return res;
+
+  const usuario = res.dados;
+
+  const { data: membro } = await getDb()
+    .from("membros")
+    .select(
+      "id, usuario_id, grupo_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, status",
+    )
+    .eq("grupo_id", grupoId)
+    .eq("usuario_id", usuario.id)
+    .maybeSingle();
+
+  const membroTipado = (membro as MembroGrupo | null) ?? null;
+
+  if (usuario.is_superadmin) {
+    return { ok: true, dados: { usuario, membro: membroTipado } };
+  }
+
+  if (!membroTipado || membroTipado.status !== "ativo") {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  if (papel === "adm" && !membroTipado.papel_adm) {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  if (papel === "fiscal" && !membroTipado.papel_fiscal && !membroTipado.papel_adm) {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  return { ok: true, dados: { usuario, membro: membroTipado } };
+}

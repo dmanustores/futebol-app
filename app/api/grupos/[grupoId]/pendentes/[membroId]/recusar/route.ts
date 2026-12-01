@@ -1,0 +1,45 @@
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
+
+export async function POST(
+  _request: Request,
+  context: { params: Promise<{ grupoId: string; membroId: string }> },
+) {
+  const { grupoId, membroId } = await context.params;
+  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  if (!auth.ok) return auth.resposta;
+
+  const db = getDb();
+  const { data: membro, error: erroBusca } = await db
+    .from("membros")
+    .select("id, usuario_id, apelido, status")
+    .eq("id", membroId)
+    .eq("grupo_id", grupoId)
+    .maybeSingle();
+
+  if (erroBusca) return jsonErro("falha_banco", 500);
+  if (!membro) return jsonErro("membro_nao_encontrado", 404);
+  if (membro.status !== "pendente") {
+    return jsonErro("cadastro_nao_esta_pendente", 409);
+  }
+
+  const { error: erroUpdate } = await db
+    .from("membros")
+    .update({ status: "recusado" })
+    .eq("id", membroId);
+
+  if (erroUpdate) return jsonErro("falha_banco", 500);
+
+  await registrarLog({
+    grupoId,
+    usuarioId: auth.dados.usuario.id,
+    acao: "cadastro_recusado",
+    entidade: "membros",
+    entidadeId: membroId,
+    antes: { status: "pendente" },
+    depois: { status: "recusado" },
+  });
+
+  return jsonOk({ ok: true });
+}

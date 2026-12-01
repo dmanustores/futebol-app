@@ -1,0 +1,40 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { getDb } from "@/src/server/db";
+import { obterSessao } from "@/src/server/auth/sessao";
+
+async function GestaoGuard({ children }: { children: React.ReactNode }) {
+  const sessao = await obterSessao();
+  if (!sessao) redirect("/login");
+
+  if (!sessao.usuario.is_superadmin) {
+    const { data: membros } = await getDb()
+      .from("membros")
+      .select("papel_adm, papel_fiscal")
+      .eq("usuario_id", sessao.usuario.id)
+      .eq("status", "ativo");
+
+    const permitido = (membros ?? []).some(
+      (m) => m.papel_adm || m.papel_fiscal,
+    );
+    if (!permitido) {
+      redirect("/inicio");
+    }
+  }
+
+  return <>{children}</>;
+}
+
+export default function GestaoLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense
+      fallback={<p className="text-sm text-zinc-500">Carregando...</p>}
+    >
+      <GestaoGuard>{children}</GestaoGuard>
+    </Suspense>
+  );
+}

@@ -55,14 +55,22 @@ Pré-requisitos: Node.js 20 ou superior e npm.
 
 Outros comandos: `npm run build` (build de produção) e `npm run lint` (verificação de código).
 
-## Aplicar a migração no Supabase
+## Aplicar as migrações no Supabase
 
 1. Abra o projeto no painel do Supabase.
 2. Vá em **SQL Editor** > **New query**.
-3. Copie todo o conteúdo de [supabase/migrations/0001_base.sql](supabase/migrations/0001_base.sql), cole no editor e clique em **Run**.
-4. Confira em **Table Editor** se a tabela `grupos` foi criada com RLS ativo.
+3. Execute as migrações em ordem numérica (`supabase/migrations/0001_base.sql`, `0002_auth_grupos.sql`, ...), copiando o conteúdo de cada arquivo, colando no editor e clicando em **Run**.
+4. Confira em **Table Editor** se as tabelas foram criadas com RLS ativo.
 
-As migrações devem ser aplicadas em ordem numérica (`0001`, `0002`, ...). O script usa `create table if not exists`, então pode ser executado novamente sem erro.
+## Criar o primeiro superadmin (seed)
+
+Com o `.env.local` preenchido e a migração `0002_auth_grupos.sql` aplicada, rode:
+
+```bash
+npm run seed:superadmin
+```
+
+O script pergunta nome, telefone (WhatsApp com DDD) e senha, e cria (ou atualiza) o primeiro superadmin diretamente no Supabase.
 
 ## Variáveis de ambiente na Vercel
 
