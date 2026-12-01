@@ -1,0 +1,140 @@
+import { connection } from "next/server";
+import {
+  calcularPrazoPresenca,
+  dentroPrazoPresenca,
+} from "@/src/domain/presenca";
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+
+/**
+ * GET /api/grupos/[grupoId]/presenca
+ * Retorna o jogo mais recente para marcação de presença (titulares ativos)
+ * e as advertências ativas do grupo.
+ */
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ grupoId: string }> },
+) {
+  await connection();
+  const { grupoId } = await context.params;
+
+  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  if (!auth.ok) return auth.resposta;
+
+  const db = getDb();
+  const { data: grupo } = await db
+    .from("grupos")
+    .select("id, nome, fuso")
+    .eq("id", grupoId)
+    .maybeSingle();
+
+  if (!grupo) return jsonErro("grupo_nao_encontrado", 404);
+  const fuso = grupo.fuso || "America/Sao_Paulo";
+  const agora = new Date();
+
+  const { data: jogos } = await db
+    .from("jogos")
+    .select("id, data_hora, status")
+    .eq("grupo_id", grupoId)
+    .order("data_hora", { ascending: false })
+    .limit(5);
+
+  // Prioriza o jogo mais recente que ainda está dentro do prazo de presença
+  const jogoEscolhido =
+    (jogos ?? []).find((j) =>
+      dentroPrazoPresenca(new Date(j.data_hora), agora, fuso),
+    ) ??
+    jogos?.[0] ??
+    null;
+
+  let titulares: Array<{
+    id: string;
+    membro_id: string;
+    ordem: number;
+    apelido: string;
+    posicao: string;
+    forma_pagamento: string;
+    status_pagamento: string;
+    presenca: "presente" | "falta" | null;
+  }> = [];
+
+  if (jogoEscolhido) {
+    const { data: rows } = await db
+      .from("inscricoes")
+      .select(
+        "id, membro_id, ordem, posicao, forma_pagamento, status_pagamento, presenca, membros!inner(apelido)",
+      )
+      .eq("jogo_id", jogoEscolhido.id)
+      .eq("situacao", "ativa")
+      .eq("tipo", "titular")
+      .order("ordem", { ascending: true });
+
+    titulares = (rows ?? []).map((r) => {
+      const m = Array.isArray(r.membros) ? r.membros[0] : r.membros;
+      return {
+        id: r.id,
+        membro_id: r.membro_id,
+        ordem: r.ordem,
+        apelido: m.apelido,
+        posicao: r.posicao,
+        forma_pagamento: r.forma_pagamento,
+        status_pagamento: r.status_pagamento,
+        presenca: (r.presenca as "presente" | "falta" | null) ?? null,
+      };
+    });
+  }
+
+  const { data: advRows } = await db
+    .from("advertencias")
+    .select(
+      "id, membro_id, jogo_id, motivo, criado_em, membros!inner(grupo_id, apelido)",
+    )
+    .eq("ativa", true)
+    .eq("membros.grupo_id", grupoId)
+    .order("criado_em", { ascending: false });
+
+  const advertenciasAtivas = (advRows ?? []).map((a) => {
+    const m = Array.isArray(a.membros) ? a.membros[0] : a.membros;
+    return {
+      id: a.id,
+      membro_id: a.membro_id,
+      apelido: m.apelido,
+      motivo: a.motivo,
+      criado_em: a.criado_em,
+    };
+  });
+
+  const { data: membrosAtivos } = await db
+    .from("membros")
+    .select("id, apelido")
+    .eq("grupo_id", grupoId)
+    .eq("status", "ativo")
+    .order("apelido", { ascending: true });
+
+  const podeGerenciarAdm =
+    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+
+  return jsonOk({
+    grupo: { id: grupo.id, nome: grupo.nome, fuso },
+    jogo: jogoEscolhido
+      ? {
+          ...jogoEscolhido,
+          prazo_presenca: calcularPrazoPresenca(
+            new Date(jogoEscolhido.data_hora),
+            fuso,
+          ).toISOString(),
+          dentro_prazo: dentroPrazoPresenca(
+            new Date(jogoEscolhido.data_hora),
+            agora,
+            fuso,
+          ),
+        }
+      : null,
+    titulares,
+    advertenciasAtivas,
+    membrosAtivos: membrosAtivos ?? [],
+    permissoes: {
+      podeGerenciarAdm,
+    },
+  });
+}
