@@ -31,7 +31,7 @@ export async function GET() {
         apelido: m.apelido,
         posicao: m.posicao,
         papel_adm: m.papel_adm,
-        papel_fiscal: m.papel_fiscal,
+        papel_fiscal: m.papel_adm ? false : m.papel_fiscal,
         status: m.status,
         grupo: grupo
           ? {

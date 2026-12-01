@@ -1,0 +1,154 @@
+import { connection } from "next/server";
+import {
+  atualizarGrupoConfigSchema,
+  extrairConfigGrupo,
+} from "@/src/schemas/grupos";
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
+
+/** GET /api/grupos/[grupoId]/config: dados e configurações do grupo. */
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ grupoId: string }> },
+) {
+  await connection();
+  const { grupoId } = await context.params;
+
+  const auth = await exigirPermissaoGrupo(grupoId, "membro");
+  if (!auth.ok) return auth.resposta;
+
+  const { usuario, membro } = auth.dados;
+  const podeEditar = usuario.is_superadmin || Boolean(membro?.papel_adm);
+
+  const { data: grupo, error } = await getDb()
+    .from("grupos")
+    .select("id, nome, codigo_convite, fuso, config, criado_em")
+    .eq("id", grupoId)
+    .maybeSingle();
+
+  if (error) return jsonErro("falha_banco", 500);
+  if (!grupo) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
+
+  return jsonOk({
+    grupo: {
+      id: grupo.id,
+      nome: grupo.nome,
+      fuso: grupo.fuso,
+      criado_em: grupo.criado_em,
+      codigo_convite: podeEditar ? grupo.codigo_convite : undefined,
+      config: extrairConfigGrupo(grupo.config),
+    },
+    permissoes: {
+      podeEditar,
+    },
+  });
+}
+
+/** PATCH /api/grupos/[grupoId]/config: atualiza nome e dados do grupo (ADM ou superadmin). */
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ grupoId: string }> },
+) {
+  const { grupoId } = await context.params;
+  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  if (!auth.ok) return auth.resposta;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonErro("JSON inválido.", 400, "json_invalido");
+  }
+
+  const parsed = atualizarGrupoConfigSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "Dados inválidos.",
+      400,
+      "validacao",
+    );
+  }
+
+  const db = getDb();
+  const { data: atual, error: erroBusca } = await db
+    .from("grupos")
+    .select("id, nome, codigo_convite, fuso, config")
+    .eq("id", grupoId)
+    .maybeSingle();
+
+  if (erroBusca) return jsonErro("falha_banco", 500);
+  if (!atual) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
+
+  const configAtualBruta =
+    atual.config &&
+    typeof atual.config === "object" &&
+    !Array.isArray(atual.config)
+      ? (atual.config as Record<string, unknown>)
+      : {};
+
+  const {
+    nome,
+    chave_pix,
+    dia_jogo,
+    hora_jogo,
+    local_nome,
+    local_url,
+    local_lat,
+    local_lng,
+  } = parsed.data;
+
+  const novaConfigBruta: Record<string, unknown> = {
+    ...configAtualBruta,
+    chave_pix,
+    dia_jogo,
+    hora_jogo,
+    local_nome,
+    local_url,
+    local_lat,
+    local_lng,
+  };
+
+  const { data: atualizado, error: erroUpdate } = await db
+    .from("grupos")
+    .update({
+      nome,
+      config: novaConfigBruta,
+    })
+    .eq("id", grupoId)
+    .select("id, nome, codigo_convite, fuso, config, criado_em")
+    .single();
+
+  if (erroUpdate || !atualizado) {
+    return jsonErro(
+      "Não foi possível salvar os dados do grupo.",
+      500,
+      "falha_banco",
+    );
+  }
+
+  const configAntes = extrairConfigGrupo(atual.config);
+  const configDepois = extrairConfigGrupo(atualizado.config);
+
+  await registrarLog({
+    grupoId,
+    usuarioId: auth.dados.usuario.id,
+    acao: "grupo_atualizado",
+    entidade: "grupos",
+    entidadeId: grupoId,
+    antes: { nome: atual.nome, ...configAntes },
+    depois: { nome: atualizado.nome, ...configDepois },
+  });
+
+  return jsonOk({
+    ok: true,
+    grupo: {
+      id: atualizado.id,
+      nome: atualizado.nome,
+      codigo_convite: atualizado.codigo_convite,
+      fuso: atualizado.fuso,
+      criado_em: atualizado.criado_em,
+      config: configDepois,
+    },
+  });
+}

@@ -1,0 +1,38 @@
+"use client";
+
+import { useEffect } from "react";
+
+interface ToastProps {
+  mensagem: string | null;
+  tipo?: "sucesso" | "erro";
+  onFechar: () => void;
+}
+
+/**
+ * Aviso flutuante minimalista (não empurra o layout).
+ * No celular fica logo acima da barra inferior; no computador no canto inferior direito.
+ */
+export function Toast({ mensagem, tipo = "sucesso", onFechar }: ToastProps) {
+  useEffect(() => {
+    if (!mensagem) return;
+    const timer = setTimeout(onFechar, 2500);
+    return () => clearTimeout(timer);
+  }, [mensagem, onFechar]);
+
+  if (!mensagem) return null;
+
+  const estilos =
+    tipo === "erro"
+      ? "bg-red-600 text-white"
+      : "bg-zinc-900 text-white";
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`pointer-events-none fixed inset-x-4 bottom-16 z-50 mx-auto w-fit max-w-sm rounded-full px-4 py-2 text-center text-xs font-medium shadow-lg md:inset-x-auto md:right-6 md:bottom-6 ${estilos}`}
+    >
+      {mensagem}
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obterSessao } from "@/src/server/auth/sessao";
+import { SuperadminNav } from "@/src/components/SuperadminNav";
 
 async function SuperadminShell({ children }: { children: React.ReactNode }) {
   const sessao = await obterSessao();
@@ -17,20 +18,7 @@ async function SuperadminShell({ children }: { children: React.ReactNode }) {
             <span className="font-bold text-emerald-700">
               Superadmin · Lista de Futebol
             </span>
-            <nav className="flex gap-2 text-sm">
-              <Link
-                href="/superadmin/grupos"
-                className="rounded-lg px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100"
-              >
-                Grupos
-              </Link>
-              <Link
-                href="/superadmin/usuarios"
-                className="rounded-lg px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100"
-              >
-                Usuários
-              </Link>
-            </nav>
+            <SuperadminNav />
           </div>
           <Link
             href="/inicio"

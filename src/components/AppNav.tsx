@@ -80,7 +80,10 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
       {/* Navegação inferior no celular */}
       <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-zinc-200 bg-white md:hidden">
         {itens.map((item) => {
-          const ativo = pathname === item.href;
+          const ativo =
+            pathname === item.href ||
+            (item.href !== "/inicio" &&
+              pathname.startsWith(item.href.split("/").slice(0, 2).join("/")));
           return (
             <Link
               key={item.href}

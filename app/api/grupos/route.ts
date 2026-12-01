@@ -1,5 +1,8 @@
 import { connection } from "next/server";
-import { criarGrupoSchema } from "@/src/schemas/auth";
+import {
+  criarGrupoComConfigSchema,
+  extrairConfigGrupo,
+} from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { gerarCodigoConvite } from "@/src/server/auth/senha";
 import {
@@ -22,15 +25,16 @@ export async function GET() {
   if (usuario.is_superadmin) {
     const { data, error } = await db
       .from("grupos")
-      .select("id, nome, codigo_convite, fuso, criado_em")
+      .select("id, nome, codigo_convite, fuso, config, criado_em")
       .order("criado_em", { ascending: false });
 
     if (error) return jsonErro("falha_banco", 500);
     return jsonOk({
       grupos: (data ?? []).map((g) => ({
         ...g,
+        config: extrairConfigGrupo(g.config),
         papel_adm: true,
-        papel_fiscal: true,
+        papel_fiscal: false,
       })),
     });
   }
@@ -38,7 +42,7 @@ export async function GET() {
   const { data, error } = await db
     .from("membros")
     .select(
-      "papel_adm, papel_fiscal, apelido, posicao, grupos!inner(id, nome, codigo_convite, fuso, criado_em)",
+      "papel_adm, papel_fiscal, apelido, posicao, grupos!inner(id, nome, codigo_convite, fuso, config, criado_em)",
     )
     .eq("usuario_id", usuario.id)
     .eq("status", "ativo");
@@ -53,9 +57,10 @@ export async function GET() {
         nome: g.nome,
         fuso: g.fuso,
         criado_em: g.criado_em,
+        config: extrairConfigGrupo(g.config),
         codigo_convite: item.papel_adm ? g.codigo_convite : undefined,
         papel_adm: item.papel_adm,
-        papel_fiscal: item.papel_fiscal,
+        papel_fiscal: item.papel_adm ? false : item.papel_fiscal,
         apelido: item.apelido,
         posicao: item.posicao,
       };
@@ -75,7 +80,7 @@ export async function POST(request: Request) {
     return jsonErro("json_invalido", 400);
   }
 
-  const parsed = criarGrupoSchema.safeParse(body);
+  const parsed = criarGrupoComConfigSchema.safeParse(body);
   if (!parsed.success) {
     return jsonErro(
       parsed.error.issues[0]?.message ?? "dados_invalidos",
@@ -84,8 +89,27 @@ export async function POST(request: Request) {
     );
   }
 
-  const { nome, fuso } = parsed.data;
+  const {
+    nome,
+    fuso,
+    chave_pix,
+    dia_jogo,
+    hora_jogo,
+    local_nome,
+    local_url,
+    local_lat,
+    local_lng,
+  } = parsed.data;
   const codigoConvite = gerarCodigoConvite();
+  const configInicial = {
+    chave_pix,
+    dia_jogo,
+    hora_jogo,
+    local_nome,
+    local_url,
+    local_lat,
+    local_lng,
+  };
 
   const { data: grupo, error } = await getDb()
     .from("grupos")
@@ -93,13 +117,16 @@ export async function POST(request: Request) {
       nome,
       fuso,
       codigo_convite: codigoConvite,
+      config: configInicial,
     })
-    .select("id, nome, codigo_convite, fuso, criado_em")
+    .select("id, nome, codigo_convite, fuso, config, criado_em")
     .single();
 
   if (error || !grupo) {
     return jsonErro("Não foi possível criar o grupo.", 500, "falha_banco");
   }
+
+  const configNormalizada = extrairConfigGrupo(grupo.config);
 
   await registrarLog({
     grupoId: grupo.id,
@@ -107,8 +134,8 @@ export async function POST(request: Request) {
     acao: "grupo_criado",
     entidade: "grupos",
     entidadeId: grupo.id,
-    depois: { nome: grupo.nome, fuso: grupo.fuso },
+    depois: { nome: grupo.nome, fuso: grupo.fuso, ...configNormalizada },
   });
 
-  return jsonOk({ ok: true, grupo }, 201);
+  return jsonOk({ ok: true, grupo: { ...grupo, config: configNormalizada } }, 201);
 }

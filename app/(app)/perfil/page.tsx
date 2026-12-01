@@ -1,13 +1,31 @@
 import { Suspense } from "react";
+import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { TrocarSenhaForm } from "@/src/components/TrocarSenhaForm";
+import { PosicaoPerfilClient } from "@/src/components/PosicaoPerfilClient";
 
 async function PerfilConteudo() {
   const sessao = await obterSessao();
   if (!sessao) return null;
 
   const { usuario } = sessao;
+
+  const { data: membros } = await getDb()
+    .from("membros")
+    .select("grupo_id, apelido, posicao, grupos!inner(nome)")
+    .eq("usuario_id", usuario.id)
+    .eq("status", "ativo");
+
+  const vinculos = (membros ?? []).map((m) => {
+    const g = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
+    return {
+      grupoId: m.grupo_id,
+      grupoNome: g.nome,
+      apelido: m.apelido,
+      posicao: m.posicao as "linha" | "goleiro",
+    };
+  });
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
@@ -33,6 +51,16 @@ async function PerfilConteudo() {
             </div>
           )}
         </dl>
+      </section>
+
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-1 text-base font-semibold text-zinc-900">
+          Apelido e posição
+        </h2>
+        <p className="mb-4 text-xs text-zinc-500">
+          Altere seu apelido quando quiser ou alterne entre Linha e Goleiro antes de se inscrever no jogo.
+        </p>
+        <PosicaoPerfilClient vinculosIniciais={vinculos} />
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">

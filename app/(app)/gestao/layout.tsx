@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
+import { GestaoTabs } from "@/src/components/GestaoTabs";
 
 async function GestaoGuard({ children }: { children: React.ReactNode }) {
   const sessao = await obterSessao();
@@ -22,7 +23,12 @@ async function GestaoGuard({ children }: { children: React.ReactNode }) {
     }
   }
 
-  return <>{children}</>;
+  return (
+    <div className="mx-auto max-w-4xl">
+      <GestaoTabs />
+      {children}
+    </div>
+  );
 }
 
 export default function GestaoLayout({

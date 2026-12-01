@@ -1,0 +1,40 @@
+import { z } from "zod";
+
+export const atualizarEstrelasSchema = z.object({
+  estrelas: z
+    .number()
+    .int("As estrelas devem ser um número inteiro.")
+    .min(1, "Mínimo de 1 estrela.")
+    .max(5, "Máximo de 5 estrelas.")
+    .nullable(),
+});
+
+export const atualizarPapeisSchema = z
+  .object({
+    papel_adm: z.boolean().optional(),
+    papel_fiscal: z.boolean().optional(),
+  })
+  .refine(
+    (v) => v.papel_adm !== undefined || v.papel_fiscal !== undefined,
+    { message: "Informe ao menos um papel para atualizar." },
+  )
+  .refine(
+    (v) => !(v.papel_adm === true && v.papel_fiscal === true),
+    { message: "Um membro não pode ser ADM e Fiscal ao mesmo tempo." },
+  );
+
+export const atualizarPosicaoSchema = z.object({
+  grupoId: z.string().uuid("Grupo inválido."),
+  posicao: z.enum(["linha", "goleiro"], {
+    message: "Escolha Linha ou Goleiro.",
+  }),
+});
+
+export const atualizarApelidoSchema = z.object({
+  grupoId: z.string().uuid("Grupo inválido."),
+  apelido: z
+    .string()
+    .trim()
+    .min(2, "O apelido deve ter pelo menos 2 caracteres.")
+    .max(60, "O apelido pode ter no máximo 60 caracteres."),
+});
