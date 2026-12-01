@@ -1,0 +1,109 @@
+import { connection } from "next/server";
+import { calcularResumoFinanceiro } from "@/src/domain/pagamento";
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { criarUrlVisualizacaoComprovante } from "@/src/server/storage";
+import { executarTickGrupo } from "@/src/server/tick";
+
+/**
+ * GET /api/jogos/[jogoId]/financeiro
+ * Somente Fiscal, ADM ou superadmin.
+ * Retorna resumo financeiro e lista de pagamentos com URL assinada (5 min)
+ * quando o comprovante ainda não foi limpo na quinta-feira.
+ */
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ jogoId: string }> },
+) {
+  await connection();
+  const { jogoId } = await context.params;
+  const db = getDb();
+
+  const { data: jogo, error } = await db
+    .from("jogos")
+    .select("id, grupo_id, data_hora, valor, status")
+    .eq("id", jogoId)
+    .maybeSingle();
+
+  if (error) return jsonErro("falha_banco", 500);
+  if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
+
+  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  if (!auth.ok) return auth.resposta;
+
+  await executarTickGrupo(jogo.grupo_id);
+
+  const { data: inscricoes } = await db
+    .from("inscricoes")
+    .select("id, tipo, situacao, status_pagamento")
+    .eq("jogo_id", jogoId);
+
+  const inscIds = (inscricoes ?? []).map((i) => i.id);
+
+  const { data: pagamentosRows } =
+    inscIds.length > 0
+      ? await db
+          .from("pagamentos")
+          .select(
+            "id, inscricao_id, valor, codigo_transacao, data_hora_pix, comprovante_path, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(situacao, status_pagamento, membros!inner(apelido, usuarios!inner(nome)))",
+          )
+          .in("inscricao_id", inscIds)
+          .order("criado_em", { ascending: false })
+      : { data: [] };
+
+  const pagamentos = await Promise.all(
+    (pagamentosRows ?? []).map(async (p) => {
+      const insc = Array.isArray(p.inscricoes) ? p.inscricoes[0] : p.inscricoes;
+      const m = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
+      const u = Array.isArray(m.usuarios) ? m.usuarios[0] : m.usuarios;
+
+      const comprovanteUrl = p.comprovante_path
+        ? await criarUrlVisualizacaoComprovante(p.comprovante_path)
+        : null;
+
+      return {
+        id: p.id,
+        inscricao_id: p.inscricao_id,
+        valor: Number(p.valor),
+        codigo_transacao: p.codigo_transacao,
+        data_hora_pix: p.data_hora_pix,
+        arquivo_disponivel: Boolean(p.comprovante_path),
+        comprovante_url: comprovanteUrl,
+        contestado: Boolean(p.contestado),
+        motivo_contestacao: p.motivo_contestacao,
+        estornado: Boolean(p.estornado),
+        motivo_estorno: p.motivo_estorno,
+        criado_em: p.criado_em,
+        apelido: m.apelido,
+        nome: u.nome,
+        situacao_inscricao: insc.situacao,
+        status_pagamento: insc.status_pagamento,
+      };
+    }),
+  );
+
+  const resumo = calcularResumoFinanceiro(
+    inscricoes ?? [],
+    pagamentos.map((p) => ({
+      valor: p.valor,
+      contestado: p.contestado,
+      estornado: p.estornado,
+    })),
+    Number(jogo.valor),
+  );
+
+  const podeGerenciarAdm =
+    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+
+  return jsonOk({
+    jogo: {
+      ...jogo,
+      valor: Number(jogo.valor),
+    },
+    resumo,
+    pagamentos,
+    permissoes: {
+      podeGerenciarAdm,
+    },
+  });
+}

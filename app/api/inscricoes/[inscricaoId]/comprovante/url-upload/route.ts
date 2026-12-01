@@ -1,0 +1,81 @@
+import { randomUUID } from "node:crypto";
+import { solicitarUploadComprovanteSchema } from "@/src/schemas/pagamentos";
+import { getDb } from "@/src/server/db";
+import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
+import { criarUrlUploadComprovante } from "@/src/server/storage";
+
+const EXTENSOES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "application/pdf": "pdf",
+};
+
+/**
+ * POST /api/inscricoes/[inscricaoId]/comprovante/url-upload
+ * Devolve URL assinada para envio direto ao bucket privado `comprovantes`.
+ */
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ inscricaoId: string }> },
+) {
+  const auth = await exigirSessao();
+  if (!auth.ok) return auth.resposta;
+
+  const { inscricaoId } = await context.params;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonErro("json_invalido", 400);
+  }
+
+  const parsed = solicitarUploadComprovanteSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
+  }
+
+  const { data: insc, error } = await getDb()
+    .from("inscricoes")
+    .select(
+      "id, jogo_id, situacao, forma_pagamento, membros!inner(usuario_id, grupo_id)",
+    )
+    .eq("id", inscricaoId)
+    .maybeSingle();
+
+  if (error) return jsonErro("falha_banco", 500);
+  if (!insc || insc.situacao !== "ativa") {
+    return jsonErro("inscricao_nao_encontrada", 404);
+  }
+
+  const membro = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
+  if (membro.usuario_id !== auth.dados.id) {
+    return jsonErro("sem_permissao", 403);
+  }
+
+  if (insc.forma_pagamento !== "pix") {
+    return jsonErro(
+      "Altere a forma de pagamento para Pix antes de enviar comprovante.",
+      409,
+      "forma_nao_pix",
+    );
+  }
+
+  const ext = EXTENSOES[parsed.data.contentType] ?? "jpg";
+  const path = `${membro.grupo_id}/${insc.jogo_id}/${inscricaoId}/${randomUUID()}.${ext}`;
+
+  try {
+    const upload = await criarUrlUploadComprovante(path);
+    return jsonOk({ ok: true, ...upload });
+  } catch {
+    return jsonErro(
+      "Não foi possível preparar o upload do comprovante.",
+      500,
+      "falha_storage",
+    );
+  }
+}

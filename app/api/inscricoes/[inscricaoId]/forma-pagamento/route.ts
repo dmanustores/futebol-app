@@ -1,0 +1,127 @@
+import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
+import { trocarFormaPagamentoSchema } from "@/src/schemas/pagamentos";
+import { getDb } from "@/src/server/db";
+import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
+
+/**
+ * PATCH /api/inscricoes/[inscricaoId]/forma-pagamento
+ * PRD 6.2 e 20: o jogador pode trocar a forma de pagamento até o prazo da própria inscrição.
+ */
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ inscricaoId: string }> },
+) {
+  const auth = await exigirSessao();
+  if (!auth.ok) return auth.resposta;
+
+  const { inscricaoId } = await context.params;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonErro("json_invalido", 400);
+  }
+
+  const parsed = trocarFormaPagamentoSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
+  }
+
+  const db = getDb();
+  const { data: insc, error } = await db
+    .from("inscricoes")
+    .select(
+      "id, tipo, situacao, forma_pagamento, status_pagamento, prazo_pagamento, membros!inner(usuario_id, grupo_id), jogos!inner(id, data_hora, status)",
+    )
+    .eq("id", inscricaoId)
+    .maybeSingle();
+
+  if (error) return jsonErro("falha_banco", 500);
+  if (!insc) return jsonErro("inscricao_nao_encontrada", 404);
+
+  const membro = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
+  const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
+
+  if (membro.usuario_id !== auth.dados.id) {
+    return jsonErro("sem_permissao", 403);
+  }
+
+  const { data: grupo } = await db
+    .from("grupos")
+    .select("fuso, config")
+    .eq("id", membro.grupo_id)
+    .single();
+
+  const agora = new Date();
+  const rodada = calcularRodadaAtual(
+    new Date(jogo.data_hora),
+    grupo?.config,
+    grupo?.fuso || "America/Sao_Paulo",
+  );
+
+  if (
+    !podeTrocarFormaPagamento(
+      {
+        situacao: insc.situacao,
+        tipo: insc.tipo as "titular" | "suplente",
+        status_pagamento: insc.status_pagamento as
+          | "pendente"
+          | "pago"
+          | "local"
+          | "contestado",
+        prazo_pagamento: insc.prazo_pagamento,
+      },
+      agora,
+      rodada.dataHoraPrazoPagamento,
+    )
+  ) {
+    return jsonErro(
+      "Não é mais possível alterar a forma de pagamento desta inscrição.",
+      409,
+      "troca_pagamento_bloqueada",
+    );
+  }
+
+  const novaForma = parsed.data.forma_pagamento;
+  const novoStatus =
+    novaForma === "pix" ? "pendente" : "local";
+
+  const { error: erroUpdate } = await db
+    .from("inscricoes")
+    .update({
+      forma_pagamento: novaForma,
+      status_pagamento: novoStatus,
+    })
+    .eq("id", inscricaoId);
+
+  if (erroUpdate) return jsonErro("falha_banco", 500);
+
+  await registrarLog({
+    grupoId: membro.grupo_id,
+    usuarioId: auth.dados.id,
+    acao: "forma_pagamento_alterada",
+    entidade: "inscricoes",
+    entidadeId: inscricaoId,
+    antes: {
+      forma_pagamento: insc.forma_pagamento,
+      status_pagamento: insc.status_pagamento,
+    },
+    depois: {
+      forma_pagamento: novaForma,
+      status_pagamento: novoStatus,
+    },
+  });
+
+  return jsonOk({
+    ok: true,
+    forma_pagamento: novaForma,
+    status_pagamento: novoStatus,
+  });
+}

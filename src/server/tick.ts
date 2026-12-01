@@ -3,6 +3,7 @@ import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
 import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
+import { executarLimpezaComprovantesGrupo } from "@/src/server/storage";
 
 export interface ResultadoTickGrupo {
   grupoId: string;
@@ -12,6 +13,7 @@ export interface ResultadoTickGrupo {
   encerrados: number;
   removidosNaoPagos: number;
   suplentesPromovidos: number;
+  comprovantesLimpos: number;
 }
 
 /**
@@ -39,6 +41,7 @@ export async function executarTickGrupo(
       encerrados: 0,
       removidosNaoPagos: 0,
       suplentesPromovidos: 0,
+      comprovantesLimpos: 0,
     };
   }
 
@@ -78,6 +81,11 @@ export async function executarTickGrupo(
     .maybeSingle();
 
   if (!jogo) {
+    const comprovantesLimpos = await executarLimpezaComprovantesGrupo(
+      grupoId,
+      fuso,
+      agora,
+    );
     return {
       grupoId,
       jogoId: null,
@@ -86,6 +94,7 @@ export async function executarTickGrupo(
       encerrados: encerradosRows?.length ?? 0,
       removidosNaoPagos: 0,
       suplentesPromovidos: 0,
+      comprovantesLimpos,
     };
   }
 
@@ -129,6 +138,13 @@ export async function executarTickGrupo(
     suplentesPromovidos = resumo.promovidos;
   }
 
+  // 5. Limpeza de comprovantes na quinta-feira 00:00 (PRD 12.3)
+  const comprovantesLimpos = await executarLimpezaComprovantesGrupo(
+    grupoId,
+    fuso,
+    agora,
+  );
+
   return {
     grupoId,
     jogoId: jogo.id,
@@ -137,6 +153,7 @@ export async function executarTickGrupo(
     encerrados: encerradosRows?.length ?? 0,
     removidosNaoPagos,
     suplentesPromovidos,
+    comprovantesLimpos,
   };
 }
 

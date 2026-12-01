@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const ABAS = [
   { href: "/gestao/pendentes", label: "Pendentes" },
   { href: "/gestao/membros", label: "Membros" },
+  { href: "/gestao/financeiro", label: "Financeiro" },
   { href: "/gestao/configuracoes", label: "Configurações" },
 ];
 
@@ -13,7 +14,7 @@ export function GestaoTabs() {
   const pathname = usePathname();
 
   return (
-    <div className="mb-6 flex gap-2 border-b border-zinc-200 pb-3">
+    <div className="mb-6 flex flex-wrap gap-2 border-b border-zinc-200 pb-3">
       {ABAS.map((aba) => {
         const ativo = pathname === aba.href;
         return (

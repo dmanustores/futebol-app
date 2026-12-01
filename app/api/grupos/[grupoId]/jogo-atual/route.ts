@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { podeJogadorCancelar } from "@/src/domain/inscricao";
+import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
+import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -72,8 +74,62 @@ export async function GET(
     ["aberto", "fechado"].includes(jogo.status) &&
     podeJogadorCancelar(agora, rodada.dataHoraPrazoPagamento);
 
+  const podeTrocarForma = Boolean(
+    minhaInscricao &&
+      podeTrocarFormaPagamento(
+        {
+          situacao: "ativa",
+          tipo: minhaInscricao.tipo as "titular" | "suplente",
+          status_pagamento: minhaInscricao.status_pagamento as
+            | "pendente"
+            | "pago"
+            | "local"
+            | "contestado",
+          prazo_pagamento: minhaInscricao.prazo_pagamento,
+        },
+        agora,
+        rodada.dataHoraPrazoPagamento,
+      ),
+  );
+
+  let ultimoPagamento: {
+    id: string;
+    valor: number;
+    codigo_transacao: string;
+    data_hora_pix: string;
+    contestado: boolean;
+    motivo_contestacao: string | null;
+    estornado: boolean;
+  } | null = null;
+
+  if (minhaInscricao) {
+    const { data: pag } = await db
+      .from("pagamentos")
+      .select(
+        "id, valor, codigo_transacao, data_hora_pix, contestado, motivo_contestacao, estornado",
+      )
+      .eq("inscricao_id", minhaInscricao.id)
+      .order("criado_em", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (pag) {
+      ultimoPagamento = {
+        ...pag,
+        valor: Number(pag.valor),
+      };
+    }
+  }
+
+  const configGrupo = extrairConfigGrupo(grupo.config);
+
   return jsonOk({
-    grupo: { id: grupo.id, nome: grupo.nome, fuso },
+    grupo: {
+      id: grupo.id,
+      nome: grupo.nome,
+      fuso,
+      chave_pix: configGrupo.chave_pix,
+    },
     jogo: {
       ...jogo,
       valor: Number(jogo.valor),
@@ -91,10 +147,12 @@ export async function GET(
         }
       : null,
     minhaInscricao,
+    ultimoPagamento,
     permissoes: {
       podeLiberar,
       podeInscrever: Boolean(membro && membro.status === "ativo"),
       podeCancelar,
+      podeTrocarForma,
     },
   });
 }
