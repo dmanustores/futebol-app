@@ -44,6 +44,7 @@ interface LinhaInscricao {
   posicao: "linha" | "goleiro";
   forma_pagamento: "pix" | "dinheiro" | "cartao";
   status_pagamento: "pendente" | "pago" | "local" | "contestado";
+  com_advertencia?: boolean;
   apelido: string;
   nome: string;
 }
@@ -88,8 +89,10 @@ export function ListaJogoClient() {
   const [titulares, setTitulares] = useState<LinhaInscricao[]>([]);
   const [suplentes, setSuplentes] = useState<LinhaInscricao[]>([]);
   const [naoPagos, setNaoPagos] = useState<LinhaInscricao[]>([]);
+  const [podeRemoverAdm, setPodeRemoverAdm] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [liberando, setLiberando] = useState(false);
+  const [removendoId, setRemovendoId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
 
@@ -115,6 +118,7 @@ export function ListaJogoClient() {
           setTitulares(jsonLista.titulares ?? []);
           setSuplentes(jsonLista.suplentes ?? []);
           setNaoPagos(jsonLista.naoPagos ?? []);
+          setPodeRemoverAdm(Boolean(jsonLista.permissoes?.podeRemoverAdm));
         }
       } else {
         setTitulares([]);
@@ -186,6 +190,42 @@ export function ListaJogoClient() {
       setToastMsg("Erro de conexão.");
     } finally {
       setLiberando(false);
+    }
+  }
+
+  async function removerInscricaoAdm(item: LinhaInscricao) {
+    if (!dadosJogo?.jogo?.id) return;
+    if (
+      !window.confirm(
+        `Remover ${item.apelido} da lista? Se for titular, o primeiro suplente sobe automaticamente.`,
+      )
+    ) {
+      return;
+    }
+    setRemovendoId(item.id);
+    try {
+      const res = await fetch(
+        `/api/jogos/${dadosJogo.jogo.id}/inscricoes/${item.id}`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível remover a inscrição.");
+        return;
+      }
+      setToastTipo("sucesso");
+      setToastMsg(
+        data.promovidos > 0
+          ? `${item.apelido} removido. Suplente promovido!`
+          : `${item.apelido} removido da lista.`,
+      );
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setRemovendoId(null);
     }
   }
 
@@ -331,11 +371,23 @@ export function ListaJogoClient() {
                           </p>
                         </div>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.classe}`}
-                      >
-                        {badge.texto}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.classe}`}
+                        >
+                          {badge.texto}
+                        </span>
+                        {podeRemoverAdm && (
+                          <button
+                            type="button"
+                            disabled={removendoId === item.id}
+                            onClick={() => removerInscricaoAdm(item)}
+                            className="rounded-md border border-zinc-200 px-2 py-0.5 text-[11px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Remover
+                          </button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
@@ -370,9 +422,26 @@ export function ListaJogoClient() {
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600">
-                      Suplente #{idx + 1}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {item.com_advertencia && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          Advertência
+                        </span>
+                      )}
+                      <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600">
+                        Suplente #{idx + 1}
+                      </span>
+                      {podeRemoverAdm && (
+                        <button
+                          type="button"
+                          disabled={removendoId === item.id}
+                          onClick={() => removerInscricaoAdm(item)}
+                          className="rounded-md border border-zinc-200 px-2 py-0.5 text-[11px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          Remover
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>

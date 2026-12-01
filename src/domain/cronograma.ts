@@ -11,6 +11,8 @@ export interface ConfigCronograma {
   dia_abertura: number; // 0..6 (padrão 5 = sexta)
   hora_abertura: string; // HH:MM (padrão 10:00)
   hora_prazo_pagamento: string; // HH:MM no dia do jogo (padrão 16:00)
+  hora_limite_promocao: string; // HH:MM no dia do jogo (padrão 16:20)
+  janela_suplente_minutos: number; // padrão 10
   valor: number; // padrão 13.00
 }
 
@@ -18,6 +20,8 @@ export interface RodadaCalculada {
   dataHoraJogo: Date;
   dataHoraAbertura: Date;
   dataHoraPrazoPagamento: Date;
+  dataHoraLimitePromocao: Date;
+  janelaSuplenteMinutos: number;
   deveEstarAberto: boolean;
   valor: number;
 }
@@ -63,6 +67,20 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
       ? obj.hora_prazo_pagamento.trim()
       : "16:00";
 
+  const horaLimitePromocao =
+    typeof obj.hora_limite_promocao === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_limite_promocao.trim())
+      ? obj.hora_limite_promocao.trim()
+      : "16:20";
+
+  const janelaSuplenteMinutos =
+    typeof obj.janela_suplente_minutos === "number" &&
+    Number.isInteger(obj.janela_suplente_minutos) &&
+    obj.janela_suplente_minutos >= 1 &&
+    obj.janela_suplente_minutos <= 60
+      ? obj.janela_suplente_minutos
+      : 10;
+
   const valor =
     typeof obj.valor === "number" && Number.isFinite(obj.valor) && obj.valor >= 0
       ? Number(obj.valor.toFixed(2))
@@ -74,6 +92,8 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
     dia_abertura: diaAbertura,
     hora_abertura: horaAbertura,
     hora_prazo_pagamento: horaPrazoPagamento,
+    hora_limite_promocao: horaLimitePromocao,
+    janela_suplente_minutos: janelaSuplenteMinutos,
     valor,
   };
 }
@@ -179,6 +199,20 @@ export function calcularRodadaAtual(
     fuso,
   );
 
+  const { hora: hLimiteProm, minuto: mLimiteProm } = parseHoraMinuto(
+    cfg.hora_limite_promocao,
+    16,
+    20,
+  );
+  const dataHoraLimitePromocao = criarDataNoFuso(
+    dataCivilJogo.ano,
+    dataCivilJogo.mes,
+    dataCivilJogo.dia,
+    hLimiteProm,
+    mLimiteProm,
+    fuso,
+  );
+
   const deveEstarAberto =
     agora.getTime() >= dataHoraAbertura.getTime() &&
     agora.getTime() < dataHoraJogo.getTime();
@@ -187,6 +221,8 @@ export function calcularRodadaAtual(
     dataHoraJogo,
     dataHoraAbertura,
     dataHoraPrazoPagamento,
+    dataHoraLimitePromocao,
+    janelaSuplenteMinutos: cfg.janela_suplente_minutos,
     deveEstarAberto,
     valor: cfg.valor,
   };

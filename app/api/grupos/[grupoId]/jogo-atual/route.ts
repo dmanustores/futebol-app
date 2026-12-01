@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { podeJogadorCancelar } from "@/src/domain/inscricao";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -47,7 +48,7 @@ export async function GET(
   const { data: inscricoesAtivas } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, tipo, ordem, posicao, forma_pagamento, status_pagamento, prazo_pagamento",
+      "id, membro_id, tipo, ordem, posicao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia",
     )
     .eq("jogo_id", jogo.id)
     .eq("situacao", "ativa");
@@ -65,6 +66,11 @@ export async function GET(
     auth.dados.usuario.is_superadmin ||
     Boolean(membro?.papel_adm) ||
     Boolean(membro?.papel_fiscal);
+
+  const podeCancelar =
+    Boolean(minhaInscricao) &&
+    ["aberto", "fechado"].includes(jogo.status) &&
+    podeJogadorCancelar(agora, rodada.dataHoraPrazoPagamento);
 
   return jsonOk({
     grupo: { id: grupo.id, nome: grupo.nome, fuso },
@@ -88,6 +94,7 @@ export async function GET(
     permissoes: {
       podeLiberar,
       podeInscrever: Boolean(membro && membro.status === "ativo"),
+      podeCancelar,
     },
   });
 }

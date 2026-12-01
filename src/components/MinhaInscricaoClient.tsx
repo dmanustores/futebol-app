@@ -36,10 +36,13 @@ interface JogoAtualResponse {
     forma_pagamento: "pix" | "dinheiro" | "cartao";
     status_pagamento: string;
     prazo_pagamento: string | null;
+    promovido_em?: string | null;
+    com_advertencia?: boolean;
   } | null;
   permissoes: {
     podeLiberar: boolean;
     podeInscrever: boolean;
+    podeCancelar?: boolean;
   };
 }
 
@@ -191,6 +194,33 @@ export function MinhaInscricaoClient() {
     }
   }
 
+  async function cancelarInscricao() {
+    if (!dados?.jogo?.id) return;
+    if (!window.confirm("Tem certeza que deseja cancelar sua inscrição?")) {
+      return;
+    }
+    setEnviando(true);
+    try {
+      const res = await fetch(`/api/jogos/${dados.jogo.id}/inscricoes/minha`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || "Não foi possível cancelar sua inscrição.");
+        return;
+      }
+      setToastTipo("sucesso");
+      setToastMsg("Inscrição cancelada.");
+      await carregar(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   const jogo = dados?.jogo ?? null;
   const fuso = dados?.grupo.fuso || "America/Sao_Paulo";
   const inscricao = dados?.minhaInscricao ?? null;
@@ -283,12 +313,29 @@ export function MinhaInscricaoClient() {
                   )}
               </div>
 
-              <Link
-                href={`/lista?grupoId=${grupoId}`}
-                className="inline-block text-xs font-semibold text-emerald-700 hover:underline"
-              >
-                Ver lista completa →
-              </Link>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Link
+                  href={`/lista?grupoId=${grupoId}`}
+                  className="text-xs font-semibold text-emerald-700 hover:underline"
+                >
+                  Ver lista completa →
+                </Link>
+
+                {dados.permissoes.podeCancelar ? (
+                  <button
+                    type="button"
+                    disabled={enviando}
+                    onClick={cancelarInscricao}
+                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                  >
+                    {enviando ? "Cancelando..." : "Cancelar minha inscrição"}
+                  </button>
+                ) : (
+                  <span className="text-xs text-zinc-500">
+                    Prazo para cancelar encerrado. Fale com o ADM.
+                  </span>
+                )}
+              </div>
             </div>
           ) : jogo.status === "agendado" ? (
             <div className="space-y-3">

@@ -2,6 +2,7 @@ import "server-only";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
+import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
 
 export interface ResultadoTickGrupo {
   grupoId: string;
@@ -9,6 +10,8 @@ export interface ResultadoTickGrupo {
   status: string | null;
   abriuAgora: boolean;
   encerrados: number;
+  removidosNaoPagos: number;
+  suplentesPromovidos: number;
 }
 
 /**
@@ -34,6 +37,8 @@ export async function executarTickGrupo(
       status: null,
       abriuAgora: false,
       encerrados: 0,
+      removidosNaoPagos: 0,
+      suplentesPromovidos: 0,
     };
   }
 
@@ -79,6 +84,8 @@ export async function executarTickGrupo(
       status: null,
       abriuAgora: false,
       encerrados: encerradosRows?.length ?? 0,
+      removidosNaoPagos: 0,
+      suplentesPromovidos: 0,
     };
   }
 
@@ -112,12 +119,24 @@ export async function executarTickGrupo(
     }
   }
 
+  // 4. Processa remoções por não pagamento (16:00 / 10 min) e promoções de suplentes (até 16:20)
+  let removidosNaoPagos = 0;
+  let suplentesPromovidos = 0;
+
+  if (statusFinal === "aberto" || statusFinal === "fechado") {
+    const resumo = await executarPromocoesERemocoesJogo(jogo.id, agora);
+    removidosNaoPagos = resumo.removidos;
+    suplentesPromovidos = resumo.promovidos;
+  }
+
   return {
     grupoId,
     jogoId: jogo.id,
     status: statusFinal,
     abriuAgora,
     encerrados: encerradosRows?.length ?? 0,
+    removidosNaoPagos,
+    suplentesPromovidos,
   };
 }
 

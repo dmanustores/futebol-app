@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -40,7 +41,7 @@ export async function GET(
   const { data: inscricoes, error: erroLista } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, criado_em, membros!inner(apelido, usuarios!inner(nome))",
+      "id, membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membros!inner(apelido, usuarios!inner(nome))",
     )
     .eq("jogo_id", jogoId)
     .in("situacao", ["ativa", "removida_nao_pago"])
@@ -61,6 +62,8 @@ export async function GET(
       forma_pagamento: item.forma_pagamento,
       status_pagamento: item.status_pagamento,
       prazo_pagamento: item.prazo_pagamento,
+      promovido_em: item.promovido_em,
+      com_advertencia: Boolean(item.com_advertencia),
       apelido: m.apelido,
       nome: u.nome,
     };
@@ -70,8 +73,8 @@ export async function GET(
   const titulares = todas.filter(
     (i) => i.situacao === "ativa" && i.tipo === "titular",
   );
-  const suplentes = todas.filter(
-    (i) => i.situacao === "ativa" && i.tipo === "suplente",
+  const suplentes = ordenarFilaSuplentes(
+    todas.filter((i) => i.situacao === "ativa" && i.tipo === "suplente"),
   );
   const naoPagos = todas.filter((i) => i.situacao === "removida_nao_pago");
 
@@ -82,6 +85,9 @@ export async function GET(
       ) ?? null)
     : null;
 
+  const podeRemoverAdm =
+    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+
   return jsonOk({
     jogo: {
       ...(jogoAtualizado ?? jogo),
@@ -91,5 +97,8 @@ export async function GET(
     suplentes,
     naoPagos,
     minhaInscricao,
+    permissoes: {
+      podeRemoverAdm,
+    },
   });
 }
