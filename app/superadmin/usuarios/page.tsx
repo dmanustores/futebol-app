@@ -95,6 +95,33 @@ export default function SuperadminUsuariosPage() {
     }
   }
 
+  async function anonimizarConta(u: UsuarioItem) {
+    if (
+      !window.confirm(
+        `Anonimizar a conta de ${u.nome} (LGPD)? Nome e telefone serão substituídos e o acesso bloqueado permanentemente.`,
+      )
+    ) {
+      return;
+    }
+    setResetandoId(u.id);
+    setErro(null);
+    try {
+      const res = await fetch(`/api/superadmin/usuarios/${u.id}/anonimizar`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível anonimizar a conta.");
+        return;
+      }
+      await carregar(busca);
+    } catch {
+      setErro("Erro de conexão.");
+    } finally {
+      setResetandoId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-zinc-900">Usuários</h1>
@@ -190,16 +217,28 @@ export default function SuperadminUsuariosPage() {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  disabled={resetandoId === u.id}
-                  onClick={() => resetarSenha(u)}
-                  className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
-                >
-                  {resetandoId === u.id
-                    ? "Gerando..."
-                    : "Gerar senha temporária"}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={resetandoId === u.id}
+                    onClick={() => resetarSenha(u)}
+                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
+                  >
+                    {resetandoId === u.id
+                      ? "Aguarde..."
+                      : "Gerar senha temporária"}
+                  </button>
+                  {!u.is_superadmin && u.status !== "bloqueado" && (
+                    <button
+                      type="button"
+                      disabled={resetandoId === u.id}
+                      onClick={() => anonimizarConta(u)}
+                      className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+                    >
+                      Anonimizar (LGPD)
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

@@ -9,6 +9,7 @@ const ABAS = [
   { href: "/gestao/sorteio", label: "Sorteio" },
   { href: "/gestao/financeiro", label: "Financeiro" },
   { href: "/gestao/presenca", label: "Presença" },
+  { href: "/gestao/logs", label: "Logs" },
   { href: "/gestao/configuracoes", label: "Configurações" },
 ];
 

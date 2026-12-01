@@ -4,12 +4,22 @@ import { obterSessao } from "@/src/server/auth/sessao";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { TrocarSenhaForm } from "@/src/components/TrocarSenhaForm";
 import { PosicaoPerfilClient } from "@/src/components/PosicaoPerfilClient";
+import { TermoPerfilCard } from "@/src/components/TermoPerfilCard";
 
 async function PerfilConteudo() {
   const sessao = await obterSessao();
   if (!sessao) return null;
 
   const { usuario } = sessao;
+
+  const { data: usuarioDados } = await getDb()
+    .from("usuarios")
+    .select("aceitou_termo_em")
+    .eq("id", usuario.id)
+    .maybeSingle();
+
+  const aceitouTermoEm =
+    (usuarioDados?.aceitou_termo_em as string | null) ?? null;
 
   const { data: membros } = await getDb()
     .from("membros")
@@ -69,6 +79,8 @@ async function PerfilConteudo() {
         </h2>
         <TrocarSenhaForm />
       </section>
+
+      <TermoPerfilCard aceitouEmInicial={aceitouTermoEm} />
     </div>
   );
 }

@@ -145,6 +145,27 @@ export async function executarTickGrupo(
     agora,
   );
 
+  // 6. Retenção de 90 dias (PRD 12.3): exclui jogos com mais de 90 dias (cascade limpa inscrições, pagamentos e sorteios)
+  const limite90Dias = new Date(
+    agora.getTime() - 90 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const { data: jogosAntigos } = await db
+    .from("jogos")
+    .delete()
+    .eq("grupo_id", grupoId)
+    .lt("data_hora", limite90Dias)
+    .select("id");
+
+  if (jogosAntigos && jogosAntigos.length > 0) {
+    await registrarLog({
+      grupoId,
+      acao: "retencao_90_dias_executada",
+      entidade: "jogos",
+      depois: { jogos_excluidos: jogosAntigos.length },
+    });
+  }
+
   return {
     grupoId,
     jogoId: jogo.id,
