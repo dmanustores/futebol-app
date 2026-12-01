@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { calcularRodadaAtual } from "../../src/domain/cronograma.ts";
+import {
+  decidirTipoInscricao,
+  podeJogadorCancelar,
+  processarRemocoesEPromocoes,
+  type InscricaoDominio,
+} from "../../src/domain/inscricao.ts";
+import {
+  comprovanteDeveSerLimpo,
+  podeTrocarFormaPagamento,
+} from "../../src/domain/pagamento.ts";
+import {
+  dentroPrazoPresenca,
+  faltaGeraAdvertenciaAutomatica,
+} from "../../src/domain/presenca.ts";
+import { gerarSorteioAutomatico } from "../../src/domain/sorteio/gerar.ts";
+import { validarRegrasDuras } from "../../src/domain/sorteio/validar.ts";
+
+describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
+  it("percorre abertura na sexta, inscrições, cancelamento às 15:00, remoção às 16:00, sorteio às 16:30, presença até quarta e limpeza na quinta", () => {
+    const fuso = "America/Sao_Paulo";
+    const configPadrao = {
+      dia_jogo: 1,
+      hora_jogo: "19:00",
+      dia_abertura: 5,
+      hora_abertura: "10:00",
+      hora_prazo_pagamento: "16:00",
+      hora_limite_promocao: "16:20",
+      valor: 13,
+    };
+
+    // 1. Sexta 04/12/2026 às 09:59 BRT (12:59 UTC): ainda fechada
+    const sexta0959 = new Date("2026-12-04T12:59:00.000Z");
+    const rodadaAntes = calcularRodadaAtual(sexta0959, configPadrao, fuso);
+    assert.equal(rodadaAntes.deveEstarAberto, false);
+
+    // 2. Sexta 04/12/2026 às 10:00 BRT (13:00 UTC): abre automaticamente
+    const sexta1000 = new Date("2026-12-04T13:00:00.000Z");
+    const rodada = calcularRodadaAtual(sexta1000, configPadrao, fuso);
+    assert.equal(rodada.deveEstarAberto, true);
+    // Jogo será segunda 07/12/2026 às 19:00 BRT (22:00 UTC)
+    assert.equal(rodada.dataHoraJogo.toISOString(), "2026-12-07T22:00:00.000Z");
+
+    // 3. 20 inscrições entram (15 titulares + 5 suplentes) e a 21ª é recusada
+    const inscricoes: InscricaoDominio[] = [];
+    for (let i = 1; i <= 21; i++) {
+      const titularesAtivos = inscricoes.filter(
+        (x) => x.situacao === "ativa" && x.tipo === "titular",
+      ).length;
+      const dec = decidirTipoInscricao({
+        titularesAtivos,
+        totalAtivos: inscricoes.length,
+        comAdvertencia: false,
+      });
+      if (i <= 20) {
+        assert.equal(dec.ok, true);
+        if (dec.ok) {
+          inscricoes.push({
+            id: `i-${i}`,
+            membro_id: `m-${i}`,
+            tipo: dec.tipo,
+            ordem: dec.tipo === "titular" ? i : i - 15,
+            situacao: "ativa",
+            forma_pagamento: i === 15 ? "pix" : i === 16 ? "dinheiro" : "pix",
+            status_pagamento:
+              i === 15 ? "pendente" : i === 16 ? "local" : "pago",
+            prazo_pagamento:
+              dec.tipo === "titular"
+                ? rodada.dataHoraPrazoPagamento.toISOString()
+                : null,
+            promovido_em: null,
+            com_advertencia: false,
+          });
+        }
+      } else {
+        assert.deepEqual(dec, { ok: false, erro: "lista_lotada" });
+      }
+    }
+
+    // 4. Segunda 07/12 às 15:00 BRT: titular #14 cancela → suplente #1 (i-16, dinheiro no local) sobe confirmado
+    const seg1500 = new Date("2026-12-07T18:00:00.000Z");
+    assert.equal(
+      podeJogadorCancelar(seg1500, rodada.dataHoraPrazoPagamento),
+      true,
+    );
+    inscricoes[13].situacao = "cancelada";
+    const apos1500 = processarRemocoesEPromocoes(inscricoes, {
+      agora: seg1500,
+      prazoPagamentoPadrao: rodada.dataHoraPrazoPagamento,
+      limitePromocao: rodada.dataHoraLimitePromocao,
+    });
+    assert.equal(apos1500.promovidos.length, 1);
+    assert.equal(apos1500.promovidos[0].inscricaoId, "i-16");
+    assert.equal(apos1500.promovidos[0].jaConfirmadoNoLocal, true);
+
+    // 5. Segunda 07/12 às 16:00 BRT: titular #15 (Pix pendente) é removido e suplente #2 (i-17) sobe
+    const seg1600 = new Date("2026-12-07T19:00:00.000Z");
+    assert.equal(
+      podeJogadorCancelar(seg1600, rodada.dataHoraPrazoPagamento),
+      false,
+    );
+    const apos1600 = processarRemocoesEPromocoes(apos1500.inscricoes, {
+      agora: seg1600,
+      prazoPagamentoPadrao: rodada.dataHoraPrazoPagamento,
+      limitePromocao: rodada.dataHoraLimitePromocao,
+    });
+    assert.deepEqual(apos1600.removidosNaoPagosIds, ["i-15"]);
+    assert.equal(apos1600.promovidos[0].inscricaoId, "i-17");
+
+    // 6. Segunda 16:30 BRT: sorteio automático com 15 titulares (3 goleiros + 12 linha) respeita R1..R4
+    const titularesFinais = apos1600.inscricoes
+      .filter((x) => x.situacao === "ativa" && x.tipo === "titular")
+      .map((x, idx) => ({
+        inscricaoId: x.id,
+        membroId: x.membro_id,
+        apelido: `Jog ${idx + 1}`,
+        posicao: idx < 3 ? ("goleiro" as const) : ("linha" as const),
+        estrelas: idx < 3 ? null : ((idx % 5) + 1),
+      }));
+    assert.equal(titularesFinais.length, 15);
+    const sorteio = gerarSorteioAutomatico(titularesFinais);
+    assert.equal(sorteio.ok, true);
+    if (sorteio.ok) {
+      assert.equal(validarRegrasDuras(sorteio.alocacoes).valido, true);
+    }
+
+    // 7. Quarta 09/12 às 22:00 BRT: dentro do prazo de presença; falta no local gera advertência
+    const qua2200 = new Date("2026-12-10T01:00:00.000Z");
+    assert.equal(dentroPrazoPresenca(rodada.dataHoraJogo, qua2200, fuso), true);
+    assert.equal(faltaGeraAdvertenciaAutomatica("local"), true);
+    assert.equal(faltaGeraAdvertenciaAutomatica("pago"), false);
+
+    // 8. Quinta 10/12 às 00:00 BRT: comprovantes devem ser limpos; troca de pagamento já bloqueada
+    const qui0000 = new Date("2026-12-10T03:00:00.000Z");
+    assert.equal(
+      comprovanteDeveSerLimpo(rodada.dataHoraJogo, qui0000, fuso),
+      true,
+    );
+    assert.equal(
+      podeTrocarFormaPagamento(
+        {
+          situacao: "ativa",
+          tipo: "titular",
+          status_pagamento: "pendente",
+          prazo_pagamento: rodada.dataHoraPrazoPagamento.toISOString(),
+        },
+        qui0000,
+        rodada.dataHoraPrazoPagamento,
+      ),
+      false,
+    );
+  });
+});

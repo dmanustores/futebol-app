@@ -3,7 +3,7 @@ import {
   obterPartesNoFuso,
   parseHoraMinuto,
   somarDiasCivis,
-} from "@/src/domain/tempo";
+} from "./tempo.ts";
 
 export interface ConfigCronograma {
   dia_jogo: number; // 0..6 (padrão 1 = segunda)
