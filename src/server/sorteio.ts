@@ -14,6 +14,10 @@ import {
 import { validarRegrasDuras } from "@/src/domain/sorteio/validar";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
+import {
+  criarAvisoENotificar,
+  obterFiscaisEAdmsDoGrupo,
+} from "@/src/server/notificacoes";
 
 /**
  * Busca os 2 últimos sorteios confirmados de jogos anteriores do mesmo grupo
@@ -219,6 +223,17 @@ export async function marcarSorteioDesatualizadoSeConfirmado(
       depois: { status: "desatualizado" },
     });
   }
+
+  const fiscaisAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
+  await criarAvisoENotificar({
+    grupoId,
+    tipo: "sorteio_desatualizado",
+    texto:
+      "⚠️ O sorteio ficou desatualizado após alteração na lista de titulares. Fiscal ou ADM precisa revisar os times.",
+    tituloPush: "Sorteio desatualizado",
+    urlPush: "/gestao/sorteio",
+    destinatariosUsuarioIds: fiscaisAdms,
+  });
 
   return true;
 }

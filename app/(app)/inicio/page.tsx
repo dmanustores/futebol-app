@@ -7,6 +7,8 @@ import {
 } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
+import { MuralAvisosClient } from "@/src/components/MuralAvisosClient";
+import { NotificacoesPushCard } from "@/src/components/NotificacoesPushCard";
 
 async function InicioConteudo() {
   const sessao = await obterSessao();
@@ -185,6 +187,12 @@ async function InicioConteudo() {
           </ul>
         )}
       </section>
+
+      <NotificacoesPushCard />
+
+      <MuralAvisosClient
+        grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
+      />
     </div>
   );
 }

@@ -7,6 +7,8 @@ const envSchema = z.object({
   CRON_SECRET: z.string().min(16),
   APP_URL: z.url(),
   FUSO: z.string().min(1).default("America/Sao_Paulo"),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -26,6 +28,8 @@ export function getEnv(): Env {
     CRON_SECRET: process.env.CRON_SECRET,
     APP_URL: process.env.APP_URL,
     FUSO: process.env.FUSO || undefined,
+    VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || undefined,
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || undefined,
   });
 
   if (!resultado.success) {

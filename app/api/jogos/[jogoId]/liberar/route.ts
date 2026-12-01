@@ -1,6 +1,7 @@
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { criarAvisoENotificar } from "@/src/server/notificacoes";
 
 /**
  * POST /api/jogos/[jogoId]/liberar
@@ -58,6 +59,14 @@ export async function POST(
     entidadeId: jogoId,
     antes: { status: "agendado" },
     depois: { status: "aberto" },
+  });
+
+  await criarAvisoENotificar({
+    grupoId: jogo.grupo_id,
+    tipo: "lista_aberta",
+    texto: "⚽ A lista do futebol foi liberada! Acesse o app para garantir sua vaga.",
+    tituloPush: "Lista aberta!",
+    urlPush: "/minha-inscricao",
   });
 
   return jsonOk({ ok: true, status: "aberto" });

@@ -2,6 +2,7 @@ import { confirmarSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { criarAvisoENotificar } from "@/src/server/notificacoes";
 import { avaliarSorteioCompleto } from "@/src/server/sorteio";
 
 /**
@@ -104,5 +105,27 @@ export async function POST(
   });
 
   const atualizado = await avaliarSorteioCompleto(sorteioId);
+
+  if (atualizado) {
+    const linhasTimes = (["A", "B", "C"] as const).map((letra) => {
+      const jogs = atualizado.alocacoes
+        .filter((a) => a.time === letra)
+        .sort((a, b) =>
+          a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
+        )
+        .map((j) => `${j.apelido}${j.papel === "goleiro" ? " (G)" : ""}`)
+        .join(", ");
+      return `Time ${letra}: ${jogs}`;
+    });
+
+    await criarAvisoENotificar({
+      grupoId: avaliacao.sorteio.grupo_id,
+      tipo: "times_confirmados",
+      texto: `🏆 Times confirmados!\n${linhasTimes.join("\n")}`,
+      tituloPush: "Times sorteados!",
+      urlPush: "/times",
+    });
+  }
+
   return jsonOk({ ok: true, ...atualizado });
 }
