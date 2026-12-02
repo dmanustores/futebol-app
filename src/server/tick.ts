@@ -226,11 +226,19 @@ export async function executarTickGrupo(
     }
   }
 
-  // Processa remoções por não pagamento (16:00 / 10 min) e promoções de suplentes (até 16:20)
+  // Processa remoções por não pagamento (16:00 / 10 min) e promoções de suplentes (até 16:20).
+  // Antes do prazo de pagamento, nenhum Pix vence automaticamente (cancelamentos já chamam promoção direto).
   let removidosNaoPagos = 0;
   let suplentesPromovidos = 0;
 
-  if (statusFinal === "aberto" || statusFinal === "fechado") {
+  const precisaVerificarPromocao =
+    Boolean(opcoes?.forcarManutencao) ||
+    agoraMs >= rodada.dataHoraPrazoPagamento.getTime();
+
+  if (
+    precisaVerificarPromocao &&
+    (statusFinal === "aberto" || statusFinal === "fechado")
+  ) {
     const resumo = await executarPromocoesERemocoesJogo(jogo.id, agora, {
       jogo: {
         id: jogo.id,
