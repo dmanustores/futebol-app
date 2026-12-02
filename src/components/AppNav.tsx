@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 
 interface Props {
   nomeUsuario: string;
@@ -15,11 +17,20 @@ type IconKey =
   | "inscricao"
   | "times"
   | "partidas"
+  | "historico"
   | "gestao"
   | "admin"
-  | "perfil";
+  | "perfil"
+  | "mais"
+  | "sair";
 
-function NavIcon({ name, className = "h-5 w-5" }: { name: IconKey; className?: string }) {
+function NavIcon({
+  name,
+  className = "h-5 w-5",
+}: {
+  name: IconKey;
+  className?: string;
+}) {
   switch (name) {
     case "inicio":
       return (
@@ -58,6 +69,14 @@ function NavIcon({ name, className = "h-5 w-5" }: { name: IconKey; className?: s
           <path d="M12 3v19" />
         </svg>
       );
+    case "historico":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      );
     case "gestao":
       return (
         <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -80,6 +99,23 @@ function NavIcon({ name, className = "h-5 w-5" }: { name: IconKey; className?: s
           <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
         </svg>
       );
+    case "mais":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      );
+    case "sair":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+      );
   }
 }
 
@@ -95,24 +131,96 @@ function BrandBadge() {
   );
 }
 
+interface NavItem {
+  href: string;
+  label: string;
+  descricao?: string;
+  icon: IconKey;
+}
+
 export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
   const pathname = usePathname();
   const router = useRouter();
+  const [menuMaisAberto, setMenuMaisAberto] = useState(false);
+  const { total: totalPendentes, abrirModal: abrirModalPendentes } =
+    usePendentesNotificacao();
 
-  const itens: { href: string; label: string; icon: IconKey }[] = [
+  const itensPrincipaisDesktop: NavItem[] = [
     { href: "/inicio", label: "Início", icon: "inicio" },
     { href: "/lista", label: "Lista", icon: "lista" },
-    { href: "/minha-inscricao", label: "Inscrição", icon: "inscricao" },
+    { href: "/minha-inscricao", label: "Minha inscrição", icon: "inscricao" },
     { href: "/times", label: "Times", icon: "times" },
     { href: "/partidas", label: "Partidas", icon: "partidas" },
-    ...(podeGestao ? [{ href: "/gestao/pendentes", label: "Gestão", icon: "gestao" as const }] : []),
-    ...(isSuperadmin ? [{ href: "/superadmin/grupos", label: "Admin", icon: "admin" as const }] : []),
-    { href: "/perfil", label: "Perfil", icon: "perfil" },
+    { href: "/historico", label: "Histórico", icon: "historico" },
+  ];
+
+  const itensAdminDesktop: NavItem[] = [
+    ...(podeGestao
+      ? [{ href: "/gestao/pendentes", label: "Gestão do grupo", icon: "gestao" as const }]
+      : []),
+    ...(isSuperadmin
+      ? [{ href: "/superadmin/grupos", label: "Superadmin", icon: "admin" as const }]
+      : []),
+  ];
+
+  // Mobile: exatamente 4 links diretos + 1 botão "Mais" = 5 abas fixas (sem scroll lateral)
+  const abasMobile: NavItem[] = [
+    { href: "/inicio", label: "Início", icon: "inicio" },
+    { href: "/lista", label: "Lista", icon: "lista" },
+    { href: "/partidas", label: "Partidas", icon: "partidas" },
+    { href: "/times", label: "Times", icon: "times" },
+  ];
+
+  const itensMaisMobile: NavItem[] = [
+    {
+      href: "/minha-inscricao",
+      label: "Minha inscrição",
+      descricao: "Confirmar vaga e Pix",
+      icon: "inscricao",
+    },
+    {
+      href: "/historico",
+      label: "Histórico",
+      descricao: "Rodadas anteriores",
+      icon: "historico",
+    },
+    ...(podeGestao
+      ? [
+          {
+            href: "/gestao/pendentes",
+            label: "Gestão",
+            descricao: "ADM e fiscal",
+            icon: "gestao" as const,
+          },
+        ]
+      : []),
+    ...(isSuperadmin
+      ? [
+          {
+            href: "/superadmin/grupos",
+            label: "Superadmin",
+            descricao: "Grupos e usuários",
+            icon: "admin" as const,
+          },
+        ]
+      : []),
+    {
+      href: "/perfil",
+      label: "Meu perfil",
+      descricao: "Apelido, posição e senha",
+      icon: "perfil",
+    },
   ];
 
   const inicialUsuario = (nomeUsuario?.trim()?.[0] || "J").toUpperCase();
 
   async function sair() {
+    setMenuMaisAberto(false);
+    try {
+      window.sessionStorage.removeItem("futebol_app_pendentes_adiados_v1");
+    } catch {
+      // ignora
+    }
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/login");
     router.refresh();
@@ -126,121 +234,375 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
     );
   }
 
+  const maisAtivo =
+    menuMaisAberto || itensMaisMobile.some((item) => isAtivo(item.href));
+
   return (
     <>
       {/* Barra lateral no computador */}
       <aside className="hidden w-64 shrink-0 flex-col bg-[#03173d] px-4 py-5 text-white md:flex">
-        <div className="mb-7 flex items-center gap-3 px-1">
+        <Link
+          href="/inicio"
+          className="mb-6 flex items-center gap-3 rounded-xl px-1 py-0.5 transition hover:opacity-95"
+        >
           <BrandBadge />
           <div className="min-w-0">
-            <p className="truncate text-base font-bold tracking-tight text-white">
+            <p className="truncate text-base font-extrabold tracking-tight text-white">
               Lista de Futebol
             </p>
             <p className="text-[11px] font-medium text-[#8de6ad]">
               Seu racha organizado
             </p>
           </div>
+        </Link>
+
+        <div className="flex flex-1 flex-col gap-5 overflow-y-auto">
+          <div>
+            <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-widest text-[#8ca5c4]/80">
+              Dia de jogo
+            </p>
+            <nav className="flex flex-col gap-0.5">
+              {itensPrincipaisDesktop.map((item) => {
+                const ativo = isAtivo(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                      ativo
+                        ? "bg-[#007a38] font-semibold text-white shadow-sm"
+                        : "text-[#c5d5e9] hover:bg-[#0a2a5e] hover:text-white"
+                    }`}
+                  >
+                    <NavIcon
+                      name={item.icon}
+                      className={`h-[18px] w-[18px] shrink-0 ${
+                        ativo ? "text-[#8de6ad]" : "text-[#8ca5c4]"
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          {itensAdminDesktop.length > 0 && (
+            <div>
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-widest text-[#8ca5c4]/80">
+                Administração
+              </p>
+              {podeGestao && totalPendentes > 0 && (
+                <button
+                  type="button"
+                  onClick={abrirModalPendentes}
+                  className="mb-2 flex w-full items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-2.5 text-left transition hover:bg-amber-500/25"
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-[#03173d]">
+                      <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+                      </span>
+                      <svg
+                        className="h-3.5 w-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                      </svg>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-extrabold text-amber-200">
+                        Aprovar pendentes
+                      </span>
+                      <span className="block truncate text-[10px] text-amber-100/80">
+                        {totalPendentes === 1
+                          ? "1 aguardando"
+                          : `${totalPendentes} aguardando`}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-extrabold text-white">
+                    {totalPendentes}
+                  </span>
+                </button>
+              )}
+              <nav className="flex flex-col gap-0.5">
+                {itensAdminDesktop.map((item) => {
+                  const ativo = isAtivo(item.href);
+                  const mostrarBadge =
+                    item.href === "/gestao/pendentes" && totalPendentes > 0;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                        ativo
+                          ? "bg-[#007a38] font-semibold text-white shadow-sm"
+                          : "text-[#c5d5e9] hover:bg-[#0a2a5e] hover:text-white"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <NavIcon
+                          name={item.icon}
+                          className={`h-[18px] w-[18px] shrink-0 ${
+                            ativo ? "text-[#8de6ad]" : "text-[#8ca5c4]"
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {mostrarBadge && (
+                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-extrabold text-white">
+                          {totalPendentes}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          )}
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1">
-          {itens.map((item) => {
-            const ativo = isAtivo(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
-                  ativo
-                    ? "bg-[#007a38] text-white shadow-sm"
-                    : "text-[#c5d5e9] hover:bg-[#0a2a5e] hover:text-white"
-                }`}
-              >
-                <NavIcon
-                  name={item.icon}
-                  className={`h-[18px] w-[18px] shrink-0 ${
-                    ativo ? "text-[#8de6ad]" : "text-[#8ca5c4]"
-                  }`}
-                />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="mt-6 rounded-xl border border-[#3c506f]/60 bg-[#0a2a5e]/70 p-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#007a38]/30 text-xs font-bold text-[#8de6ad] ring-1 ring-[#8de6ad]/40">
+        {/* Rodapé da sidebar: Perfil clicável + botão Sair discreto */}
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#3c506f]/60 bg-[#0a2a5e]/70 p-2.5">
+          <Link
+            href="/perfil"
+            className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition ${
+              isAtivo("/perfil")
+                ? "bg-[#007a38]/40 ring-1 ring-[#8de6ad]/40"
+                : "hover:bg-[#03173d]/50"
+            }`}
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#007a38] text-xs font-bold text-white ring-1 ring-[#8de6ad]/40">
               {inicialUsuario}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">
+              <p className="truncate text-xs font-bold text-white">
                 {nomeUsuario}
               </p>
-              <p className="text-[11px] text-[#8ca5c4]">Conectado</p>
+              <p className="text-[11px] text-[#8de6ad]">Meu perfil</p>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={sair}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#3c506f] bg-[#03173d]/60 px-3 py-1.5 text-xs font-medium text-[#c5d5e9] transition hover:bg-[#03173d] hover:text-white"
+            title="Sair da conta"
+            aria-label="Sair da conta"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3c506f] bg-[#03173d]/60 text-[#c5d5e9] transition hover:bg-[#03173d] hover:text-white"
           >
-            Sair da conta
+            <NavIcon name="sair" className="h-4 w-4" />
           </button>
         </div>
       </aside>
 
-      {/* Cabeçalho no celular */}
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-gradient-to-r from-[#03173d] to-[#0a2a5e] px-4 py-3 text-white shadow-sm md:hidden">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {/* Cabeçalho no celular (limpo: marca à esquerda + avatar de perfil à direita) */}
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-gradient-to-r from-[#03173d] to-[#0a2a5e] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-white shadow-sm md:hidden">
+        <Link
+          href="/inicio"
+          onClick={() => setMenuMaisAberto(false)}
+          className="flex min-w-0 items-center gap-2.5"
+        >
           <BrandBadge />
           <div className="min-w-0">
-            <span className="block truncate text-sm font-bold tracking-tight text-white">
+            <span className="block truncate text-sm font-extrabold tracking-tight text-white">
               Lista de Futebol
             </span>
             <span className="block truncate text-[11px] text-[#8de6ad]">
-              {nomeUsuario}
+              Seu racha organizado
             </span>
           </div>
+        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          {podeGestao && totalPendentes > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMenuMaisAberto(false);
+                abrirModalPendentes();
+              }}
+              aria-label={`Abrir ${totalPendentes} aprovações pendentes`}
+              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-amber-300/60 bg-amber-400/20 text-amber-200 transition active:scale-95"
+            >
+              <svg
+                className="h-5 w-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white ring-2 ring-[#0a2a5e]">
+                {totalPendentes}
+              </span>
+            </button>
+          )}
+          <Link
+            href="/perfil"
+            onClick={() => setMenuMaisAberto(false)}
+            aria-label="Abrir meu perfil"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#007a38] text-xs font-bold text-white ring-2 ring-[#8de6ad]/40 transition active:scale-95"
+          >
+            {inicialUsuario}
+          </Link>
         </div>
-        <button
-          type="button"
-          onClick={sair}
-          className="rounded-lg border border-[#3c506f] bg-[#03173d]/50 px-3 py-1.5 text-xs font-medium text-[#c5d5e9] transition hover:bg-[#03173d] hover:text-white"
-        >
-          Sair
-        </button>
       </header>
 
-      {/* Navegação inferior no celular */}
+      {/* Painel deslizante "Mais" no celular */}
+      {menuMaisAberto && (
+        <div className="fixed inset-0 z-30 md:hidden">
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            onClick={() => setMenuMaisAberto(false)}
+            className="absolute inset-0 bg-[#03173d]/50 backdrop-blur-[2px]"
+          />
+          <div className="absolute inset-x-0 bottom-[62px] rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-5 shadow-2xl">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#cbd5e1]" />
+            <div className="mb-3 flex items-center justify-between px-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
+                Mais opções
+              </p>
+              <span className="text-xs font-semibold text-[#1a1a2e]">
+                {nomeUsuario}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {itensMaisMobile.map((item) => {
+                const ativo = isAtivo(item.href);
+                const mostrarBadge =
+                  item.href === "/gestao/pendentes" && totalPendentes > 0;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMenuMaisAberto(false)}
+                    className={`relative flex items-start gap-3 rounded-2xl border p-3 transition ${
+                      ativo
+                        ? "border-[#007a38] bg-[#e8f4ee]"
+                        : mostrarBadge
+                          ? "border-amber-300 bg-amber-50/70 active:bg-amber-100/70"
+                          : "border-[#e2e8f0] bg-[#f8fafc] active:bg-[#f1f5f9]"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        ativo
+                          ? "bg-[#007a38] text-white"
+                          : "bg-white text-[#03173d] ring-1 ring-[#e2e8f0]"
+                      }`}
+                    >
+                      <NavIcon name={item.icon} className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[#1a1a2e]">
+                        {item.label}
+                      </p>
+                      {item.descricao && (
+                        <p className="truncate text-[11px] text-[#5a6270]">
+                          {mostrarBadge
+                            ? `${totalPendentes} pendente${totalPendentes > 1 ? "s" : ""}`
+                            : item.descricao}
+                        </p>
+                      )}
+                    </div>
+                    {mostrarBadge && (
+                      <span className="absolute top-2 right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-extrabold text-white">
+                        {totalPendentes}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={sair}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 transition active:bg-red-100"
+            >
+              <NavIcon name="sair" className="h-4 w-4" />
+              Sair da conta
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Navegação inferior fixa no celular: 5 abas sem scroll lateral */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-[#e2e8f0] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(3,23,61,0.06)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#e2e8f0] bg-white/95 px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(3,23,61,0.06)] backdrop-blur md:hidden"
       >
-        <div className="no-scrollbar flex w-full overflow-x-auto">
-          {itens.map((item) => {
-            const ativo = isAtivo(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`relative flex min-w-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium transition ${
-                  ativo
-                    ? "text-[#007a38]"
-                    : "text-[#5a6270] hover:text-[#03173d]"
+        {abasMobile.map((item) => {
+          const ativo = !menuMaisAberto && isAtivo(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMenuMaisAberto(false)}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition ${
+                ativo
+                  ? "font-bold text-[#007a38]"
+                  : "font-medium text-[#5a6270]"
+              }`}
+            >
+              <span
+                className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
+                  ativo ? "bg-[#e8f4ee] text-[#007a38]" : "text-[#5a6270]"
                 }`}
               >
-                {ativo && (
-                  <span className="absolute top-0 h-0.5 w-8 rounded-b-full bg-[#007a38]" />
-                )}
                 <NavIcon
                   name={item.icon}
-                  className={`h-5 w-5 ${ativo ? "stroke-[2.3]" : "stroke-[1.8]"}`}
+                  className={`h-[19px] w-[19px] ${
+                    ativo ? "stroke-[2.2]" : "stroke-[1.8]"
+                  }`}
                 />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
+              </span>
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setMenuMaisAberto((v) => !v)}
+          aria-expanded={menuMaisAberto}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition ${
+            maisAtivo
+              ? "font-bold text-[#007a38]"
+              : "font-medium text-[#5a6270]"
+          }`}
+        >
+          <span
+            className={`relative flex h-7 w-12 items-center justify-center rounded-full transition ${
+              maisAtivo ? "bg-[#e8f4ee] text-[#007a38]" : "text-[#5a6270]"
+            }`}
+          >
+            <NavIcon
+              name="mais"
+              className={`h-[19px] w-[19px] ${
+                maisAtivo ? "stroke-[2.2]" : "stroke-[1.8]"
+              }`}
+            />
+            {podeGestao && totalPendentes > 0 && (
+              <span className="absolute -top-0.5 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                {totalPendentes}
+              </span>
+            )}
+          </span>
+          <span>Mais</span>
+        </button>
       </nav>
     </>
   );

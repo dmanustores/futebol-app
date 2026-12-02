@@ -9,7 +9,7 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
   if (!auth.ok) return auth.resposta;
 
   const { data, error } = await getDb()

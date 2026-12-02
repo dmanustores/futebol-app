@@ -1,0 +1,417 @@
+"use client";
+
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+type Plataforma = "ios" | "android" | "outro";
+
+interface AmbienteMobile {
+  plataforma: Plataforma;
+  isStandalone: boolean;
+  isInAppBrowser: boolean;
+}
+
+const AMBIENTE_SERVIDOR: AmbienteMobile = {
+  plataforma: "outro",
+  isStandalone: false,
+  isInAppBrowser: false,
+};
+
+let ambienteCache: AmbienteMobile | null = null;
+
+function obterAmbienteCliente(): AmbienteMobile {
+  if (ambienteCache) return ambienteCache;
+  const ua = window.navigator.userAgent || "";
+  const isIos =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (window.navigator.platform === "MacIntel" &&
+      window.navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isStandalone =
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+    Boolean((window.navigator as { standalone?: boolean }).standalone);
+  const isInAppBrowser =
+    /WhatsApp|Instagram|FBAN|FBAV|Line\/|Twitter|TikTok/i.test(ua);
+
+  ambienteCache = {
+    plataforma: isIos ? "ios" : isAndroid ? "android" : "outro",
+    isStandalone,
+    isInAppBrowser,
+  };
+  return ambienteCache;
+}
+
+function assinarNada() {
+  return () => {};
+}
+
+const STORAGE_MODAL_KEY = "futebol_app_install_modal_dismissed_v1";
+
+function obterDispensadoSessao(): boolean {
+  try {
+    return window.sessionStorage.getItem(STORAGE_MODAL_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function InstalarAppBanner({
+  modo = "app",
+}: {
+  modo?: "login" | "app";
+}) {
+  const ambiente = useSyncExternalStore(
+    assinarNada,
+    obterAmbienteCliente,
+    () => AMBIENTE_SERVIDOR,
+  );
+  const dispensadoSessao = useSyncExternalStore(
+    assinarNada,
+    obterDispensadoSessao,
+    () => true,
+  );
+
+  const [instaladoAgora, setInstaladoAgora] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [instalando, setInstalando] = useState(false);
+  const [modalManualAberto, setModalManualAberto] = useState(false);
+  const [dispensadoLocal, setDispensadoLocal] = useState(false);
+
+  useEffect(() => {
+    function handleBeforeInstall(e: Event) {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    }
+
+    function handleAppInstalled() {
+      setDeferredPrompt(null);
+      setModalManualAberto(false);
+      setInstaladoAgora(true);
+    }
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", handleAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
+  }, []);
+
+  if (ambiente.isStandalone || instaladoAgora) return null;
+  if (ambiente.plataforma === "outro") return null;
+
+  const isIos = ambiente.plataforma === "ios";
+  const modalAberto =
+    modo === "app"
+      ? modalManualAberto || (!dispensadoSessao && !dispensadoLocal)
+      : modalManualAberto;
+
+  async function instalarAndroid() {
+    if (!deferredPrompt) {
+      setModalManualAberto(true);
+      return;
+    }
+    setInstalando(true);
+    try {
+      await deferredPrompt.prompt();
+      const escolha = await deferredPrompt.userChoice;
+      if (escolha.outcome === "accepted") {
+        setDeferredPrompt(null);
+        setModalManualAberto(false);
+      }
+    } finally {
+      setInstalando(false);
+    }
+  }
+
+  function dispensarModal() {
+    try {
+      window.sessionStorage.setItem(STORAGE_MODAL_KEY, "1");
+    } catch {
+      // ignora em modo privado restrito
+    }
+    setDispensadoLocal(true);
+    setModalManualAberto(false);
+  }
+
+  const passos = isIos ? (
+    <ol className="space-y-2 text-xs text-[#1a1a2e]">
+      <li className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#03173d] text-[11px] font-bold text-white">
+          1
+        </span>
+        <span>
+          Abra este site no <strong>Safari</strong> (se abriu pelo WhatsApp,
+          toque no ícone do Safari/bússola).
+        </span>
+      </li>
+      <li className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#03173d] text-[11px] font-bold text-white">
+          2
+        </span>
+        <span>
+          Toque no botão <strong>Compartilhar</strong> (quadrado com seta para
+          cima ↑) na barra inferior.
+        </span>
+      </li>
+      <li className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#03173d] text-[11px] font-bold text-white">
+          3
+        </span>
+        <span>
+          Escolha <strong>Adicionar à Tela de Início</strong> e toque em{" "}
+          <strong>Adicionar</strong>.
+        </span>
+      </li>
+      <li className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#007a38] text-[11px] font-bold text-white">
+          4
+        </span>
+        <span>
+          Feche o navegador e <strong>abra pelo ícone instalado</strong> para
+          ativar os avisos da lista e dos times.
+        </span>
+      </li>
+    </ol>
+  ) : (
+    <ol className="space-y-2 text-xs text-[#1a1a2e]">
+      <li className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#03173d] text-[11px] font-bold text-white">
+          1
+        </span>
+        <span>
+          {deferredPrompt ? (
+            <>
+              Toque no botão verde{" "}
+              <strong>&quot;Instalar aplicativo agora&quot;</strong> abaixo.
+            </>
+          ) : (
+            <>
+              Abra no <strong>Chrome</strong> ou{" "}
+              <strong>Samsung Internet</strong> e toque no menu{" "}
+              <strong>⋮</strong> (ou <strong>≡</strong> no Samsung).
+            </>
+          )}
+        </span>
+      </li>
+      {!deferredPrompt && (
+        <li className="flex items-start gap-2">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#03173d] text-[11px] font-bold text-white">
+            2
+          </span>
+          <span>
+            Toque em <strong>Instalar aplicativo</strong> ou{" "}
+            <strong>Adicionar página à → Tela inicial</strong>.
+          </span>
+        </li>
+      )}
+      <li className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#007a38] text-[11px] font-bold text-white">
+          {deferredPrompt ? "2" : "3"}
+        </span>
+        <span>
+          Abra o app pelo <strong>ícone na tela inicial</strong> e ative as
+          notificações para não perder a abertura da lista.
+        </span>
+      </li>
+    </ol>
+  );
+
+  // Modo Login: card destacado logo acima do formulário
+  if (modo === "login") {
+    return (
+      <section className="rounded-2xl border border-[#8de6ad]/40 bg-[#0a2a5e] p-4 text-white shadow-lg">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#007a38] text-base text-white">
+            📲
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#8de6ad]">
+              {isIos
+                ? "Instale no iPhone (obrigatório p/ avisos)"
+                : "Instale no Android (obrigatório p/ avisos)"}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#c5d5e9]">
+              {ambiente.isInAppBrowser
+                ? "Você abriu pelo navegador interno. Abra no Safari/Chrome e adicione à Tela Inicial para receber alertas da lista."
+                : isIos
+                  ? "No Safari, toque em Compartilhar (↑) → Adicionar à Tela de Início e abra pelo ícone instalado."
+                  : deferredPrompt
+                    ? "Instale o aplicativo na tela inicial do seu celular para receber avisos de lista aberta e times."
+                    : "Toque no menu ⋮ (ou ≡ no Samsung) → Instalar aplicativo / Adicionar à tela inicial."}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!isIos && deferredPrompt ? (
+                <button
+                  type="button"
+                  disabled={instalando}
+                  onClick={instalarAndroid}
+                  className="rounded-xl bg-[#007a38] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                >
+                  {instalando ? "Instalando..." : "Instalar aplicativo agora"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setModalManualAberto(true)}
+                  className="rounded-xl bg-[#007a38] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c]"
+                >
+                  Ver passo a passo ({isIos ? "iPhone" : "Android"})
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {modalAberto && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[#03173d]/70 p-3 backdrop-blur-xs sm:items-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Como instalar o aplicativo"
+          >
+            <div className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-5 text-[#1a1a2e] shadow-2xl">
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <div>
+                  <span className="inline-block rounded-full bg-[#e8f4ee] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#007a38]">
+                    {isIos ? "iPhone / iOS" : "Android / Samsung"}
+                  </span>
+                  <h2 className="mt-1 text-lg font-extrabold tracking-tight text-[#1a1a2e]">
+                    Instale o app na Tela Inicial
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalManualAberto(false)}
+                  className="rounded-lg px-2 py-1 text-sm text-[#5a6270] hover:bg-[#f5f7fa]"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="mb-4 text-xs text-[#5a6270]">
+                Instalar o app garante acesso em 1 toque e permite receber
+                notificações quando a lista abrir ou sua vaga for confirmada.
+              </p>
+              {passos}
+              <button
+                type="button"
+                onClick={() => setModalManualAberto(false)}
+                className="mt-5 h-11 w-full rounded-xl bg-[#03173d] text-xs font-bold text-white"
+              >
+                Entendi
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  // Modo App: banner bem no topo + modal forçado na primeira abertura da sessão no navegador mobile
+  return (
+    <>
+      <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+              📲 Instale o app ({isIos ? "iPhone" : "Android"}) para receber
+              avisos
+            </p>
+            <p className="mt-0.5 text-xs text-amber-950/85">
+              {isIos
+                ? "Toque em Compartilhar (↑) no Safari → Adicionar à Tela de Início e abra pelo ícone."
+                : deferredPrompt
+                  ? "Adicione à tela inicial em 1 toque para ativar as notificações do racha."
+                  : "Abra o menu ⋮ (ou ≡ no Samsung) → Instalar aplicativo / Adicionar à tela inicial."}
+            </p>
+          </div>
+          {!isIos && deferredPrompt ? (
+            <button
+              type="button"
+              disabled={instalando}
+              onClick={instalarAndroid}
+              className="shrink-0 rounded-xl bg-[#007a38] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+            >
+              {instalando ? "Instalando..." : "Instalar agora"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModalManualAberto(true)}
+              className="shrink-0 rounded-xl bg-[#03173d] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a5e]"
+            >
+              Como instalar
+            </button>
+          )}
+        </div>
+      </div>
+
+      {modalAberto && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#03173d]/75 p-3 backdrop-blur-xs sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Instale o Lista de Futebol no seu celular"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-5 text-[#1a1a2e] shadow-2xl">
+            <div className="mb-3">
+              <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
+                Ação recomendada · {isIos ? "iPhone (iOS)" : "Android"}
+              </span>
+              <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-[#1a1a2e]">
+                Instale o app na Tela Inicial
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
+                Para receber notificações de{" "}
+                <strong className="text-[#1a1a2e]">
+                  lista aberta, promoção de suplente e times sorteados
+                </strong>
+                , adicione o Lista de Futebol à tela inicial do seu celular.
+              </p>
+            </div>
+
+            {ambiente.isInAppBrowser && (
+              <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+                Você abriu este link dentro de outro app (WhatsApp/Instagram).
+                Toque no menu e escolha{" "}
+                <strong>Abrir no {isIos ? "Safari" : "Chrome"}</strong> primeiro.
+              </div>
+            )}
+
+            <div className="rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] p-3.5">
+              {passos}
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {!isIos && deferredPrompt && (
+                <button
+                  type="button"
+                  disabled={instalando}
+                  onClick={instalarAndroid}
+                  className="h-12 w-full rounded-xl bg-[#007a38] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                >
+                  {instalando ? "Instalando..." : "📲 Instalar aplicativo agora"}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={dispensarModal}
+                className="h-10 w-full rounded-xl border border-[#e2e8f0] bg-white px-4 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa]"
+              >
+                {!isIos && deferredPrompt
+                  ? "Agora não, continuar no navegador"
+                  : "Já entendi, continuar no navegador"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

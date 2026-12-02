@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { PasswordInput } from "@/src/components/PasswordInput";
 
 export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
   const [nomeGrupo, setNomeGrupo] = useState<string | null>(null);
@@ -212,13 +213,12 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
           <label className="block text-sm font-semibold text-[#1a1a2e]">
             Senha (mínimo 6 caracteres)
           </label>
-          <input
-            type="password"
+          <PasswordInput
             required
             minLength={6}
+            autoComplete="new-password"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
           />
         </div>
 

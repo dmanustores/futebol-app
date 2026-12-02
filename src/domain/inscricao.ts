@@ -31,22 +31,56 @@ export interface PromocaoGerada {
   jaConfirmadoNoLocal: boolean;
 }
 
+export interface RebaixamentoNaoPago {
+  inscricaoId: string;
+  membroId: string;
+  novaOrdemSuplente: number;
+  prazoPagamentoExpirado: string;
+}
+
 export interface ResultadoCicloPromocao {
   removidosNaoPagosIds: string[];
+  rebaixadosNaoPagos: RebaixamentoNaoPago[];
   promovidos: PromocaoGerada[];
   inscricoes: InscricaoDominio[];
 }
 
+export function ehSuplenteRebaixadoNaoPago(
+  item: Pick<InscricaoDominio, "prazo_pagamento" | "status_pagamento">,
+): boolean {
+  return Boolean(item.prazo_pagamento) && item.status_pagamento === "pendente";
+}
+
 /**
- * PRD 5.2: Membro com advertência ativa entra sempre como suplente, no fim da fila
- * (atrás de todos os suplentes sem advertência).
+ * Ordena a fila de suplentes:
+ * 1. Suplentes regulares (por ordem)
+ * 2. Suplentes com advertência ativa (por ordem)
+ * 3. Jogadores movidos da lista de titulares por não pagamento (em último lugar, por ordem; sem gerar advertência)
  */
 export function ordenarFilaSuplentes<
-  T extends Pick<InscricaoDominio, "com_advertencia" | "ordem">,
+  T extends Pick<InscricaoDominio, "com_advertencia" | "ordem"> & {
+    prazo_pagamento?: string | null;
+    status_pagamento?: InscricaoDominio["status_pagamento"];
+  },
 >(suplentes: T[]): T[] {
+  const prioridade = (item: T) => {
+    if (
+      Boolean(item.prazo_pagamento) &&
+      item.status_pagamento === "pendente"
+    ) {
+      return 2;
+    }
+    if (item.com_advertencia) {
+      return 1;
+    }
+    return 0;
+  };
+
   return [...suplentes].sort((a, b) => {
-    if (a.com_advertencia !== b.com_advertencia) {
-      return a.com_advertencia ? 1 : -1;
+    const pa = prioridade(a);
+    const pb = prioridade(b);
+    if (pa !== pb) {
+      return pa - pb;
     }
     return a.ordem - b.ordem;
   });
@@ -111,7 +145,8 @@ export function calcularPrazoPagamentoPromocao(
 }
 
 /**
- * Executa um passo de remoção de titulares com Pix vencido e promoção dos suplentes
+ * Executa um passo de rebaixamento de titulares com Pix vencido para o último lugar
+ * da lista de suplentes (sem gerar advertência/punição) e promoção dos suplentes
  * disponíveis na fila, de forma pura e determinística.
  */
 export function processarRemocoesEPromocoes(
@@ -121,11 +156,20 @@ export function processarRemocoesEPromocoes(
   const janela = ctx.janelaSuplenteMinutos ?? JANELA_SUPLENTE_PADRAO_MIN;
   const lista: InscricaoDominio[] = inscricoesIniciais.map((i) => ({ ...i }));
   const removidosNaoPagosIds: string[] = [];
+  const rebaixadosNaoPagos: RebaixamentoNaoPago[] = [];
   const promovidos: PromocaoGerada[] = [];
 
-  // 1. Remove titulares ativos com Pix pendente cujo prazo venceu
-  for (const item of lista) {
-    if (item.situacao !== "ativa" || item.tipo !== "titular") continue;
+  let maiorOrdemSuplente = lista
+    .filter((i) => i.tipo === "suplente")
+    .reduce((max, i) => Math.max(max, i.ordem), 0);
+
+  // 1. Move titulares ativos com Pix pendente cujo prazo venceu para o fim da fila de suplentes
+  //    (sem gerar advertência/punição)
+  const titularesOrdenados = lista
+    .filter((i) => i.situacao === "ativa" && i.tipo === "titular")
+    .sort((a, b) => a.ordem - b.ordem);
+
+  for (const item of titularesOrdenados) {
     if (item.status_pagamento !== "pendente") continue;
 
     const prazo = item.prazo_pagamento
@@ -133,12 +177,25 @@ export function processarRemocoesEPromocoes(
       : ctx.prazoPagamentoPadrao;
 
     if (ctx.agora.getTime() >= prazo.getTime()) {
-      item.situacao = "removida_nao_pago";
+      maiorOrdemSuplente += 1;
+      const prazoExpiradoIso = prazo.toISOString();
+      item.tipo = "suplente";
+      item.ordem = maiorOrdemSuplente;
+      item.promovido_em = null;
+      item.prazo_pagamento = prazoExpiradoIso;
+
       removidosNaoPagosIds.push(item.id);
+      rebaixadosNaoPagos.push({
+        inscricaoId: item.id,
+        membroId: item.membro_id,
+        novaOrdemSuplente: maiorOrdemSuplente,
+        prazoPagamentoExpirado: prazoExpiradoIso,
+      });
     }
   }
 
-  // 2. Promove suplentes na ordem (sem advertência primeiro) enquanto houver vaga < 15 e horário <= 16:20
+  // 2. Promove suplentes elegíveis na ordem (sem advertência primeiro) enquanto houver vaga < 15 e horário <= 16:20.
+  //    Suplentes recém-movidos por não pagamento que ainda não pagaram não sobem automaticamente de volta.
   if (podePromoverSuplente(ctx.agora, ctx.limitePromocao)) {
     let titularesAtivos = lista.filter(
       (i) => i.situacao === "ativa" && i.tipo === "titular",
@@ -149,7 +206,12 @@ export function processarRemocoesEPromocoes(
       .reduce((max, i) => Math.max(max, i.ordem), 0);
 
     const filaSuplentes = ordenarFilaSuplentes(
-      lista.filter((i) => i.situacao === "ativa" && i.tipo === "suplente"),
+      lista.filter(
+        (i) =>
+          i.situacao === "ativa" &&
+          i.tipo === "suplente" &&
+          !ehSuplenteRebaixadoNaoPago(i),
+      ),
     );
 
     for (const suplente of filaSuplentes) {
@@ -185,6 +247,7 @@ export function processarRemocoesEPromocoes(
 
   return {
     removidosNaoPagosIds,
+    rebaixadosNaoPagos,
     promovidos,
     inscricoes: lista,
   };

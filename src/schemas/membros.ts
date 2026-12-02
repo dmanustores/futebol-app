@@ -38,3 +38,11 @@ export const atualizarApelidoSchema = z.object({
     .min(2, "O apelido deve ter pelo menos 2 caracteres.")
     .max(60, "O apelido pode ter no máximo 60 caracteres."),
 });
+
+export const atualizarNomeUsuarioSchema = z.object({
+  nome: z
+    .string()
+    .trim()
+    .min(2, "O nome deve ter pelo menos 2 caracteres.")
+    .max(120, "O nome pode ter no máximo 120 caracteres."),
+});

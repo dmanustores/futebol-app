@@ -208,7 +208,7 @@ export default function SuperadminGruposPage() {
               </div>
             </>
           ) : (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="text"
                 required
@@ -219,7 +219,7 @@ export default function SuperadminGruposPage() {
                 onChange={(e) =>
                   setNovoGrupo({ ...novoGrupo, nome: e.target.value })
                 }
-                className="min-w-[220px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white"
+                className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white"
               />
               <button
                 type="submit"
@@ -266,12 +266,12 @@ export default function SuperadminGruposPage() {
               return (
                 <li key={g.id} className="py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <p className="font-bold text-[#1a1a2e]">{g.nome}</p>
                       <p className="text-xs text-[#5a6270]">
                         {g.ativos} ativo(s) · {g.pendentes} pendente(s) ·
                         Convite:{" "}
-                        <code className="rounded bg-[#f5f7fa] px-1.5 py-0.5 text-[#1a1a2e]">
+                        <code className="break-all rounded bg-[#f5f7fa] px-1.5 py-0.5 text-[#1a1a2e]">
                           /cadastro/{g.codigo_convite}
                         </code>
                       </p>
@@ -280,7 +280,7 @@ export default function SuperadminGruposPage() {
                         g.config?.chave_pix ||
                         g.config?.local_nome ||
                         g.config?.local_url) && (
-                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#5a6270]">
+                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[#5a6270]">
                           {horarioTexto && (
                             <span>
                               <strong className="font-semibold text-[#1a1a2e]">
@@ -290,11 +290,11 @@ export default function SuperadminGruposPage() {
                             </span>
                           )}
                           {g.config?.chave_pix && (
-                            <span className="inline-flex items-center gap-1.5">
+                            <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
                               <strong className="font-semibold text-[#1a1a2e]">
                                 Pix:
                               </strong>{" "}
-                              <code className="rounded bg-[#f5f7fa] px-1.5 py-0.5 text-[#1a1a2e]">
+                              <code className="break-all rounded bg-[#f5f7fa] px-1.5 py-0.5 text-[#1a1a2e]">
                                 {g.config.chave_pix}
                               </code>
                               <button
@@ -305,24 +305,26 @@ export default function SuperadminGruposPage() {
                                     "Chave Pix copiada!",
                                   )
                                 }
-                                className="font-bold text-[#007a38] hover:underline"
+                                className="shrink-0 font-bold text-[#007a38] hover:underline"
                               >
                                 Copiar
                               </button>
                             </span>
                           )}
                           {(g.config?.local_nome || g.config?.local_url) && (
-                            <span className="inline-flex items-center gap-1.5">
+                            <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
                               <strong className="font-semibold text-[#1a1a2e]">
                                 Local:
                               </strong>{" "}
-                              {g.config?.local_nome || "Localização cadastrada"}
+                              <span className="break-words">
+                                {g.config?.local_nome || "Localização cadastrada"}
+                              </span>
                               {g.config?.local_url && (
                                 <a
                                   href={g.config.local_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="font-bold text-[#007a38] hover:underline"
+                                  className="shrink-0 font-bold text-[#007a38] hover:underline"
                                 >
                                   Ver no mapa ↗
                                 </a>

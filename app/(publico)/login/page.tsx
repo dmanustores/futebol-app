@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { PasswordInput } from "@/src/components/PasswordInput";
+import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -66,10 +68,12 @@ export default function LoginPage() {
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">
             Lista de Futebol
           </h1>
-          <p className="mt-1.5 text-sm text-[#c5d5e9]">
+          <p className="mt-1.5 px-2 text-sm text-[#c5d5e9]">
             Entre com seu WhatsApp para confirmar presença e acompanhar os times
           </p>
         </div>
+
+        <InstalarAppBanner modo="login" />
 
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xl sm:p-7">
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -100,14 +104,13 @@ export default function LoginPage() {
               >
                 Senha
               </label>
-              <input
+              <PasswordInput
                 id="senha"
-                type="password"
                 autoComplete="current-password"
                 required
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
+                className="py-3"
               />
             </div>
 
@@ -122,7 +125,7 @@ export default function LoginPage() {
               disabled={carregando}
               className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-[#007a38] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
             >
-              {carregando ? "Entrando..." : "Entrar no meu racha"}
+              {carregando ? "Entrando..." : "Acesso às Partidas"}
             </button>
           </form>
 

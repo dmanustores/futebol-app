@@ -573,7 +573,9 @@ export function SorteioGestaoClient() {
                           </span>{" "}
                           <span className="capitalize text-[#5a6270]">
                             · {t.posicao}
-                            {t.estrelas ? ` · ${t.estrelas}★` : ""}
+                            {t.posicao !== "goleiro" && t.estrelas
+                              ? ` · ${t.estrelas}★`
+                              : ""}
                             {aloc ? ` · Time ${aloc.time}` : ""}
                           </span>
                         </div>

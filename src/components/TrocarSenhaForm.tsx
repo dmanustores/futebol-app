@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { PasswordInput } from "@/src/components/PasswordInput";
 
 export function TrocarSenhaForm({
   obrigatoria = false,
@@ -62,12 +63,11 @@ export function TrocarSenhaForm({
         <label className="block text-sm font-semibold text-[#1a1a2e]">
           {obrigatoria ? "Senha temporária recebida" : "Senha atual"}
         </label>
-        <input
-          type="password"
+        <PasswordInput
           required
+          autoComplete="current-password"
           value={senhaAtual}
           onChange={(e) => setSenhaAtual(e.target.value)}
-          className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
         />
       </div>
 
@@ -75,13 +75,12 @@ export function TrocarSenhaForm({
         <label className="block text-sm font-semibold text-[#1a1a2e]">
           Nova senha (mínimo 6 caracteres)
         </label>
-        <input
-          type="password"
+        <PasswordInput
           required
           minLength={6}
+          autoComplete="new-password"
           value={novaSenha}
           onChange={(e) => setNovaSenha(e.target.value)}
-          className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
         />
       </div>
 
@@ -89,13 +88,12 @@ export function TrocarSenhaForm({
         <label className="block text-sm font-semibold text-[#1a1a2e]">
           Confirmar nova senha
         </label>
-        <input
-          type="password"
+        <PasswordInput
           required
           minLength={6}
+          autoComplete="new-password"
           value={confirmacao}
           onChange={(e) => setConfirmacao(e.target.value)}
-          className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
         />
       </div>
 

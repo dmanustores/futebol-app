@@ -457,12 +457,33 @@ export function MinhaInscricaoClient() {
                           : "Pendente"}
                     )
                   </p>
-                  {inscricao.prazo_pagamento &&
+                  {inscricao.tipo === "titular" &&
+                    inscricao.prazo_pagamento &&
                     inscricao.status_pagamento === "pendente" && (
-                      <p className="mt-1 text-xs font-medium text-[#007a38]">
-                        Prazo de pagamento:{" "}
-                        {formatarDataHoraFuso(inscricao.prazo_pagamento, fuso)}
-                      </p>
+                      <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                        <p className="font-bold text-red-800">
+                          Prazo de pagamento:{" "}
+                          {formatarDataHoraFuso(
+                            inscricao.prazo_pagamento,
+                            fuso,
+                          )}
+                        </p>
+                        <p className="mt-1 leading-relaxed">
+                          O não pagamento acarreta na retirada da lista, o
+                          jogador será removido para a lista de suplentes em
+                          último lugar.
+                        </p>
+                      </div>
+                    )}
+                  {inscricao.tipo === "suplente" &&
+                    inscricao.prazo_pagamento &&
+                    inscricao.status_pagamento === "pendente" && (
+                      <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                        <p className="font-bold text-red-800">
+                          Você foi movido para o último lugar da lista de
+                          suplentes por não pagamento dentro do prazo.
+                        </p>
+                      </div>
                     )}
                 </div>
 

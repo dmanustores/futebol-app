@@ -130,6 +130,9 @@ async function InicioConteudo() {
         )}
       </section>
 
+      {/* Notificações push bem acima para garantir que o jogador ative */}
+      <NotificacoesPushCard />
+
       {/* Seus grupos */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
@@ -282,20 +285,22 @@ async function InicioConteudo() {
                       Times
                     </Link>
                     {(usuario.is_superadmin || g.papel.includes("ADM")) && (
-                      <>
-                        <Link
-                          href={`/gestao/configuracoes?grupoId=${g.id}`}
-                          className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] hover:text-[#1a1a2e]"
-                        >
-                          Configurações
-                        </Link>
-                        <Link
-                          href={`/gestao/pendentes?grupoId=${g.id}`}
-                          className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] hover:text-[#1a1a2e]"
-                        >
-                          Pendentes
-                        </Link>
-                      </>
+                      <Link
+                        href={`/gestao/configuracoes?grupoId=${g.id}`}
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] hover:text-[#1a1a2e]"
+                      >
+                        Configurações
+                      </Link>
+                    )}
+                    {(usuario.is_superadmin ||
+                      g.papel.includes("ADM") ||
+                      g.papel.includes("Fiscal")) && (
+                      <Link
+                        href={`/gestao/pendentes?grupoId=${g.id}`}
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] hover:text-[#1a1a2e]"
+                      >
+                        Pendentes
+                      </Link>
                     )}
                   </div>
                 </article>
@@ -304,8 +309,6 @@ async function InicioConteudo() {
           </div>
         )}
       </section>
-
-      <NotificacoesPushCard />
 
       <MuralAvisosClient
         grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}

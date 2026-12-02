@@ -86,24 +86,33 @@ export async function executarPromocoesERemocoesJogo(
     janelaSuplenteMinutos: rodada.janelaSuplenteMinutos,
   });
 
-  // 1. Aplica remoções de não pagos no banco
-  if (resultado.removidosNaoPagosIds.length > 0) {
+  // 1. Move titulares não pagos para o fim da lista de suplentes (sem gerar advertência/punição)
+  for (const rebaixado of resultado.rebaixadosNaoPagos) {
     await db
       .from("inscricoes")
-      .update({ situacao: "removida_nao_pago" })
-      .in("id", resultado.removidosNaoPagosIds)
-      .eq("situacao", "ativa");
+      .update({
+        tipo: "suplente",
+        ordem: rebaixado.novaOrdemSuplente,
+        promovido_em: null,
+        prazo_pagamento: rebaixado.prazoPagamentoExpirado,
+      })
+      .eq("id", rebaixado.inscricaoId)
+      .eq("situacao", "ativa")
+      .eq("tipo", "titular");
 
-    for (const id of resultado.removidosNaoPagosIds) {
-      await registrarLog({
-        grupoId: jogo.grupo_id,
-        acao: "inscricao_removida_nao_pago",
-        entidade: "inscricoes",
-        entidadeId: id,
-        antes: { situacao: "ativa" },
-        depois: { situacao: "removida_nao_pago" },
-      });
-    }
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      acao: "inscricao_rebaixada_nao_pago",
+      entidade: "inscricoes",
+      entidadeId: rebaixado.inscricaoId,
+      antes: { tipo: "titular", situacao: "ativa" },
+      depois: {
+        tipo: "suplente",
+        ordem: rebaixado.novaOrdemSuplente,
+        situacao: "ativa",
+        com_advertencia: false,
+      },
+    });
   }
 
   // 2. Aplica promoções de suplentes no banco

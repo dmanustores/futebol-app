@@ -1,5 +1,9 @@
 import { connection } from "next/server";
 import {
+  extrairCoresColetes,
+  extrairNomesTimesJogo,
+} from "@/src/domain/coletes";
+import {
   calcularClassificacaoDia,
   calcularRankingJogadores,
   decidirProximaPartida,
@@ -11,10 +15,14 @@ import { iniciarPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
-import { gerarLinkWhatsapp } from "@/src/server/notificacoes";
+import {
+  caminhoDestinoAviso,
+  gerarLinkWhatsapp,
+  obterBaseUrlRequisicao,
+} from "@/src/server/notificacoes";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
   await connection();
@@ -23,7 +31,7 @@ export async function GET(
 
   const { data: jogo, error } = await db
     .from("jogos")
-    .select("id, grupo_id, data_hora, status, grupos!inner(nome, fuso, config)")
+    .select("id, grupo_id, data_hora, status, nomes_times, grupos!inner(nome, fuso, config)")
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -35,6 +43,8 @@ export async function GET(
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const configPartidas = extrairConfigPartidas(grupo?.config);
+  const coletesCores = extrairCoresColetes(grupo?.config);
+  const nomesTimes = extrairNomesTimesJogo(jogo.nomes_times);
 
   const podeControlar =
     auth.dados.usuario.is_superadmin ||
@@ -162,11 +172,19 @@ export async function GET(
     classificacao,
     ranking,
     totalPartidas: encerradas.length,
+    nomesTimes,
   });
+
+  const baseUrl = obterBaseUrlRequisicao(request);
+  const urlPartidas = baseUrl
+    ? `${baseUrl}${caminhoDestinoAviso("partidas_resumo", jogo.grupo_id)}`
+    : undefined;
 
   return jsonOk({
     grupo: { nome: grupo?.nome ?? "", fuso: grupo?.fuso || "America/Sao_Paulo" },
     configPartidas,
+    coletesCores,
+    nomesTimes,
     permissoes: { podeControlar },
     temTimesConfirmados: Boolean(sorteio),
     jogadoresTimes,
@@ -176,7 +194,7 @@ export async function GET(
     sugestaoProxima,
     classificacao,
     ranking,
-    whatsappResumoUrl: gerarLinkWhatsapp(textoResumo),
+    whatsappResumoUrl: gerarLinkWhatsapp(textoResumo, urlPartidas),
   });
 }
 

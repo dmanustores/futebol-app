@@ -1,10 +1,15 @@
 import { connection } from "next/server";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
-import { gerarLinkWhatsapp } from "@/src/server/notificacoes";
+import {
+  caminhoDestinoAviso,
+  gerarLinkWhatsapp,
+  montarTextoWhatsappComLink,
+  obterBaseUrlRequisicao,
+} from "@/src/server/notificacoes";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ avisoId: string }> },
 ) {
   await connection();
@@ -12,7 +17,7 @@ export async function GET(
 
   const { data: aviso, error } = await getDb()
     .from("avisos")
-    .select("id, grupo_id, texto")
+    .select("id, grupo_id, tipo, texto")
     .eq("id", avisoId)
     .maybeSingle();
 
@@ -22,8 +27,12 @@ export async function GET(
   const auth = await exigirPermissaoGrupo(aviso.grupo_id, "membro");
   if (!auth.ok) return auth.resposta;
 
+  const baseUrl = obterBaseUrlRequisicao(request);
+  const caminhoDestino = caminhoDestinoAviso(aviso.tipo, aviso.grupo_id);
+  const urlDestino = baseUrl ? `${baseUrl}${caminhoDestino}` : undefined;
+
   return jsonOk({
-    texto: aviso.texto,
-    url: gerarLinkWhatsapp(aviso.texto),
+    texto: montarTextoWhatsappComLink(aviso.texto, urlDestino),
+    url: gerarLinkWhatsapp(aviso.texto, urlDestino),
   });
 }

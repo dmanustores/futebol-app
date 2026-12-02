@@ -8,7 +8,20 @@ interface AvisoItem {
   tipo: string;
   texto: string;
   criado_em: string;
+  caminhoDestino?: string;
   whatsappUrl: string;
+}
+
+function montarWhatsappNoCliente(aviso: AvisoItem): string {
+  if (typeof window === "undefined" || !aviso.caminhoDestino) {
+    return aviso.whatsappUrl;
+  }
+  const urlDestino = `${window.location.origin}${aviso.caminhoDestino}`;
+  const limpo = aviso.texto.trim();
+  const textoFinal = limpo.includes(urlDestino)
+    ? limpo
+    : `${limpo}\n\n🔗 ${urlDestino}`;
+  return `https://wa.me/?text=${encodeURIComponent(textoFinal)}`;
 }
 
 export function MuralAvisosClient({
@@ -85,7 +98,7 @@ export function MuralAvisosClient({
                 </p>
               </div>
               <a
-                href={a.whatsappUrl}
+                href={montarWhatsappNoCliente(a)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="shrink-0 self-start rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3 py-1.5 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2]"

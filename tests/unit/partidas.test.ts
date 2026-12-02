@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  corHexEhClara,
+  extrairCoresColetes,
+  obterNomeTime,
+} from "../../src/domain/coletes.ts";
+import {
   calcularClassificacaoDia,
   calcularRankingJogadores,
   decidirProximaPartida,
+  gerarTextoResumoPartidas,
   interpretarComandoVoz,
 } from "../../src/domain/partidas.ts";
 
@@ -109,5 +115,54 @@ describe("Regras de partidas ao vivo, empate e comando de voz", () => {
     assert.ok(contra);
     assert.equal(contra.tipo, "gol_contra");
     assert.equal(contra.timeBeneficiado, "A");
+  });
+
+  it("fornece as 6 cores de coletes padrão ativas e reconhece no comando de voz e resumo", () => {
+    const cores = extrairCoresColetes({});
+    assert.deepEqual(
+      cores.map((c) => c.nome),
+      ["Amarelo", "Vermelho", "Preto", "Azul", "Laranja", "Verde"],
+    );
+    assert.ok(cores.every((c) => c.ativo));
+
+    assert.equal(corHexEhClara("#eab308"), true);
+    assert.equal(corHexEhClara("#18181b"), false);
+
+    const nomesTimes = {
+      A: { nome: "Azul", cor_hex: "#2563eb" },
+      B: { nome: "Laranja", cor_hex: "#ea580c" },
+    };
+    assert.equal(obterNomeTime("A", nomesTimes), "Time Azul");
+    assert.equal(obterNomeTime("C", nomesTimes), "Time C");
+
+    const cmdCor = interpretarComandoVoz(
+      "Gol do time azul",
+      [],
+      "A",
+      "B",
+      nomesTimes,
+    );
+    assert.ok(cmdCor);
+    assert.equal(cmdCor.timeBeneficiado, "A");
+
+    const resumo = gerarTextoResumoPartidas({
+      grupoNome: "Barber Fut",
+      classificacao: [
+        {
+          time: "A",
+          jogos: 1,
+          vitorias: 1,
+          empates: 0,
+          derrotas: 0,
+          golsPro: 2,
+          golsContra: 0,
+          saldo: 2,
+        },
+      ],
+      ranking: [],
+      totalPartidas: 1,
+      nomesTimes,
+    });
+    assert.ok(resumo.includes("Time Azul: 1V 0E 0D"));
   });
 });

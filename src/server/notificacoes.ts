@@ -3,8 +3,67 @@ import { sendNotification, setVapidDetails } from "web-push";
 import { getDb } from "@/src/server/db";
 import { getEnv } from "@/src/server/env";
 
-export function gerarLinkWhatsapp(texto: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(texto)}`;
+export function obterBaseUrlRequisicao(request?: Request): string {
+  if (request) {
+    const forwardedHost = request.headers.get("x-forwarded-host");
+    const host = forwardedHost || request.headers.get("host");
+    if (host) {
+      const forwardedProto = request.headers.get("x-forwarded-proto");
+      const proto =
+        forwardedProto ||
+        (host.startsWith("localhost") || host.startsWith("127.0.0.1")
+          ? "http"
+          : "https");
+      return `${proto}://${host}`.replace(/\/+$/, "");
+    }
+    try {
+      return new URL(request.url).origin.replace(/\/+$/, "");
+    } catch {
+      // fallback abaixo
+    }
+  }
+
+  try {
+    return getEnv().APP_URL.replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
+export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
+  const qs = grupoId ? `?grupoId=${encodeURIComponent(grupoId)}` : "";
+  switch (tipo) {
+    case "lista_aberta":
+      return `/lista${qs}`;
+    case "times_confirmados":
+      return `/times${qs}`;
+    case "sorteio_desatualizado":
+      return `/gestao/sorteio${qs}`;
+    case "cadastro_pendente":
+      return `/gestao/pendentes${qs}`;
+    case "partidas_resumo":
+      return `/partidas${qs}`;
+    default:
+      return "/inicio";
+  }
+}
+
+export function montarTextoWhatsappComLink(
+  texto: string,
+  urlDestino?: string | null,
+): string {
+  const limpo = texto.trim();
+  const url = urlDestino?.trim();
+  if (!url || limpo.includes(url)) return limpo;
+  return `${limpo}\n\n🔗 ${url}`;
+}
+
+export function gerarLinkWhatsapp(
+  texto: string,
+  urlDestino?: string | null,
+): string {
+  const textoFinal = montarTextoWhatsappComLink(texto, urlDestino);
+  return `https://wa.me/?text=${encodeURIComponent(textoFinal)}`;
 }
 
 let vapidConfigurado = false;

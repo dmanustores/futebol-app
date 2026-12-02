@@ -2,7 +2,13 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
+import { listarPendentesDoUsuario } from "@/src/server/pendentes";
 import { AppNav } from "@/src/components/AppNav";
+import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
+import {
+  PendentesBannerInsistente,
+  PendentesNotificacaoProvider,
+} from "@/src/components/PendentesNotificacaoProvider";
 
 async function AppShell({ children }: { children: React.ReactNode }) {
   const sessao = await obterSessao();
@@ -24,15 +30,28 @@ async function AppShell({ children }: { children: React.ReactNode }) {
     podeGestao = (membros ?? []).some((m) => m.papel_adm || m.papel_fiscal);
   }
 
+  const pendentesIniciais = podeGestao
+    ? await listarPendentesDoUsuario(sessao.usuario)
+    : [];
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f5f7fa] md:flex-row">
-      <AppNav
-        nomeUsuario={sessao.usuario.nome}
-        podeGestao={podeGestao}
-        isSuperadmin={sessao.usuario.is_superadmin}
-      />
-      <main className="flex-1 px-4 pt-5 pb-24 md:p-8 md:pb-10">{children}</main>
-    </div>
+    <PendentesNotificacaoProvider
+      podeGestao={podeGestao}
+      pendentesIniciais={pendentesIniciais}
+    >
+      <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f5f7fa] md:flex-row">
+        <AppNav
+          nomeUsuario={sessao.usuario.nome}
+          podeGestao={podeGestao}
+          isSuperadmin={sessao.usuario.is_superadmin}
+        />
+        <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:p-8 md:pb-10">
+          <InstalarAppBanner modo="app" />
+          <PendentesBannerInsistente />
+          {children}
+        </main>
+      </div>
+    </PendentesNotificacaoProvider>
   );
 }
 

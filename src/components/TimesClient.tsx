@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import {
+  corHexEhClara,
+  obterEstiloCorTime,
+  obterNomeTime,
+  type NomesTimesJogo,
+} from "@/src/domain/coletes";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface GrupoItem {
@@ -22,6 +28,7 @@ interface TimesData {
   grupoNome: string;
   fuso: string;
   jogoDataHora: string;
+  nomesTimes: NomesTimesJogo;
   sorteio: {
     id: string;
     versao: number;
@@ -55,6 +62,7 @@ export function TimesClient() {
         grupoNome: jsonJogo.grupo?.nome ?? "",
         fuso: jsonJogo.grupo?.fuso || "America/Sao_Paulo",
         jogoDataHora: jsonJogo.jogo.data_hora,
+        nomesTimes: jsonSort.nomesTimes ?? {},
         sorteio: jsonSort.sorteio ?? null,
         alocacoes: jsonSort.alocacoes ?? [],
       });
@@ -136,12 +144,16 @@ export function TimesClient() {
         .sort((a, b) =>
           a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
         );
-      linhas.push("", `*Time ${letra}:*`);
+      linhas.push("", `*${obterNomeTime(letra, dados.nomesTimes)}:*`);
       jogadores.forEach((j) => {
         linhas.push(
           j.papel === "goleiro" ? `🧤 ${j.apelido} (Goleiro)` : `• ${j.apelido}`,
         );
       });
+    }
+
+    if (grupoId) {
+      linhas.push("", `🔗 ${window.location.origin}/times?grupoId=${encodeURIComponent(grupoId)}`);
     }
 
     const texto = linhas.join("\n");
@@ -237,6 +249,11 @@ export function TimesClient() {
           <div className="flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible">
             {times.map((letra) => {
               const estilo = ESTILO_TIME[letra];
+              const custom = dados.nomesTimes?.[letra];
+              const corHeader = custom
+                ? obterEstiloCorTime(letra, dados.nomesTimes)
+                : null;
+              const ehClara = custom ? corHexEhClara(custom.cor_hex) : false;
               const jogadores = dados.alocacoes
                 .filter((a) => a.time === letra)
                 .sort((a, b) =>
@@ -249,13 +266,29 @@ export function TimesClient() {
                   className="min-w-[250px] flex-1 overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm"
                 >
                   <div
-                    className={`flex items-center justify-between px-4 py-3 ${estilo.header}`}
+                    style={
+                      corHeader
+                        ? {
+                            backgroundColor: corHeader.backgroundColor,
+                            color: corHeader.color,
+                          }
+                        : undefined
+                    }
+                    className={`flex items-center justify-between px-4 py-3 ${
+                      corHeader ? "" : estilo.header
+                    }`}
                   >
                     <h2 className="text-base font-extrabold tracking-tight">
-                      {estilo.label}
+                      {obterNomeTime(letra, dados.nomesTimes)}
                     </h2>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${estilo.badge}`}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        corHeader
+                          ? ehClara
+                            ? "bg-black/10 text-[#1a1a2e]"
+                            : "bg-white/20 text-white"
+                          : estilo.badge
+                      }`}
                     >
                       {jogadores.length} jogadores
                     </span>

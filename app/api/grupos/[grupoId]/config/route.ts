@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { extrairCoresColetes } from "@/src/domain/coletes";
 import {
   atualizarGrupoConfigSchema,
   extrairConfigGrupo,
@@ -20,6 +21,12 @@ export async function GET(
 
   const { usuario, membro } = auth.dados;
   const podeEditar = usuario.is_superadmin || Boolean(membro?.papel_adm);
+  const podeGerenciarColetes =
+    usuario.is_superadmin ||
+    Boolean(membro?.papel_adm) ||
+    Boolean(membro?.papel_fiscal);
+  const podeExcluirColetes =
+    usuario.is_superadmin || Boolean(membro?.papel_adm);
 
   const { data: grupo, error } = await getDb()
     .from("grupos")
@@ -39,8 +46,11 @@ export async function GET(
       codigo_convite: podeEditar ? grupo.codigo_convite : undefined,
       config: extrairConfigGrupo(grupo.config),
     },
+    coletes: extrairCoresColetes(grupo.config),
     permissoes: {
       podeEditar,
+      podeGerenciarColetes,
+      podeExcluirColetes,
     },
   });
 }

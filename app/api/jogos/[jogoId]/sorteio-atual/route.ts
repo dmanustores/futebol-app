@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { extrairNomesTimesJogo } from "@/src/domain/coletes";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import {
@@ -23,7 +24,7 @@ export async function GET(
 
   const { data: jogo, error } = await db
     .from("jogos")
-    .select("id, grupo_id, data_hora, status")
+    .select("id, grupo_id, data_hora, status, nomes_times")
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -34,6 +35,8 @@ export async function GET(
   if (!auth.ok) return auth.resposta;
 
   await executarTickGrupo(jogo.grupo_id);
+
+  const nomesTimes = extrairNomesTimesJogo(jogo.nomes_times);
 
   const podeGestao =
     auth.dados.usuario.is_superadmin ||
@@ -58,12 +61,13 @@ export async function GET(
 
   if (!podeGestao) {
     if (!ultimo) {
-      return jsonOk({ jogo, sorteio: null, alocacoes: [] });
+      return jsonOk({ jogo, nomesTimes, sorteio: null, alocacoes: [] });
     }
     const av = await avaliarSorteioCompleto(ultimo.id);
-    if (!av) return jsonOk({ jogo, sorteio: null, alocacoes: [] });
+    if (!av) return jsonOk({ jogo, nomesTimes, sorteio: null, alocacoes: [] });
     return jsonOk({
       jogo,
+      nomesTimes,
       sorteio: av.sorteio,
       alocacoes: av.alocacoes.map((a) => ({
         inscricaoId: a.inscricaoId,
@@ -80,6 +84,7 @@ export async function GET(
 
   return jsonOk({
     jogo,
+    nomesTimes,
     permissoes: { podeGestao, podeLiberarIncompleto },
     titulares: avaliacao?.titulares ?? titulares,
     sorteio: avaliacao?.sorteio ?? null,

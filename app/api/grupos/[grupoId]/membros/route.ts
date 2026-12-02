@@ -58,7 +58,10 @@ export async function GET(
     };
 
     if (podeVerEstrelas) {
-      return { ...base, estrelas: item.estrelas };
+      return {
+        ...base,
+        estrelas: item.posicao === "goleiro" ? null : item.estrelas,
+      };
     }
     return base;
   });

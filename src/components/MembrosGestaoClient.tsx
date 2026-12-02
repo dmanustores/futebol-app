@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { Toast } from "@/src/components/Toast";
@@ -38,6 +38,8 @@ export function MembrosGestaoClient() {
   const [podeVerEstrelas, setPodeVerEstrelas] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [salvandoId, setSalvandoId] = useState<string | null>(null);
+  const [editandoNomeMembroId, setEditandoNomeMembroId] = useState<string | null>(null);
+  const [nomeRascunho, setNomeRascunho] = useState("");
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [senhaGerada, setSenhaGerada] = useState<{
@@ -240,6 +242,65 @@ export function MembrosGestaoClient() {
     }
   }
 
+  function iniciarEdicaoNome(membro: MembroItem) {
+    setErro(null);
+    setMensagem(null);
+    setEditandoNomeMembroId(membro.id);
+    setNomeRascunho(membro.usuario.nome);
+  }
+
+  function cancelarEdicaoNome() {
+    setEditandoNomeMembroId(null);
+    setNomeRascunho("");
+  }
+
+  async function salvarNome(e: FormEvent, membro: MembroItem) {
+    e.preventDefault();
+    const novoNome = nomeRascunho.trim();
+    if (novoNome.length < 2) {
+      setErro("O nome deve ter pelo menos 2 caracteres.");
+      setMensagem(null);
+      return;
+    }
+
+    if (novoNome === membro.usuario.nome) {
+      cancelarEdicaoNome();
+      return;
+    }
+
+    setSalvandoId(membro.id);
+    setErro(null);
+    setMensagem(null);
+
+    try {
+      const res = await fetch(`/api/membros/${membro.id}/nome`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome: novoNome }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível atualizar o nome.");
+        return;
+      }
+
+      setMembros((prev) =>
+        prev.map((item) =>
+          item.usuario_id === membro.usuario_id
+            ? { ...item, usuario: { ...item.usuario, nome: data.nome } }
+            : item,
+        ),
+      );
+      setEditandoNomeMembroId(null);
+      setNomeRascunho("");
+      setMensagem("Nome de cadastro atualizado.");
+    } catch {
+      setErro("Erro de conexão.");
+    } finally {
+      setSalvandoId(null);
+    }
+  }
+
   const fecharToast = useCallback(() => {
     setMensagem(null);
     setErro(null);
@@ -260,7 +321,7 @@ export function MembrosGestaoClient() {
           </h1>
           <p className="text-sm text-[#5a6270]">
             {podeEditar
-              ? "Gerencie estrelas, papéis (Fiscal/ADM) e senha temporária."
+              ? "Gerencie nome de cadastro, estrelas, papéis (Fiscal/ADM) e senha temporária."
               : "Visualização de membros e estrelas para montagem dos times."}
           </p>
         </div>
@@ -318,22 +379,60 @@ export function MembrosGestaoClient() {
             {membros.map((m) => (
               <li
                 key={m.id}
-                className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-bold text-[#1a1a2e]">
                     {m.apelido}{" "}
                     <span className="font-normal text-[#5a6270]">
                       ({m.usuario.nome})
                     </span>
                   </p>
-                  <p className="text-xs text-[#5a6270]">
+
+                  {podeEditar && editandoNomeMembroId === m.id && (
+                    <form
+                      onSubmit={(e) => salvarNome(e, m)}
+                      className="mt-1.5 mb-1 flex flex-wrap items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={nomeRascunho}
+                        onChange={(e) => setNomeRascunho(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") cancelarEdicaoNome();
+                        }}
+                        minLength={2}
+                        maxLength={120}
+                        required
+                        autoFocus
+                        disabled={salvandoId === m.id}
+                        aria-label={`Nome de cadastro de ${m.apelido}`}
+                        className="w-56 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:opacity-60"
+                      />
+                      <button
+                        type="submit"
+                        disabled={salvandoId === m.id}
+                        className="rounded-xl bg-[#007a38] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#00602c] disabled:opacity-60"
+                      >
+                        {salvandoId === m.id ? "Salvando..." : "Salvar"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={salvandoId === m.id}
+                        onClick={cancelarEdicaoNome}
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] disabled:opacity-60"
+                      >
+                        Cancelar
+                      </button>
+                    </form>
+                  )}
+                  <p className="mt-0.5 text-xs text-[#5a6270]">
                     {formatarTelefone(m.usuario.telefone)} · Posição:{" "}
                     <span className="font-semibold capitalize text-[#1a1a2e]">
                       {m.posicao}
                     </span>
                   </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     {m.papel_adm && (
                       <span className="rounded-full bg-[#e8f4ee] px-2.5 py-0.5 text-[11px] font-bold text-[#007a38]">
                         ADM
@@ -349,46 +448,64 @@ export function MembrosGestaoClient() {
                         Jogador
                       </span>
                     )}
+                    {podeEditar && editandoNomeMembroId !== m.id && (
+                      <button
+                        type="button"
+                        disabled={salvandoId === m.id}
+                        onClick={() => iniciarEdicaoNome(m)}
+                        className="text-xs font-bold text-[#007a38] hover:underline disabled:opacity-60"
+                      >
+                        Editar nome
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {podeVerEstrelas && (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-[#5a6270]">Estrelas:</span>
-                      {podeEditar ? (
-                        <select
-                          aria-label={`Estrelas de ${m.apelido}`}
-                          disabled={salvandoId === m.id}
-                          value={m.estrelas ?? ""}
-                          onChange={(e) =>
-                            alterarEstrelas(m.id, e.target.value)
-                          }
-                          className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
-                        >
-                          <option value="">Sem nota</option>
-                          <option value="1">1 ★</option>
-                          <option value="2">2 ★★</option>
-                          <option value="3">3 ★★★</option>
-                          <option value="4">4 ★★★★</option>
-                          <option value="5">5 ★★★★★</option>
-                        </select>
-                      ) : (
-                        <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
-                          {m.estrelas ? `${m.estrelas} ★` : "Sem nota"}
+                <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
+                  {podeVerEstrelas &&
+                    (m.posicao !== "goleiro" ? (
+                      <div className="flex items-center gap-1.5 lg:w-[168px] lg:justify-end">
+                        <span className="text-xs text-[#5a6270]">
+                          Estrelas:
                         </span>
-                      )}
-                    </div>
-                  )}
+                        {podeEditar ? (
+                          <select
+                            aria-label={`Estrelas de ${m.apelido}`}
+                            disabled={salvandoId === m.id}
+                            value={m.estrelas ?? ""}
+                            onChange={(e) =>
+                              alterarEstrelas(m.id, e.target.value)
+                            }
+                            className="w-[106px] rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
+                          >
+                            <option value="">Sem nota</option>
+                            <option value="1">1 ★</option>
+                            <option value="2">2 ★★</option>
+                            <option value="3">3 ★★★</option>
+                            <option value="4">4 ★★★★</option>
+                            <option value="5">5 ★★★★★</option>
+                          </select>
+                        ) : (
+                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+                            {m.estrelas ? `${m.estrelas} ★` : "Sem nota"}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="hidden lg:block lg:w-[168px]"
+                      />
+                    ))}
 
                   {podeEditar && (
-                    <>
+                    <div className="flex flex-wrap items-center gap-2 lg:w-[320px] lg:flex-nowrap lg:justify-end">
                       {!m.papel_adm && (
                         <button
                           type="button"
                           disabled={salvandoId === m.id}
                           onClick={() => alternarPapel(m, "papel_fiscal")}
-                          className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                             m.papel_fiscal
                               ? "border-[#03173d]/30 bg-[#e0ecff] text-[#03173d]"
                               : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
@@ -402,7 +519,7 @@ export function MembrosGestaoClient() {
                         type="button"
                         disabled={salvandoId === m.id}
                         onClick={() => alternarPapel(m, "papel_adm")}
-                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                           m.papel_adm
                             ? "border-[#cfe6dc] bg-[#e8f4ee] text-[#007a38]"
                             : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
@@ -415,11 +532,11 @@ export function MembrosGestaoClient() {
                         type="button"
                         disabled={salvandoId === m.id}
                         onClick={() => resetarSenha(m)}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
+                        className="whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
                       >
                         Resetar senha
                       </button>
-                    </>
+                    </div>
                   )}
                 </div>
               </li>

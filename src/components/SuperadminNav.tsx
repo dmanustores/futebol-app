@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const ITENS = [
+const ABAS = [
   { href: "/superadmin/grupos", label: "Grupos" },
   { href: "/superadmin/usuarios", label: "Usuários" },
 ];
@@ -12,24 +12,24 @@ export function SuperadminNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex gap-2 text-sm">
-      {ITENS.map((item) => {
+    <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1">
+      {ABAS.map((aba) => {
         const ativo =
-          pathname === item.href || pathname.startsWith(`${item.href}/`);
+          pathname === aba.href || pathname.startsWith(`${aba.href}/`);
         return (
           <Link
-            key={item.href}
-            href={item.href}
-            className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition ${
+            key={aba.href}
+            href={aba.href}
+            className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition ${
               ativo
-                ? "bg-[#007a38] text-white shadow-sm"
-                : "text-[#c5d5e9] hover:bg-[#0a2a5e] hover:text-white"
+                ? "bg-[#03173d] text-white shadow-sm"
+                : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#03173d]"
             }`}
           >
-            {item.label}
+            {aba.label}
           </Link>
         );
       })}
-    </nav>
+    </div>
   );
 }

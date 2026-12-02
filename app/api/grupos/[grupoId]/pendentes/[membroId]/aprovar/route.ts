@@ -7,7 +7,7 @@ export async function POST(
   context: { params: Promise<{ grupoId: string; membroId: string }> },
 ) {
   const { grupoId, membroId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();

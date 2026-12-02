@@ -43,6 +43,15 @@ export async function PATCH(
   if (!auth.ok) return auth.resposta;
 
   const { estrelas } = parsed.data;
+
+  if (alvo.posicao === "goleiro" && estrelas !== null) {
+    return jsonErro(
+      "Goleiros não utilizam estrelas.",
+      400,
+      "goleiro_sem_estrelas",
+    );
+  }
+
   const { error: erroUpdate } = await db
     .from("membros")
     .update({ estrelas })

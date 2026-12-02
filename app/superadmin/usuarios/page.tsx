@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { formatarTelefone } from "@/src/lib/telefone";
 
 interface UsuarioItem {
@@ -30,7 +30,10 @@ export default function SuperadminUsuariosPage() {
     senha: string;
   } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [mensagem, setMensagem] = useState<string | null>(null);
   const [resetandoId, setResetandoId] = useState<string | null>(null);
+  const [editandoNomeId, setEditandoNomeId] = useState<string | null>(null);
+  const [nomeRascunho, setNomeRascunho] = useState("");
 
   const carregar = useCallback(async (termo: string) => {
     setCarregando(true);
@@ -122,25 +125,87 @@ export default function SuperadminUsuariosPage() {
     }
   }
 
+  function iniciarEdicaoNome(u: UsuarioItem) {
+    setErro(null);
+    setMensagem(null);
+    setEditandoNomeId(u.id);
+    setNomeRascunho(u.nome);
+  }
+
+  function cancelarEdicaoNome() {
+    setEditandoNomeId(null);
+    setNomeRascunho("");
+  }
+
+  async function salvarNome(e: FormEvent, u: UsuarioItem) {
+    e.preventDefault();
+    const novoNome = nomeRascunho.trim();
+    if (novoNome.length < 2) {
+      setErro("O nome deve ter pelo menos 2 caracteres.");
+      setMensagem(null);
+      return;
+    }
+
+    if (novoNome === u.nome) {
+      cancelarEdicaoNome();
+      return;
+    }
+
+    setResetandoId(u.id);
+    setErro(null);
+    setMensagem(null);
+
+    try {
+      const res = await fetch(`/api/superadmin/usuarios/${u.id}/nome`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome: novoNome }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível atualizar o nome.");
+        return;
+      }
+
+      setUsuarios((prev) =>
+        prev.map((item) =>
+          item.id === u.id ? { ...item, nome: data.nome } : item,
+        ),
+      );
+      setEditandoNomeId(null);
+      setNomeRascunho("");
+      setMensagem("Nome de cadastro atualizado.");
+    } catch {
+      setErro("Erro de conexão.");
+    } finally {
+      setResetandoId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-        Usuários
-      </h1>
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+          Usuários
+        </h1>
+        <p className="mt-1 text-sm text-[#5a6270]">
+          Busque contas, edite nomes de cadastro, gere senhas temporárias ou anonimize usuários (LGPD).
+        </p>
+      </div>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           carregar(busca);
         }}
-        className="flex gap-2"
+        className="flex flex-col gap-2 sm:flex-row"
       >
         <input
           type="text"
           placeholder="Buscar por nome ou telefone..."
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          className="flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+          className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
         />
         <button
           type="submit"
@@ -179,6 +244,12 @@ export default function SuperadminUsuariosPage() {
         </div>
       )}
 
+      {mensagem && (
+        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
+          {mensagem}
+        </div>
+      )}
+
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregando ? (
           <p className="text-sm text-[#5a6270]">Carregando...</p>
@@ -193,15 +264,65 @@ export default function SuperadminUsuariosPage() {
                 key={u.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
-                <div>
-                  <p className="font-bold text-[#1a1a2e]">
-                    {u.nome}{" "}
-                    {u.is_superadmin && (
-                      <span className="ml-1 rounded-full bg-[#e8f4ee] px-2 py-0.5 text-[10px] font-bold text-[#007a38]">
-                        SUPERADMIN
-                      </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold text-[#1a1a2e]">
+                      {u.nome}{" "}
+                      {u.is_superadmin && (
+                        <span className="ml-1 rounded-full bg-[#e8f4ee] px-2 py-0.5 text-[10px] font-bold text-[#007a38]">
+                          SUPERADMIN
+                        </span>
+                      )}
+                    </p>
+                    {u.status !== "bloqueado" && editandoNomeId !== u.id && (
+                      <button
+                        type="button"
+                        disabled={resetandoId === u.id}
+                        onClick={() => iniciarEdicaoNome(u)}
+                        className="text-xs font-bold text-[#007a38] hover:underline disabled:opacity-60"
+                      >
+                        Editar nome
+                      </button>
                     )}
-                  </p>
+                  </div>
+
+                  {editandoNomeId === u.id && (
+                    <form
+                      onSubmit={(e) => salvarNome(e, u)}
+                      className="mt-1.5 mb-1 flex flex-wrap items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={nomeRascunho}
+                        onChange={(e) => setNomeRascunho(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") cancelarEdicaoNome();
+                        }}
+                        minLength={2}
+                        maxLength={120}
+                        required
+                        autoFocus
+                        disabled={resetandoId === u.id}
+                        aria-label={`Nome de cadastro de ${u.nome}`}
+                        className="w-56 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:opacity-60"
+                      />
+                      <button
+                        type="submit"
+                        disabled={resetandoId === u.id}
+                        className="rounded-xl bg-[#007a38] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#00602c] disabled:opacity-60"
+                      >
+                        {resetandoId === u.id ? "Salvando..." : "Salvar"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={resetandoId === u.id}
+                        onClick={cancelarEdicaoNome}
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] disabled:opacity-60"
+                      >
+                        Cancelar
+                      </button>
+                    </form>
+                  )}
                   <p className="text-xs text-[#5a6270]">
                     {formatarTelefone(u.telefone)}
                     {u.email ? ` · ${u.email}` : ""}

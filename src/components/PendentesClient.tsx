@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
+import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 
 interface GrupoItem {
   id: string;
   nome: string;
   codigo_convite?: string;
   papel_adm: boolean;
+  papel_fiscal: boolean;
 }
 
 interface PendenteItem {
@@ -27,6 +29,7 @@ interface PendenteItem {
 export function PendentesClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
+  const { removerLocal, recarregar } = usePendentesNotificacao();
 
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState<string>("");
@@ -41,7 +44,7 @@ export function PendentesClient() {
       .then((r) => r.json())
       .then((data) => {
         const lista = ((data.grupos ?? []) as GrupoItem[]).filter(
-          (g) => g.papel_adm,
+          (g) => g.papel_adm || g.papel_fiscal,
         );
         setGrupos(lista);
         if (lista.length > 0) {
@@ -83,6 +86,17 @@ export function PendentesClient() {
     };
   }, [grupoId]);
 
+  useEffect(() => {
+    function aoAtualizar(event: Event) {
+      const detail = (event as CustomEvent<{ membroId?: string }>).detail;
+      if (detail?.membroId) {
+        setPendentes((prev) => prev.filter((p) => p.id !== detail.membroId));
+      }
+    }
+    window.addEventListener("pendentes:atualizado", aoAtualizar);
+    return () => window.removeEventListener("pendentes:atualizado", aoAtualizar);
+  }, []);
+
   const grupoAtual = grupos.find((g) => g.id === grupoId);
 
   async function decidir(membroId: string, acao: "aprovar" | "recusar") {
@@ -102,6 +116,8 @@ export function PendentesClient() {
         return;
       }
       setPendentes((prev) => prev.filter((p) => p.id !== membroId));
+      removerLocal(membroId);
+      void recarregar();
       setMensagem(
         acao === "aprovar"
           ? "Cadastro aprovado com sucesso."
@@ -211,7 +227,7 @@ export function PendentesClient() {
           <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : grupos.length === 0 ? (
           <p className="text-sm text-[#5a6270]">
-            Você não é ADM de nenhum grupo.
+            Você não é ADM nem fiscal de nenhum grupo.
           </p>
         ) : pendentes.length === 0 ? (
           <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">

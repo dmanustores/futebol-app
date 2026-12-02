@@ -126,28 +126,19 @@ export function NotificacoesPushCard() {
     }
   }
 
-  if (carregando) return null;
+  if (carregando || isIosNaoInstalado) return null;
 
   return (
-    <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+    <section
+      className={`rounded-2xl border p-4 ${
+        !inscrito && suportaPush && configurado
+          ? "border-[#cfe6dc] bg-[#e8f4ee]"
+          : "border-[#e2e8f0] bg-white"
+      }`}
+    >
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
-      {isIosNaoInstalado ? (
-        <div className="space-y-1 text-xs text-[#5a6270]">
-          <p className="font-bold text-[#1a1a2e]">
-            Receba avisos no iPhone
-          </p>
-          <p>
-            No iPhone (iOS 16.4+), para ativar notificações push, toque em{" "}
-            <strong className="text-[#1a1a2e]">Compartilhar</strong> no Safari,
-            escolha{" "}
-            <strong className="text-[#1a1a2e]">
-              Adicionar à Tela de Início
-            </strong>{" "}
-            e abra o app pelo ícone instalado.
-          </p>
-        </div>
-      ) : !suportaPush ? (
+      {!suportaPush ? (
         <p className="text-xs text-[#5a6270]">
           Este navegador não suporta notificações push.
         </p>
@@ -160,11 +151,11 @@ export function NotificacoesPushCard() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-[#1a1a2e]">
-              Notificações no celular
+              {inscrito ? "🔔 Notificações ativadas" : "🔔 Ative os avisos no celular"}
             </p>
             <p className="text-xs text-[#5a6270]">
               {inscrito
-                ? "Ativadas neste dispositivo."
+                ? "Você receberá alertas neste dispositivo."
                 : "Receba avisos de lista aberta, promoção e times sorteados."}
             </p>
           </div>

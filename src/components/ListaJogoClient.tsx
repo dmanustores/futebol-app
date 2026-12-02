@@ -52,6 +52,7 @@ interface LinhaInscricao {
   posicao: "linha" | "goleiro";
   forma_pagamento: "pix" | "dinheiro" | "cartao";
   status_pagamento: "pendente" | "pago" | "local" | "contestado";
+  prazo_pagamento?: string | null;
   com_advertencia?: boolean;
   apelido: string;
   nome: string;
@@ -295,6 +296,10 @@ export function ListaJogoClient() {
           .map((p) => p.apelido)
           .join(", ")}`,
       );
+    }
+
+    if (grupoId) {
+      linhas.push("", `🔗 ${window.location.origin}/lista?grupoId=${encodeURIComponent(grupoId)}`);
     }
 
     const texto = linhas.join("\n");
@@ -640,6 +645,12 @@ export function ListaJogoClient() {
                           Advertência
                         </span>
                       )}
+                      {Boolean(item.prazo_pagamento) &&
+                        item.status_pagamento === "pendente" && (
+                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                            Não pago
+                          </span>
+                        )}
                       <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]">
                         Suplente #{idx + 1}
                       </span>

@@ -3,6 +3,10 @@ import { getDb } from "@/src/server/db";
 import { hashSenha, verificarSenha } from "@/src/server/auth/senha";
 import { jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import {
+  criarAvisoENotificar,
+  obterFiscaisEAdmsDoGrupo,
+} from "@/src/server/notificacoes";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -101,6 +105,17 @@ export async function POST(request: Request) {
         depois: { status: "pendente", apelido, posicao },
       });
 
+      const destinatariosReabertura = await obterFiscaisEAdmsDoGrupo(grupo.id);
+      await criarAvisoENotificar({
+        grupoId: grupo.id,
+        tipo: "cadastro_pendente",
+        tituloPush: `Aprovação pendente — ${grupo.nome}`,
+        texto: `${usuarioExistente.nome} (${apelido}) solicitou entrada no grupo.`,
+        urlPush: `/gestao/pendentes?grupoId=${grupo.id}`,
+        destinatariosUsuarioIds: destinatariosReabertura,
+        gravarMural: false,
+      });
+
       return jsonOk(
         {
           ok: true,
@@ -163,6 +178,17 @@ export async function POST(request: Request) {
     entidade: "membros",
     entidadeId: novoMembro.id,
     depois: { nome, apelido, posicao, status: "pendente" },
+  });
+
+  const destinatariosNovo = await obterFiscaisEAdmsDoGrupo(grupo.id);
+  await criarAvisoENotificar({
+    grupoId: grupo.id,
+    tipo: "cadastro_pendente",
+    tituloPush: `Aprovação pendente — ${grupo.nome}`,
+    texto: `${nome} (${apelido}) solicitou entrada no grupo.`,
+    urlPush: `/gestao/pendentes?grupoId=${grupo.id}`,
+    destinatariosUsuarioIds: destinatariosNovo,
+    gravarMural: false,
   });
 
   return jsonOk(

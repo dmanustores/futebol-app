@@ -301,6 +301,7 @@ export function interpretarComandoVoz(
   }>,
   timeCasa: TimeLetra,
   timeVisitante: TimeLetra,
+  nomesTimes?: Partial<Record<TimeLetra, { nome: string }>> | null,
 ): ComandoVozInterpretado | null {
   const norm = normalizarTextoVoz(textoFalado);
   if (!norm.includes("gol")) return null;
@@ -335,12 +336,28 @@ export function interpretarComandoVoz(
         ? timeVisitante
         : timeCasa
       : autor.time;
-  } else if (trechoGol.includes("time a")) {
-    timeBeneficiado = "A";
-  } else if (trechoGol.includes("time b")) {
-    timeBeneficiado = "B";
-  } else if (trechoGol.includes("time c")) {
-    timeBeneficiado = "C";
+  } else {
+    // Tenta casar pelo nome da cor/colete configurado para os times em quadra
+    for (const letra of [timeCasa, timeVisitante] as const) {
+      const nomeCustom = nomesTimes?.[letra]?.nome;
+      if (nomeCustom) {
+        const normNome = normalizarTextoVoz(nomeCustom);
+        if (normNome.length >= 2 && trechoGol.includes(normNome)) {
+          timeBeneficiado = letra;
+          break;
+        }
+      }
+    }
+
+    if (!timeBeneficiado) {
+      if (trechoGol.includes("time a")) {
+        timeBeneficiado = "A";
+      } else if (trechoGol.includes("time b")) {
+        timeBeneficiado = "B";
+      } else if (trechoGol.includes("time c")) {
+        timeBeneficiado = "C";
+      }
+    }
   }
 
   return {
@@ -359,7 +376,14 @@ export function gerarTextoResumoPartidas(params: {
   classificacao: LinhaClassificacao[];
   ranking: LinhaRankingJogador[];
   totalPartidas: number;
+  nomesTimes?: Partial<Record<TimeLetra, { nome: string }>> | null;
 }): string {
+  const nomeDoTime = (letra: TimeLetra) => {
+    const custom = params.nomesTimes?.[letra]?.nome?.trim();
+    if (!custom) return `Time ${letra}`;
+    return /^time\s+/i.test(custom) ? custom : `Time ${custom}`;
+  };
+
   const linhas: string[] = [
     `⚽ Resultado final — ${params.grupoNome} (${params.totalPartidas} partidas)`,
     "",
@@ -368,7 +392,7 @@ export function gerarTextoResumoPartidas(params: {
 
   for (const c of params.classificacao) {
     linhas.push(
-      `• Time ${c.time}: ${c.vitorias}V ${c.empates}E ${c.derrotas}D`,
+      `• ${nomeDoTime(c.time)}: ${c.vitorias}V ${c.empates}E ${c.derrotas}D`,
     );
   }
 

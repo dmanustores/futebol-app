@@ -83,13 +83,20 @@ describe("Regras de cancelamento e promoção de suplentes (PRD seção 21)", ()
       }),
     ];
 
-    // 16:00: remove t15-pendente e promove s1 com prazo 16:10
+    // 16:00: t15-pendente vai para o último lugar dos suplentes (sem advertência) e promove s1 com prazo 16:10
     const r1600 = processarRemocoesEPromocoes(iniciais, {
       agora: new Date("2026-12-07T19:00:00.000Z"),
       prazoPagamentoPadrao: PRAZO_1600,
       limitePromocao: LIMITE_1620,
     });
     assert.deepEqual(r1600.removidosNaoPagosIds, ["t15-pendente"]);
+    assert.equal(r1600.rebaixadosNaoPagos.length, 1);
+    assert.equal(r1600.rebaixadosNaoPagos[0].inscricaoId, "t15-pendente");
+    const t15Apos = r1600.inscricoes.find((i) => i.id === "t15-pendente");
+    assert.equal(t15Apos?.situacao, "ativa");
+    assert.equal(t15Apos?.tipo, "suplente");
+    assert.equal(t15Apos?.com_advertencia, false);
+    assert.equal(t15Apos?.ordem, 5);
     assert.equal(r1600.promovidos.length, 1);
     assert.equal(r1600.promovidos[0].inscricaoId, "s1");
     assert.equal(
@@ -207,6 +214,78 @@ describe("Regras de cancelamento e promoção de suplentes (PRD seção 21)", ()
     assert.equal(
       podeJogadorCancelar(new Date("2026-12-07T19:00:00.000Z"), PRAZO_1600),
       false,
+    );
+  });
+
+  it("não pagamento move titular para o último lugar dos suplentes sem advertência e não o repromove automaticamente", () => {
+    const iniciais: InscricaoDominio[] = [
+      criarInscricao({ id: "t1", ordem: 1, status_pagamento: "pago" }),
+      criarInscricao({
+        id: "t2-nao-pagou",
+        ordem: 2,
+        status_pagamento: "pendente",
+      }),
+      criarInscricao({
+        id: "s-adv",
+        tipo: "suplente",
+        ordem: 1,
+        status_pagamento: "pendente",
+        prazo_pagamento: null,
+        com_advertencia: true,
+      }),
+    ];
+
+    const r1600 = processarRemocoesEPromocoes(iniciais, {
+      agora: new Date("2026-12-07T19:00:00.000Z"),
+      prazoPagamentoPadrao: PRAZO_1600,
+      limitePromocao: LIMITE_1620,
+    });
+
+    assert.deepEqual(r1600.removidosNaoPagosIds, ["t2-nao-pagou"]);
+    const movido = r1600.inscricoes.find((i) => i.id === "t2-nao-pagou");
+    assert.equal(movido?.situacao, "ativa");
+    assert.equal(movido?.tipo, "suplente");
+    assert.equal(movido?.com_advertencia, false);
+
+    // s-adv sobe para titular, e t2-nao-pagou não volta a ser promovido mesmo com menos de 15 titulares
+    assert.equal(r1600.promovidos.length, 1);
+    assert.equal(r1600.promovidos[0].inscricaoId, "s-adv");
+
+    // Na rodada seguinte (16:05), t2-nao-pagou continua na lista de suplentes sem ser repromovido
+    const r1605 = processarRemocoesEPromocoes(r1600.inscricoes, {
+      agora: new Date("2026-12-07T19:05:00.000Z"),
+      prazoPagamentoPadrao: PRAZO_1600,
+      limitePromocao: LIMITE_1620,
+    });
+    assert.equal(r1605.promovidos.length, 0);
+
+    // Na ordenação da fila de suplentes, quem foi rebaixado por não pagamento fica em último lugar
+    const fila = ordenarFilaSuplentes([
+      {
+        id: "rebaixado",
+        ordem: 1,
+        com_advertencia: false,
+        prazo_pagamento: PRAZO_1600.toISOString(),
+        status_pagamento: "pendente",
+      },
+      {
+        id: "adv",
+        ordem: 2,
+        com_advertencia: true,
+        prazo_pagamento: null,
+        status_pagamento: "pendente",
+      },
+      {
+        id: "normal",
+        ordem: 3,
+        com_advertencia: false,
+        prazo_pagamento: null,
+        status_pagamento: "pendente",
+      },
+    ]);
+    assert.deepEqual(
+      fila.map((x) => x.id),
+      ["normal", "adv", "rebaixado"],
     );
   });
 });
