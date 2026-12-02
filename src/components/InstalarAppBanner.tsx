@@ -23,36 +23,124 @@ const AMBIENTE_SERVIDOR: AmbienteMobile = {
   hidratado: false,
 };
 
-let ambienteCache: AmbienteMobile | null = null;
+const STORAGE_MODAL_KEY = "futebol_app_install_modal_dismissed_v1";
+const STORAGE_INSTALADO_KEY = "futebol_app_pwa_instalado_v1";
+const EVENTO_INSTALACAO = "futebol_app_pwa_instalacao_change";
+
+const DISPLAY_MODES_INSTALADOS = [
+  "(display-mode: standalone)",
+  "(display-mode: minimal-ui)",
+  "(display-mode: window-controls-overlay)",
+  "(display-mode: fullscreen)",
+  "(display-mode: tabbed)",
+];
+
+function verificarModoAppInstalado(): boolean {
+  if (typeof window === "undefined") return true;
+  const algumDisplayMode = DISPLAY_MODES_INSTALADOS.some((query) => {
+    try {
+      return Boolean(window.matchMedia?.(query)?.matches);
+    } catch {
+      return false;
+    }
+  });
+  const iosStandalone = Boolean(
+    (window.navigator as { standalone?: boolean }).standalone,
+  );
+  const androidTwa =
+    typeof document !== "undefined" &&
+    document.referrer.startsWith("android-app://");
+
+  return algumDisplayMode || iosStandalone || androidTwa;
+}
+
+function lerFlagInstalado(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(STORAGE_INSTALADO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function salvarFlagInstalado(instalado: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    if (instalado) {
+      window.localStorage.setItem(STORAGE_INSTALADO_KEY, "1");
+    } else {
+      window.localStorage.removeItem(STORAGE_INSTALADO_KEY);
+    }
+    window.dispatchEvent(new Event(EVENTO_INSTALACAO));
+  } catch {
+    // ignora em modo privado restrito
+  }
+}
+
+let ultimoSnapshotKey = "";
+let ultimoSnapshotValor: AmbienteMobile = AMBIENTE_SERVIDOR;
 
 function obterAmbienteCliente(): AmbienteMobile {
-  if (ambienteCache) return ambienteCache;
   const ua = window.navigator.userAgent || "";
   const isIos =
     /iPad|iPhone|iPod/.test(ua) ||
     (window.navigator.platform === "MacIntel" &&
       window.navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
-  const isStandalone =
-    window.matchMedia?.("(display-mode: standalone)")?.matches ||
-    Boolean((window.navigator as { standalone?: boolean }).standalone);
+  const isStandalone = verificarModoAppInstalado() || lerFlagInstalado();
   const isInAppBrowser =
     /WhatsApp|Instagram|FBAN|FBAV|Line\/|Twitter|TikTok/i.test(ua);
+  const plataforma: Plataforma = isIos
+    ? "ios"
+    : isAndroid
+      ? "android"
+      : "desktop";
 
-  ambienteCache = {
-    plataforma: isIos ? "ios" : isAndroid ? "android" : "desktop",
+  const key = `${plataforma}|${isStandalone}|${isInAppBrowser}`;
+  if (key === ultimoSnapshotKey) {
+    return ultimoSnapshotValor;
+  }
+
+  ultimoSnapshotKey = key;
+  ultimoSnapshotValor = {
+    plataforma,
     isStandalone,
     isInAppBrowser,
     hidratado: true,
   };
-  return ambienteCache;
+  return ultimoSnapshotValor;
+}
+
+function assinarAmbiente(onChange: () => void) {
+  const cleanups: Array<() => void> = [];
+
+  for (const query of DISPLAY_MODES_INSTALADOS) {
+    try {
+      const mq = window.matchMedia?.(query);
+      if (mq?.addEventListener) {
+        mq.addEventListener("change", onChange);
+        cleanups.push(() => mq.removeEventListener("change", onChange));
+      }
+    } catch {
+      // ignora
+    }
+  }
+
+  window.addEventListener("storage", onChange);
+  window.addEventListener(EVENTO_INSTALACAO, onChange);
+  cleanups.push(() => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(EVENTO_INSTALACAO, onChange);
+  });
+
+  return () => {
+    for (const fn of cleanups) fn();
+  };
 }
 
 function assinarNada() {
   return () => {};
 }
-
-const STORAGE_MODAL_KEY = "futebol_app_install_modal_dismissed_v1";
 
 function obterDispensadoSessao(): boolean {
   try {
@@ -68,7 +156,7 @@ export function InstalarAppBanner({
   modo?: "login" | "app";
 }) {
   const ambiente = useSyncExternalStore(
-    assinarNada,
+    assinarAmbiente,
     obterAmbienteCliente,
     () => AMBIENTE_SERVIDOR,
   );
@@ -86,12 +174,38 @@ export function InstalarAppBanner({
   const [dispensadoLocal, setDispensadoLocal] = useState(false);
 
   useEffect(() => {
+    // Se abriu pelo atalho/janela PWA, persiste que já está instalado para não pedir de novo
+    if (verificarModoAppInstalado()) {
+      salvarFlagInstalado(true);
+    }
+
+    // Verifica via API nativa (Chrome/Edge/Android) se o app já está instalado
+    const navComRelated = window.navigator as Navigator & {
+      getInstalledRelatedApps?: () => Promise<Array<unknown>>;
+    };
+    if (navComRelated.getInstalledRelatedApps) {
+      navComRelated
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            salvarFlagInstalado(true);
+            setInstaladoAgora(true);
+          }
+        })
+        .catch(() => {});
+    }
+
     function handleBeforeInstall(e: Event) {
       e.preventDefault();
+      // Se o navegador voltou a oferecer instalação (ex.: usuário desinstalou), limpa a flag
+      if (!verificarModoAppInstalado() && lerFlagInstalado()) {
+        salvarFlagInstalado(false);
+      }
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     }
 
     function handleAppInstalled() {
+      salvarFlagInstalado(true);
       setDeferredPrompt(null);
       setModalManualAberto(false);
       setInstaladoAgora(true);
@@ -125,12 +239,20 @@ export function InstalarAppBanner({
       await deferredPrompt.prompt();
       const escolha = await deferredPrompt.userChoice;
       if (escolha.outcome === "accepted") {
+        salvarFlagInstalado(true);
+        setInstaladoAgora(true);
         setDeferredPrompt(null);
         setModalManualAberto(false);
       }
     } finally {
       setInstalando(false);
     }
+  }
+
+  function marcarJaInstalado() {
+    salvarFlagInstalado(true);
+    setInstaladoAgora(true);
+    setModalManualAberto(false);
   }
 
   function dispensarModal() {
@@ -437,12 +559,20 @@ export function InstalarAppBanner({
 
               <button
                 type="button"
+                onClick={marcarJaInstalado}
+                className="h-10 w-full rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-4 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2]"
+              >
+                Já criei o atalho (não mostrar novamente)
+              </button>
+
+              <button
+                type="button"
                 onClick={dispensarModal}
                 className="h-10 w-full rounded-xl border border-[#e2e8f0] bg-white px-4 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc]"
               >
                 {!isIos && deferredPrompt
                   ? "Agora não, continuar no navegador"
-                  : "Já entendi, continuar no navegador"}
+                  : "Continuar no navegador por enquanto"}
               </button>
             </div>
           </div>

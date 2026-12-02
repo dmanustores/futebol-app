@@ -149,7 +149,12 @@ async function detectarAmbiente(): Promise<AmbienteDetectado> {
 
   const standalone =
     window.matchMedia?.("(display-mode: standalone)")?.matches ||
-    Boolean((window.navigator as { standalone?: boolean }).standalone);
+    window.matchMedia?.("(display-mode: minimal-ui)")?.matches ||
+    window.matchMedia?.("(display-mode: window-controls-overlay)")?.matches ||
+    window.matchMedia?.("(display-mode: fullscreen)")?.matches ||
+    window.matchMedia?.("(display-mode: tabbed)")?.matches ||
+    Boolean((window.navigator as { standalone?: boolean }).standalone) ||
+    document.referrer.startsWith("android-app://");
 
   return { dispositivo, so, navegador, standalone };
 }
