@@ -155,15 +155,15 @@ export async function executarPromocoesERemocoesJogo(
       : inscPromo?.membros;
     const apelidoPromo = membroPromo?.apelido || "Um suplente";
 
+    const statusPagamentoTexto = promo.jaConfirmadoNoLocal
+      ? "Presença já confirmada (pagamento no local)."
+      : "Acesse o app para confirmar o pagamento dentro do prazo.";
+
     await criarAvisoENotificar({
       grupoId: jogo.grupo_id,
       tipo: "suplente_promovido",
       tituloPush: "Vaga liberada na lista!",
-      texto: `🔄 ${apelidoPromo} foi promovido(a) da suplência para a lista titular!${
-        promo.jaConfirmadoNoLocal
-          ? " Presença já confirmada (pagamento no local)."
-          : " Acesse o app para confirmar o pagamento dentro do prazo."
-      }`,
+      texto: `🔄 ${apelidoPromo} foi promovido(a) da suplência para a lista titular da partida! ${statusPagamentoTexto}`,
       urlPush: `/minha-inscricao?grupoId=${jogo.grupo_id}`,
     });
   }

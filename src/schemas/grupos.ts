@@ -26,8 +26,6 @@ export interface GrupoConfigDados {
   tempo_partida_minutos?: number;
   limite_gols?: number | null;
   regra_empate?: RegraEmpateGrupo;
-  whatsapp_bot_ativo?: boolean;
-  whatsapp_grupo_jid?: string;
 }
 
 export function gerarUrlGoogleMaps(lat: number, lng: number): string {
@@ -107,17 +105,6 @@ export const camposConfigGrupoSchema = z.object({
     .enum(["sai_quem_estava_ganhando", "sai_quem_entrou_por_ultimo", "manual"])
     .optional()
     .default("sai_quem_estava_ganhando"),
-  whatsapp_bot_ativo: z.boolean().optional().default(false),
-  whatsapp_grupo_jid: z
-    .string()
-    .trim()
-    .max(120, "ID do grupo WhatsApp muito longo.")
-    .optional()
-    .transform((v) => v ?? "")
-    .refine((v) => v === "" || /^[0-9-]+@g\.us$/.test(v), {
-      message:
-        "Informe um ID de grupo válido do WhatsApp (ex.: 120363000000000000@g.us).",
-    }),
 });
 
 export const criarGrupoComConfigSchema = camposConfigGrupoSchema.extend({
@@ -201,9 +188,6 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     tempo_partida_minutos: tempoPartida,
     limite_gols: limiteGols,
     regra_empate: regraEmpate,
-    whatsapp_bot_ativo: Boolean(obj.whatsapp_bot_ativo),
-    whatsapp_grupo_jid:
-      typeof obj.whatsapp_grupo_jid === "string" ? obj.whatsapp_grupo_jid : "",
   };
 }
 

@@ -55,19 +55,6 @@ export function ConfiguracoesGrupoClient() {
   const [msgColete, setMsgColete] = useState<string | null>(null);
   const [erroColete, setErroColete] = useState<string | null>(null);
 
-  // Bot de WhatsApp (Evolution API)
-  const [whatsappServidorConfigurado, setWhatsappServidorConfigurado] =
-    useState(false);
-  const [whatsappBotAtivo, setWhatsappBotAtivo] = useState(false);
-  const [whatsappGrupoJid, setWhatsappGrupoJid] = useState("");
-  const [gruposWhatsapp, setGruposWhatsapp] = useState<
-    Array<{ id: string; subject: string; size?: number }>
-  >([]);
-  const [carregandoGruposWa, setCarregandoGruposWa] = useState(false);
-  const [testandoEnvioWa, setTestandoEnvioWa] = useState(false);
-  const [msgWa, setMsgWa] = useState<string | null>(null);
-  const [erroWa, setErroWa] = useState<string | null>(null);
-
   const [carregandoGrupos, setCarregandoGrupos] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -133,14 +120,6 @@ export function ConfiguracoesGrupoClient() {
         );
         setPodeExcluirColetes(Boolean(data.permissoes?.podeExcluirColetes));
         setColetes(Array.isArray(data.coletes) ? data.coletes : []);
-        setWhatsappServidorConfigurado(
-          Boolean(data.whatsappBot?.servidorConfigurado),
-        );
-        setWhatsappBotAtivo(Boolean(g.config?.whatsapp_bot_ativo));
-        setWhatsappGrupoJid(g.config?.whatsapp_grupo_jid ?? "");
-        setGruposWhatsapp([]);
-        setMsgWa(null);
-        setErroWa(null);
         setEditandoId(null);
         setMsgColete(null);
         setErroColete(null);
@@ -169,11 +148,7 @@ export function ConfiguracoesGrupoClient() {
       const res = await fetch(`/api/grupos/${grupoId}/config`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          whatsapp_bot_ativo: whatsappBotAtivo,
-          whatsapp_grupo_jid: whatsappGrupoJid,
-        }),
+        body: JSON.stringify(form),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -189,88 +164,6 @@ export function ConfiguracoesGrupoClient() {
       setMensagem("Dados do grupo atualizados com sucesso!");
     } catch {
       setErro("Erro de conexão.");
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  async function carregarGruposWhatsapp() {
-    if (!grupoId || !podeEditar) return;
-    setCarregandoGruposWa(true);
-    setErroWa(null);
-    setMsgWa(null);
-    try {
-      const res = await fetch(`/api/grupos/${grupoId}/whatsapp`);
-      const data = await res.json();
-      if (!res.ok) {
-        setErroWa(data.erro || "Não foi possível carregar os grupos do WhatsApp.");
-        return;
-      }
-      const lista = Array.isArray(data.grupos) ? data.grupos : [];
-      setGruposWhatsapp(lista);
-      if (lista.length === 0) {
-        setErroWa("Nenhum grupo encontrado nesta instância do WhatsApp.");
-      } else {
-        setMsgWa(`${lista.length} grupo(s) carregado(s). Selecione abaixo e salve.`);
-      }
-    } catch {
-      setErroWa("Erro de conexão ao consultar a Evolution API.");
-    } finally {
-      setCarregandoGruposWa(false);
-    }
-  }
-
-  async function testarEnvioWhatsapp() {
-    if (!grupoId || !podeEditar) return;
-    setTestandoEnvioWa(true);
-    setErroWa(null);
-    setMsgWa(null);
-    try {
-      const res = await fetch(`/api/grupos/${grupoId}/whatsapp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          whatsappGrupoJid.trim()
-            ? { grupoJid: whatsappGrupoJid.trim() }
-            : {},
-        ),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErroWa(data.erro || "Não foi possível enviar a mensagem de teste.");
-        return;
-      }
-      setMsgWa("Mensagem de teste enviada no grupo do WhatsApp!");
-    } catch {
-      setErroWa("Erro de conexão ao testar envio no WhatsApp.");
-    } finally {
-      setTestandoEnvioWa(false);
-    }
-  }
-
-  async function salvarConfigWhatsapp() {
-    if (!grupoId || !podeEditar) return;
-    setErroWa(null);
-    setMsgWa(null);
-    setSalvando(true);
-    try {
-      const res = await fetch(`/api/grupos/${grupoId}/config`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          whatsapp_bot_ativo: whatsappBotAtivo,
-          whatsapp_grupo_jid: whatsappGrupoJid,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErroWa(data.erro || "Não foi possível salvar a configuração do bot.");
-        return;
-      }
-      setMsgWa("Configuração do bot de WhatsApp salva!");
-    } catch {
-      setErroWa("Erro de conexão.");
     } finally {
       setSalvando(false);
     }
@@ -475,154 +368,6 @@ export function ConfiguracoesGrupoClient() {
           </form>
         )}
       </section>
-
-      {/* Seção de Bot de WhatsApp para avisos automáticos no grupo (somente ADM/Superadmin) */}
-      {!carregandoGrupos && !carregandoConfig && grupoId && podeEditar && (
-        <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-base font-extrabold tracking-tight text-[#1a1a2e]">
-                Bot de WhatsApp (Avisos no grupo)
-              </h2>
-              <p className="mt-0.5 text-xs text-[#5a6270]">
-                Dispara automaticamente no grupo do WhatsApp quando a lista
-                abrir, quando um suplente for promovido ou quando os times forem
-                confirmados (via Evolution API).
-              </p>
-            </div>
-            <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                whatsappServidorConfigurado
-                  ? "bg-[#e8f4ff] text-[#0066e6]"
-                  : "bg-amber-100 text-amber-900"
-              }`}
-            >
-              {whatsappServidorConfigurado
-                ? "Servidor conectado"
-                : "Variáveis pendentes no servidor"}
-            </span>
-          </div>
-
-          {!whatsappServidorConfigurado && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <p className="font-bold">
-                Evolution API ainda não configurada na Vercel
-              </p>
-              <p className="mt-1">
-                Defina{" "}
-                <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
-                  EVOLUTION_API_URL
-                </code>
-                ,{" "}
-                <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
-                  EVOLUTION_API_KEY
-                </code>{" "}
-                e{" "}
-                <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
-                  EVOLUTION_INSTANCE
-                </code>{" "}
-                nas variáveis de ambiente e faça redeploy para ativar os envios
-                automáticos.
-              </p>
-            </div>
-          )}
-
-          {msgWa && (
-            <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-semibold text-[#0066e6]">
-              {msgWa}
-            </div>
-          )}
-          {erroWa && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700">
-              {erroWa}
-            </div>
-          )}
-
-          <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-[#1a1a2e]">
-              <input
-                type="checkbox"
-                checked={whatsappBotAtivo}
-                onChange={(e) => setWhatsappBotAtivo(e.target.checked)}
-                disabled={salvando}
-                className="h-4 w-4 accent-[#0066e6]"
-              />
-              <span>Enviar avisos automáticos no grupo do WhatsApp</span>
-            </label>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="whatsapp-grupo-jid"
-                className="block text-xs font-bold text-[#1a1a2e]"
-              >
-                ID do grupo no WhatsApp (JID)
-              </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  id="whatsapp-grupo-jid"
-                  type="text"
-                  placeholder="Ex.: 120363000000000000@g.us"
-                  value={whatsappGrupoJid}
-                  onChange={(e) => setWhatsappGrupoJid(e.target.value)}
-                  disabled={salvando}
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-                />
-                <button
-                  type="button"
-                  disabled={
-                    carregandoGruposWa || !whatsappServidorConfigurado || salvando
-                  }
-                  onClick={carregarGruposWhatsapp}
-                  className="h-10 shrink-0 rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] disabled:opacity-50"
-                >
-                  {carregandoGruposWa
-                    ? "Buscando..."
-                    : "Carregar grupos do WhatsApp"}
-                </button>
-              </div>
-
-              {gruposWhatsapp.length > 0 && (
-                <select
-                  value={whatsappGrupoJid}
-                  onChange={(e) => setWhatsappGrupoJid(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-                >
-                  <option value="">Selecione o grupo do WhatsApp...</option>
-                  {gruposWhatsapp.map((gw) => (
-                    <option key={gw.id} value={gw.id}>
-                      {gw.subject}
-                      {gw.size ? ` (${gw.size} participantes)` : ""}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                disabled={
-                  testandoEnvioWa ||
-                  !whatsappServidorConfigurado ||
-                  !whatsappGrupoJid.trim()
-                }
-                onClick={testarEnvioWhatsapp}
-                className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
-              >
-                {testandoEnvioWa ? "Enviando..." : "Enviar mensagem de teste"}
-              </button>
-              <button
-                type="button"
-                disabled={salvando}
-                onClick={salvarConfigWhatsapp}
-                className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
-              >
-                {salvando ? "Salvando..." : "Salvar bot"}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* Seção de cadastro de cores de coletes (ADM e FISCAL incluem/editam; apenas ADM exclui) */}
       {!carregandoGrupos && !carregandoConfig && grupoId && (

@@ -64,7 +64,7 @@ export async function POST(
   await criarAvisoENotificar({
     grupoId: jogo.grupo_id,
     tipo: "lista_aberta",
-    texto: "⚽ A lista do futebol foi liberada! Acesse o app para garantir sua vaga.",
+    texto: "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
     tituloPush: "Lista aberta!",
     urlPush: "/minha-inscricao",
   });

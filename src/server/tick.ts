@@ -2,6 +2,7 @@ import "server-only";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
+import { criarAvisoENotificar } from "@/src/server/notificacoes";
 import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
 import { executarLimpezaComprovantesGrupo } from "@/src/server/storage";
 
@@ -222,6 +223,15 @@ export async function executarTickGrupo(
         entidadeId: jogo.id,
         antes: { status: "agendado" },
         depois: { status: "aberto" },
+      });
+
+      await criarAvisoENotificar({
+        grupoId,
+        tipo: "lista_aberta",
+        texto:
+          "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
+        tituloPush: "Lista aberta!",
+        urlPush: `/lista?grupoId=${grupoId}`,
       });
     }
   }

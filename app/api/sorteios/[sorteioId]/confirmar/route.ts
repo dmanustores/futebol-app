@@ -121,7 +121,7 @@ export async function POST(
     await criarAvisoENotificar({
       grupoId: avaliacao.sorteio.grupo_id,
       tipo: "times_confirmados",
-      texto: `🏆 Times confirmados!\n${linhasTimes.join("\n")}`,
+      texto: `🏆 Times confirmados para a partida!\n${linhasTimes.join("\n")}`,
       tituloPush: "Times sorteados!",
       urlPush: "/times",
     });
