@@ -18,6 +18,7 @@ import {
   type TimeLetra,
 } from "@/src/domain/partidas";
 import { Toast } from "@/src/components/Toast";
+import { HistoricoClient } from "@/src/components/HistoricoClient";
 
 interface GrupoItem {
   id: string;
@@ -126,7 +127,11 @@ function BolinhaCor({
 export function PartidasClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
+  const abaQuery = searchParams.get("aba");
 
+  const [abaAtiva, setAbaAtiva] = useState<"hoje" | "historico">(
+    abaQuery === "historico" ? "historico" : "hoje",
+  );
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState("");
   const [jogoId, setJogoId] = useState<string | null>(null);
@@ -533,9 +538,9 @@ export function PartidasClient() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Partidas do dia
+            {abaAtiva === "hoje" ? "Partidas do dia" : "Histórico de partidas"}
           </h1>
-          {dados && (
+          {dados && abaAtiva === "hoje" ? (
             <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
               {dados.grupo.nome} · {dados.configPartidas.tempo_partida_minutos}{" "}
               min
@@ -543,7 +548,11 @@ export function PartidasClient() {
                 ? ` ou ${dados.configPartidas.limite_gols} gols`
                 : ""}
             </p>
-          )}
+          ) : abaAtiva === "historico" ? (
+            <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
+              Rodadas encerradas dos últimos 90 dias (somente leitura)
+            </p>
+          ) : null}
         </div>
 
         {grupos.length > 1 && (
@@ -564,7 +573,35 @@ export function PartidasClient() {
         )}
       </div>
 
-      {carregando ? (
+      {/* Abas Hoje / Histórico */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-sm sm:inline-grid sm:w-auto sm:min-w-[280px]">
+        <button
+          type="button"
+          onClick={() => setAbaAtiva("hoje")}
+          className={`h-9 rounded-xl px-4 text-xs font-bold transition ${
+            abaAtiva === "hoje"
+              ? "bg-[#021849] text-white shadow-sm"
+              : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
+          }`}
+        >
+          Hoje
+        </button>
+        <button
+          type="button"
+          onClick={() => setAbaAtiva("historico")}
+          className={`h-9 rounded-xl px-4 text-xs font-bold transition ${
+            abaAtiva === "historico"
+              ? "bg-[#021849] text-white shadow-sm"
+              : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
+          }`}
+        >
+          Histórico
+        </button>
+      </div>
+
+      {abaAtiva === "historico" ? (
+        <HistoricoClient embutido grupoIdExterno={grupoId || undefined} />
+      ) : carregando ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-5 text-sm text-[#5a6270] shadow-sm">
           Carregando partidas...
         </div>

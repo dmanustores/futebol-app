@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizarCodigoPix, validarCodigoPixE2E } from "@/src/domain/pix";
 
 export const TIPOS_COMPROVANTE_ACEITOS = [
   "image/jpeg",
@@ -29,8 +30,16 @@ export const registrarComprovanteSchema = z.object({
   codigo_transacao: z
     .string()
     .trim()
-    .min(4, "Informe o código/ID da transação Pix (mínimo 4 caracteres).")
-    .max(120, "Código da transação muito longo."),
+    .transform((v) => normalizarCodigoPix(v))
+    .superRefine((v, ctx) => {
+      const res = validarCodigoPixE2E(v);
+      if (!res.valido) {
+        ctx.addIssue({
+          code: "custom",
+          message: res.erro,
+        });
+      }
+    }),
   data_hora_pix: z
     .string()
     .trim()

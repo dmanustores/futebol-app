@@ -49,7 +49,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
           podeAlternarModo={sessao.usuario.is_superadmin_real}
           modoVisualizacao={sessao.usuario.modo_visualizacao}
         />
-        <main className="min-w-0 flex-1 px-4 pt-[calc(4.75rem+env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-8 md:pb-10">
+        <main className="min-w-0 flex-1 px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+1.25rem)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-8 md:pb-10">
           <PullToRefresh />
           <InstalarAppBanner modo="app" />
           <NovidadeModalClient />

@@ -1,0 +1,140 @@
+import { validarAssinaturaArquivoComprovante } from "@/src/domain/pix";
+import { extrairConfigGrupo } from "@/src/schemas/grupos";
+import {
+  MAX_BYTES_COMPROVANTE,
+  TIPOS_COMPROVANTE_ACEITOS,
+} from "@/src/schemas/pagamentos";
+import { getDb } from "@/src/server/db";
+import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  analisarComprovanteComIA,
+  avaliarAnaliseComprovante,
+  iaValidacaoConfigurada,
+} from "@/src/server/validar-comprovante-ia";
+
+/**
+ * POST /api/inscricoes/[inscricaoId]/comprovante/analisar
+ * Recebe o arquivo (multipart/form-data) assim que o jogador seleciona o comprovante,
+ * valida assinatura real + conteúdo via IA e devolve os dados extraídos (E2EID, data/hora, valor)
+ * para preenchimento automático do formulário.
+ */
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ inscricaoId: string }> },
+) {
+  const auth = await exigirSessao();
+  if (!auth.ok) return auth.resposta;
+
+  const { inscricaoId } = await context.params;
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return jsonErro("Envie o arquivo do comprovante via formulário.", 400);
+  }
+
+  const arquivo = formData.get("arquivo");
+  if (!(arquivo instanceof File)) {
+    return jsonErro("Arquivo do comprovante ausente.", 400);
+  }
+
+  const contentType = arquivo.type as (typeof TIPOS_COMPROVANTE_ACEITOS)[number];
+  if (!TIPOS_COMPROVANTE_ACEITOS.includes(contentType)) {
+    return jsonErro("Formato não aceito. Envie JPG, PNG ou PDF.", 400);
+  }
+
+  if (arquivo.size <= 0 || arquivo.size > MAX_BYTES_COMPROVANTE) {
+    return jsonErro("O arquivo deve ter no máximo 2 MB.", 400);
+  }
+
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  if (!validarAssinaturaArquivoComprovante(bytes, contentType)) {
+    return jsonErro(
+      "O arquivo está corrompido ou não corresponde a um JPG, PNG ou PDF válido.",
+      422,
+      "arquivo_invalido",
+    );
+  }
+
+  const db = getDb();
+  const { data: insc, error } = await db
+    .from("inscricoes")
+    .select(
+      "id, jogo_id, situacao, forma_pagamento, membros!inner(usuario_id, grupo_id), jogos!inner(id, valor, grupos!inner(config))",
+    )
+    .eq("id", inscricaoId)
+    .maybeSingle();
+
+  if (error) return jsonErro("falha_banco", 500);
+  if (!insc || insc.situacao !== "ativa") {
+    return jsonErro("inscricao_nao_encontrada", 404);
+  }
+
+  const membro = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
+  const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
+  const grupoRel = jogo?.grupos
+    ? Array.isArray(jogo.grupos)
+      ? jogo.grupos[0]
+      : jogo.grupos
+    : null;
+
+  if (membro.usuario_id !== auth.dados.id) {
+    return jsonErro("sem_permissao", 403);
+  }
+
+  if (insc.forma_pagamento !== "pix") {
+    return jsonErro(
+      "Sua inscrição não está marcada como Pix.",
+      409,
+      "forma_nao_pix",
+    );
+  }
+
+  if (!iaValidacaoConfigurada()) {
+    return jsonOk({
+      ok: true,
+      ia_ativa: false,
+      analise: null,
+    });
+  }
+
+  const configGrupo = extrairConfigGrupo(grupoRel?.config);
+
+  try {
+    const analise = await analisarComprovanteComIA(bytes, contentType);
+    const avaliacao = avaliarAnaliseComprovante({
+      analise,
+      valorEsperado: Number(jogo.valor),
+      chavePixGrupo: configGrupo.chave_pix,
+    });
+
+    if (!avaliacao.valido) {
+      return jsonErro(
+        avaliacao.erro ?? "Comprovante Pix inválido.",
+        422,
+        "comprovante_invalido",
+      );
+    }
+
+    return jsonOk({
+      ok: true,
+      ia_ativa: true,
+      analise: {
+        codigo_transacao: analise.codigo_transacao,
+        codigo_valido_e2e: analise.codigo_valido_e2e,
+        data_hora_iso: analise.data_hora_iso,
+        valor: analise.valor,
+        destinatario_nome: analise.destinatario_nome,
+      },
+    });
+  } catch (err) {
+    return jsonErro(
+      err instanceof Error
+        ? err.message
+        : "Não foi possível analisar o comprovante.",
+      503,
+      "falha_ia",
+    );
+  }
+}

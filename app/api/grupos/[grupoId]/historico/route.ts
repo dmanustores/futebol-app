@@ -1,5 +1,7 @@
 import { connection } from "next/server";
+import { extrairNomesTimesJogo } from "@/src/domain/coletes";
 import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
+import { calcularClassificacaoDia, type TimeLetra } from "@/src/domain/partidas";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 
@@ -30,7 +32,7 @@ export async function GET(
       .maybeSingle(),
     db
       .from("jogos")
-      .select("id, data_hora, valor, status")
+      .select("id, data_hora, valor, status, nomes_times")
       .eq("grupo_id", grupoId)
       .eq("status", "encerrado")
       .order("data_hora", { ascending: false })
@@ -63,37 +65,60 @@ export async function GET(
   const jogoSelecionado =
     (jogoIdQuery ? jogos.find((j) => j.id === jogoIdQuery) : null) ?? jogos[0];
 
-  const [resumoInscricoesRes, resumoSorteiosRes, inscricoesDetalheRes, sorteioDetalheRes] =
-    await Promise.all([
-      db
-        .from("inscricoes")
-        .select("jogo_id, tipo")
-        .in("jogo_id", jogoIds)
-        .eq("situacao", "ativa"),
-      db
-        .from("sorteios")
-        .select("jogo_id")
-        .in("jogo_id", jogoIds)
-        .in("status", ["confirmado", "desatualizado"]),
-      db
-        .from("inscricoes")
-        .select(
-          "id, tipo, ordem, posicao, situacao, status_pagamento, com_advertencia, membros!inner(apelido)",
-        )
-        .eq("jogo_id", jogoSelecionado.id)
-        .in("situacao", ["ativa", "removida_nao_pago"])
-        .order("ordem", { ascending: true }),
-      db
-        .from("sorteios")
-        .select("id, versao, status, confirmado_em")
-        .eq("jogo_id", jogoSelecionado.id)
-        .in("status", ["confirmado", "desatualizado"])
-        .order("versao", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
+  const [
+    resumoInscricoesRes,
+    resumoSorteiosRes,
+    resumoPartidasRes,
+    inscricoesDetalheRes,
+    sorteioDetalheRes,
+    partidasDetalheRes,
+  ] = await Promise.all([
+    db
+      .from("inscricoes")
+      .select("jogo_id, tipo")
+      .in("jogo_id", jogoIds)
+      .eq("situacao", "ativa"),
+    db
+      .from("sorteios")
+      .select("jogo_id")
+      .in("jogo_id", jogoIds)
+      .in("status", ["confirmado", "desatualizado"]),
+    db
+      .from("partidas")
+      .select("jogo_id")
+      .in("jogo_id", jogoIds)
+      .eq("status", "encerrada"),
+    db
+      .from("inscricoes")
+      .select(
+        "id, tipo, ordem, posicao, situacao, status_pagamento, com_advertencia, membros!inner(apelido)",
+      )
+      .eq("jogo_id", jogoSelecionado.id)
+      .in("situacao", ["ativa", "removida_nao_pago"])
+      .order("ordem", { ascending: true }),
+    db
+      .from("sorteios")
+      .select("id, versao, status, confirmado_em")
+      .eq("jogo_id", jogoSelecionado.id)
+      .in("status", ["confirmado", "desatualizado"])
+      .order("versao", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from("partidas")
+      .select(
+        "id, numero, time_casa, time_visitante, gols_casa, gols_visitante, vencedor, proximo_fora",
+      )
+      .eq("jogo_id", jogoSelecionado.id)
+      .eq("status", "encerrada")
+      .order("numero", { ascending: true }),
+  ]);
 
-  if (inscricoesDetalheRes.error || sorteioDetalheRes.error) {
+  if (
+    inscricoesDetalheRes.error ||
+    sorteioDetalheRes.error ||
+    partidasDetalheRes.error
+  ) {
     return jsonErro("falha_banco", 500);
   }
 
@@ -111,6 +136,14 @@ export async function GET(
     contagemPorJogo.set(row.jogo_id, atual);
   }
 
+  const contagemPartidasPorJogo = new Map<string, number>();
+  for (const row of resumoPartidasRes.data ?? []) {
+    contagemPartidasPorJogo.set(
+      row.jogo_id,
+      (contagemPartidasPorJogo.get(row.jogo_id) ?? 0) + 1,
+    );
+  }
+
   const jogosComSorteio = new Set(
     (resumoSorteiosRes.data ?? []).map((s) => s.jogo_id),
   );
@@ -125,6 +158,7 @@ export async function GET(
       titulares: cont.titulares,
       suplentes: cont.suplentes,
       temSorteio: jogosComSorteio.has(j.id),
+      totalPartidas: contagemPartidasPorJogo.get(j.id) ?? 0,
     };
   });
 
@@ -188,6 +222,20 @@ export async function GET(
     });
   }
 
+  const nomesTimes = extrairNomesTimesJogo(jogoSelecionado.nomes_times);
+  const partidas = (partidasDetalheRes.data ?? []).map((p) => ({
+    id: p.id as string,
+    numero: Number(p.numero),
+    time_casa: p.time_casa as TimeLetra,
+    time_visitante: p.time_visitante as TimeLetra,
+    gols_casa: Number(p.gols_casa),
+    gols_visitante: Number(p.gols_visitante),
+    vencedor: (p.vencedor as TimeLetra | "empate" | null) ?? null,
+    proximo_fora: (p.proximo_fora as TimeLetra | null) ?? null,
+  }));
+  const classificacao =
+    partidas.length > 0 ? calcularClassificacaoDia(partidas) : [];
+
   return jsonOk({
     grupo,
     rodadas,
@@ -198,6 +246,9 @@ export async function GET(
         valor: Number(jogoSelecionado.valor),
         status: jogoSelecionado.status,
       },
+      nomesTimes,
+      partidas,
+      classificacao,
       titulares,
       suplentes,
       naoPagos,

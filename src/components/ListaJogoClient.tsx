@@ -362,7 +362,11 @@ export function ListaJogoClient() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={grupoId ? `/historico?grupoId=${grupoId}` : "/historico"}
+            href={
+              grupoId
+                ? `/partidas?aba=historico&grupoId=${grupoId}`
+                : "/partidas?aba=historico"
+            }
             className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
           >
             Rodadas anteriores
@@ -451,12 +455,12 @@ export function ListaJogoClient() {
 
               {temLocal && (
                 <div className="border-t border-white/10 pt-3 sm:col-span-2">
-                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
                         Local da partida
                       </p>
-                      <p className="mt-0.5 flex items-start gap-1.5 text-sm font-semibold text-white">
+                      <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-white">
                         <svg
                           viewBox="0 0 24 24"
                           fill="none"
@@ -464,7 +468,7 @@ export function ListaJogoClient() {
                           strokeWidth="2"
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          className="mt-0.5 h-4 w-4 shrink-0 text-[#38c6ff]"
+                          className="h-4 w-4 shrink-0 text-[#38c6ff]"
                           aria-hidden="true"
                         >
                           <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
@@ -482,7 +486,7 @@ export function ListaJogoClient() {
                           <button
                             type="button"
                             onClick={() => setMostrarMapa((v) => !v)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20 sm:flex-none"
                           >
                             {mostrarMapa ? "Ocultar mapa" : "Ver mapa"}
                           </button>
@@ -491,7 +495,7 @@ export function ListaJogoClient() {
                           href={mapaUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#38c6ff]/50 bg-[#0066e6]/30 px-2.5 py-1.5 text-xs font-semibold text-[#e0f2fe] transition hover:bg-[#0066e6]/55 hover:text-white"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#38c6ff]/50 bg-[#0066e6]/30 px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0066e6]/55 sm:flex-none"
                         >
                           Abrir no mapa ↗
                         </a>
@@ -514,13 +518,13 @@ export function ListaJogoClient() {
               )}
             </div>
 
-            <div className="mt-5 flex flex-wrap gap-2.5">
+            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
               {jogo.status === "agendado" && dadosJogo?.permissoes.podeLiberar && (
                 <button
                   type="button"
                   disabled={liberando}
                   onClick={liberarLista}
-                  className="rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                  className="inline-flex items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-center text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                 >
                   {liberando ? "Liberando..." : "Liberar lista agora"}
                 </button>
@@ -531,7 +535,7 @@ export function ListaJogoClient() {
                 !dadosJogo.minhaInscricao && (
                   <Link
                     href={`/minha-inscricao?grupoId=${grupoId}`}
-                    className="rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                    className="inline-flex items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-center text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                   >
                     ✓ Entrar na lista
                   </Link>
@@ -540,7 +544,7 @@ export function ListaJogoClient() {
               {dadosJogo?.minhaInscricao && (
                 <Link
                   href={`/minha-inscricao?grupoId=${grupoId}`}
-                  className="rounded-xl border border-[#38c6ff]/60 bg-[#0066e6]/35 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#0066e6]/55"
+                  className="inline-flex items-center justify-center rounded-xl border border-[#38c6ff]/60 bg-[#0066e6]/35 px-4 py-2.5 text-center text-xs font-bold text-white transition hover:bg-[#0066e6]/55"
                 >
                   Minha inscrição:{" "}
                   {dadosJogo.minhaInscricao.tipo === "titular"
@@ -552,7 +556,7 @@ export function ListaJogoClient() {
               <button
                 type="button"
                 onClick={copiarListaWhatsApp}
-                className="rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2.5 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
+                className="inline-flex items-center justify-center rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2.5 text-center text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
               >
                 Copiar p/ WhatsApp
               </button>

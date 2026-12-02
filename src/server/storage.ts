@@ -33,6 +33,22 @@ export async function criarUrlVisualizacaoComprovante(
   return data.signedUrl;
 }
 
+export async function baixarComprovanteStorage(
+  path: string,
+): Promise<Uint8Array | null> {
+  const { data, error } = await getDb()
+    .storage.from(BUCKET_COMPROVANTES)
+    .download(path);
+
+  if (error || !data) return null;
+  const arrayBuffer = await data.arrayBuffer();
+  return new Uint8Array(arrayBuffer);
+}
+
+export async function removerComprovanteStorage(path: string): Promise<void> {
+  await getDb().storage.from(BUCKET_COMPROVANTES).remove([path]);
+}
+
 /**
  * PRD 12.3:
  * Quinta às 00:00 (no fuso do grupo): apaga os arquivos de comprovante do jogo

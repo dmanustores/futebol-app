@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
-import { prepararComprovanteParaUpload } from "@/src/lib/comprimir-imagem";
+import { normalizarCodigoPix, validarCodigoPixE2E } from "@/src/domain/pix";
+import {
+  type ArquivoPreparado,
+  prepararComprovanteParaUpload,
+} from "@/src/lib/comprimir-imagem";
 import { Toast } from "@/src/components/Toast";
 
 interface GrupoItem {
@@ -80,9 +84,12 @@ const OPCOES_PAGAMENTO: Array<{
 ];
 
 function dataHoraLocalAtual(): string {
-  const agora = new Date();
+  return formatarParaDatetimeLocal(new Date());
+}
+
+function formatarParaDatetimeLocal(data: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}T${pad(agora.getHours())}:${pad(agora.getMinutes())}`;
+  return `${data.getFullYear()}-${pad(data.getMonth() + 1)}-${pad(data.getDate())}T${pad(data.getHours())}:${pad(data.getMinutes())}`;
 }
 
 export function MinhaInscricaoClient() {
@@ -100,6 +107,15 @@ export function MinhaInscricaoClient() {
 
   // Campos de comprovante Pix
   const [arquivo, setArquivo] = useState<File | null>(null);
+  const [arquivoPreparado, setArquivoPreparado] =
+    useState<ArquivoPreparado | null>(null);
+  const [analisandoArquivo, setAnalisandoArquivo] = useState(false);
+  const [erroArquivo, setErroArquivo] = useState<string | null>(null);
+  const [resumoAnalise, setResumoAnalise] = useState<{
+    valor: number | null;
+    destinatario_nome: string | null;
+    preencheuCodigo: boolean;
+  } | null>(null);
   const [codigoTransacao, setCodigoTransacao] = useState("");
   const [dataHoraPix, setDataHoraPix] = useState(() => dataHoraLocalAtual());
   const [enviandoComprovante, setEnviandoComprovante] = useState(false);
@@ -276,6 +292,87 @@ export function MinhaInscricaoClient() {
     }
   }
 
+  async function aoSelecionarArquivo(novoArquivo: File | null) {
+    setArquivo(novoArquivo);
+    setArquivoPreparado(null);
+    setErroArquivo(null);
+    setResumoAnalise(null);
+
+    if (!novoArquivo || !dados?.minhaInscricao?.id) return;
+
+    setAnalisandoArquivo(true);
+    try {
+      const preparado = await prepararComprovanteParaUpload(novoArquivo);
+      setArquivoPreparado(preparado);
+
+      const ext =
+        preparado.contentType === "application/pdf"
+          ? "pdf"
+          : preparado.contentType === "image/png"
+            ? "png"
+            : "jpg";
+      const formData = new FormData();
+      formData.append(
+        "arquivo",
+        new File([preparado.blob], `comprovante.${ext}`, {
+          type: preparado.contentType,
+        }),
+      );
+
+      const res = await fetch(
+        `/api/inscricoes/${dados.minhaInscricao.id}/comprovante/analisar`,
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+      const json = await res.json();
+
+      if (!res.ok) {
+        const msg =
+          json.erro || "O arquivo selecionado não é um comprovante Pix válido.";
+        setErroArquivo(msg);
+        setArquivoPreparado(null);
+        return;
+      }
+
+      if (json.ia_ativa && json.analise) {
+        let preencheuCodigo = false;
+        if (
+          typeof json.analise.codigo_transacao === "string" &&
+          json.analise.codigo_valido_e2e
+        ) {
+          setCodigoTransacao(json.analise.codigo_transacao);
+          preencheuCodigo = true;
+        }
+        if (typeof json.analise.data_hora_iso === "string") {
+          const dt = new Date(json.analise.data_hora_iso);
+          if (!Number.isNaN(dt.getTime())) {
+            setDataHoraPix(formatarParaDatetimeLocal(dt));
+          }
+        }
+        setResumoAnalise({
+          valor:
+            typeof json.analise.valor === "number" ? json.analise.valor : null,
+          destinatario_nome:
+            typeof json.analise.destinatario_nome === "string"
+              ? json.analise.destinatario_nome
+              : null,
+          preencheuCodigo,
+        });
+      }
+    } catch (err) {
+      setErroArquivo(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível ler o arquivo selecionado.",
+      );
+      setArquivoPreparado(null);
+    } finally {
+      setAnalisandoArquivo(false);
+    }
+  }
+
   async function enviarComprovante(e: React.FormEvent) {
     e.preventDefault();
     if (!dados?.minhaInscricao?.id) return;
@@ -284,11 +381,27 @@ export function MinhaInscricaoClient() {
       setToastMsg("Selecione o arquivo do comprovante (JPG, PNG ou PDF).");
       return;
     }
+    if (analisandoArquivo) {
+      return;
+    }
+    if (erroArquivo) {
+      setToastTipo("erro");
+      setToastMsg(erroArquivo);
+      return;
+    }
+
+    const validacaoE2e = validarCodigoPixE2E(codigoTransacao);
+    if (!validacaoE2e.valido) {
+      setToastTipo("erro");
+      setToastMsg(validacaoE2e.erro);
+      return;
+    }
 
     setEnviandoComprovante(true);
     try {
-      // 1. Comprime imagem no navegador (máx. 1280px, 70% qualidade) ou valida PDF <= 2 MB
-      const preparado = await prepararComprovanteParaUpload(arquivo);
+      // 1. Usa o arquivo já preparado ou comprime no navegador
+      const preparado =
+        arquivoPreparado ?? (await prepararComprovanteParaUpload(arquivo));
 
       // 2. Pede URL assinada de upload
       const resUrl = await fetch(
@@ -317,14 +430,14 @@ export function MinhaInscricaoClient() {
         throw new Error("Falha ao enviar o arquivo do comprovante.");
       }
 
-      // 4. Registra código da transação, data/hora e caminho no banco
+      // 4. Registra código da transação, data/hora e caminho no banco (servidor revalida tudo)
       const resReg = await fetch(
         `/api/inscricoes/${dados.minhaInscricao.id}/comprovante`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            codigo_transacao: codigoTransacao,
+            codigo_transacao: validacaoE2e.codigo,
             data_hora_pix: new Date(dataHoraPix).toISOString(),
             comprovante_path: jsonUrl.path,
           }),
@@ -336,9 +449,12 @@ export function MinhaInscricaoClient() {
       }
 
       setArquivo(null);
+      setArquivoPreparado(null);
+      setErroArquivo(null);
+      setResumoAnalise(null);
       setCodigoTransacao("");
       setToastTipo("sucesso");
-      setToastMsg("Comprovante enviado! Pagamento confirmado.");
+      setToastMsg("Comprovante validado e enviado! Pagamento confirmado.");
       await carregar(grupoId);
     } catch (err) {
       setToastTipo("erro");
@@ -361,6 +477,11 @@ export function MinhaInscricaoClient() {
   const fuso = dados?.grupo.fuso || "America/Sao_Paulo";
   const inscricao = dados?.minhaInscricao ?? null;
   const ultimoPag = dados?.ultimoPagamento ?? null;
+  const codigoNormalizado = normalizarCodigoPix(codigoTransacao);
+  const statusCodigoPix =
+    codigoNormalizado.length > 0
+      ? validarCodigoPixE2E(codigoNormalizado)
+      : null;
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
@@ -594,26 +715,95 @@ export function MinhaInscricaoClient() {
                           type="file"
                           accept="image/jpeg,image/png,application/pdf"
                           required
-                          onChange={(e) =>
-                            setArquivo(e.target.files?.[0] ?? null)
-                          }
-                          className="mt-1.5 block w-full text-xs text-[#5a6270] file:mr-3 file:rounded-xl file:border-0 file:bg-[#021849] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#0a2a6b]"
+                          disabled={analisandoArquivo || enviandoComprovante}
+                          onChange={(e) => {
+                            void aoSelecionarArquivo(
+                              e.target.files?.[0] ?? null,
+                            );
+                          }}
+                          className="mt-1.5 block w-full text-xs text-[#5a6270] file:mr-3 file:rounded-xl file:border-0 file:bg-[#021849] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#0a2a6b] disabled:opacity-60"
                         />
+                        {analisandoArquivo && (
+                          <p className="mt-2 rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-2 text-xs font-medium text-[#021849]">
+                            Validando comprovante e extraindo dados do Pix...
+                          </p>
+                        )}
+                        {erroArquivo && (
+                          <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                            {erroArquivo}
+                          </p>
+                        )}
+                        {resumoAnalise && !erroArquivo && (
+                          <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                            <p className="font-bold">
+                              ✓ Comprovante Pix validado
+                              {resumoAnalise.valor !== null
+                                ? ` · R$ ${resumoAnalise.valor.toFixed(2).replace(".", ",")}`
+                                : ""}
+                            </p>
+                            {resumoAnalise.destinatario_nome && (
+                              <p className="mt-0.5">
+                                Destinatário: {resumoAnalise.destinatario_nome}
+                              </p>
+                            )}
+                            <p className="mt-0.5 text-[11px] text-emerald-700">
+                              {resumoAnalise.preencheuCodigo
+                                ? "Código ID e data preenchidos automaticamente — confira abaixo antes de confirmar."
+                                : "Não foi possível ler o ID da transação na imagem; cole o código de 32 caracteres (E...) abaixo."}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-[#1a1a2e]">
-                          Código / ID da transação Pix
-                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="block text-xs font-semibold text-[#1a1a2e]">
+                            Código / ID da transação Pix (32 caracteres)
+                          </label>
+                          <span
+                            className={`text-[11px] font-semibold ${
+                              statusCodigoPix?.valido
+                                ? "text-emerald-700"
+                                : codigoNormalizado.length > 0
+                                  ? "text-red-600"
+                                  : "text-[#5a6270]"
+                            }`}
+                          >
+                            {codigoNormalizado.length}/32
+                          </span>
+                        </div>
                         <input
                           type="text"
                           required
-                          minLength={4}
-                          placeholder="Ex.: E1234567820261207..."
+                          minLength={32}
+                          maxLength={40}
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder="Ex.: E18236120202612022003s0123456789"
                           value={codigoTransacao}
-                          onChange={(e) => setCodigoTransacao(e.target.value)}
-                          className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20"
+                          onChange={(e) =>
+                            setCodigoTransacao(
+                              normalizarCodigoPix(e.target.value),
+                            )
+                          }
+                          className={`mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-xs text-[#1a1a2e] outline-none focus:ring-2 ${
+                            statusCodigoPix && !statusCodigoPix.valido
+                              ? "border-red-300 focus:border-red-500 focus:ring-red-200"
+                              : statusCodigoPix?.valido
+                                ? "border-emerald-300 focus:border-emerald-500 focus:ring-emerald-200"
+                                : "border-[#cbd5e1] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+                          }`}
                         />
+                        {statusCodigoPix && !statusCodigoPix.valido ? (
+                          <p className="mt-1 text-[11px] text-red-600">
+                            {statusCodigoPix.erro}
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] text-[#5a6270]">
+                            Padrão Banco Central: começa com &quot;E&quot; e tem
+                            32 caracteres (consta no comprovante do banco).
+                          </p>
+                        )}
                       </div>
 
                       <div>
@@ -631,12 +821,19 @@ export function MinhaInscricaoClient() {
 
                       <button
                         type="submit"
-                        disabled={enviandoComprovante}
-                        className="h-11 w-full rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                        disabled={
+                          enviandoComprovante ||
+                          analisandoArquivo ||
+                          Boolean(erroArquivo) ||
+                          !statusCodigoPix?.valido
+                        }
+                        className="h-11 w-full rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {enviandoComprovante
-                          ? "Enviando comprovante..."
-                          : "Confirmar pagamento Pix"}
+                        {analisandoArquivo
+                          ? "Analisando comprovante..."
+                          : enviandoComprovante
+                            ? "Validando e enviando..."
+                            : "Confirmar pagamento Pix"}
                       </button>
                     </form>
                   )}

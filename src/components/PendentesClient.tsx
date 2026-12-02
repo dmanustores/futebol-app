@@ -189,24 +189,26 @@ export function PendentesClient() {
           <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
             Link de convite — {grupoAtual.nome}
           </p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <code className="flex-1 truncate rounded-xl border border-[#3c506f] bg-[#021849]/60 px-3.5 py-2 text-xs text-[#c5d5e9]">
+          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <code className="w-full truncate rounded-xl border border-[#3c506f] bg-[#021849]/60 px-3.5 py-2 text-xs text-[#c5d5e9] sm:flex-1">
               /cadastro/{grupoAtual.codigo_convite}
             </code>
-            <button
-              type="button"
-              onClick={copiarLinkConvite}
-              className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
-            >
-              Copiar link
-            </button>
-            <button
-              type="button"
-              onClick={renovarConvite}
-              className="rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
-            >
-              Renovar código
-            </button>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              <button
+                type="button"
+                onClick={copiarLinkConvite}
+                className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+              >
+                Copiar link
+              </button>
+              <button
+                type="button"
+                onClick={renovarConvite}
+                className="rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
+              >
+                Renovar código
+              </button>
+            </div>
           </div>
         </section>
       )}

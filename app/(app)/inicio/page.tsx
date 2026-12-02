@@ -107,7 +107,7 @@ async function InicioConteudo() {
         </div>
 
         {grupoPrincipal && (
-          <div className="mt-5 flex flex-wrap gap-2.5">
+          <div className="mt-5 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
             <Link
               href={`/lista?grupoId=${grupoPrincipal.id}`}
               className="inline-flex items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd]"

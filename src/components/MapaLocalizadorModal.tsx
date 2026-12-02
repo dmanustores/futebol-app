@@ -147,14 +147,13 @@ export function MapaLocalizadorModal({
         zoom: zoomInicial,
       });
 
-      // Visual limpo de ruas (CartoDB Voyager)
+      // Visual limpo de ruas (Esri World Street Map — sem necessidade de API key)
       const camadaMapa = leaflet.layerGroup([
         leaflet.tileLayer(
-          "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
           {
-            attribution: "&copy; OpenStreetMap &copy; CARTO",
-            subdomains: "abcd",
-            maxZoom: 20,
+            attribution: "&copy; Esri",
+            maxZoom: 19,
           },
         ),
       ]);

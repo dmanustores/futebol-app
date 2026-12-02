@@ -187,7 +187,11 @@ export function TimesClient() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={grupoId ? `/historico?grupoId=${grupoId}` : "/historico"}
+            href={
+              grupoId
+                ? `/partidas?aba=historico&grupoId=${grupoId}`
+                : "/partidas?aba=historico"
+            }
             className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
           >
             Rodadas anteriores

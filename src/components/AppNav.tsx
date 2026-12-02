@@ -159,7 +159,6 @@ export function AppNav({
     { href: "/minha-inscricao", label: "Minha inscrição", icon: "inscricao" },
     { href: "/times", label: "Times", icon: "times" },
     { href: "/partidas", label: "Partidas", icon: "partidas" },
-    { href: "/historico", label: "Histórico", icon: "historico" },
   ];
 
   const itensAdminDesktop: NavItem[] = [
@@ -185,12 +184,6 @@ export function AppNav({
       label: "Minha inscrição",
       descricao: "Confirmar vaga e Pix",
       icon: "inscricao",
-    },
-    {
-      href: "/historico",
-      label: "Histórico",
-      descricao: "Rodadas anteriores",
-      icon: "historico",
     },
     ...(podeGestao
       ? [
@@ -469,8 +462,8 @@ export function AppNav({
         </div>
       </aside>
 
-      {/* Cabeçalho fixo no celular (com suporte à área segura / Dynamic Island do iPhone) */}
-      <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-r from-[#021849] to-[#0a2a6b] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-white shadow-sm md:hidden">
+      {/* Cabeçalho fixo no celular (altura exata 56px + safe-area top, sólido sem fosco no iOS) */}
+      <header className="fixed inset-x-0 top-0 z-30 box-content flex h-14 items-center justify-between bg-[#021849] px-4 pt-[env(safe-area-inset-top)] text-white shadow-sm md:hidden">
         <Link
           href="/inicio"
           onClick={() => setMenuMaisAberto(false)}

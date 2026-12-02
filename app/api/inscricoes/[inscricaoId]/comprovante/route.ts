@@ -1,12 +1,33 @@
-import { registrarComprovanteSchema } from "@/src/schemas/pagamentos";
+import {
+  inferirContentTypePorExtensao,
+  validarAssinaturaArquivoComprovante,
+  validarCodigoPixE2E,
+  validarJanelaTemporalPix,
+} from "@/src/domain/pix";
+import { extrairConfigGrupo } from "@/src/schemas/grupos";
+import {
+  MAX_BYTES_COMPROVANTE,
+  registrarComprovanteSchema,
+} from "@/src/schemas/pagamentos";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import {
+  baixarComprovanteStorage,
+  removerComprovanteStorage,
+} from "@/src/server/storage";
+import {
+  analisarComprovanteComIA,
+  avaliarAnaliseComprovante,
+  iaValidacaoConfigurada,
+} from "@/src/server/validar-comprovante-ia";
 
 /**
  * POST /api/inscricoes/[inscricaoId]/comprovante
- * PRD 6.2: o próprio jogador registra código da transação, data/hora do Pix e arquivo.
- * Ao enviar, a inscrição passa para `pago` imediatamente, sem depender de aprovação do ADM.
+ * PRD 6.2: o próprio jogador registra código da transação (E2EID padrão BACEN),
+ * data/hora do Pix e arquivo validado.
+ * O servidor valida formato E2EID, janela temporal, unicidade do código,
+ * existência/assinatura real do arquivo no Storage e conteúdo do comprovante via IA.
  */
 export async function POST(
   request: Request,
@@ -33,11 +54,16 @@ export async function POST(
     );
   }
 
+  const validacaoE2e = validarCodigoPixE2E(parsed.data.codigo_transacao);
+  if (!validacaoE2e.valido) {
+    return jsonErro(validacaoE2e.erro, 400, "codigo_pix_invalido");
+  }
+
   const db = getDb();
   const { data: insc, error } = await db
     .from("inscricoes")
     .select(
-      "id, jogo_id, situacao, forma_pagamento, status_pagamento, membros!inner(usuario_id, grupo_id), jogos!inner(id, valor)",
+      "id, jogo_id, situacao, forma_pagamento, status_pagamento, membros!inner(usuario_id, grupo_id), jogos!inner(id, valor, data_hora, grupos!inner(config))",
     )
     .eq("id", inscricaoId)
     .maybeSingle();
@@ -49,6 +75,11 @@ export async function POST(
 
   const membro = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
+  const grupoRel = jogo?.grupos
+    ? Array.isArray(jogo.grupos)
+      ? jogo.grupos[0]
+      : jogo.grupos
+    : null;
 
   if (membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
@@ -67,14 +98,126 @@ export async function POST(
     return jsonErro("Caminho do comprovante inválido.", 400, "path_invalido");
   }
 
-  const dataHoraPixIso = new Date(parsed.data.data_hora_pix).toISOString();
+  const contentType = inferirContentTypePorExtensao(
+    parsed.data.comprovante_path,
+  );
+  if (!contentType) {
+    return jsonErro(
+      "Formato de arquivo do comprovante não aceito.",
+      400,
+      "formato_invalido",
+    );
+  }
+
+  const dataInformada = new Date(parsed.data.data_hora_pix);
+  const validacaoTempo = validarJanelaTemporalPix({
+    dataInformada,
+    dataE2EUtc: validacaoE2e.dataUtc,
+    dataHoraJogo: new Date(jogo.data_hora),
+  });
+
+  if (!validacaoTempo.valido) {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    return jsonErro(
+      validacaoTempo.erro ?? "Data/hora do Pix inválida.",
+      422,
+      "data_pix_invalida",
+    );
+  }
+
+  // Bloqueia reutilização do mesmo código E2EID em outro pagamento válido
+  const { data: duplicado } = await db
+    .from("pagamentos")
+    .select("id")
+    .ilike("codigo_transacao", validacaoE2e.codigo)
+    .eq("contestado", false)
+    .eq("estornado", false)
+    .limit(1)
+    .maybeSingle();
+
+  if (duplicado) {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    return jsonErro(
+      "Este código de transação Pix já foi utilizado em outro pagamento.",
+      409,
+      "codigo_pix_duplicado",
+    );
+  }
+
+  // Baixa e valida o arquivo real no Storage (impede burla sem upload ou arquivo falsificado)
+  const bytesArquivo = await baixarComprovanteStorage(
+    parsed.data.comprovante_path,
+  );
+  if (!bytesArquivo || bytesArquivo.length === 0) {
+    return jsonErro(
+      "Arquivo do comprovante não encontrado no servidor. Envie o arquivo novamente.",
+      400,
+      "arquivo_ausente",
+    );
+  }
+
+  if (
+    bytesArquivo.length > MAX_BYTES_COMPROVANTE ||
+    !validarAssinaturaArquivoComprovante(bytesArquivo, contentType)
+  ) {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    return jsonErro(
+      "O arquivo enviado está corrompido ou não é um JPG, PNG ou PDF válido.",
+      422,
+      "arquivo_invalido",
+    );
+  }
+
+  // Validação do conteúdo do comprovante com IA (rejeita fotos aleatórias, valor errado, agendado ou E2E divergente)
+  if (iaValidacaoConfigurada()) {
+    const configGrupo = extrairConfigGrupo(grupoRel?.config);
+    try {
+      const analise = await analisarComprovanteComIA(bytesArquivo, contentType);
+      const avaliacao = avaliarAnaliseComprovante({
+        analise,
+        valorEsperado: Number(jogo.valor),
+        chavePixGrupo: configGrupo.chave_pix,
+        codigoInformado: validacaoE2e.codigo,
+      });
+
+      if (!avaliacao.valido) {
+        await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+          () => undefined,
+        );
+        return jsonErro(
+          avaliacao.erro ?? "Comprovante Pix rejeitado na validação.",
+          422,
+          "comprovante_rejeitado",
+        );
+      }
+    } catch (err) {
+      await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+        () => undefined,
+      );
+      return jsonErro(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível validar o comprovante no momento. Tente novamente.",
+        503,
+        "falha_ia",
+      );
+    }
+  }
+
+  const dataHoraPixIso = dataInformada.toISOString();
 
   const { data: pagamento, error: erroInsert } = await db
     .from("pagamentos")
     .insert({
       inscricao_id: inscricaoId,
       valor: Number(jogo.valor),
-      codigo_transacao: parsed.data.codigo_transacao,
+      codigo_transacao: validacaoE2e.codigo,
       data_hora_pix: dataHoraPixIso,
       comprovante_path: parsed.data.comprovante_path,
       enviado_por: auth.dados.id,
@@ -83,6 +226,16 @@ export async function POST(
     .single();
 
   if (erroInsert || !pagamento) {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    if (erroInsert?.code === "23505") {
+      return jsonErro(
+        "Este código de transação Pix já foi utilizado em outro pagamento.",
+        409,
+        "codigo_pix_duplicado",
+      );
+    }
     return jsonErro("Não foi possível registrar o comprovante.", 500, "falha_banco");
   }
 

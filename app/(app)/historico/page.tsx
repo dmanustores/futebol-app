@@ -1,14 +1,13 @@
-import { Suspense } from "react";
-import { HistoricoClient } from "@/src/components/HistoricoClient";
+import { redirect } from "next/navigation";
 
-export default function HistoricoPage() {
-  return (
-    <Suspense
-      fallback={
-        <p className="text-sm text-zinc-500">Carregando histórico...</p>
-      }
-    >
-      <HistoricoClient />
-    </Suspense>
-  );
+export default async function HistoricoPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ grupoId?: string }>;
+}) {
+  const { grupoId } = await searchParams;
+  const destino = grupoId
+    ? `/partidas?aba=historico&grupoId=${encodeURIComponent(grupoId)}`
+    : "/partidas?aba=historico";
+  redirect(destino);
 }
