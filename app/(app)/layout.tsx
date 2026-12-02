@@ -5,6 +5,7 @@ import { obterSessao } from "@/src/server/auth/sessao";
 import { listarPendentesDoUsuario } from "@/src/server/pendentes";
 import { AppNav } from "@/src/components/AppNav";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
+import { PullToRefresh } from "@/src/components/PullToRefresh";
 import { NovidadeModalClient } from "@/src/components/NovidadeModalClient";
 import {
   PendentesBannerInsistente,
@@ -49,6 +50,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
           modoVisualizacao={sessao.usuario.modo_visualizacao}
         />
         <main className="min-w-0 flex-1 px-4 pt-[calc(4.75rem+env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-8 md:pb-10">
+          <PullToRefresh />
           <InstalarAppBanner modo="app" />
           <NovidadeModalClient />
           <PendentesBannerInsistente />
