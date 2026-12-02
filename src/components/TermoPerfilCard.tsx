@@ -41,12 +41,12 @@ export function TermoPerfilCard({
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/termos"
-          className="text-xs font-bold text-[#007a38] hover:underline"
+          className="text-xs font-bold text-[#0066e6] hover:underline"
         >
           Ler Termo de Consentimento →
         </Link>
         {aceitouEm ? (
-          <span className="rounded-full bg-[#e8f4ee] px-3 py-1 text-[11px] font-bold text-[#007a38]">
+          <span className="rounded-full bg-[#e8f4ff] px-3 py-1 text-[11px] font-bold text-[#0066e6]">
             ✓ Termo aceito
           </span>
         ) : (
@@ -54,7 +54,7 @@ export function TermoPerfilCard({
             type="button"
             disabled={salvando}
             onClick={aceitar}
-            className="rounded-xl bg-[#007a38] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#00602c] disabled:opacity-60"
+            className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
           >
             {salvando ? "Salvando..." : "Aceitar termo"}
           </button>

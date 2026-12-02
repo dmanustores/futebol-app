@@ -553,7 +553,7 @@ export function PartidasClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38] sm:h-10 sm:w-auto"
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:h-10 sm:w-auto"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -662,7 +662,7 @@ export function PartidasClient() {
                         setAutorGolId("");
                         setAssistGolId("");
                       }}
-                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#007a38] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] active:scale-[0.99] disabled:opacity-60"
+                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60"
                     >
                       <BolinhaCor
                         letra={partidaAtiva.time_casa}
@@ -683,7 +683,7 @@ export function PartidasClient() {
                         setAutorGolId("");
                         setAssistGolId("");
                       }}
-                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#007a38] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] active:scale-[0.99] disabled:opacity-60"
+                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60"
                     >
                       <BolinhaCor
                         letra={partidaAtiva.time_visitante}
@@ -702,7 +702,7 @@ export function PartidasClient() {
 
                   {/* Painel de seleção de autor e assistência */}
                   {timeGolAberto && (
-                    <div className="space-y-2.5 rounded-xl border border-[#cfe6dc] bg-[#e8f4ee]/70 p-3.5 text-xs">
+                    <div className="space-y-2.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/70 p-3.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 font-bold text-[#005928]">
                           <BolinhaCor
@@ -773,7 +773,7 @@ export function PartidasClient() {
                                 !golContra && assistGolId ? assistGolId : null,
                             })
                           }
-                          className="h-10 rounded-xl bg-[#007a38] px-4 text-xs font-bold text-white hover:bg-[#00602c]"
+                          className="h-10 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white hover:bg-[#0052bd]"
                         >
                           Confirmar gol
                         </button>
@@ -829,7 +829,7 @@ export function PartidasClient() {
                           onClick={() =>
                             acaoPartida("encerrar", partidaAtiva.time_casa)
                           }
-                          className="h-10 truncate rounded-xl bg-[#03173d] px-3 text-xs font-bold text-white hover:bg-[#0a2a5e] sm:ml-auto"
+                          className="h-10 truncate rounded-xl bg-[#021849] px-3 text-xs font-bold text-white hover:bg-[#0a2a6b] sm:ml-auto"
                         >
                           Sai{" "}
                           {obterNomeCurtoTime(
@@ -843,7 +843,7 @@ export function PartidasClient() {
                           onClick={() =>
                             acaoPartida("encerrar", partidaAtiva.time_visitante)
                           }
-                          className="h-10 truncate rounded-xl bg-[#03173d] px-3 text-xs font-bold text-white hover:bg-[#0a2a5e]"
+                          className="h-10 truncate rounded-xl bg-[#021849] px-3 text-xs font-bold text-white hover:bg-[#0a2a6b]"
                         >
                           Sai{" "}
                           {obterNomeCurtoTime(
@@ -857,7 +857,7 @@ export function PartidasClient() {
                         type="button"
                         disabled={processando}
                         onClick={() => acaoPartida("encerrar")}
-                        className="col-span-2 h-10 rounded-xl bg-[#03173d] px-4 text-xs font-bold text-white transition hover:bg-[#0a2a5e] sm:ml-auto"
+                        className="col-span-2 h-10 rounded-xl bg-[#021849] px-4 text-xs font-bold text-white transition hover:bg-[#0a2a6b] sm:ml-auto"
                       >
                         Encerrar partida
                       </button>
@@ -937,7 +937,7 @@ export function PartidasClient() {
                   <button
                     type="button"
                     onClick={() => setColetesAberto((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs font-bold text-[#03173d] transition hover:bg-[#f1f5f9]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs font-bold text-[#021849] transition hover:bg-[#f1f5f9]"
                   >
                     <span>👕</span>
                     <span>
@@ -978,7 +978,7 @@ export function PartidasClient() {
                             ? `/gestao/configuracoes?grupoId=${grupoId}`
                             : "/gestao/configuracoes"
                         }
-                        className="text-[11px] font-bold text-[#007a38] hover:underline"
+                        className="text-[11px] font-bold text-[#0066e6] hover:underline"
                       >
                         Cadastrar cores ↗
                       </Link>
@@ -1012,7 +1012,7 @@ export function PartidasClient() {
                               onChange={(e) =>
                                 atualizarCorTime(letra, e.target.value)
                               }
-                              className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38] disabled:opacity-60"
+                              className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6] disabled:opacity-60"
                             >
                               <option value="">Padrão (Time {letra})</option>
                               {coresAtivas.map((c) => {
@@ -1043,7 +1043,7 @@ export function PartidasClient() {
                       aria-label="Time da casa"
                       value={casaNova}
                       onChange={(e) => setCasaNova(e.target.value as TimeLetra)}
-                      className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                      className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                     >
                       {LETRAS_TIMES.map((letra) => (
                         <option key={letra} value={letra}>
@@ -1060,7 +1060,7 @@ export function PartidasClient() {
                       onChange={(e) =>
                         setVisitanteNova(e.target.value as TimeLetra)
                       }
-                      className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                      className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                     >
                       {LETRAS_TIMES.map((letra) => (
                         <option key={letra} value={letra}>
@@ -1074,7 +1074,7 @@ export function PartidasClient() {
                     type="button"
                     disabled={processando}
                     onClick={iniciarPartida}
-                    className="h-11 w-full shrink-0 rounded-xl bg-[#007a38] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] active:scale-[0.99] disabled:opacity-60 sm:w-auto sm:text-xs"
+                    className="h-11 w-full shrink-0 rounded-xl bg-[#0066e6] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60 sm:w-auto sm:text-xs"
                   >
                     {processando ? "Iniciando..." : "▶ Iniciar partida"}
                   </button>
@@ -1101,7 +1101,7 @@ export function PartidasClient() {
                   href={dados.whatsappResumoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2] sm:w-auto"
+                  className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] sm:w-auto"
                 >
                   Enviar resultado no WhatsApp ↗
                 </a>
@@ -1131,7 +1131,7 @@ export function PartidasClient() {
                       <td className="py-2.5 text-center font-medium text-[#5a6270]">
                         {c.jogos}
                       </td>
-                      <td className="py-2.5 text-center font-extrabold text-[#007a38]">
+                      <td className="py-2.5 text-center font-extrabold text-[#0066e6]">
                         {c.vitorias}
                       </td>
                       <td className="py-2.5 text-center text-[#5a6270]">

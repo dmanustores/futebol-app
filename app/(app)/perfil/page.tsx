@@ -42,13 +42,13 @@ async function PerfilConteudo() {
   return (
     <div className="mx-auto max-w-xl space-y-5">
       {/* Hero do Perfil */}
-      <section className="rounded-2xl bg-gradient-to-br from-[#03173d] via-[#06204f] to-[#0a2a5e] p-5 text-white shadow-sm">
+      <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
         <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#007a38] text-xl font-extrabold text-white ring-2 ring-[#8de6ad]/40">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0066e6] text-xl font-extrabold text-white ring-2 ring-[#38c6ff]/40">
             {inicial}
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
               Meu perfil
             </p>
             <h1 className="truncate text-xl font-extrabold tracking-tight text-white sm:text-2xl">

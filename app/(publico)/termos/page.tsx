@@ -4,8 +4,8 @@ export default function TermosPage() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-10">
       <div className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm">
-        <div className="bg-gradient-to-br from-[#03173d] via-[#06204f] to-[#0a2a5e] p-6 text-white">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+        <div className="bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-6 text-white">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
             Lista de Futebol · Política curta e transparente
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
@@ -64,7 +64,7 @@ export default function TermosPage() {
           <div className="pt-2">
             <Link
               href="/inicio"
-              className="inline-flex items-center rounded-xl bg-[#e8f4ee] px-4 py-2 text-sm font-bold text-[#007a38] transition hover:bg-[#d8eee2]"
+              className="inline-flex items-center rounded-xl bg-[#e8f4ff] px-4 py-2 text-sm font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
             >
               ← Voltar ao aplicativo
             </Link>

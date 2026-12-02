@@ -213,7 +213,7 @@ export function FinanceiroGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -231,7 +231,7 @@ export function FinanceiroGestaoClient() {
           onClick={() => setAbaAtiva("caixa")}
           className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
             abaAtiva === "caixa"
-              ? "bg-[#03173d] text-white shadow-sm"
+              ? "bg-[#021849] text-white shadow-sm"
               : "text-[#5a6270] hover:text-[#1a1a2e]"
           }`}
         >
@@ -242,7 +242,7 @@ export function FinanceiroGestaoClient() {
           onClick={() => setAbaAtiva("jogo")}
           className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
             abaAtiva === "jogo"
-              ? "bg-[#03173d] text-white shadow-sm"
+              ? "bg-[#021849] text-white shadow-sm"
               : "text-[#5a6270] hover:text-[#1a1a2e]"
           }`}
         >
@@ -277,7 +277,7 @@ export function FinanceiroGestaoClient() {
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
                 Pix arrecadado
               </p>
-              <p className="mt-1.5 text-xl font-extrabold text-[#007a38]">
+              <p className="mt-1.5 text-xl font-extrabold text-[#0066e6]">
                 {real(dados.resumo.totalPixArrecadado)}
               </p>
               <p className="mt-0.5 text-[11px] text-[#5a6270]">
@@ -288,7 +288,7 @@ export function FinanceiroGestaoClient() {
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
                 No local
               </p>
-              <p className="mt-1.5 text-xl font-extrabold text-[#03173d]">
+              <p className="mt-1.5 text-xl font-extrabold text-[#021849]">
                 {real(dados.resumo.totalLocalPrevisto)}
               </p>
               <p className="mt-0.5 text-[11px] text-[#5a6270]">
@@ -322,7 +322,7 @@ export function FinanceiroGestaoClient() {
             </h2>
 
             {dados.pagamentos.length === 0 ? (
-              <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+              <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
                 Nenhum comprovante Pix enviado neste jogo ainda.
               </p>
             ) : (
@@ -341,7 +341,7 @@ export function FinanceiroGestaoClient() {
                       </p>
                       <p className="text-xs text-[#5a6270]">
                         Código:{" "}
-                        <code className="rounded bg-[#f5f7fa] px-1.5 py-0.5 font-semibold text-[#1a1a2e]">
+                        <code className="rounded bg-[#f4f7fc] px-1.5 py-0.5 font-semibold text-[#1a1a2e]">
                           {p.codigo_transacao}
                         </code>{" "}
                         · {formatarDataHoraFuso(p.data_hora_pix, fuso)}
@@ -364,12 +364,12 @@ export function FinanceiroGestaoClient() {
                           href={p.comprovante_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#03173d] transition hover:bg-[#f1f5f9]"
+                          className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#021849] transition hover:bg-[#f1f5f9]"
                         >
                           Ver comprovante ↗
                         </a>
                       ) : (
-                        <span className="rounded-lg bg-[#f5f7fa] px-2.5 py-1 text-[11px] font-medium text-[#5a6270]">
+                        <span className="rounded-lg bg-[#f4f7fc] px-2.5 py-1 text-[11px] font-medium text-[#5a6270]">
                           Arquivo limpo
                         </span>
                       )}

@@ -256,8 +256,8 @@ export function SorteioGestaoClient() {
   );
 
   const HEADER_TIME: Record<"A" | "B" | "C", string> = {
-    A: "bg-[#03173d] text-white",
-    B: "bg-[#007a38] text-white",
+    A: "bg-[#021849] text-white",
+    B: "bg-[#0066e6] text-white",
     C: "bg-amber-600 text-white",
   };
 
@@ -282,7 +282,7 @@ export function SorteioGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -309,7 +309,7 @@ export function SorteioGestaoClient() {
               type="button"
               disabled={processando || titulares.length !== 15 || qtdGoleiros !== 3}
               onClick={sortearAutomatico}
-              className="rounded-xl bg-[#007a38] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-50"
+              className="rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
             >
               {dados.sorteio ? "Sortear de novo (automático)" : "Sortear automaticamente"}
             </button>
@@ -318,7 +318,7 @@ export function SorteioGestaoClient() {
               type="button"
               disabled={processando || titulares.length < 15}
               onClick={() => criarRascunhoManual(false)}
-              className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f5f7fa] disabled:opacity-50"
+              className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
             >
               Montagem manual
             </button>
@@ -355,7 +355,7 @@ export function SorteioGestaoClient() {
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                         dados.sorteio.status === "confirmado"
-                          ? "bg-[#e8f4ee] text-[#007a38]"
+                          ? "bg-[#e8f4ff] text-[#0066e6]"
                           : dados.sorteio.status === "desatualizado"
                             ? "bg-red-100 text-red-700"
                             : "bg-[#f1f5f9] text-[#5a6270]"
@@ -438,7 +438,7 @@ export function SorteioGestaoClient() {
                       dados.sorteio.status === "confirmado"
                     }
                     onClick={confirmarSorteio}
-                    className="rounded-xl bg-[#007a38] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-50"
+                    className="rounded-xl bg-[#0066e6] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
                   >
                     {dados.sorteio.status === "confirmado"
                       ? "✓ Sorteio confirmado"
@@ -589,8 +589,8 @@ export function SorteioGestaoClient() {
                               onClick={() => moverJogador(t.inscricaoId, letra)}
                               className={`rounded-lg border px-3 py-1 text-xs font-bold transition ${
                                 aloc?.time === letra
-                                  ? "border-[#007a38] bg-[#007a38] text-white"
-                                  : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f5f7fa]"
+                                  ? "border-[#0066e6] bg-[#0066e6] text-white"
+                                  : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
                               }`}
                             >
                               {letra}

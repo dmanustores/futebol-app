@@ -9,6 +9,8 @@ interface Props {
   nomeUsuario: string;
   podeGestao: boolean;
   isSuperadmin: boolean;
+  podeAlternarModo?: boolean;
+  modoVisualizacao?: "superadmin" | "jogador";
 }
 
 type IconKey =
@@ -121,13 +123,12 @@ function NavIcon({
 
 function BrandBadge() {
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#007a38] text-white shadow-sm ring-1 ring-[#8de6ad]/30">
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="9" />
-        <polygon points="12 7.5 15.8 10.2 14.4 14.7 9.6 14.7 8.2 10.2" />
-        <path d="M12 3v4.5M20.5 9.2l-4.7 1M17.3 19.3l-2.9-4.6M6.7 19.3l2.9-4.6M3.5 9.2l4.7 1" />
-      </svg>
-    </span>
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src="/logo-peneira.png"
+      alt="Peneira FC"
+      className="h-10 w-10 shrink-0 object-contain drop-shadow-sm"
+    />
   );
 }
 
@@ -138,10 +139,17 @@ interface NavItem {
   icon: IconKey;
 }
 
-export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
+export function AppNav({
+  nomeUsuario,
+  podeGestao,
+  isSuperadmin,
+  podeAlternarModo = false,
+  modoVisualizacao = "jogador",
+}: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuMaisAberto, setMenuMaisAberto] = useState(false);
+  const [alternandoModo, setAlternandoModo] = useState(false);
   const { total: totalPendentes, abrirModal: abrirModalPendentes } =
     usePendentesNotificacao();
 
@@ -214,6 +222,30 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
 
   const inicialUsuario = (nomeUsuario?.trim()?.[0] || "J").toUpperCase();
 
+  async function alternarModo(novoModo: "superadmin" | "jogador") {
+    if (alternandoModo || novoModo === modoVisualizacao) return;
+    setAlternandoModo(true);
+    setMenuMaisAberto(false);
+    try {
+      const res = await fetch("/api/me/modo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ modo: novoModo }),
+      });
+      if (!res.ok) return;
+
+      if (
+        novoModo === "jogador" &&
+        (pathname.startsWith("/superadmin") || pathname.startsWith("/gestao"))
+      ) {
+        router.replace("/inicio");
+      }
+      router.refresh();
+    } finally {
+      setAlternandoModo(false);
+    }
+  }
+
   async function sair() {
     setMenuMaisAberto(false);
     try {
@@ -240,7 +272,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
   return (
     <>
       {/* Barra lateral no computador */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-[#03173d] px-4 py-5 text-white md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col bg-[#021849] px-4 py-5 text-white md:flex">
         <Link
           href="/inicio"
           className="mb-6 flex items-center gap-3 rounded-xl px-1 py-0.5 transition hover:opacity-95"
@@ -250,7 +282,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
             <p className="truncate text-base font-extrabold tracking-tight text-white">
               Lista de Futebol
             </p>
-            <p className="text-[11px] font-medium text-[#8de6ad]">
+            <p className="text-[11px] font-medium text-[#38c6ff]">
               Seu racha organizado
             </p>
           </div>
@@ -270,14 +302,14 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
                     href={item.href}
                     className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                       ativo
-                        ? "bg-[#007a38] font-semibold text-white shadow-sm"
-                        : "text-[#c5d5e9] hover:bg-[#0a2a5e] hover:text-white"
+                        ? "bg-[#0066e6] font-semibold text-white shadow-sm"
+                        : "text-[#c5d5e9] hover:bg-[#0a2a6b] hover:text-white"
                     }`}
                   >
                     <NavIcon
                       name={item.icon}
                       className={`h-[18px] w-[18px] shrink-0 ${
-                        ativo ? "text-[#8de6ad]" : "text-[#8ca5c4]"
+                        ativo ? "text-[#38c6ff]" : "text-[#8ca5c4]"
                       }`}
                     />
                     <span>{item.label}</span>
@@ -299,7 +331,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
                   className="mb-2 flex w-full items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-2.5 text-left transition hover:bg-amber-500/25"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
-                    <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-[#03173d]">
+                    <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-[#021849]">
                       <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
                         <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
@@ -344,15 +376,15 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
                       href={item.href}
                       className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                         ativo
-                          ? "bg-[#007a38] font-semibold text-white shadow-sm"
-                          : "text-[#c5d5e9] hover:bg-[#0a2a5e] hover:text-white"
+                          ? "bg-[#0066e6] font-semibold text-white shadow-sm"
+                          : "text-[#c5d5e9] hover:bg-[#0a2a6b] hover:text-white"
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-3">
                         <NavIcon
                           name={item.icon}
                           className={`h-[18px] w-[18px] shrink-0 ${
-                            ativo ? "text-[#8de6ad]" : "text-[#8ca5c4]"
+                            ativo ? "text-[#38c6ff]" : "text-[#8ca5c4]"
                           }`}
                         />
                         <span className="truncate">{item.label}</span>
@@ -370,24 +402,59 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
           )}
         </div>
 
+        {/* Alternador de modo para contas Superadmin */}
+        {podeAlternarModo && (
+          <div className="mt-4 rounded-xl border border-[#3c506f]/60 bg-[#0a2a6b]/55 p-2">
+            <p className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-widest text-[#8ca5c4]/90">
+              Modo de acesso
+            </p>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#021849]/75 p-1">
+              <button
+                type="button"
+                disabled={alternandoModo}
+                onClick={() => alternarModo("jogador")}
+                className={`rounded-md px-2 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                  modoVisualizacao === "jogador"
+                    ? "bg-[#0066e6] text-white shadow-sm"
+                    : "text-[#c5d5e9] hover:text-white"
+                }`}
+              >
+                Jogador
+              </button>
+              <button
+                type="button"
+                disabled={alternandoModo}
+                onClick={() => alternarModo("superadmin")}
+                className={`rounded-md px-2 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                  modoVisualizacao === "superadmin"
+                    ? "bg-[#0066e6] text-white shadow-sm"
+                    : "text-[#c5d5e9] hover:text-white"
+                }`}
+              >
+                Superadmin
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Rodapé da sidebar: Perfil clicável + botão Sair discreto */}
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#3c506f]/60 bg-[#0a2a5e]/70 p-2.5">
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#3c506f]/60 bg-[#0a2a6b]/70 p-2.5">
           <Link
             href="/perfil"
             className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition ${
               isAtivo("/perfil")
-                ? "bg-[#007a38]/40 ring-1 ring-[#8de6ad]/40"
-                : "hover:bg-[#03173d]/50"
+                ? "bg-[#0066e6]/40 ring-1 ring-[#38c6ff]/40"
+                : "hover:bg-[#021849]/50"
             }`}
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#007a38] text-xs font-bold text-white ring-1 ring-[#8de6ad]/40">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-xs font-bold text-white ring-1 ring-[#38c6ff]/40">
               {inicialUsuario}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold text-white">
                 {nomeUsuario}
               </p>
-              <p className="text-[11px] text-[#8de6ad]">Meu perfil</p>
+              <p className="text-[11px] text-[#38c6ff]">Meu perfil</p>
             </div>
           </Link>
           <button
@@ -395,7 +462,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
             onClick={sair}
             title="Sair da conta"
             aria-label="Sair da conta"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3c506f] bg-[#03173d]/60 text-[#c5d5e9] transition hover:bg-[#03173d] hover:text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3c506f] bg-[#021849]/60 text-[#c5d5e9] transition hover:bg-[#021849] hover:text-white"
           >
             <NavIcon name="sair" className="h-4 w-4" />
           </button>
@@ -403,7 +470,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
       </aside>
 
       {/* Cabeçalho no celular (limpo: marca à esquerda + avatar de perfil à direita) */}
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-gradient-to-r from-[#03173d] to-[#0a2a5e] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-white shadow-sm md:hidden">
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-gradient-to-r from-[#021849] to-[#0a2a6b] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-white shadow-sm md:hidden">
         <Link
           href="/inicio"
           onClick={() => setMenuMaisAberto(false)}
@@ -414,7 +481,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
             <span className="block truncate text-sm font-extrabold tracking-tight text-white">
               Lista de Futebol
             </span>
-            <span className="block truncate text-[11px] text-[#8de6ad]">
+            <span className="block truncate text-[11px] text-[#38c6ff]">
               Seu racha organizado
             </span>
           </div>
@@ -442,7 +509,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
-              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white ring-2 ring-[#0a2a5e]">
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white ring-2 ring-[#0a2a6b]">
                 {totalPendentes}
               </span>
             </button>
@@ -451,7 +518,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
             href="/perfil"
             onClick={() => setMenuMaisAberto(false)}
             aria-label="Abrir meu perfil"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#007a38] text-xs font-bold text-white ring-2 ring-[#8de6ad]/40 transition active:scale-95"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-xs font-bold text-white ring-2 ring-[#38c6ff]/40 transition active:scale-95"
           >
             {inicialUsuario}
           </Link>
@@ -465,7 +532,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
             type="button"
             aria-label="Fechar menu"
             onClick={() => setMenuMaisAberto(false)}
-            className="absolute inset-0 bg-[#03173d]/50 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#021849]/50 backdrop-blur-[2px]"
           />
           <div className="absolute inset-x-0 bottom-[62px] rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-5 shadow-2xl">
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#cbd5e1]" />
@@ -477,6 +544,40 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
                 {nomeUsuario}
               </span>
             </div>
+
+            {podeAlternarModo && (
+              <div className="mb-3 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-2">
+                <p className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#5a6270]">
+                  Modo de acesso
+                </p>
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#e2e8f0]/70 p-1">
+                  <button
+                    type="button"
+                    disabled={alternandoModo}
+                    onClick={() => alternarModo("jogador")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                      modoVisualizacao === "jogador"
+                        ? "bg-[#007a38] text-white shadow-sm"
+                        : "text-[#5a6270]"
+                    }`}
+                  >
+                    Jogador
+                  </button>
+                  <button
+                    type="button"
+                    disabled={alternandoModo}
+                    onClick={() => alternarModo("superadmin")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                      modoVisualizacao === "superadmin"
+                        ? "bg-[#03173d] text-white shadow-sm"
+                        : "text-[#5a6270]"
+                    }`}
+                  >
+                    Superadmin
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2.5">
               {itensMaisMobile.map((item) => {
@@ -490,7 +591,7 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
                     onClick={() => setMenuMaisAberto(false)}
                     className={`relative flex items-start gap-3 rounded-2xl border p-3 transition ${
                       ativo
-                        ? "border-[#007a38] bg-[#e8f4ee]"
+                        ? "border-[#0066e6] bg-[#e8f4ff]"
                         : mostrarBadge
                           ? "border-amber-300 bg-amber-50/70 active:bg-amber-100/70"
                           : "border-[#e2e8f0] bg-[#f8fafc] active:bg-[#f1f5f9]"
@@ -499,8 +600,8 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
                     <span
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                         ativo
-                          ? "bg-[#007a38] text-white"
-                          : "bg-white text-[#03173d] ring-1 ring-[#e2e8f0]"
+                          ? "bg-[#0066e6] text-white"
+                          : "bg-white text-[#021849] ring-1 ring-[#e2e8f0]"
                       }`}
                     >
                       <NavIcon name={item.icon} className="h-[18px] w-[18px]" />
@@ -553,13 +654,13 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
               onClick={() => setMenuMaisAberto(false)}
               className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition ${
                 ativo
-                  ? "font-bold text-[#007a38]"
+                  ? "font-bold text-[#0066e6]"
                   : "font-medium text-[#5a6270]"
               }`}
             >
               <span
                 className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
-                  ativo ? "bg-[#e8f4ee] text-[#007a38]" : "text-[#5a6270]"
+                  ativo ? "bg-[#e8f4ff] text-[#0066e6]" : "text-[#5a6270]"
                 }`}
               >
                 <NavIcon
@@ -580,13 +681,13 @@ export function AppNav({ nomeUsuario, podeGestao, isSuperadmin }: Props) {
           aria-expanded={menuMaisAberto}
           className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition ${
             maisAtivo
-              ? "font-bold text-[#007a38]"
+              ? "font-bold text-[#0066e6]"
               : "font-medium text-[#5a6270]"
           }`}
         >
           <span
             className={`relative flex h-7 w-12 items-center justify-center rounded-full transition ${
-              maisAtivo ? "bg-[#e8f4ee] text-[#007a38]" : "text-[#5a6270]"
+              maisAtivo ? "bg-[#e8f4ff] text-[#0066e6]" : "text-[#5a6270]"
             }`}
           >
             <NavIcon

@@ -11,11 +11,13 @@ async function SuperadminShell({ children }: { children: React.ReactNode }) {
   if (!sessao.usuario.is_superadmin) redirect("/inicio");
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f5f7fa] md:flex-row">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f4f7fc] md:flex-row">
       <AppNav
         nomeUsuario={sessao.usuario.nome}
         podeGestao={true}
         isSuperadmin={true}
+        podeAlternarModo={sessao.usuario.is_superadmin_real}
+        modoVisualizacao={sessao.usuario.modo_visualizacao}
       />
       <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:p-8 md:pb-10">
         <div className="mx-auto max-w-4xl">

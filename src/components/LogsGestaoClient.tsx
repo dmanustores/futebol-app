@@ -112,7 +112,7 @@ export function LogsGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -141,7 +141,7 @@ export function LogsGestaoClient() {
             placeholder="Ex.: sorteio, estrelas, presenca..."
             value={acaoFiltro}
             onChange={(e) => setAcaoFiltro(e.target.value)}
-            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
+            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
           />
         </div>
         <div>
@@ -152,7 +152,7 @@ export function LogsGestaoClient() {
             type="date"
             value={deFiltro}
             onChange={(e) => setDeFiltro(e.target.value)}
-            className="mt-1 block rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
+            className="mt-1 block rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
           />
         </div>
         <div>
@@ -163,12 +163,12 @@ export function LogsGestaoClient() {
             type="date"
             value={ateFiltro}
             onChange={(e) => setAteFiltro(e.target.value)}
-            className="mt-1 block rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
+            className="mt-1 block rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
           />
         </div>
         <button
           type="submit"
-          className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c]"
+          className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
         >
           Filtrar
         </button>
@@ -183,7 +183,7 @@ export function LogsGestaoClient() {
           </p>
         ) : (
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#e2e8f0] bg-[#f5f7fa] text-[11px] font-bold uppercase tracking-wider text-[#5a6270]">
+            <thead className="border-b border-[#e2e8f0] bg-[#f4f7fc] text-[11px] font-bold uppercase tracking-wider text-[#5a6270]">
               <tr>
                 <th className="px-4 py-3">Data/Hora</th>
                 <th className="px-4 py-3">Usuário</th>
@@ -201,7 +201,7 @@ export function LogsGestaoClient() {
                     {l.usuario_nome}
                   </td>
                   <td className="px-4 py-2.5">
-                    <code className="rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-semibold text-[#03173d]">
+                    <code className="rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-semibold text-[#021849]">
                       {l.acao}
                     </code>
                   </td>

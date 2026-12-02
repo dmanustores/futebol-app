@@ -205,11 +205,11 @@ export default function SuperadminUsuariosPage() {
           placeholder="Buscar por nome ou telefone..."
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+          className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
         />
         <button
           type="submit"
-          className="rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c]"
+          className="rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
         >
           Buscar
         </button>
@@ -245,7 +245,7 @@ export default function SuperadminUsuariosPage() {
       )}
 
       {mensagem && (
-        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
+        <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
           {mensagem}
         </div>
       )}
@@ -254,7 +254,7 @@ export default function SuperadminUsuariosPage() {
         {carregando ? (
           <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : usuarios.length === 0 ? (
-          <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+          <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
             Nenhum usuário encontrado.
           </p>
         ) : (
@@ -269,7 +269,7 @@ export default function SuperadminUsuariosPage() {
                     <p className="font-bold text-[#1a1a2e]">
                       {u.nome}{" "}
                       {u.is_superadmin && (
-                        <span className="ml-1 rounded-full bg-[#e8f4ee] px-2 py-0.5 text-[10px] font-bold text-[#007a38]">
+                        <span className="ml-1 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6]">
                           SUPERADMIN
                         </span>
                       )}
@@ -279,7 +279,7 @@ export default function SuperadminUsuariosPage() {
                         type="button"
                         disabled={resetandoId === u.id}
                         onClick={() => iniciarEdicaoNome(u)}
-                        className="text-xs font-bold text-[#007a38] hover:underline disabled:opacity-60"
+                        className="text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
                       >
                         Editar nome
                       </button>
@@ -304,12 +304,12 @@ export default function SuperadminUsuariosPage() {
                         autoFocus
                         disabled={resetandoId === u.id}
                         aria-label={`Nome de cadastro de ${u.nome}`}
-                        className="w-56 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:opacity-60"
+                        className="w-56 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
                       />
                       <button
                         type="submit"
                         disabled={resetandoId === u.id}
-                        className="rounded-xl bg-[#007a38] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#00602c] disabled:opacity-60"
+                        className="rounded-xl bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                       >
                         {resetandoId === u.id ? "Salvando..." : "Salvar"}
                       </button>
@@ -317,7 +317,7 @@ export default function SuperadminUsuariosPage() {
                         type="button"
                         disabled={resetandoId === u.id}
                         onClick={cancelarEdicaoNome}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] disabled:opacity-60"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                       >
                         Cancelar
                       </button>
@@ -347,7 +347,7 @@ export default function SuperadminUsuariosPage() {
                     type="button"
                     disabled={resetandoId === u.id}
                     onClick={() => resetarSenha(u)}
-                    className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa] disabled:opacity-60"
+                    className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                   >
                     {resetandoId === u.id
                       ? "Aguarde..."

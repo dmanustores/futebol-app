@@ -39,11 +39,13 @@ async function AppShell({ children }: { children: React.ReactNode }) {
       podeGestao={podeGestao}
       pendentesIniciais={pendentesIniciais}
     >
-      <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f5f7fa] md:flex-row">
+      <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f4f7fc] md:flex-row">
         <AppNav
           nomeUsuario={sessao.usuario.nome}
           podeGestao={podeGestao}
           isSuperadmin={sessao.usuario.is_superadmin}
+          podeAlternarModo={sessao.usuario.is_superadmin_real}
+          modoVisualizacao={sessao.usuario.modo_visualizacao}
         />
         <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:p-8 md:pb-10">
           <InstalarAppBanner modo="app" />

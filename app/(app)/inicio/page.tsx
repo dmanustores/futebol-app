@@ -85,10 +85,10 @@ async function InicioConteudo() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Hero Card de boas-vindas */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#03173d] via-[#06204f] to-[#0a2a5e] p-5 text-white shadow-sm sm:p-6">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
               {grupos.length === 1 ? grupos[0].nome : "Seu painel do racha"}
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
@@ -100,7 +100,7 @@ async function InicioConteudo() {
             </p>
           </div>
           {grupoPrincipal && (
-            <span className="rounded-full border border-[#8de6ad]/30 bg-[#007a38]/30 px-3 py-1 text-xs font-semibold text-[#8de6ad]">
+            <span className="rounded-full border border-[#38c6ff]/30 bg-[#0066e6]/30 px-3 py-1 text-xs font-semibold text-[#38c6ff]">
               {grupoPrincipal.papel}
             </span>
           )}
@@ -110,19 +110,19 @@ async function InicioConteudo() {
           <div className="mt-5 flex flex-wrap gap-2.5">
             <Link
               href={`/lista?grupoId=${grupoPrincipal.id}`}
-              className="inline-flex items-center justify-center rounded-xl bg-[#007a38] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c]"
+              className="inline-flex items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
             >
               Ver lista do jogo →
             </Link>
             <Link
               href={`/minha-inscricao?grupoId=${grupoPrincipal.id}`}
-              className="inline-flex items-center justify-center rounded-xl border border-[#3c506f] bg-[#0a2a5e]/80 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0a2a5e]"
+              className="inline-flex items-center justify-center rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0a2a6b]"
             >
               Minha inscrição
             </Link>
             <Link
               href={`/times?grupoId=${grupoPrincipal.id}`}
-              className="inline-flex items-center justify-center rounded-xl border border-[#3c506f] bg-transparent px-4 py-2.5 text-sm font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a5e]/60 hover:text-white"
+              className="inline-flex items-center justify-center rounded-xl border border-[#3c506f] bg-transparent px-4 py-2.5 text-sm font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b]/60 hover:text-white"
             >
               Times sorteados
             </Link>
@@ -142,7 +142,7 @@ async function InicioConteudo() {
           {usuario.is_superadmin && (
             <Link
               href="/superadmin/grupos"
-              className="text-xs font-semibold text-[#007a38] hover:underline"
+              className="text-xs font-semibold text-[#0066e6] hover:underline"
             >
               Gerenciar grupos →
             </Link>
@@ -157,7 +157,7 @@ async function InicioConteudo() {
                 {" "}
                 <Link
                   href="/superadmin/grupos"
-                  className="font-semibold text-[#007a38] hover:underline"
+                  className="font-semibold text-[#0066e6] hover:underline"
                 >
                   Criar primeiro grupo
                 </Link>
@@ -186,7 +186,7 @@ async function InicioConteudo() {
                         <h3 className="text-lg font-bold tracking-tight text-[#1a1a2e]">
                           {g.nome}
                         </h3>
-                        <span className="rounded-full bg-[#e8f4ee] px-2.5 py-0.5 text-[11px] font-semibold text-[#007a38]">
+                        <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#0066e6]">
                           {g.papel}
                         </span>
                       </div>
@@ -204,7 +204,7 @@ async function InicioConteudo() {
                         <p
                           className={`text-sm font-extrabold ${
                             g.saldoCaixa.saldoAtual >= 0
-                              ? "text-[#007a38]"
+                              ? "text-[#0066e6]"
                               : "text-red-700"
                           }`}
                         >
@@ -218,7 +218,7 @@ async function InicioConteudo() {
                     g.config.chave_pix ||
                     g.config.local_nome ||
                     g.config.local_url) && (
-                    <div className="mt-4 grid gap-2.5 rounded-xl bg-[#f5f7fa] p-3.5 text-xs text-[#5a6270] sm:grid-cols-2">
+                    <div className="mt-4 grid gap-2.5 rounded-xl bg-[#f4f7fc] p-3.5 text-xs text-[#5a6270] sm:grid-cols-2">
                       {horarioTexto && (
                         <div>
                           <p className="font-semibold uppercase tracking-wider text-[10px] text-[#5a6270]">
@@ -243,7 +243,7 @@ async function InicioConteudo() {
                                   href={g.config.local_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center font-semibold text-[#007a38] hover:underline"
+                                  className="inline-flex items-center font-semibold text-[#0066e6] hover:underline"
                                 >
                                   Mapa ↗
                                 </a>
@@ -268,26 +268,26 @@ async function InicioConteudo() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link
                       href={`/lista?grupoId=${g.id}`}
-                      className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#00602c]"
+                      className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd]"
                     >
                       Lista
                     </Link>
                     <Link
                       href={`/minha-inscricao?grupoId=${g.id}`}
-                      className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-4 py-2 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2]"
+                      className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
                     >
                       Inscrição
                     </Link>
                     <Link
                       href={`/times?grupoId=${g.id}`}
-                      className="rounded-xl border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
+                      className="rounded-xl border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
                     >
                       Times
                     </Link>
                     {(usuario.is_superadmin || g.papel.includes("ADM")) && (
                       <Link
                         href={`/gestao/configuracoes?grupoId=${g.id}`}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] hover:text-[#1a1a2e]"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
                       >
                         Configurações
                       </Link>
@@ -297,7 +297,7 @@ async function InicioConteudo() {
                       g.papel.includes("Fiscal")) && (
                       <Link
                         href={`/gestao/pendentes?grupoId=${g.id}`}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] hover:text-[#1a1a2e]"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
                       >
                         Pendentes
                       </Link>

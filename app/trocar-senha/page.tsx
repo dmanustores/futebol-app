@@ -26,7 +26,7 @@ async function TrocarSenhaConteudo() {
 
 export default function TrocarSenhaPage() {
   return (
-    <main className="flex flex-1 items-center justify-center bg-gradient-to-b from-[#03173d] via-[#06204f] to-[#0a2a5e] px-4 py-10">
+    <main className="flex flex-1 items-center justify-center bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-4 py-10">
       <Suspense
         fallback={<p className="text-sm text-[#c5d5e9]">Carregando...</p>}
       >

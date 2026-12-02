@@ -24,8 +24,8 @@ export const CORES_COLETES_PADRAO: CorColete[] = [
 ];
 
 export const COR_HEX_FALLBACK_TIME: Record<TimeLetra, string> = {
-  A: "#2563eb",
-  B: "#007a38",
+  A: "#0066e6",
+  B: "#16a34a",
   C: "#d97706",
 };
 

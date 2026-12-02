@@ -383,7 +383,7 @@ export function MinhaInscricaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -405,8 +405,8 @@ export function MinhaInscricaoClient() {
       ) : (
         <div className="space-y-4">
           {/* Hero do Jogo */}
-          <section className="rounded-2xl bg-gradient-to-br from-[#03173d] via-[#06204f] to-[#0a2a5e] p-5 text-white shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+          <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
               Rodada atual
             </p>
             <p className="mt-1 text-lg font-extrabold capitalize tracking-tight text-white">
@@ -429,10 +429,10 @@ export function MinhaInscricaoClient() {
               </p>
             ) : inscricao ? (
               <div className="space-y-4">
-                <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] p-4">
-                  <p className="text-sm font-bold text-[#03173d]">
+                <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] p-4">
+                  <p className="text-sm font-bold text-[#021849]">
                     Você está na lista como{" "}
-                    <span className="text-[#007a38]">
+                    <span className="text-[#0066e6]">
                       {inscricao.tipo === "titular"
                         ? `Titular #${inscricao.ordem}`
                         : `Suplente #${inscricao.ordem}`}
@@ -504,7 +504,7 @@ export function MinhaInscricaoClient() {
 
                 {/* Confirmação do Pix pago */}
                 {inscricao.status_pagamento === "pago" && ultimoPag && (
-                  <div className="rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] p-3.5 text-xs text-[#5a6270]">
+                  <div className="rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] p-3.5 text-xs text-[#5a6270]">
                     <p className="font-bold text-[#1a1a2e]">
                       Comprovante Pix registrado
                     </p>
@@ -544,8 +544,8 @@ export function MinhaInscricaoClient() {
                             onClick={() => trocarFormaPagamento(forma)}
                             className={`rounded-xl border px-2 py-2.5 text-xs font-bold capitalize transition ${
                               ativo
-                                ? "border-[#007a38] bg-[#007a38] text-white shadow-sm"
-                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f5f7fa]"
+                                ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
+                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
                             } disabled:opacity-60`}
                           >
                             {forma === "cartao" ? "Cartão" : forma}
@@ -562,7 +562,7 @@ export function MinhaInscricaoClient() {
                     inscricao.status_pagamento === "contestado") && (
                     <form
                       onSubmit={enviarComprovante}
-                      className="space-y-3.5 rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] p-4"
+                      className="space-y-3.5 rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] p-4"
                     >
                       <p className="text-sm font-bold text-[#1a1a2e]">
                         Enviar comprovante Pix
@@ -579,7 +579,7 @@ export function MinhaInscricaoClient() {
                           <button
                             type="button"
                             onClick={copiarChavePix}
-                            className="shrink-0 rounded-lg bg-[#e8f4ee] px-2.5 py-1 font-bold text-[#007a38] hover:bg-[#d8eee2]"
+                            className="shrink-0 rounded-lg bg-[#e8f4ff] px-2.5 py-1 font-bold text-[#0066e6] hover:bg-[#d6ebff]"
                           >
                             Copiar
                           </button>
@@ -597,7 +597,7 @@ export function MinhaInscricaoClient() {
                           onChange={(e) =>
                             setArquivo(e.target.files?.[0] ?? null)
                           }
-                          className="mt-1.5 block w-full text-xs text-[#5a6270] file:mr-3 file:rounded-xl file:border-0 file:bg-[#03173d] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#0a2a5e]"
+                          className="mt-1.5 block w-full text-xs text-[#5a6270] file:mr-3 file:rounded-xl file:border-0 file:bg-[#021849] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#0a2a6b]"
                         />
                       </div>
 
@@ -612,7 +612,7 @@ export function MinhaInscricaoClient() {
                           placeholder="Ex.: E1234567820261207..."
                           value={codigoTransacao}
                           onChange={(e) => setCodigoTransacao(e.target.value)}
-                          className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:ring-2 focus:ring-[#007a38]/20"
+                          className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20"
                         />
                       </div>
 
@@ -625,14 +625,14 @@ export function MinhaInscricaoClient() {
                           required
                           value={dataHoraPix}
                           onChange={(e) => setDataHoraPix(e.target.value)}
-                          className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:ring-2 focus:ring-[#007a38]/20"
+                          className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={enviandoComprovante}
-                        className="h-11 w-full rounded-xl bg-[#007a38] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                        className="h-11 w-full rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                       >
                         {enviandoComprovante
                           ? "Enviando comprovante..."
@@ -644,7 +644,7 @@ export function MinhaInscricaoClient() {
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <Link
                     href={`/lista?grupoId=${grupoId}`}
-                    className="text-xs font-bold text-[#007a38] hover:underline"
+                    className="text-xs font-bold text-[#0066e6] hover:underline"
                   >
                     Ver lista completa →
                   </Link>
@@ -679,7 +679,7 @@ export function MinhaInscricaoClient() {
                     type="button"
                     disabled={enviando}
                     onClick={liberarLista}
-                    className="rounded-xl bg-[#007a38] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                    className="rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                   >
                     {enviando ? "Liberando..." : "Liberar lista agora"}
                   </button>
@@ -692,7 +692,7 @@ export function MinhaInscricaoClient() {
               </p>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center justify-between rounded-xl bg-[#f5f7fa] px-4 py-3 text-xs">
+                <div className="flex items-center justify-between rounded-xl bg-[#f4f7fc] px-4 py-3 text-xs">
                   <span className="text-[#5a6270]">
                     Sua posição atual:{" "}
                     <strong className="capitalize text-[#1a1a2e]">
@@ -701,7 +701,7 @@ export function MinhaInscricaoClient() {
                   </span>
                   <Link
                     href="/perfil"
-                    className="font-bold text-[#007a38] hover:underline"
+                    className="font-bold text-[#0066e6] hover:underline"
                   >
                     Trocar antes de entrar
                   </Link>
@@ -721,8 +721,8 @@ export function MinhaInscricaoClient() {
                           onClick={() => setFormaPagamento(op.valor)}
                           className={`w-full rounded-xl border p-3.5 text-left transition ${
                             ativo
-                              ? "border-[#007a38] bg-[#e8f4ee]"
-                              : "border-[#e2e8f0] bg-white hover:bg-[#f5f7fa]"
+                              ? "border-[#0066e6] bg-[#e8f4ff]"
+                              : "border-[#e2e8f0] bg-white hover:bg-[#f4f7fc]"
                           }`}
                         >
                           <p className="text-sm font-bold text-[#1a1a2e]">
@@ -741,7 +741,7 @@ export function MinhaInscricaoClient() {
                   type="button"
                   disabled={enviando}
                   onClick={confirmarInscricao}
-                  className="h-12 w-full rounded-xl bg-[#007a38] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                  className="h-12 w-full rounded-xl bg-[#0066e6] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                 >
                   {enviando ? "Inscrevendo..." : "✓ Confirmar inscrição"}
                 </button>

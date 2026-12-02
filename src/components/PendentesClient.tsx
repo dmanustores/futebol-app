@@ -173,7 +173,7 @@ export function PendentesClient() {
           <select
             value={grupoId}
             onChange={(e) => setGrupoId(e.target.value)}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -185,25 +185,25 @@ export function PendentesClient() {
       </div>
 
       {grupoAtual?.codigo_convite && (
-        <section className="rounded-2xl bg-gradient-to-br from-[#03173d] via-[#06204f] to-[#0a2a5e] p-5 text-white shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+        <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
             Link de convite — {grupoAtual.nome}
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <code className="flex-1 truncate rounded-xl border border-[#3c506f] bg-[#03173d]/60 px-3.5 py-2 text-xs text-[#c5d5e9]">
+            <code className="flex-1 truncate rounded-xl border border-[#3c506f] bg-[#021849]/60 px-3.5 py-2 text-xs text-[#c5d5e9]">
               /cadastro/{grupoAtual.codigo_convite}
             </code>
             <button
               type="button"
               onClick={copiarLinkConvite}
-              className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c]"
+              className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
             >
               Copiar link
             </button>
             <button
               type="button"
               onClick={renovarConvite}
-              className="rounded-xl border border-[#3c506f] bg-[#0a2a5e]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a5e] hover:text-white"
+              className="rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
             >
               Renovar código
             </button>
@@ -212,7 +212,7 @@ export function PendentesClient() {
       )}
 
       {mensagem && (
-        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
+        <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
           {mensagem}
         </div>
       )}
@@ -230,7 +230,7 @@ export function PendentesClient() {
             Você não é ADM nem fiscal de nenhum grupo.
           </p>
         ) : pendentes.length === 0 ? (
-          <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+          <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
             Nenhum cadastro pendente neste grupo.
           </p>
         ) : (
@@ -260,7 +260,7 @@ export function PendentesClient() {
                     type="button"
                     disabled={acaoId === p.id}
                     onClick={() => decidir(p.id, "aprovar")}
-                    className="rounded-xl bg-[#007a38] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                    className="rounded-xl bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                   >
                     Aprovar
                   </button>

@@ -298,7 +298,7 @@ export function ConfiguracoesGrupoClient() {
               setMensagem(null);
               setGrupoId(e.target.value);
             }}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38] sm:w-auto"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:w-auto"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -310,7 +310,7 @@ export function ConfiguracoesGrupoClient() {
       </div>
 
       {mensagem && (
-        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
+        <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
           {mensagem}
         </div>
       )}
@@ -347,7 +347,7 @@ export function ConfiguracoesGrupoClient() {
                   href={form.local_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-bold text-[#007a38] hover:underline"
+                  className="font-bold text-[#0066e6] hover:underline"
                 >
                   Abrir link da localização em nova aba ↗
                 </a>
@@ -359,7 +359,7 @@ export function ConfiguracoesGrupoClient() {
                 <button
                   type="submit"
                   disabled={salvando}
-                  className="w-full rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60 sm:w-auto"
+                  className="w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
                 >
                   {salvando ? "Salvando..." : "Salvar configurações"}
                 </button>
@@ -386,7 +386,7 @@ export function ConfiguracoesGrupoClient() {
           </div>
 
           {msgColete && (
-            <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2 text-xs font-semibold text-[#007a38]">
+            <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-semibold text-[#0066e6]">
               {msgColete}
             </div>
           )}
@@ -422,13 +422,13 @@ export function ConfiguracoesGrupoClient() {
                     value={novoNome}
                     onChange={(e) => setNovoNome(e.target.value)}
                     disabled={salvandoColete}
-                    className="h-10 min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                    className="h-10 min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={salvandoColete || novoNome.trim().length < 2}
-                  className="h-10 w-full shrink-0 rounded-xl bg-[#007a38] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-50 sm:w-auto"
+                  className="h-10 w-full shrink-0 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50 sm:w-auto"
                 >
                   + Adicionar cor
                 </button>
@@ -446,7 +446,7 @@ export function ConfiguracoesGrupoClient() {
                     style={{ backgroundColor: hex }}
                     className={`h-6 w-6 rounded-full border transition ${
                       novaCorHex.toLowerCase() === hex
-                        ? "scale-110 border-[#03173d] ring-2 ring-[#007a38]/40"
+                        ? "scale-110 border-[#021849] ring-2 ring-[#0066e6]/40"
                         : "border-[#cbd5e1]"
                     }`}
                   />
@@ -488,7 +488,7 @@ export function ConfiguracoesGrupoClient() {
                             value={editNome}
                             onChange={(e) => setEditNome(e.target.value)}
                             disabled={salvandoColete}
-                            className="h-10 min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                            className="h-10 min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                           />
                         </div>
                         <label className="flex items-center gap-2 text-xs font-semibold text-[#1a1a2e]">
@@ -520,7 +520,7 @@ export function ConfiguracoesGrupoClient() {
                               ativo: editAtivo,
                             })
                           }
-                          className="h-9 rounded-xl bg-[#007a38] px-4 text-xs font-bold text-white hover:bg-[#00602c] disabled:opacity-50"
+                          className="h-9 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white hover:bg-[#0052bd] disabled:opacity-50"
                         >
                           Salvar
                         </button>
@@ -554,7 +554,7 @@ export function ConfiguracoesGrupoClient() {
                         <span
                           className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                             c.ativo
-                              ? "bg-[#e8f4ee] text-[#007a38]"
+                              ? "bg-[#e8f4ff] text-[#0066e6]"
                               : "bg-[#f1f5f9] text-[#5a6270]"
                           }`}
                         >

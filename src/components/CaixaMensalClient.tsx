@@ -381,15 +381,15 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
             <span
               className={`rounded-full px-3 py-1 text-xs font-bold ${
                 dados.caixaMes.status === "aberto"
-                  ? "bg-[#e8f4ee] text-[#007a38]"
-                  : "bg-[#e2e8f0] text-[#03173d]"
+                  ? "bg-[#e8f4ff] text-[#0066e6]"
+                  : "bg-[#e2e8f0] text-[#021849]"
               }`}
             >
               {dados.caixaMes.status === "aberto" ? "Mês aberto" : "Mês fechado"}
             </span>
           ) : (
             !carregando && (
-              <span className="rounded-full bg-[#f5f7fa] px-3 py-1 text-xs font-semibold text-[#5a6270]">
+              <span className="rounded-full bg-[#f4f7fc] px-3 py-1 text-xs font-semibold text-[#5a6270]">
                 Não aberto
               </span>
             )
@@ -401,7 +401,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 type="button"
                 disabled={enviando}
                 onClick={() => setConfirmandoFechamento((v) => !v)}
-                className="rounded-xl border border-[#03173d] bg-[#03173d] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
+                className="rounded-xl border border-[#021849] bg-[#021849] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
               >
                 Fechar mês
               </button>
@@ -413,7 +413,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 type="button"
                 disabled={enviando}
                 onClick={reabrirMes}
-                className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa] disabled:opacity-50"
+                className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
               >
                 Reabrir mês
               </button>
@@ -436,8 +436,8 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 onClick={() => mudarPeriodo(m.ano, m.mes)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   ativo
-                    ? "bg-[#03173d] text-white"
-                    : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
+                    ? "bg-[#021849] text-white"
+                    : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"
                 }`}
               >
                 {String(m.mes).padStart(2, "0")}/{m.ano}{" "}
@@ -467,7 +467,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
               Os recebimentos Pix válidos deste mês entram automaticamente no
               caixa.{" "}
               {dados.pixPrevistoNoMes.quantidade > 0 && (
-                <span className="font-semibold text-[#007a38]">
+                <span className="font-semibold text-[#0066e6]">
                   Já há {dados.pixPrevistoNoMes.quantidade} Pix somando{" "}
                   {real(dados.pixPrevistoNoMes.total)} neste período.
                 </span>
@@ -488,7 +488,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     value={saldoInicialInput}
                     onChange={(e) => setSaldoInicialInput(e.target.value)}
                     placeholder="0,00"
-                    className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                    className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                     required
                   />
                   <p className="mt-1 text-[11px] text-[#5a6270]">
@@ -511,7 +511,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     onChange={(e) => setObsAbertura(e.target.value)}
                     placeholder="Ex.: Sobra em espécie / conta Pix"
                     maxLength={300}
-                    className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                    className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                   />
                 </div>
               </div>
@@ -519,7 +519,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
               <button
                 type="submit"
                 disabled={enviando}
-                className="rounded-xl bg-[#007a38] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#00602c] disabled:opacity-50"
+                className="rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
               >
                 {enviando
                   ? "Abrindo..."
@@ -527,7 +527,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
               </button>
             </form>
           ) : (
-            <p className="rounded-xl bg-[#f5f7fa] p-4 text-sm text-[#5a6270]">
+            <p className="rounded-xl bg-[#f4f7fc] p-4 text-sm text-[#5a6270]">
               O administrador ainda não abriu o caixa deste mês.
             </p>
           )}
@@ -537,9 +537,9 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         <>
           {/* Painel de confirmação de fechamento */}
           {confirmandoFechamento && dados.resumo && (
-            <section className="rounded-2xl border border-[#03173d]/20 bg-[#f8fafc] p-5 space-y-3">
+            <section className="rounded-2xl border border-[#021849]/20 bg-[#f8fafc] p-5 space-y-3">
               <div>
-                <h3 className="text-sm font-bold text-[#03173d]">
+                <h3 className="text-sm font-bold text-[#021849]">
                   Confirmar fechamento de {formatarMesReferencia(ano, mes)}
                 </h3>
                 <p className="mt-1 text-xs text-[#5a6270]">
@@ -558,7 +558,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 onChange={(e) => setObsFechamento(e.target.value)}
                 placeholder="Observação do fechamento (opcional)"
                 maxLength={300}
-                className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
               />
 
               <div className="flex flex-wrap gap-2">
@@ -566,7 +566,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                   type="button"
                   disabled={enviando}
                   onClick={fecharMes}
-                  className="rounded-xl bg-[#03173d] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
+                  className="rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
                 >
                   {enviando ? "Fechando..." : "Confirmar fechamento"}
                 </button>
@@ -585,7 +585,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
           {/* Banner quando mês fechado */}
           {dados.caixaMes.status === "fechado" && (
             <div className="rounded-2xl border border-[#cbd5e1] bg-[#f8fafc] p-4 text-xs text-[#5a6270]">
-              <p className="font-semibold text-[#03173d]">
+              <p className="font-semibold text-[#021849]">
                 Mês fechado
                 {dados.caixaMes.fechado_em
                   ? ` em ${formatarDataHoraFuso(
@@ -622,7 +622,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
                   Entradas
                 </p>
-                <p className="mt-1.5 text-xl font-extrabold text-[#007a38]">
+                <p className="mt-1.5 text-xl font-extrabold text-[#0066e6]">
                   {real(dados.resumo.totalEntradas)}
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#5a6270]">
@@ -652,7 +652,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 <p
                   className={`mt-1.5 text-xl font-extrabold ${
                     dados.resumo.saldoAtual >= 0
-                      ? "text-[#03173d]"
+                      ? "text-[#021849]"
                       : "text-red-700"
                   }`}
                 >
@@ -675,7 +675,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                   <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
                     Registrar movimentação
                   </h2>
-                  <div className="inline-flex rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] p-1">
+                  <div className="inline-flex rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] p-1">
                     <button
                       type="button"
                       onClick={() => trocarTipoMov("saida")}
@@ -692,7 +692,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       onClick={() => trocarTipoMov("entrada")}
                       className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
                         tipoMov === "entrada"
-                          ? "bg-[#007a38] text-white shadow-sm"
+                          ? "bg-[#0066e6] text-white shadow-sm"
                           : "text-[#5a6270] hover:text-[#1a1a2e]"
                       }`}
                     >
@@ -710,7 +710,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       <select
                         value={categoriaMov}
                         onChange={(e) => setCategoriaMov(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                       >
                         {categoriasAtuais.map((c) => (
                           <option key={c.valor} value={c.valor}>
@@ -730,7 +730,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                         value={valorMov}
                         onChange={(e) => setValorMov(e.target.value)}
                         placeholder="0,00"
-                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                         required
                       />
                     </div>
@@ -743,7 +743,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                         type="date"
                         value={dataMov}
                         onChange={(e) => setDataMov(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                         required
                       />
                     </div>
@@ -760,7 +760,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                           : "Ex.: Pagamentos recebidos em dinheiro no local"
                       }
                       maxLength={200}
-                      className="flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38]"
+                      className="flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                       required
                     />
                     <button
@@ -769,7 +769,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       className={`rounded-xl px-4 py-2 text-sm font-bold text-white transition disabled:opacity-50 ${
                         tipoMov === "saida"
                           ? "bg-red-700 hover:bg-red-800"
-                          : "bg-[#007a38] hover:bg-[#00602c]"
+                          : "bg-[#0066e6] hover:bg-[#0052bd]"
                       }`}
                     >
                       {enviando
@@ -796,7 +796,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                   <div>
                     <p className="text-sm font-bold text-[#1a1a2e]">
                       Recebimentos Pix do mês
-                      <span className="ml-2 rounded-full bg-[#e8f4ee] px-2 py-0.5 text-[10px] font-bold uppercase text-[#007a38]">
+                      <span className="ml-2 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold uppercase text-[#0066e6]">
                         Automático
                       </span>
                     </p>
@@ -805,7 +805,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       válidos no período (exclui contestados e estornados)
                     </p>
                   </div>
-                  <p className="text-sm font-extrabold text-[#007a38]">
+                  <p className="text-sm font-extrabold text-[#0066e6]">
                     + {real(dados.resumo.totalPixMes)}
                   </p>
                 </li>
@@ -836,7 +836,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       <span
                         className={`text-sm font-extrabold ${
                           m.tipo === "entrada"
-                            ? "text-[#007a38]"
+                            ? "text-[#0066e6]"
                             : "text-red-700"
                         }`}
                       >

@@ -44,28 +44,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center bg-gradient-to-b from-[#03173d] via-[#06204f] to-[#0a2a5e] px-4 py-10">
+    <main className="flex flex-1 flex-col items-center justify-center bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-4 py-10">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007a38] text-white shadow-lg ring-1 ring-[#8de6ad]/40">
-            <svg
-              className="h-7 w-7"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <polygon points="12 7.5 15.8 10.2 14.4 14.7 9.6 14.7 8.2 10.2" />
-              <path d="M12 3v4.5M20.5 9.2l-4.7 1M17.3 19.3l-2.9-4.6M6.7 19.3l2.9-4.6M3.5 9.2l4.7 1" />
-            </svg>
-          </div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8de6ad]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-peneira.png"
+            alt="Peneira FC"
+            className="mx-auto mb-3 h-28 w-28 object-contain drop-shadow-[0_10px_24px_rgba(0,102,230,0.45)]"
+          />
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
             Seu grupo. Seu futebol.
           </p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
             Lista de Futebol
           </h1>
           <p className="mt-1.5 px-2 text-sm text-[#c5d5e9]">
@@ -93,7 +84,7 @@ export default function LoginPage() {
                 placeholder="(11) 99999-8888"
                 value={telefone}
                 onChange={(e) => setTelefone(e.target.value)}
-                className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20"
+                className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
               />
             </div>
 
@@ -123,13 +114,13 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={carregando}
-              className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-[#007a38] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+              className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
             >
               {carregando ? "Entrando..." : "Acesso às Partidas"}
             </button>
           </form>
 
-          <div className="mt-6 rounded-xl bg-[#f5f7fa] p-3.5 text-center text-xs leading-relaxed text-[#5a6270]">
+          <div className="mt-6 rounded-xl bg-[#f4f7fc] p-3.5 text-center text-xs leading-relaxed text-[#5a6270]">
             <p>
               Ainda não tem conta? Peça o{" "}
               <strong className="text-[#1a1a2e]">link de convite</strong> ao ADM

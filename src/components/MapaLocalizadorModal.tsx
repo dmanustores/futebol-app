@@ -359,7 +359,7 @@ export function MapaLocalizadorModal({
       aria-label="Selecionar localização no mapa"
     >
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xl">
-        <div className="flex items-center justify-between bg-gradient-to-r from-[#03173d] to-[#0a2a5e] px-5 py-4 text-white">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[#021849] to-[#0a2a6b] px-5 py-4 text-white">
           <div>
             <h3 className="text-base font-extrabold tracking-tight text-white">
               Apontar localização do jogo
@@ -391,20 +391,20 @@ export function MapaLocalizadorModal({
                 }
               }}
               placeholder="Buscar rua, arena, bairro ou cidade (ex.: R. Benedito Eleutério, Bauru)..."
-              className="min-w-[200px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
+              className="min-w-[200px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
             />
             <button
               type="button"
               onClick={() => void pesquisarEndereco()}
               disabled={buscando}
-              className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+              className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
             >
               {buscando ? "Buscando..." : "Buscar"}
             </button>
             <button
               type="button"
               onClick={usarMinhaLocalizacao}
-              className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
+              className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
             >
               Minha localização
             </button>
@@ -423,7 +423,7 @@ export function MapaLocalizadorModal({
                   <button
                     type="button"
                     onClick={() => selecionarResultado(item)}
-                    className="w-full px-3.5 py-2 text-left text-xs transition hover:bg-[#e8f4ee]"
+                    className="w-full px-3.5 py-2 text-left text-xs transition hover:bg-[#e8f4ff]"
                   >
                     <p className="font-bold text-[#1a1a2e]">{item.titulo}</p>
                     <p className="truncate text-[#5a6270]">{item.completo}</p>
@@ -444,8 +444,8 @@ export function MapaLocalizadorModal({
                 onClick={() => alternarEstiloMapa("mapa")}
                 className={`px-3 py-1 text-xs font-bold transition ${
                   estiloMapa === "mapa"
-                    ? "bg-[#03173d] text-white"
-                    : "text-[#5a6270] hover:bg-[#f5f7fa]"
+                    ? "bg-[#021849] text-white"
+                    : "text-[#5a6270] hover:bg-[#f4f7fc]"
                 }`}
               >
                 Mapa
@@ -455,8 +455,8 @@ export function MapaLocalizadorModal({
                 onClick={() => alternarEstiloMapa("satelite")}
                 className={`px-3 py-1 text-xs font-bold transition ${
                   estiloMapa === "satelite"
-                    ? "bg-[#03173d] text-white"
-                    : "text-[#5a6270] hover:bg-[#f5f7fa]"
+                    ? "bg-[#021849] text-white"
+                    : "text-[#5a6270] hover:bg-[#f4f7fc]"
                 }`}
               >
                 Satélite
@@ -464,7 +464,7 @@ export function MapaLocalizadorModal({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#e2e8f0] bg-[#f5f7fa] px-3.5 py-2.5 text-xs">
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] px-3.5 py-2.5 text-xs">
             {ponto ? (
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -478,7 +478,7 @@ export function MapaLocalizadorModal({
                       href={urlPreview}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-bold text-[#007a38] hover:underline"
+                      className="font-bold text-[#0066e6] hover:underline"
                     >
                       Conferir no Google Maps ↗
                     </a>
@@ -493,7 +493,7 @@ export function MapaLocalizadorModal({
                       type="checkbox"
                       checked={aplicarEndereco}
                       onChange={(e) => setAplicarEndereco(e.target.checked)}
-                      className="rounded border-[#cbd5e1] text-[#007a38] focus:ring-[#007a38]"
+                      className="rounded border-[#cbd5e1] text-[#0066e6] focus:ring-[#0066e6]"
                     />
                     Preencher o campo &quot;Local do jogo&quot; com este
                     endereço
@@ -513,7 +513,7 @@ export function MapaLocalizadorModal({
           <button
             type="button"
             onClick={onFechar}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc]"
           >
             Cancelar
           </button>
@@ -521,7 +521,7 @@ export function MapaLocalizadorModal({
             type="button"
             disabled={!ponto}
             onClick={confirmar}
-            className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-50"
+            className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
           >
             Confirmar localização
           </button>

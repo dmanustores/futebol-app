@@ -271,7 +271,7 @@ export function PresencaGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -314,7 +314,7 @@ export function PresencaGestaoClient() {
                 </div>
 
                 {dados.titulares.length === 0 ? (
-                  <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+                  <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
                     Nenhum titular ativo neste jogo.
                   </p>
                 ) : (
@@ -344,8 +344,8 @@ export function PresencaGestaoClient() {
                             onClick={() => marcarPresenca(t, "presente")}
                             className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
                               t.presenca === "presente"
-                                ? "border-[#007a38] bg-[#007a38] text-white shadow-sm"
-                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f5f7fa]"
+                                ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
+                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
                             } disabled:opacity-50`}
                           >
                             ✓ Presente
@@ -359,7 +359,7 @@ export function PresencaGestaoClient() {
                             className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
                               t.presenca === "falta"
                                 ? "border-red-600 bg-red-600 text-white shadow-sm"
-                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f5f7fa]"
+                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
                             } disabled:opacity-50`}
                           >
                             ✕ Falta
@@ -382,7 +382,7 @@ export function PresencaGestaoClient() {
             </h2>
 
             {dados.advertenciasAtivas.length === 0 ? (
-              <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+              <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
                 Nenhuma advertência ativa no grupo.
               </p>
             ) : (
@@ -403,7 +403,7 @@ export function PresencaGestaoClient() {
                         type="button"
                         disabled={salvandoId === adv.id}
                         onClick={() => revogarAdvertencia(adv)}
-                        className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa] disabled:opacity-50"
+                        className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
                       >
                         Revogar
                       </button>
@@ -427,7 +427,7 @@ export function PresencaGestaoClient() {
                       required
                       value={membroAdvId}
                       onChange={(e) => setMembroAdvId(e.target.value)}
-                      className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
+                      className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
                     >
                       <option value="">Escolha o membro...</option>
                       {dados.membrosAtivos.map((m) => (
@@ -443,7 +443,7 @@ export function PresencaGestaoClient() {
                       placeholder="Motivo da advertência"
                       value={motivoAdv}
                       onChange={(e) => setMotivoAdv(e.target.value)}
-                      className="min-w-[200px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
+                      className="min-w-[200px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
                     />
                     <button
                       type="submit"

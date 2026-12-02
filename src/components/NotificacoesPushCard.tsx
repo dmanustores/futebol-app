@@ -132,7 +132,7 @@ export function NotificacoesPushCard() {
     <section
       className={`rounded-2xl border p-4 ${
         !inscrito && suportaPush && configurado
-          ? "border-[#cfe6dc] bg-[#e8f4ee]"
+          ? "border-[#bfdbfe] bg-[#e8f4ff]"
           : "border-[#e2e8f0] bg-white"
       }`}
     >
@@ -165,8 +165,8 @@ export function NotificacoesPushCard() {
             onClick={inscrito ? desativarPush : ativarPush}
             className={`rounded-xl px-4 py-2 text-xs font-bold transition disabled:opacity-60 ${
               inscrito
-                ? "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
-                : "bg-[#007a38] text-white shadow-sm hover:bg-[#00602c]"
+                ? "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"
+                : "bg-[#0066e6] text-white shadow-sm hover:bg-[#0052bd]"
             }`}
           >
             {processando

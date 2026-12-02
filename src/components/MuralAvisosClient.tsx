@@ -65,7 +65,7 @@ export function MuralAvisosClient({
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -79,7 +79,7 @@ export function MuralAvisosClient({
       {carregando ? (
         <p className="text-xs text-[#5a6270]">Carregando avisos...</p>
       ) : avisos.length === 0 ? (
-        <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-xs text-[#5a6270]">
+        <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-xs text-[#5a6270]">
           Nenhum aviso publicado neste grupo ainda.
         </p>
       ) : (
@@ -101,7 +101,7 @@ export function MuralAvisosClient({
                 href={montarWhatsappNoCliente(a)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 self-start rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3 py-1.5 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2]"
+                className="shrink-0 self-start rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
               >
                 WhatsApp ↗
               </a>

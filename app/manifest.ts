@@ -2,25 +2,31 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Lista de Futebol",
-    short_name: "Futebol",
+    name: "Peneira FC · Lista de Futebol",
+    short_name: "Peneira FC",
     description: "Lista semanal, pagamentos e sorteio equilibrado de times de futebol.",
     start_url: "/inicio",
     display: "standalone",
-    background_color: "#f5f7fa",
-    theme_color: "#03173d",
+    background_color: "#021849",
+    theme_color: "#021849",
     lang: "pt-BR",
     icons: [
       {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
         purpose: "maskable",
       },
     ],

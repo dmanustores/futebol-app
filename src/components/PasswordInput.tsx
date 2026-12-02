@@ -12,7 +12,7 @@ export function PasswordInput({ className = "", ...props }: PasswordInputProps) 
       <input
         {...props}
         type={visivel ? "text" : "password"}
-        className={`block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] py-2.5 pr-11 pl-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 ${className}`}
+        className={`block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] py-2.5 pr-11 pl-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 ${className}`}
       />
       <button
         type="button"

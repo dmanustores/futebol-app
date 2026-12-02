@@ -14,22 +14,26 @@ const geistMono = Geist_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#03173d",
+  themeColor: "#021849",
   width: "device-width",
   initialScale: 1,
 };
 
 export const metadata: Metadata = {
-  title: "Lista de Futebol",
+  title: "Peneira FC · Lista de Futebol",
   description: "Lista semanal, pagamentos e sorteio equilibrado de times de futebol",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/icon-192.png",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     capable: true,
-    title: "Lista de Futebol",
+    title: "Peneira FC",
     statusBarStyle: "black-translucent",
   },
 };
@@ -40,7 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="pt-BR"
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#f5f7fa] text-[#1a1a2e]">
+      <body className="min-h-full flex flex-col bg-[#f4f7fc] text-[#1a1a2e]">
         {children}
       </body>
     </html>

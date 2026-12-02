@@ -115,12 +115,12 @@ export function TimesClient() {
     { header: string; badge: string; label: string }
   > = {
     A: {
-      header: "bg-[#03173d] text-white",
-      badge: "bg-white/15 text-[#8de6ad]",
+      header: "bg-[#021849] text-white",
+      badge: "bg-white/15 text-[#38c6ff]",
       label: "Time A",
     },
     B: {
-      header: "bg-[#007a38] text-white",
+      header: "bg-[#0066e6] text-white",
       badge: "bg-white/15 text-white",
       label: "Time B",
     },
@@ -197,7 +197,7 @@ export function TimesClient() {
             <button
               type="button"
               onClick={compartilharTimesWhatsApp}
-              className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c]"
+              className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
             >
               {copiado ? "✓ Copiado!" : "Copiar p/ WhatsApp"}
             </button>
@@ -210,7 +210,7 @@ export function TimesClient() {
                 setCarregando(true);
                 setGrupoId(e.target.value);
               }}
-              className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+              className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
             >
               {grupos.map((g) => (
                 <option key={g.id} value={g.id}>

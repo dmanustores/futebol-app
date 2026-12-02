@@ -180,7 +180,7 @@ export default function SuperadminGruposPage() {
           <button
             type="button"
             onClick={() => setMostrarCamposExtrasCriacao((v) => !v)}
-            className="text-xs font-bold text-[#007a38] hover:underline"
+            className="text-xs font-bold text-[#0066e6] hover:underline"
           >
             {mostrarCamposExtrasCriacao
               ? "Ocultar dados opcionais"
@@ -201,7 +201,7 @@ export default function SuperadminGruposPage() {
                 <button
                   type="submit"
                   disabled={criando}
-                  className="rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                  className="rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                 >
                   {criando ? "Criando..." : "Criar grupo"}
                 </button>
@@ -219,12 +219,12 @@ export default function SuperadminGruposPage() {
                 onChange={(e) =>
                   setNovoGrupo({ ...novoGrupo, nome: e.target.value })
                 }
-                className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white"
+                className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white"
               />
               <button
                 type="submit"
                 disabled={criando}
-                className="rounded-xl bg-[#007a38] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                className="rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
               >
                 {criando ? "Criando..." : "Criar grupo"}
               </button>
@@ -234,7 +234,7 @@ export default function SuperadminGruposPage() {
       </section>
 
       {mensagem && (
-        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2.5 text-sm font-semibold text-[#007a38]">
+        <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
           {mensagem}
         </div>
       )}
@@ -248,7 +248,7 @@ export default function SuperadminGruposPage() {
         {carregando ? (
           <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : grupos.length === 0 ? (
-          <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+          <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
             Nenhum grupo cadastrado.
           </p>
         ) : (
@@ -271,7 +271,7 @@ export default function SuperadminGruposPage() {
                       <p className="text-xs text-[#5a6270]">
                         {g.ativos} ativo(s) · {g.pendentes} pendente(s) ·
                         Convite:{" "}
-                        <code className="break-all rounded bg-[#f5f7fa] px-1.5 py-0.5 text-[#1a1a2e]">
+                        <code className="break-all rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
                           /cadastro/{g.codigo_convite}
                         </code>
                       </p>
@@ -294,7 +294,7 @@ export default function SuperadminGruposPage() {
                               <strong className="font-semibold text-[#1a1a2e]">
                                 Pix:
                               </strong>{" "}
-                              <code className="break-all rounded bg-[#f5f7fa] px-1.5 py-0.5 text-[#1a1a2e]">
+                              <code className="break-all rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
                                 {g.config.chave_pix}
                               </code>
                               <button
@@ -305,7 +305,7 @@ export default function SuperadminGruposPage() {
                                     "Chave Pix copiada!",
                                   )
                                 }
-                                className="shrink-0 font-bold text-[#007a38] hover:underline"
+                                className="shrink-0 font-bold text-[#0066e6] hover:underline"
                               >
                                 Copiar
                               </button>
@@ -324,7 +324,7 @@ export default function SuperadminGruposPage() {
                                   href={g.config.local_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="shrink-0 font-bold text-[#007a38] hover:underline"
+                                  className="shrink-0 font-bold text-[#0066e6] hover:underline"
                                 >
                                   Ver no mapa ↗
                                 </a>
@@ -341,7 +341,7 @@ export default function SuperadminGruposPage() {
                         onClick={() =>
                           emEdicao ? cancelarEdicao() : iniciarEdicao(g)
                         }
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
                       >
                         {emEdicao ? "Fechar edição" : "Editar dados"}
                       </button>
@@ -353,13 +353,13 @@ export default function SuperadminGruposPage() {
                             "Link de convite copiado!",
                           )
                         }
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
                       >
                         Copiar link
                       </button>
                       <Link
                         href={`/gestao/pendentes?grupoId=${g.id}`}
-                        className="rounded-xl bg-[#007a38] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c]"
+                        className="rounded-xl bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                       >
                         Pendentes ({g.pendentes})
                       </Link>
@@ -369,7 +369,7 @@ export default function SuperadminGruposPage() {
                   {emEdicao && (
                     <form
                       onSubmit={(e) => salvarEdicao(e, g.id)}
-                      className="mt-4 space-y-4 rounded-2xl border border-[#e2e8f0] bg-[#f5f7fa] p-4"
+                      className="mt-4 space-y-4 rounded-2xl border border-[#e2e8f0] bg-[#f4f7fc] p-4"
                     >
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold text-[#1a1a2e]">
@@ -396,7 +396,7 @@ export default function SuperadminGruposPage() {
                         <button
                           type="submit"
                           disabled={salvandoEdicao}
-                          className="rounded-xl bg-[#007a38] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                          className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                         >
                           {salvandoEdicao ? "Salvando..." : "Salvar alterações"}
                         </button>

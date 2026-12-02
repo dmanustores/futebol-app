@@ -24,7 +24,7 @@ export function Toast({ mensagem, tipo = "sucesso", onFechar }: ToastProps) {
   const estilos =
     tipo === "erro"
       ? "bg-red-600 text-white"
-      : "bg-[#03173d] text-white ring-1 ring-[#8de6ad]/40";
+      : "bg-[#021849] text-white ring-1 ring-[#38c6ff]/40";
 
   return (
     <div

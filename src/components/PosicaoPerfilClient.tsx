@@ -184,12 +184,12 @@ export function PosicaoPerfilClient({
                       autoFocus
                       disabled={salvandoApelido}
                       aria-label={`Apelido em ${v.grupoNome}`}
-                      className="w-44 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:opacity-60"
+                      className="w-44 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
                     />
                     <button
                       type="submit"
                       disabled={salvandoApelido}
-                      className="rounded-xl bg-[#007a38] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#00602c] disabled:opacity-60"
+                      className="rounded-xl bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                     >
                       {salvandoApelido ? "Salvando..." : "Salvar"}
                     </button>
@@ -197,7 +197,7 @@ export function PosicaoPerfilClient({
                       type="button"
                       disabled={salvandoApelido}
                       onClick={cancelarEdicaoApelido}
-                      className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] disabled:opacity-60"
+                      className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                     >
                       Cancelar
                     </button>
@@ -213,7 +213,7 @@ export function PosicaoPerfilClient({
                     <button
                       type="button"
                       onClick={() => iniciarEdicaoApelido(v)}
-                      className="text-xs font-bold text-[#007a38] hover:underline"
+                      className="text-xs font-bold text-[#0066e6] hover:underline"
                     >
                       Editar
                     </button>
@@ -232,8 +232,8 @@ export function PosicaoPerfilClient({
                       onClick={() => trocarPosicao(v.grupoId, pos)}
                       className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold capitalize transition ${
                         ativo
-                          ? "border-[#007a38] bg-[#007a38] text-white shadow-sm"
-                          : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
+                          ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
+                          : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"
                       } disabled:opacity-60`}
                     >
                       {pos}

@@ -86,7 +86,7 @@ export function GrupoDadosFields({
             placeholder="Ex.: Futebol de Segunda"
             value={valores.nome}
             onChange={(e) => atualizar("nome", e.target.value)}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 
@@ -105,7 +105,7 @@ export function GrupoDadosFields({
             placeholder="CPF, CNPJ, telefone, e-mail ou chave aleatória"
             value={valores.chave_pix}
             onChange={(e) => atualizar("chave_pix", e.target.value)}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 
@@ -126,7 +126,7 @@ export function GrupoDadosFields({
                 e.target.value === "" ? null : Number(e.target.value),
               )
             }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           >
             <option value="">Não definido</option>
             {DIAS_SEMANA.map((d) => (
@@ -150,7 +150,7 @@ export function GrupoDadosFields({
             disabled={disabled}
             value={valores.hora_jogo}
             onChange={(e) => atualizar("hora_jogo", e.target.value)}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 
@@ -169,7 +169,7 @@ export function GrupoDadosFields({
             placeholder="Ex.: Arena Soccer - Rua das Flores, 123"
             value={valores.local_nome}
             onChange={(e) => atualizar("local_nome", e.target.value)}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 
@@ -187,7 +187,7 @@ export function GrupoDadosFields({
                   href={valores.local_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-bold text-[#007a38] hover:underline"
+                  className="font-bold text-[#0066e6] hover:underline"
                 >
                   Abrir no Google Maps ↗
                 </a>
@@ -209,7 +209,7 @@ export function GrupoDadosFields({
               type="button"
               disabled={disabled}
               onClick={() => setMapaAberto(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-4 py-2.5 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
             >
               <span aria-hidden="true">📍</span>
               {valores.local_url ? "Alterar no mapa" : "Apontar no mapa"}
@@ -230,12 +230,12 @@ export function GrupoDadosFields({
                   local_lng: null,
                 })
               }
-              className="min-w-[220px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+              className="min-w-[220px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
             />
           </div>
 
           {valores.local_lat !== null && valores.local_lng !== null && (
-            <p className="mt-1 text-[11px] font-medium text-[#007a38]">
+            <p className="mt-1 text-[11px] font-medium text-[#0066e6]">
               Ponto salvo no mapa ({valores.local_lat.toFixed(5)},{" "}
               {valores.local_lng.toFixed(5)}) — abre direto no Google Maps.
             </p>
@@ -262,7 +262,7 @@ export function GrupoDadosFields({
                 Math.max(1, Math.min(60, Number(e.target.value) || 10)),
               )
             }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 
@@ -289,7 +289,7 @@ export function GrupoDadosFields({
                   : Math.min(20, Number(e.target.value)),
               )
             }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 
@@ -313,7 +313,7 @@ export function GrupoDadosFields({
                   | "manual",
               )
             }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           >
             <option value="sai_quem_estava_ganhando">
               Quem estava ganhando (defensor) sai — desafiante fica

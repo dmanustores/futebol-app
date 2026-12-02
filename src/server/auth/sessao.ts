@@ -5,7 +5,10 @@ import { connection } from "next/server";
 import { getDb } from "@/src/server/db";
 
 export const NOME_COOKIE_SESSAO = "futebol_sessao";
+export const NOME_COOKIE_MODO = "futebol_modo";
 const DURACAO_SESSAO_SEGUNDOS = 30 * 24 * 60 * 60; // 30 dias
+
+export type ModoVisualizacao = "superadmin" | "jogador";
 
 export interface UsuarioSessao {
   id: string;
@@ -14,7 +17,11 @@ export interface UsuarioSessao {
   email: string | null;
   senha_temporaria: boolean;
   status: "ativo" | "bloqueado";
+  /** Superadmin efetivo na requisição atual (false quando em modo jogador). */
   is_superadmin: boolean;
+  /** Flag real do banco de dados, independente do modo de visualização. */
+  is_superadmin_real: boolean;
+  modo_visualizacao: ModoVisualizacao;
   criado_em: string;
 }
 
@@ -64,6 +71,25 @@ export async function encerrarSessao(): Promise<void> {
   }
 
   cookieStore.delete(NOME_COOKIE_SESSAO);
+  cookieStore.delete(NOME_COOKIE_MODO);
+}
+
+/** Alterna o modo de visualização (apenas para contas superadmin). */
+export async function definirModoVisualizacao(
+  modo: ModoVisualizacao,
+): Promise<void> {
+  const cookieStore = await cookies();
+  if (modo === "jogador") {
+    cookieStore.set(NOME_COOKIE_MODO, "jogador", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: DURACAO_SESSAO_SEGUNDOS,
+    });
+  } else {
+    cookieStore.delete(NOME_COOKIE_MODO);
+  }
 }
 
 /** Revoga todas as sessões de um usuário (ex.: ao gerar senha temporária). */
@@ -100,8 +126,21 @@ export async function obterSessao(): Promise<SessaoAtiva | null> {
     return null;
   }
 
+  const isSuperadminReal = Boolean(usuarioBruto.is_superadmin);
+  const cookieModo = cookieStore.get(NOME_COOKIE_MODO)?.value;
+  const modoVisualizacao: ModoVisualizacao =
+    isSuperadminReal && cookieModo !== "jogador" ? "superadmin" : "jogador";
+
   return {
     sessaoId: sessao.id,
-    usuario: usuarioBruto as UsuarioSessao,
+    usuario: {
+      ...(usuarioBruto as Omit<
+        UsuarioSessao,
+        "is_superadmin" | "is_superadmin_real" | "modo_visualizacao"
+      >),
+      is_superadmin: isSuperadminReal && modoVisualizacao === "superadmin",
+      is_superadmin_real: isSuperadminReal,
+      modo_visualizacao: modoVisualizacao,
+    },
   };
 }

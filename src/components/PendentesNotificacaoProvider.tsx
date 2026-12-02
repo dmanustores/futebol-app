@@ -286,12 +286,12 @@ export function PendentesNotificacaoProvider({
             type="button"
             aria-label="Minimizar menu de aprovações"
             onClick={fecharModal}
-            className="absolute inset-0 bg-[#03173d]/60 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#021849]/60 backdrop-blur-[2px]"
           />
 
           <div className="relative z-10 flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#e2e8f0] bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
             {/* Cabeçalho chamativo */}
-            <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#03173d] via-[#06204f] to-[#0a2a5e] px-5 py-4 text-white">
+            <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 py-4 text-white">
               <div className="flex items-start gap-3">
                 <span className="relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40">
                   <svg
@@ -307,7 +307,7 @@ export function PendentesNotificacaoProvider({
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
                   {pendentes.length > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white ring-2 ring-[#03173d]">
+                    <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white ring-2 ring-[#021849]">
                       {pendentes.length}
                     </span>
                   )}
@@ -359,7 +359,7 @@ export function PendentesNotificacaoProvider({
                 <div
                   className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
                     feedback.tipo === "sucesso"
-                      ? "border-[#cfe6dc] bg-[#e8f4ee] text-[#007a38]"
+                      ? "border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6]"
                       : "border-red-200 bg-red-50 text-red-700"
                   }`}
                 >
@@ -368,7 +368,7 @@ export function PendentesNotificacaoProvider({
               )}
 
               {pendentes.length === 0 ? (
-                <div className="rounded-2xl bg-[#f5f7fa] p-6 text-center">
+                <div className="rounded-2xl bg-[#f4f7fc] p-6 text-center">
                   <p className="text-sm font-bold text-[#1a1a2e]">
                     Nenhuma aprovação pendente no momento.
                   </p>
@@ -388,7 +388,7 @@ export function PendentesNotificacaoProvider({
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             {gruposDistintos > 1 && (
-                              <span className="mb-1 inline-block rounded-full bg-[#e8f4ee] px-2 py-0.5 text-[10px] font-bold text-[#007a38]">
+                              <span className="mb-1 inline-block rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6]">
                                 {p.grupo_nome}
                               </span>
                             )}
@@ -421,7 +421,7 @@ export function PendentesNotificacaoProvider({
                             type="button"
                             disabled={processando}
                             onClick={() => decidir(p, "aprovar")}
-                            className="flex-1 rounded-xl bg-[#007a38] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#00602c] disabled:opacity-60"
+                            className="flex-1 rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                           >
                             {processando ? "Processando..." : "Aprovar"}
                           </button>
@@ -446,7 +446,7 @@ export function PendentesNotificacaoProvider({
               <Link
                 href="/gestao/pendentes"
                 onClick={() => setModalManualAberto(false)}
-                className="text-xs font-bold text-[#007a38] hover:underline"
+                className="text-xs font-bold text-[#0066e6] hover:underline"
               >
                 Abrir tela completa de pendentes →
               </Link>

@@ -22,8 +22,8 @@ export function SuperadminNav() {
             href={aba.href}
             className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition ${
               ativo
-                ? "bg-[#03173d] text-white shadow-sm"
-                : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#03173d]"
+                ? "bg-[#021849] text-white shadow-sm"
+                : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#021849]"
             }`}
           >
             {aba.label}

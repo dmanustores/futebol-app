@@ -333,7 +333,7 @@ export function MembrosGestaoClient() {
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#007a38]"
+            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -371,7 +371,7 @@ export function MembrosGestaoClient() {
         {carregando ? (
           <p className="text-sm text-[#5a6270]">Carregando...</p>
         ) : membros.length === 0 ? (
-          <p className="rounded-xl bg-[#f5f7fa] p-4 text-center text-sm text-[#5a6270]">
+          <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
             Nenhum membro ativo neste grupo ainda.
           </p>
         ) : (
@@ -407,12 +407,12 @@ export function MembrosGestaoClient() {
                         autoFocus
                         disabled={salvandoId === m.id}
                         aria-label={`Nome de cadastro de ${m.apelido}`}
-                        className="w-56 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white focus:ring-2 focus:ring-[#007a38]/20 disabled:opacity-60"
+                        className="w-56 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
                       />
                       <button
                         type="submit"
                         disabled={salvandoId === m.id}
-                        className="rounded-xl bg-[#007a38] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#00602c] disabled:opacity-60"
+                        className="rounded-xl bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                       >
                         {salvandoId === m.id ? "Salvando..." : "Salvar"}
                       </button>
@@ -420,7 +420,7 @@ export function MembrosGestaoClient() {
                         type="button"
                         disabled={salvandoId === m.id}
                         onClick={cancelarEdicaoNome}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f5f7fa] disabled:opacity-60"
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                       >
                         Cancelar
                       </button>
@@ -434,12 +434,12 @@ export function MembrosGestaoClient() {
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     {m.papel_adm && (
-                      <span className="rounded-full bg-[#e8f4ee] px-2.5 py-0.5 text-[11px] font-bold text-[#007a38]">
+                      <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6]">
                         ADM
                       </span>
                     )}
                     {!m.papel_adm && m.papel_fiscal && (
-                      <span className="rounded-full bg-[#e0ecff] px-2.5 py-0.5 text-[11px] font-bold text-[#03173d]">
+                      <span className="rounded-full bg-[#e0ecff] px-2.5 py-0.5 text-[11px] font-bold text-[#021849]">
                         Fiscal
                       </span>
                     )}
@@ -453,7 +453,7 @@ export function MembrosGestaoClient() {
                         type="button"
                         disabled={salvandoId === m.id}
                         onClick={() => iniciarEdicaoNome(m)}
-                        className="text-xs font-bold text-[#007a38] hover:underline disabled:opacity-60"
+                        className="text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
                       >
                         Editar nome
                       </button>
@@ -476,7 +476,7 @@ export function MembrosGestaoClient() {
                             onChange={(e) =>
                               alterarEstrelas(m.id, e.target.value)
                             }
-                            className="w-[106px] rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#007a38] focus:bg-white"
+                            className="w-[106px] rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
                           >
                             <option value="">Sem nota</option>
                             <option value="1">1 ★</option>
@@ -507,8 +507,8 @@ export function MembrosGestaoClient() {
                           onClick={() => alternarPapel(m, "papel_fiscal")}
                           className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                             m.papel_fiscal
-                              ? "border-[#03173d]/30 bg-[#e0ecff] text-[#03173d]"
-                              : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
+                              ? "border-[#021849]/30 bg-[#e0ecff] text-[#021849]"
+                              : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"
                           }`}
                         >
                           {m.papel_fiscal ? "Remover Fiscal" : "Tornar Fiscal"}
@@ -521,8 +521,8 @@ export function MembrosGestaoClient() {
                         onClick={() => alternarPapel(m, "papel_adm")}
                         className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                           m.papel_adm
-                            ? "border-[#cfe6dc] bg-[#e8f4ee] text-[#007a38]"
-                            : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f5f7fa]"
+                            ? "border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6]"
+                            : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"
                         }`}
                       >
                         {m.papel_adm ? "Remover ADM" : "Tornar ADM"}
@@ -532,7 +532,7 @@ export function MembrosGestaoClient() {
                         type="button"
                         disabled={salvandoId === m.id}
                         onClick={() => resetarSenha(m)}
-                        className="whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f5f7fa]"
+                        className="whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
                       >
                         Resetar senha
                       </button>
