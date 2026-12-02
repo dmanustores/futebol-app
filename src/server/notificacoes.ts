@@ -1,7 +1,17 @@
 import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
+import {
+  extrairConfigGrupo,
+  renderizarMensagemWhatsapp,
+  type WhatsappEventosAtivosConfig,
+  type WhatsappMensagensConfig,
+} from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { getEnv } from "@/src/server/env";
+import {
+  botWhatsappEstaConfigurado,
+  enviarMensagemGrupoBotWhatsapp,
+} from "@/src/server/whatsapp-bot";
 
 export function obterBaseUrlRequisicao(request?: Request): string {
   if (request) {
@@ -97,10 +107,24 @@ export interface DisparoAviso {
   destinatariosUsuarioIds?: string[];
   /** Se true, grava no mural do grupo (padrão true). */
   gravarMural?: boolean;
+  /** Se true, dispara no grupo do WhatsApp caso o bot esteja ativo (padrão: acompanha gravarMural). */
+  enviarWhatsappGrupo?: boolean;
+  /** Variáveis para renderizar a frase personalizada do bot de WhatsApp ({jogador}, {times}, etc.). */
+  variaveisTemplate?: Record<string, string | undefined>;
 }
 
+const EVENTOS_WHATSAPP_CONFIGURAVEIS = new Set<
+  keyof WhatsappEventosAtivosConfig
+>([
+  "lista_aberta",
+  "suplente_promovido",
+  "times_confirmados",
+  "sorteio_desatualizado",
+]);
+
 /**
- * Grava o aviso no mural do grupo e dispara Web Push (VAPID) se configurado.
+ * Grava o aviso no mural do grupo, dispara no grupo do WhatsApp (se o bot Baileys
+ * estiver configurado e ativo para o grupo) e dispara Web Push (VAPID) se configurado.
  * Erros de envio nunca derrubam a operação principal.
  */
 export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> {
@@ -112,6 +136,50 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
       tipo: params.tipo,
       texto: params.texto,
     });
+  }
+
+  const deveEnviarWhatsapp =
+    params.enviarWhatsappGrupo ?? params.gravarMural !== false;
+
+  if (deveEnviarWhatsapp && botWhatsappEstaConfigurado()) {
+    try {
+      const { data: grupo } = await db
+        .from("grupos")
+        .select("nome, config")
+        .eq("id", params.grupoId)
+        .maybeSingle();
+
+      const cfg = extrairConfigGrupo(grupo?.config);
+      const tipoEvento = params.tipo as keyof WhatsappEventosAtivosConfig;
+      const eventoHabilitado = EVENTOS_WHATSAPP_CONFIGURAVEIS.has(tipoEvento)
+        ? (cfg.whatsapp_eventos?.[tipoEvento] ?? true)
+        : true;
+
+      if (cfg.whatsapp_bot_ativo && cfg.whatsapp_grupo_jid && eventoHabilitado) {
+        const templateCustom = EVENTOS_WHATSAPP_CONFIGURAVEIS.has(tipoEvento)
+          ? cfg.whatsapp_mensagens?.[tipoEvento as keyof WhatsappMensagensConfig]
+          : undefined;
+
+        const textoBase = templateCustom
+          ? renderizarMensagemWhatsapp(templateCustom, {
+              grupo: grupo?.nome ?? "",
+              ...params.variaveisTemplate,
+            })
+          : params.texto;
+
+        const baseUrl = obterBaseUrlRequisicao();
+        const caminho = caminhoDestinoAviso(params.tipo, params.grupoId);
+        const urlDestino = baseUrl ? `${baseUrl}${caminho}` : undefined;
+        const textoGrupo = montarTextoWhatsappComLink(textoBase, urlDestino);
+
+        await enviarMensagemGrupoBotWhatsapp({
+          grupoJid: cfg.whatsapp_grupo_jid,
+          texto: textoGrupo,
+        });
+      }
+    } catch (err) {
+      console.error("Falha ao disparar aviso no grupo do WhatsApp:", err);
+    }
   }
 
   if (!configurarVapid()) return;

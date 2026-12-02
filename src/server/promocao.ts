@@ -165,6 +165,10 @@ export async function executarPromocoesERemocoesJogo(
       tituloPush: "Vaga liberada na lista!",
       texto: `🔄 ${apelidoPromo} foi promovido(a) da suplência para a lista titular da partida! ${statusPagamentoTexto}`,
       urlPush: `/minha-inscricao?grupoId=${jogo.grupo_id}`,
+      variaveisTemplate: {
+        jogador: apelidoPromo,
+        status_pagamento: statusPagamentoTexto,
+      },
     });
   }
 

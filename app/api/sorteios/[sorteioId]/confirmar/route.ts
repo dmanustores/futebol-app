@@ -124,6 +124,9 @@ export async function POST(
       texto: `🏆 Times confirmados para a partida!\n${linhasTimes.join("\n")}`,
       tituloPush: "Times sorteados!",
       urlPush: "/times",
+      variaveisTemplate: {
+        times: linhasTimes.join("\n"),
+      },
     });
   }
 

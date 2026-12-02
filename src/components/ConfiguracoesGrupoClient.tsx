@@ -3,12 +3,19 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { corHexEhClara, type CorColete } from "@/src/domain/coletes";
-import { type GrupoConfigDados } from "@/src/schemas/grupos";
+import {
+  WHATSAPP_EVENTOS_PADRAO,
+  WHATSAPP_MENSAGENS_PADRAO,
+  type GrupoConfigDados,
+  type WhatsappEventosAtivosConfig,
+  type WhatsappMensagensConfig,
+} from "@/src/schemas/grupos";
 import {
   GRUPO_FORM_INICIAL,
   GrupoDadosFields,
   type GrupoFormValores,
 } from "@/src/components/GrupoDadosFields";
+import { WhatsappBotConfigCard } from "@/src/components/WhatsappBotConfigCard";
 
 interface GrupoItem {
   id: string;
@@ -54,6 +61,16 @@ export function ConfiguracoesGrupoClient() {
   const [salvandoColete, setSalvandoColete] = useState(false);
   const [msgColete, setMsgColete] = useState<string | null>(null);
   const [erroColete, setErroColete] = useState<string | null>(null);
+
+  // Bot de WhatsApp (Baileys)
+  const [whatsappServidorConfigurado, setWhatsappServidorConfigurado] =
+    useState(false);
+  const [whatsappBotAtivo, setWhatsappBotAtivo] = useState(false);
+  const [whatsappGrupoJid, setWhatsappGrupoJid] = useState("");
+  const [whatsappMensagens, setWhatsappMensagens] =
+    useState<WhatsappMensagensConfig>({ ...WHATSAPP_MENSAGENS_PADRAO });
+  const [whatsappEventos, setWhatsappEventos] =
+    useState<WhatsappEventosAtivosConfig>({ ...WHATSAPP_EVENTOS_PADRAO });
 
   const [carregandoGrupos, setCarregandoGrupos] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -120,6 +137,19 @@ export function ConfiguracoesGrupoClient() {
         );
         setPodeExcluirColetes(Boolean(data.permissoes?.podeExcluirColetes));
         setColetes(Array.isArray(data.coletes) ? data.coletes : []);
+        setWhatsappServidorConfigurado(
+          Boolean(data.whatsappBot?.servidorConfigurado),
+        );
+        setWhatsappBotAtivo(Boolean(g.config?.whatsapp_bot_ativo));
+        setWhatsappGrupoJid(g.config?.whatsapp_grupo_jid ?? "");
+        setWhatsappMensagens({
+          ...WHATSAPP_MENSAGENS_PADRAO,
+          ...(g.config?.whatsapp_mensagens ?? {}),
+        });
+        setWhatsappEventos({
+          ...WHATSAPP_EVENTOS_PADRAO,
+          ...(g.config?.whatsapp_eventos ?? {}),
+        });
         setEditandoId(null);
         setMsgColete(null);
         setErroColete(null);
@@ -136,8 +166,7 @@ export function ConfiguracoesGrupoClient() {
     };
   }, [grupoId]);
 
-  async function salvar(e: React.FormEvent) {
-    e.preventDefault();
+  async function salvarConfigGrupo() {
     if (!grupoId || !podeEditar) return;
 
     setErro(null);
@@ -148,7 +177,13 @@ export function ConfiguracoesGrupoClient() {
       const res = await fetch(`/api/grupos/${grupoId}/config`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          whatsapp_bot_ativo: whatsappBotAtivo,
+          whatsapp_grupo_jid: whatsappGrupoJid,
+          whatsapp_mensagens: whatsappMensagens,
+          whatsapp_eventos: whatsappEventos,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -167,6 +202,11 @@ export function ConfiguracoesGrupoClient() {
     } finally {
       setSalvando(false);
     }
+  }
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    await salvarConfigGrupo();
   }
 
   async function adicionarColete(e: React.FormEvent) {
@@ -368,6 +408,24 @@ export function ConfiguracoesGrupoClient() {
           </form>
         )}
       </section>
+
+      {/* Seção de Bot de WhatsApp (Baileys) — somente ADM/Superadmin */}
+      {!carregandoGrupos && !carregandoConfig && grupoId && podeEditar && (
+        <WhatsappBotConfigCard
+          grupoId={grupoId}
+          servidorConfigurado={whatsappServidorConfigurado}
+          botAtivo={whatsappBotAtivo}
+          onBotAtivoChange={setWhatsappBotAtivo}
+          grupoJid={whatsappGrupoJid}
+          onGrupoJidChange={setWhatsappGrupoJid}
+          mensagens={whatsappMensagens}
+          onMensagensChange={setWhatsappMensagens}
+          eventos={whatsappEventos}
+          onEventosChange={setWhatsappEventos}
+          salvando={salvando}
+          onSalvarBot={salvarConfigGrupo}
+        />
+      )}
 
       {/* Seção de cadastro de cores de coletes (ADM e FISCAL incluem/editam; apenas ADM exclui) */}
       {!carregandoGrupos && !carregandoConfig && grupoId && (

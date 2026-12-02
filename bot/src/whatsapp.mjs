@@ -1,0 +1,238 @@
+import makeWASocket, {
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
+} from "@whiskeysockets/baileys";
+import pino from "pino";
+import QRCode from "qrcode";
+import { useSupabaseAuthState } from "./auth-supabase.mjs";
+
+const INTERVALO_FILA_MS = 650;
+
+export function criarGerenciadorWhatsapp({ supabase, instancia = "principal" }) {
+  const logger = pino({ level: process.env.LOG_LEVEL || "warn" });
+
+  let sock = null;
+  let limparSessaoAtual = null;
+  let status = "desconectado"; // desconectado | conectando | aguardando_qr | conectado
+  let qrDataUrl = null;
+  let numeroConectado = null;
+  let nomeConectado = null;
+  let ultimoErro = null;
+  let tentativasReconexao = 0;
+  let timerReconexao = null;
+  let iniciando = false;
+
+  // Fila simples para evitar rajadas de mensagens simultâneas
+  let filaEnvio = Promise.resolve();
+
+  function agendarReconexao() {
+    if (timerReconexao) clearTimeout(timerReconexao);
+    const atrasoMs = Math.min(30_000, 2_000 * Math.pow(1.6, tentativasReconexao));
+    tentativasReconexao += 1;
+    console.log(
+      `[bot] Agendando reconexão em ${Math.round(atrasoMs / 1000)}s (tentativa ${tentativasReconexao})...`,
+    );
+    timerReconexao = setTimeout(() => {
+      timerReconexao = null;
+      void iniciar();
+    }, atrasoMs);
+  }
+
+  async function iniciar() {
+    if (iniciando) return;
+    iniciando = true;
+    status = "conectando";
+    ultimoErro = null;
+
+    try {
+      if (timerReconexao) {
+        clearTimeout(timerReconexao);
+        timerReconexao = null;
+      }
+
+      if (sock) {
+        try {
+          sock.ev.removeAllListeners();
+          sock.end(undefined);
+        } catch {
+          // ignora
+        }
+        sock = null;
+      }
+
+      const auth = await useSupabaseAuthState(supabase, instancia);
+      limparSessaoAtual = auth.limparSessao;
+
+      let version;
+      try {
+        const latest = await fetchLatestBaileysVersion();
+        version = latest.version;
+      } catch {
+        version = undefined;
+      }
+
+      sock = makeWASocket({
+        version,
+        logger,
+        auth: {
+          creds: auth.state.creds,
+          keys: makeCacheableSignalKeyStore(auth.state.keys, logger),
+        },
+        browser: ["Peneira FC Bot", "Chrome", "1.0.0"],
+        syncFullHistory: false,
+        markOnlineOnConnect: false,
+        generateHighQualityLinkPreview: false,
+      });
+
+      sock.ev.on("creds.update", auth.saveCreds);
+
+      sock.ev.on("connection.update", async (update) => {
+        const { connection, lastDisconnect, qr } = update;
+
+        if (qr) {
+          status = "aguardando_qr";
+          numeroConectado = null;
+          nomeConectado = null;
+          try {
+            qrDataUrl = await QRCode.toDataURL(qr, {
+              width: 300,
+              margin: 2,
+            });
+          } catch (err) {
+            console.error("[bot] Erro ao gerar QR Code:", err);
+          }
+        }
+
+        if (connection === "open") {
+          status = "conectado";
+          qrDataUrl = null;
+          ultimoErro = null;
+          tentativasReconexao = 0;
+          const user = sock?.user;
+          numeroConectado = user?.id ? user.id.split(":")[0] : null;
+          nomeConectado = user?.name || null;
+          console.log(`[bot] Conectado ao WhatsApp: ${numeroConectado || "OK"}`);
+        }
+
+        if (connection === "close") {
+          const statusCode =
+            lastDisconnect?.error?.output?.statusCode ??
+            lastDisconnect?.error?.statusCode;
+          const deslogado = statusCode === DisconnectReason.loggedOut;
+
+          qrDataUrl = null;
+          numeroConectado = null;
+          nomeConectado = null;
+
+          if (deslogado) {
+            status = "desconectado";
+            ultimoErro = "Sessão encerrada no WhatsApp. Gere um novo QR Code para reconectar.";
+            console.warn("[bot] Sessão deslogada (401). Limpando credenciais...");
+            if (limparSessaoAtual) {
+              await limparSessaoAtual();
+            }
+            // Reinicia automaticamente já pronto para exibir um novo QR Code
+            tentativasReconexao = 0;
+            agendarReconexao();
+          } else {
+            status = "conectando";
+            ultimoErro = `Conexão interrompida (código ${statusCode ?? "desconhecido"}). Reconectando...`;
+            agendarReconexao();
+          }
+        }
+      });
+    } catch (err) {
+      status = "desconectado";
+      ultimoErro = err instanceof Error ? err.message : "Falha ao iniciar Baileys.";
+      console.error("[bot] Falha ao iniciar:", err);
+      agendarReconexao();
+    } finally {
+      iniciando = false;
+    }
+  }
+
+  function obterStatus() {
+    return {
+      status,
+      conectado: status === "conectado",
+      numeroConectado,
+      nomeConectado,
+      qrDataUrl,
+      ultimoErro,
+    };
+  }
+
+  async function listarGrupos() {
+    if (!sock || status !== "conectado") {
+      throw new Error("Bot não está conectado ao WhatsApp.");
+    }
+    const mapa = await sock.groupFetchAllParticipating();
+    return Object.values(mapa || {})
+      .map((g) => ({
+        id: g.id,
+        subject: g.subject || g.id,
+        size: Array.isArray(g.participants) ? g.participants.length : g.size,
+      }))
+      .filter((g) => typeof g.id === "string" && g.id.endsWith("@g.us"))
+      .sort((a, b) => a.subject.localeCompare(b.subject, "pt-BR"));
+  }
+
+  async function enviarParaGrupo(grupoJid, texto) {
+    const jid = String(grupoJid || "").trim();
+    if (!jid.endsWith("@g.us")) {
+      throw new Error("Envio permitido apenas para grupos do WhatsApp (@g.us).");
+    }
+    const msg = String(texto || "").trim();
+    if (!msg) {
+      throw new Error("Mensagem vazia.");
+    }
+    if (!sock || status !== "conectado") {
+      throw new Error("Bot não está conectado ao WhatsApp.");
+    }
+
+    const tarefa = filaEnvio.then(async () => {
+      await sock.sendMessage(jid, { text: msg });
+      await new Promise((r) => setTimeout(r, INTERVALO_FILA_MS));
+    });
+
+    filaEnvio = tarefa.catch(() => {});
+    await tarefa;
+  }
+
+  async function desconectar() {
+    if (timerReconexao) {
+      clearTimeout(timerReconexao);
+      timerReconexao = null;
+    }
+    if (sock) {
+      try {
+        await sock.logout();
+      } catch {
+        try {
+          sock.end(undefined);
+        } catch {
+          // ignora
+        }
+      }
+      sock = null;
+    }
+    if (limparSessaoAtual) {
+      await limparSessaoAtual();
+    }
+    status = "desconectado";
+    qrDataUrl = null;
+    numeroConectado = null;
+    nomeConectado = null;
+    ultimoErro = null;
+    tentativasReconexao = 0;
+  }
+
+  return {
+    iniciar,
+    obterStatus,
+    listarGrupos,
+    enviarParaGrupo,
+    desconectar,
+  };
+}

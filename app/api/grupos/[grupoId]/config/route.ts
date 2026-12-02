@@ -7,6 +7,7 @@ import {
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { botWhatsappEstaConfigurado } from "@/src/server/whatsapp-bot";
 
 /** GET /api/grupos/[grupoId]/config: dados e configurações do grupo. */
 export async function GET(
@@ -47,6 +48,9 @@ export async function GET(
       config: extrairConfigGrupo(grupo.config),
     },
     coletes: extrairCoresColetes(grupo.config),
+    whatsappBot: {
+      servidorConfigurado: botWhatsappEstaConfigurado(),
+    },
     permissoes: {
       podeEditar,
       podeGerenciarColetes,
@@ -109,6 +113,10 @@ export async function PATCH(
     tempo_partida_minutos,
     limite_gols,
     regra_empate,
+    whatsapp_bot_ativo,
+    whatsapp_grupo_jid,
+    whatsapp_mensagens,
+    whatsapp_eventos,
   } = parsed.data;
 
   const novaConfigBruta: Record<string, unknown> = {
@@ -123,6 +131,10 @@ export async function PATCH(
     tempo_partida_minutos,
     limite_gols,
     regra_empate,
+    whatsapp_bot_ativo,
+    whatsapp_grupo_jid,
+    ...(whatsapp_mensagens !== undefined ? { whatsapp_mensagens } : {}),
+    ...(whatsapp_eventos !== undefined ? { whatsapp_eventos } : {}),
   };
 
   const { data: atualizado, error: erroUpdate } = await db

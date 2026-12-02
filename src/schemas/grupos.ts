@@ -15,6 +15,53 @@ export type RegraEmpateGrupo =
   | "sai_quem_entrou_por_ultimo"
   | "manual";
 
+export interface WhatsappMensagensConfig {
+  teste: string;
+  lista_aberta: string;
+  suplente_promovido: string;
+  times_confirmados: string;
+  sorteio_desatualizado: string;
+}
+
+export interface WhatsappEventosAtivosConfig {
+  lista_aberta: boolean;
+  suplente_promovido: boolean;
+  times_confirmados: boolean;
+  sorteio_desatualizado: boolean;
+}
+
+export const WHATSAPP_MENSAGENS_PADRAO: WhatsappMensagensConfig = {
+  teste:
+    "🤖 Teste do bot {grupo}!\nOs avisos automáticos da partida estão conectados a este grupo.",
+  lista_aberta:
+    "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
+  suplente_promovido:
+    "🔄 {jogador} foi promovido(a) da suplência para a lista titular da partida! {status_pagamento}",
+  times_confirmados: "🏆 Times confirmados para a partida!\n{times}",
+  sorteio_desatualizado:
+    "⚠️ Houve alteração na lista após o sorteio. O sorteio da partida precisa ser revisado.",
+};
+
+export const WHATSAPP_EVENTOS_PADRAO: WhatsappEventosAtivosConfig = {
+  lista_aberta: true,
+  suplente_promovido: true,
+  times_confirmados: true,
+  sorteio_desatualizado: true,
+};
+
+export function renderizarMensagemWhatsapp(
+  template: string,
+  variaveis: Record<string, string | undefined>,
+): string {
+  return template
+    .replace(/\{([a-z_]+)\}/g, (match, chave: string) => {
+      const val = variaveis[chave];
+      return val !== undefined ? val : match;
+    })
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
+}
+
 export interface GrupoConfigDados {
   chave_pix: string;
   dia_jogo: number | null;
@@ -26,6 +73,10 @@ export interface GrupoConfigDados {
   tempo_partida_minutos?: number;
   limite_gols?: number | null;
   regra_empate?: RegraEmpateGrupo;
+  whatsapp_bot_ativo?: boolean;
+  whatsapp_grupo_jid?: string;
+  whatsapp_mensagens?: WhatsappMensagensConfig;
+  whatsapp_eventos?: WhatsappEventosAtivosConfig;
 }
 
 export function gerarUrlGoogleMaps(lat: number, lng: number): string {
@@ -105,6 +156,34 @@ export const camposConfigGrupoSchema = z.object({
     .enum(["sai_quem_estava_ganhando", "sai_quem_entrou_por_ultimo", "manual"])
     .optional()
     .default("sai_quem_estava_ganhando"),
+  whatsapp_bot_ativo: z.boolean().optional().default(false),
+  whatsapp_grupo_jid: z
+    .string()
+    .trim()
+    .max(120, "ID do grupo WhatsApp muito longo.")
+    .optional()
+    .transform((v) => v ?? "")
+    .refine((v) => v === "" || /^[0-9-]+@g\.us$/.test(v), {
+      message:
+        "Informe um ID de grupo válido do WhatsApp (ex.: 120363000000000000@g.us).",
+    }),
+  whatsapp_mensagens: z
+    .object({
+      teste: z.string().trim().max(500).optional(),
+      lista_aberta: z.string().trim().max(500).optional(),
+      suplente_promovido: z.string().trim().max(500).optional(),
+      times_confirmados: z.string().trim().max(500).optional(),
+      sorteio_desatualizado: z.string().trim().max(500).optional(),
+    })
+    .optional(),
+  whatsapp_eventos: z
+    .object({
+      lista_aberta: z.boolean().optional(),
+      suplente_promovido: z.boolean().optional(),
+      times_confirmados: z.boolean().optional(),
+      sorteio_desatualizado: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export const criarGrupoComConfigSchema = camposConfigGrupoSchema.extend({
@@ -177,6 +256,32 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       ? obj.regra_empate
       : "sai_quem_estava_ganhando";
 
+  const msgRaw =
+    obj.whatsapp_mensagens &&
+    typeof obj.whatsapp_mensagens === "object" &&
+    !Array.isArray(obj.whatsapp_mensagens)
+      ? (obj.whatsapp_mensagens as Record<string, unknown>)
+      : {};
+
+  const lerMsg = (chave: keyof WhatsappMensagensConfig): string => {
+    const val = msgRaw[chave];
+    return typeof val === "string" && val.trim().length > 0
+      ? val.trim()
+      : WHATSAPP_MENSAGENS_PADRAO[chave];
+  };
+
+  const evRaw =
+    obj.whatsapp_eventos &&
+    typeof obj.whatsapp_eventos === "object" &&
+    !Array.isArray(obj.whatsapp_eventos)
+      ? (obj.whatsapp_eventos as Record<string, unknown>)
+      : {};
+
+  const lerEv = (chave: keyof WhatsappEventosAtivosConfig): boolean => {
+    const val = evRaw[chave];
+    return typeof val === "boolean" ? val : WHATSAPP_EVENTOS_PADRAO[chave];
+  };
+
   return {
     chave_pix: typeof obj.chave_pix === "string" ? obj.chave_pix : "",
     dia_jogo: dia,
@@ -188,6 +293,22 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     tempo_partida_minutos: tempoPartida,
     limite_gols: limiteGols,
     regra_empate: regraEmpate,
+    whatsapp_bot_ativo: Boolean(obj.whatsapp_bot_ativo),
+    whatsapp_grupo_jid:
+      typeof obj.whatsapp_grupo_jid === "string" ? obj.whatsapp_grupo_jid : "",
+    whatsapp_mensagens: {
+      teste: lerMsg("teste"),
+      lista_aberta: lerMsg("lista_aberta"),
+      suplente_promovido: lerMsg("suplente_promovido"),
+      times_confirmados: lerMsg("times_confirmados"),
+      sorteio_desatualizado: lerMsg("sorteio_desatualizado"),
+    },
+    whatsapp_eventos: {
+      lista_aberta: lerEv("lista_aberta"),
+      suplente_promovido: lerEv("suplente_promovido"),
+      times_confirmados: lerEv("times_confirmados"),
+      sorteio_desatualizado: lerEv("sorteio_desatualizado"),
+    },
   };
 }
 

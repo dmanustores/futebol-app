@@ -9,6 +9,12 @@ const envSchema = z.object({
   FUSO: z.string().min(1).default("America/Sao_Paulo"),
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
+  WHATSAPP_BOT_URL: z.url().optional(),
+  WHATSAPP_BOT_SECRET: z.string().min(16).optional(),
+  GEMINI_API_KEYS: z.string().optional(),
+  GOOGLE_API_KEY: z.string().optional(),
+  GROQ_API_KEY: z.string().optional(),
+  OPENROUTER_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -30,6 +36,12 @@ export function getEnv(): Env {
     FUSO: process.env.FUSO || undefined,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || undefined,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || undefined,
+    WHATSAPP_BOT_URL: process.env.WHATSAPP_BOT_URL?.trim() || undefined,
+    WHATSAPP_BOT_SECRET: process.env.WHATSAPP_BOT_SECRET?.trim() || undefined,
+    GEMINI_API_KEYS: process.env.GEMINI_API_KEYS?.trim() || undefined,
+    GOOGLE_API_KEY: process.env.GOOGLE_API_KEY?.trim() || undefined,
+    GROQ_API_KEY: process.env.GROQ_API_KEY?.trim() || undefined,
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY?.trim() || undefined,
   });
 
   if (!resultado.success) {
