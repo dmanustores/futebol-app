@@ -20,15 +20,17 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Peneira FC · Lista de Futebol",
+  title: "Peneira FC",
+  applicationName: "Peneira FC",
   description: "Lista semanal, pagamentos e sorteio equilibrado de times de futebol",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    shortcut: "/icon-192.png",
+    shortcut: "/favicon.ico",
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {

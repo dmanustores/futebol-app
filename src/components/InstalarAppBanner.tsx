@@ -7,18 +7,20 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-type Plataforma = "ios" | "android" | "outro";
+type Plataforma = "ios" | "android" | "desktop";
 
 interface AmbienteMobile {
   plataforma: Plataforma;
   isStandalone: boolean;
   isInAppBrowser: boolean;
+  hidratado: boolean;
 }
 
 const AMBIENTE_SERVIDOR: AmbienteMobile = {
-  plataforma: "outro",
-  isStandalone: false,
+  plataforma: "desktop",
+  isStandalone: true,
   isInAppBrowser: false,
+  hidratado: false,
 };
 
 let ambienteCache: AmbienteMobile | null = null;
@@ -38,9 +40,10 @@ function obterAmbienteCliente(): AmbienteMobile {
     /WhatsApp|Instagram|FBAN|FBAV|Line\/|Twitter|TikTok/i.test(ua);
 
   ambienteCache = {
-    plataforma: isIos ? "ios" : isAndroid ? "android" : "outro",
+    plataforma: isIos ? "ios" : isAndroid ? "android" : "desktop",
     isStandalone,
     isInAppBrowser,
+    hidratado: true,
   };
   return ambienteCache;
 }
@@ -102,16 +105,17 @@ export function InstalarAppBanner({
     };
   }, []);
 
-  if (ambiente.isStandalone || instaladoAgora) return null;
-  if (ambiente.plataforma === "outro") return null;
+  if (!ambiente.hidratado || ambiente.isStandalone || instaladoAgora) return null;
 
   const isIos = ambiente.plataforma === "ios";
+  const isDesktop = ambiente.plataforma === "desktop";
+  const nomeAparelho = isIos ? "iPhone" : isDesktop ? "Computador" : "Android";
   const modalAberto =
     modo === "app"
       ? modalManualAberto || (!dispensadoSessao && !dispensadoLocal)
       : modalManualAberto;
 
-  async function instalarAndroid() {
+  async function instalarDireto() {
     if (!deferredPrompt) {
       setModalManualAberto(true);
       return;
@@ -173,8 +177,39 @@ export function InstalarAppBanner({
           4
         </span>
         <span>
-          Feche o navegador e <strong>abra pelo ícone instalado</strong> para
+          Feche o navegador e <strong>abra pelo ícone Peneira FC</strong> para
           ativar os avisos da lista e dos times.
+        </span>
+      </li>
+    </ol>
+  ) : isDesktop ? (
+    <ol className="space-y-2 text-xs text-[#1a1a2e]">
+      <li className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-[11px] font-bold text-white">
+          1
+        </span>
+        <span>
+          {deferredPrompt ? (
+            <>
+              Clique no botão azul{" "}
+              <strong>&quot;Instalar aplicativo agora&quot;</strong> abaixo.
+            </>
+          ) : (
+            <>
+              No <strong>Chrome</strong> ou <strong>Edge</strong>, clique no
+              ícone de <strong>Instalar (monitor com seta ↓)</strong> na barra
+              de endereço, ou abra o menu <strong>⋮ → Salvar e compartilhar → Instalar Peneira FC</strong>.
+            </>
+          )}
+        </span>
+      </li>
+      <li className="flex items-start gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-[11px] font-bold text-white">
+          2
+        </span>
+        <span>
+          Abra o <strong>Peneira FC</strong> pelo atalho criado na área de
+          trabalho para acesso rápido e notificações.
         </span>
       </li>
     </ol>
@@ -187,7 +222,7 @@ export function InstalarAppBanner({
         <span>
           {deferredPrompt ? (
             <>
-              Toque no botão verde{" "}
+              Toque no botão azul{" "}
               <strong>&quot;Instalar aplicativo agora&quot;</strong> abaixo.
             </>
           ) : (
@@ -215,14 +250,14 @@ export function InstalarAppBanner({
           {deferredPrompt ? "2" : "3"}
         </span>
         <span>
-          Abra o app pelo <strong>ícone na tela inicial</strong> e ative as
-          notificações para não perder a abertura da lista.
+          Abra o app pelo <strong>ícone Peneira FC</strong> na tela inicial e
+          ative as notificações para não perder a abertura da lista.
         </span>
       </li>
     </ol>
   );
 
-  // Modo Login: card destacado logo acima do formulário
+  // Modo Login: card destacado logo acima do formulário em todos os aparelhos
   if (modo === "login") {
     return (
       <section className="rounded-2xl border border-[#38c6ff]/40 bg-[#0a2a6b] p-4 text-white shadow-lg">
@@ -232,25 +267,25 @@ export function InstalarAppBanner({
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#38c6ff]">
-              {isIos
-                ? "Instale no iPhone (obrigatório p/ avisos)"
-                : "Instale no Android (obrigatório p/ avisos)"}
+              Crie o atalho Peneira FC ({nomeAparelho})
             </p>
             <p className="mt-1 text-xs leading-relaxed text-[#c5d5e9]">
               {ambiente.isInAppBrowser
-                ? "Você abriu pelo navegador interno. Abra no Safari/Chrome e adicione à Tela Inicial para receber alertas da lista."
+                ? "Você abriu pelo navegador interno. Abra no Safari/Chrome e crie o atalho para receber alertas da lista."
                 : isIos
                   ? "No Safari, toque em Compartilhar (↑) → Adicionar à Tela de Início e abra pelo ícone instalado."
                   : deferredPrompt
-                    ? "Instale o aplicativo na tela inicial do seu celular para receber avisos de lista aberta e times."
-                    : "Toque no menu ⋮ (ou ≡ no Samsung) → Instalar aplicativo / Adicionar à tela inicial."}
+                    ? "Instale o atalho do Peneira FC em 1 clique para receber avisos de lista aberta e times."
+                    : isDesktop
+                      ? "Clique no ícone de instalar na barra de endereço (ou menu ⋮ → Instalar Peneira FC) para criar o atalho."
+                      : "Toque no menu ⋮ (ou ≡ no Samsung) → Instalar aplicativo / Adicionar à tela inicial."}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {!isIos && deferredPrompt ? (
                 <button
                   type="button"
                   disabled={instalando}
-                  onClick={instalarAndroid}
+                  onClick={instalarDireto}
                   className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                 >
                   {instalando ? "Instalando..." : "Instalar aplicativo agora"}
@@ -261,7 +296,7 @@ export function InstalarAppBanner({
                   onClick={() => setModalManualAberto(true)}
                   className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                 >
-                  Ver passo a passo ({isIos ? "iPhone" : "Android"})
+                  Ver passo a passo ({nomeAparelho})
                 </button>
               )}
             </div>
@@ -279,10 +314,10 @@ export function InstalarAppBanner({
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
                   <span className="inline-block rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0066e6]">
-                    {isIos ? "iPhone / iOS" : "Android / Samsung"}
+                    {nomeAparelho}
                   </span>
                   <h2 className="mt-1 text-lg font-extrabold tracking-tight text-[#1a1a2e]">
-                    Instale o app na Tela Inicial
+                    Instale o Peneira FC
                   </h2>
                 </div>
                 <button
@@ -294,7 +329,7 @@ export function InstalarAppBanner({
                 </button>
               </div>
               <p className="mb-4 text-xs text-[#5a6270]">
-                Instalar o app garante acesso em 1 toque e permite receber
+                Instalar o atalho garante acesso em 1 toque e permite receber
                 notificações quando a lista abrir ou sua vaga for confirmada.
               </p>
               {passos}
@@ -312,29 +347,30 @@ export function InstalarAppBanner({
     );
   }
 
-  // Modo App: banner bem no topo + modal forçado na primeira abertura da sessão no navegador mobile
+  // Modo App: banner fixo bem no topo + modal na 1ª abertura enquanto não abrir pelo atalho instalado
   return (
     <>
       <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-              📲 Instale o app ({isIos ? "iPhone" : "Android"}) para receber
-              avisos
+              📲 Crie o atalho Peneira FC ({nomeAparelho}) para receber avisos
             </p>
             <p className="mt-0.5 text-xs text-amber-950/85">
               {isIos
                 ? "Toque em Compartilhar (↑) no Safari → Adicionar à Tela de Início e abra pelo ícone."
                 : deferredPrompt
-                  ? "Adicione à tela inicial em 1 toque para ativar as notificações do racha."
-                  : "Abra o menu ⋮ (ou ≡ no Samsung) → Instalar aplicativo / Adicionar à tela inicial."}
+                  ? "Você ainda está pelo navegador. Instale o atalho em 1 toque para ativar os alertas."
+                  : isDesktop
+                    ? "Clique no ícone de instalar na barra de endereço (ou menu ⋮ → Instalar Peneira FC)."
+                    : "Abra o menu ⋮ (ou ≡ no Samsung) → Instalar aplicativo / Adicionar à tela inicial."}
             </p>
           </div>
           {!isIos && deferredPrompt ? (
             <button
               type="button"
               disabled={instalando}
-              onClick={instalarAndroid}
+              onClick={instalarDireto}
               className="shrink-0 rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
             >
               {instalando ? "Instalando..." : "Instalar agora"}
@@ -356,22 +392,22 @@ export function InstalarAppBanner({
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#021849]/75 p-3 backdrop-blur-xs sm:items-center"
           role="dialog"
           aria-modal="true"
-          aria-label="Instale o Lista de Futebol no seu celular"
+          aria-label="Instale o Peneira FC no seu aparelho"
         >
           <div className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-5 text-[#1a1a2e] shadow-2xl">
             <div className="mb-3">
               <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
-                Ação recomendada · {isIos ? "iPhone (iOS)" : "Android"}
+                Ação recomendada · {nomeAparelho}
               </span>
               <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-[#1a1a2e]">
-                Instale o app na Tela Inicial
+                Crie o atalho do Peneira FC
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
-                Para receber notificações de{" "}
+                Você está acessando pelo navegador. Para receber notificações de{" "}
                 <strong className="text-[#1a1a2e]">
                   lista aberta, promoção de suplente e times sorteados
                 </strong>
-                , adicione o Lista de Futebol à tela inicial do seu celular.
+                , instale o atalho do Peneira FC e abra por ele.
               </p>
             </div>
 
@@ -392,7 +428,7 @@ export function InstalarAppBanner({
                 <button
                   type="button"
                   disabled={instalando}
-                  onClick={instalarAndroid}
+                  onClick={instalarDireto}
                   className="h-12 w-full rounded-xl bg-[#0066e6] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                 >
                   {instalando ? "Instalando..." : "📲 Instalar aplicativo agora"}

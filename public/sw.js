@@ -1,6 +1,6 @@
 self.addEventListener("push", (event) => {
   if (!event.data) return;
-  let payload = { title: "Lista de Futebol", body: "", url: "/inicio" };
+  let payload = { title: "Peneira FC", body: "", url: "/inicio" };
   try {
     payload = { ...payload, ...event.data.json() };
   } catch {
@@ -10,6 +10,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       data: { url: payload.url || "/inicio" },
     }),
   );
