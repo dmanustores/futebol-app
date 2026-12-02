@@ -7,9 +7,8 @@ import {
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import {
-  analisarComprovanteComIA,
+  analisarComprovanteAutomatico,
   avaliarAnaliseComprovante,
-  iaValidacaoConfigurada,
 } from "@/src/server/validar-comprovante-ia";
 
 /**
@@ -91,18 +90,14 @@ export async function POST(
     );
   }
 
-  if (!iaValidacaoConfigurada()) {
-    return jsonOk({
-      ok: true,
-      ia_ativa: false,
-      analise: null,
-    });
-  }
-
   const configGrupo = extrairConfigGrupo(grupoRel?.config);
 
   try {
-    const analise = await analisarComprovanteComIA(bytes, contentType);
+    const analise = await analisarComprovanteAutomatico(
+      bytes,
+      contentType,
+      Number(jogo.valor),
+    );
     const avaliacao = avaliarAnaliseComprovante({
       analise,
       valorEsperado: Number(jogo.valor),
@@ -120,6 +115,7 @@ export async function POST(
     return jsonOk({
       ok: true,
       ia_ativa: true,
+      provedor: analise.provedor,
       analise: {
         codigo_transacao: analise.codigo_transacao,
         codigo_valido_e2e: analise.codigo_valido_e2e,
@@ -134,7 +130,7 @@ export async function POST(
         ? err.message
         : "Não foi possível analisar o comprovante.",
       503,
-      "falha_ia",
+      "falha_validacao",
     );
   }
 }

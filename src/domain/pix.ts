@@ -247,3 +247,233 @@ export function chavePixCompativel(
 
   return false;
 }
+
+export interface ResultadoInterpretacaoTextoPix {
+  eh_comprovante_pix: boolean;
+  status: "concluido" | "agendado" | "pendente" | "cancelado" | "desconhecido";
+  codigo_transacao: string | null;
+  codigo_valido_e2e: boolean;
+  valor: number | null;
+  valores_encontrados: number[];
+  data_hora_iso: string | null;
+  destinatario_nome: string | null;
+  destinatario_chave: string | null;
+  motivo_rejeicao: string | null;
+}
+
+const MESES_PT: Record<string, number> = {
+  jan: 1,
+  fev: 2,
+  mar: 3,
+  abr: 4,
+  mai: 5,
+  jun: 6,
+  jul: 7,
+  ago: 8,
+  set: 9,
+  out: 10,
+  nov: 11,
+  dez: 12,
+};
+
+function removerAcentosLower(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function extrairE2EDoTexto(texto: string): string | null {
+  // 1. Busca direta (32 caracteres contínuos)
+  const direto = texto.match(/\b[Ee]\d{20}[A-Za-z0-9]{11}\b/g);
+  if (direto) {
+    for (const candidato of direto) {
+      const val = validarCodigoPixE2E(candidato);
+      if (val.valido) return val.codigo;
+    }
+  }
+
+  // 2. Busca tolerando quebra de linha ou espaço único no meio do E2EID (comum em PDFs/prints)
+  const compacto = texto.replace(/[\r\n\t ]+/g, "");
+  const emCompacto = compacto.match(/[Ee]\d{20}[A-Za-z0-9]{11}/g);
+  if (emCompacto) {
+    for (const candidato of emCompacto) {
+      const val = validarCodigoPixE2E(candidato);
+      if (val.valido) return val.codigo;
+    }
+  }
+
+  return null;
+}
+
+function extrairValoresReais(texto: string): number[] {
+  const encontrados: number[] = [];
+  const regex = /R\$\s*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2}|[0-9]+,[0-9]{2})/gi;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(texto)) !== null) {
+    const numStr = m[1].replace(/\./g, "").replace(",", ".");
+    const num = Number(numStr);
+    if (Number.isFinite(num) && num > 0) {
+      encontrados.push(Number(num.toFixed(2)));
+    }
+  }
+  return encontrados;
+}
+
+function extrairDataHoraIso(texto: string): string | null {
+  // Formato DD/MM/YYYY [às|-|,] HH:MM[:SS]
+  const mNum =
+    /\b([0-3]\d)\/([01]\d)\/(20\d{2})(?:[\s,\-–àas]+([0-2]\d):([0-5]\d)(?::([0-5]\d))?)?/i.exec(
+      texto,
+    );
+  if (mNum) {
+    const dia = Number(mNum[1]);
+    const mes = Number(mNum[2]);
+    const ano = Number(mNum[3]);
+    const hora = mNum[4] ? Number(mNum[4]) : 12;
+    const min = mNum[5] ? Number(mNum[5]) : 0;
+    const seg = mNum[6] ? Number(mNum[6]) : 0;
+    if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31 && hora <= 23) {
+      const iso = `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}T${String(hora).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(seg).padStart(2, "0")}-03:00`;
+      const dt = new Date(iso);
+      if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+    }
+  }
+
+  // Formato Nubank / Inter: "02 DEZ 2026 - 17:03:12"
+  const norm = removerAcentosLower(texto);
+  const mExt =
+    /\b([0-3]?\d)\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\s+(?:de\s+)?(20\d{2})(?:[\s,\-–as]+([0-2]\d):([0-5]\d)(?::([0-5]\d))?)?/i.exec(
+      norm,
+    );
+  if (mExt) {
+    const dia = Number(mExt[1]);
+    const mes = MESES_PT[mExt[2].slice(0, 3)];
+    const ano = Number(mExt[3]);
+    const hora = mExt[4] ? Number(mExt[4]) : 12;
+    const min = mExt[5] ? Number(mExt[5]) : 0;
+    const seg = mExt[6] ? Number(mExt[6]) : 0;
+    if (mes && dia >= 1 && dia <= 31 && hora <= 23) {
+      const iso = `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}T${String(hora).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(seg).padStart(2, "0")}-03:00`;
+      const dt = new Date(iso);
+      if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Interpreta o texto extraído de um PDF ou imagem (OCR local) para verificar
+ * se realmente se trata de um comprovante Pix válido e extrair seus campos.
+ */
+export function interpretarTextoComprovantePix(
+  textoBruto: string,
+): ResultadoInterpretacaoTextoPix {
+  const texto = textoBruto.trim();
+  const alfanum = texto.replace(/[^a-zA-Z0-9]/g, "");
+
+  if (alfanum.length < 15) {
+    return {
+      eh_comprovante_pix: false,
+      status: "desconhecido",
+      codigo_transacao: null,
+      codigo_valido_e2e: false,
+      valor: null,
+      valores_encontrados: [],
+      data_hora_iso: null,
+      destinatario_nome: null,
+      destinatario_chave: null,
+      motivo_rejeicao:
+        "Não foi possível identificar texto de um comprovante Pix neste arquivo. Envie o print ou PDF legível do comprovante gerado pelo banco.",
+    };
+  }
+
+  const norm = removerAcentosLower(texto);
+  const codigoE2E = extrairE2EDoTexto(texto);
+  const valores = extrairValoresReais(texto);
+  const temPix = /\bpix\b/.test(norm);
+
+  const marcadoresBancarios = [
+    "comprovante",
+    "transferencia",
+    "pagamento",
+    "recebedor",
+    "favorecido",
+    "destinatario",
+    "pagador",
+    "instituicao",
+    "autenticacao",
+    "id da transacao",
+    "codigo da transacao",
+    "chave pix",
+    "endtoendid",
+    "banco",
+    "agencia",
+    "conta",
+    "cpf",
+    "cnpj",
+    "valor",
+  ];
+  const qtdMarcadores = marcadoresBancarios.filter((m) =>
+    norm.includes(m),
+  ).length;
+
+  const ehComprovante =
+    (Boolean(codigoE2E) && (temPix || qtdMarcadores >= 1 || valores.length > 0)) ||
+    (temPix && (qtdMarcadores >= 2 || (qtdMarcadores >= 1 && valores.length > 0)));
+
+  if (!ehComprovante) {
+    return {
+      eh_comprovante_pix: false,
+      status: "desconhecido",
+      codigo_transacao: codigoE2E,
+      codigo_valido_e2e: Boolean(codigoE2E),
+      valor: valores[0] ?? null,
+      valores_encontrados: valores,
+      data_hora_iso: null,
+      destinatario_nome: null,
+      destinatario_chave: null,
+      motivo_rejeicao:
+        "O arquivo enviado não parece ser um comprovante Pix válido. Envie o comprovante oficial gerado pelo aplicativo do seu banco.",
+    };
+  }
+
+  let status: ResultadoInterpretacaoTextoPix["status"] = "concluido";
+  if (
+    /\b(pix\s+agendado|transferencia\s+agendada|pagamento\s+agendado|agendamento\s+pix|agendado\s+para)\b/.test(
+      norm,
+    )
+  ) {
+    status = "agendado";
+  } else if (
+    /\b(cancelado|cancelada|estornado|estornada|recusado|recusada|nao\s+realizado|falha\s+no\s+pagamento)\b/.test(
+      norm,
+    )
+  ) {
+    status = "cancelado";
+  } else if (/\b(em\s+processamento|em\s+analise)\b/.test(norm)) {
+    status = "pendente";
+  }
+
+  let dataHoraIso = extrairDataHoraIso(texto);
+  if (!dataHoraIso && codigoE2E) {
+    const valE2e = validarCodigoPixE2E(codigoE2E);
+    if (valE2e.valido) {
+      dataHoraIso = valE2e.dataUtc.toISOString();
+    }
+  }
+
+  return {
+    eh_comprovante_pix: true,
+    status,
+    codigo_transacao: codigoE2E,
+    codigo_valido_e2e: Boolean(codigoE2E),
+    valor: valores[0] ?? null,
+    valores_encontrados: valores,
+    data_hora_iso: dataHoraIso,
+    destinatario_nome: null,
+    destinatario_chave: null,
+    motivo_rejeicao: null,
+  };
+}

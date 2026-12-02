@@ -6,6 +6,7 @@ import {
   validarCodigoPixE2E,
 } from "@/src/domain/pix";
 import { getEnv } from "@/src/server/env";
+import { analisarComprovanteLocal } from "@/src/server/validar-comprovante-local";
 
 const respostaIaSchema = z.object({
   eh_comprovante_pix: z.boolean(),
@@ -158,7 +159,10 @@ async function analisarViaGemini(
   apiKey: string,
   modelo: string,
 ): Promise<AnaliseComprovanteIA> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  // Chaves `AQ.` são Vertex AI Express Mode; chaves `AIza` são Google AI Studio
+  const url = apiKey.startsWith("AQ.")
+    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const res = await fetch(url, {
     method: "POST",
@@ -320,10 +324,33 @@ export async function analisarComprovanteComIA(
     }
   }
 
-  console.error("[validar-comprovante-ia] Todos os provedores falharam:", erros);
+  console.error("[validar-comprovante-ia] Todos os provedores externos falharam:", erros);
   throw new Error(
     "Não foi possível validar o comprovante automaticamente no momento. Tente novamente em instantes.",
   );
+}
+
+/**
+ * Pipeline unificado de análise de comprovante Pix:
+ * 1) Se houver chave de IA configurada no .env, usa IA de visão (com rotação e fallback).
+ * 2) Se não houver chave no .env (ou se todos os provedores externos falharem),
+ *    usa o analisador 100% local (extração de texto PDF + OCR local Tesseract.js),
+ *    sem depender de nenhuma chave externa.
+ */
+export async function analisarComprovanteAutomatico(
+  bytes: Uint8Array,
+  contentType: "image/jpeg" | "image/png" | "application/pdf",
+  valorEsperado?: number,
+): Promise<AnaliseComprovanteIA> {
+  if (iaValidacaoConfigurada()) {
+    try {
+      return await analisarComprovanteComIA(bytes, contentType);
+    } catch {
+      // Fallback silencioso para análise local caso provedores externos estejam indisponíveis
+    }
+  }
+
+  return analisarComprovanteLocal(bytes, contentType, valorEsperado);
 }
 
 /**

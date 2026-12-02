@@ -17,9 +17,8 @@ import {
   removerComprovanteStorage,
 } from "@/src/server/storage";
 import {
-  analisarComprovanteComIA,
+  analisarComprovanteAutomatico,
   avaliarAnaliseComprovante,
-  iaValidacaoConfigurada,
 } from "@/src/server/validar-comprovante-ia";
 
 /**
@@ -174,40 +173,42 @@ export async function POST(
     );
   }
 
-  // Validação do conteúdo do comprovante com IA (rejeita fotos aleatórias, valor errado, agendado ou E2E divergente)
-  if (iaValidacaoConfigurada()) {
-    const configGrupo = extrairConfigGrupo(grupoRel?.config);
-    try {
-      const analise = await analisarComprovanteComIA(bytesArquivo, contentType);
-      const avaliacao = avaliarAnaliseComprovante({
-        analise,
-        valorEsperado: Number(jogo.valor),
-        chavePixGrupo: configGrupo.chave_pix,
-        codigoInformado: validacaoE2e.codigo,
-      });
+  // Validação do conteúdo do comprovante (IA externa se configurada no .env, ou OCR/PDF local sem chaves)
+  const configGrupo = extrairConfigGrupo(grupoRel?.config);
+  try {
+    const analise = await analisarComprovanteAutomatico(
+      bytesArquivo,
+      contentType,
+      Number(jogo.valor),
+    );
+    const avaliacao = avaliarAnaliseComprovante({
+      analise,
+      valorEsperado: Number(jogo.valor),
+      chavePixGrupo: configGrupo.chave_pix,
+      codigoInformado: validacaoE2e.codigo,
+    });
 
-      if (!avaliacao.valido) {
-        await removerComprovanteStorage(parsed.data.comprovante_path).catch(
-          () => undefined,
-        );
-        return jsonErro(
-          avaliacao.erro ?? "Comprovante Pix rejeitado na validação.",
-          422,
-          "comprovante_rejeitado",
-        );
-      }
-    } catch (err) {
+    if (!avaliacao.valido) {
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(
         () => undefined,
       );
       return jsonErro(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível validar o comprovante no momento. Tente novamente.",
-        503,
-        "falha_ia",
+        avaliacao.erro ?? "Comprovante Pix rejeitado na validação.",
+        422,
+        "comprovante_rejeitado",
       );
     }
+  } catch (err) {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    return jsonErro(
+      err instanceof Error
+        ? err.message
+        : "Não foi possível validar o comprovante no momento. Tente novamente.",
+      503,
+      "falha_validacao",
+    );
   }
 
   const dataHoraPixIso = dataInformada.toISOString();

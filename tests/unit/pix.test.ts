@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   chavePixCompativel,
+  interpretarTextoComprovantePix,
   normalizarCodigoPix,
   validarAssinaturaArquivoComprovante,
   validarCodigoPixE2E,
@@ -138,5 +139,44 @@ describe("Validação de Pix (padrão BACEN E2EID e integridade de arquivo)", ()
       chavePixCompativel("+55 (11) 99999-8888", "11999998888"),
       true,
     );
+  });
+
+  it("interpreta texto OCR/PDF de comprovante Pix válido e extrai E2EID, valor e data", () => {
+    const textoNubank = `
+      Comprovante de transferência
+      02 DEZ 2026 - 17:03:12
+      Valor R$ 13,00
+      Tipo de transferência Pix
+      Destino: Barber Fut
+      ID da transação:
+      E1823612020261202
+      2003s0123456789
+    `;
+    const res = interpretarTextoComprovantePix(textoNubank);
+    assert.equal(res.eh_comprovante_pix, true);
+    assert.equal(res.status, "concluido");
+    assert.equal(res.valor, 13);
+    assert.equal(res.codigo_valido_e2e, true);
+    assert.equal(res.codigo_transacao, "E18236120202612022003s0123456789");
+    assert.equal(res.data_hora_iso, "2026-12-02T20:03:12.000Z");
+  });
+
+  it("rejeita imagem sem texto, conversa aleatória e identifica Pix agendado", () => {
+    const fotoSemTexto = interpretarTextoComprovantePix("  a  ");
+    assert.equal(fotoSemTexto.eh_comprovante_pix, false);
+
+    const conversa = interpretarTextoComprovantePix(
+      "E aí mano, hoje vai ter futebol às 19h no campo da esquina?",
+    );
+    assert.equal(conversa.eh_comprovante_pix, false);
+
+    const agendado = interpretarTextoComprovantePix(`
+      Comprovante de Pix agendado
+      Agendado para 07/12/2026 16:00
+      Valor R$ 13,00
+      Recebedor: Barber Fut
+    `);
+    assert.equal(agendado.eh_comprovante_pix, true);
+    assert.equal(agendado.status, "agendado");
   });
 });
