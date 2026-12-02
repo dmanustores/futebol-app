@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { Toast } from "@/src/components/Toast";
 
 interface GrupoItem {
@@ -12,7 +13,16 @@ interface GrupoItem {
 }
 
 interface JogoAtualResponse {
-  grupo: { id: string; nome: string; fuso: string };
+  grupo: {
+    id: string;
+    nome: string;
+    fuso: string;
+    chave_pix?: string;
+    local_nome?: string;
+    local_url?: string;
+    local_lat?: number | null;
+    local_lng?: number | null;
+  };
   jogo: {
     id: string;
     data_hora: string;
@@ -102,6 +112,7 @@ export function ListaJogoClient() {
   const [carregando, setCarregando] = useState(true);
   const [liberando, setLiberando] = useState(false);
   const [removendoId, setRemovendoId] = useState<string | null>(null);
+  const [mostrarMapa, setMostrarMapa] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
 
@@ -246,6 +257,23 @@ export function ListaJogoClient() {
 
   const jogo = dadosJogo?.jogo ?? null;
   const fuso = dadosJogo?.grupo.fuso || "America/Sao_Paulo";
+  const localNome = dadosJogo?.grupo.local_nome?.trim() || "";
+  const localLat =
+    typeof dadosJogo?.grupo.local_lat === "number"
+      ? dadosJogo.grupo.local_lat
+      : null;
+  const localLng =
+    typeof dadosJogo?.grupo.local_lng === "number"
+      ? dadosJogo.grupo.local_lng
+      : null;
+  const temCoordenadas = localLat !== null && localLng !== null;
+  const mapaUrl =
+    dadosJogo?.grupo.local_url?.trim() ||
+    (temCoordenadas ? gerarUrlGoogleMaps(localLat, localLng) : "");
+  const temLocal = Boolean(localNome || mapaUrl);
+  const osmEmbedUrl = temCoordenadas
+    ? `https://www.openstreetmap.org/export/embed.html?bbox=${(localLng - 0.005).toFixed(6)},${(localLat - 0.003).toFixed(6)},${(localLng + 0.005).toFixed(6)},${(localLat + 0.003).toFixed(6)}&layer=mapnik&marker=${localLat.toFixed(6)},${localLng.toFixed(6)}`
+    : null;
   const statusInfo = jogo
     ? (STATUS_JOGO_LABEL[jogo.status] ?? {
         texto: jogo.status,
@@ -264,6 +292,8 @@ export function ListaJogoClient() {
     const linhas: string[] = [
       `⚽ *${dadosJogo.grupo.nome}*`,
       `📅 ${formatarDataHoraFuso(jogo.data_hora, fuso)}`,
+      ...(localNome ? [`📍 ${localNome}`] : []),
+      ...(mapaUrl ? [`🗺️ Mapa: ${mapaUrl}`] : []),
       `💰 Valor: R$ ${jogo.valor.toFixed(2).replace(".", ",")}`,
       "",
       `*TITULARES (${titulares.length}/15):*`,
@@ -343,6 +373,7 @@ export function ListaJogoClient() {
               value={grupoId}
               onChange={(e) => {
                 setCarregando(true);
+                setMostrarMapa(false);
                 setGrupoId(e.target.value);
               }}
               className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
@@ -374,15 +405,8 @@ export function ListaJogoClient() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
                   Próxima rodada
                 </p>
-                <p className="mt-1 text-lg font-extrabold capitalize tracking-tight text-white">
+                <p className="mt-1 text-xl font-extrabold capitalize tracking-tight text-white">
                   {formatarDataHoraFuso(jogo.data_hora, fuso)}
-                </p>
-                <p className="mt-1 text-xs text-[#c5d5e9]">
-                  Valor:{" "}
-                  <strong className="text-white">
-                    R$ {jogo.valor.toFixed(2).replace(".", ",")}
-                  </strong>{" "}
-                  · 15 titulares + 5 suplentes
                 </p>
               </div>
               {statusInfo && (
@@ -391,6 +415,102 @@ export function ListaJogoClient() {
                 >
                   {statusInfo.texto}
                 </span>
+              )}
+            </div>
+
+            {/* Detalhes completos da partida */}
+            <div className="mt-4 grid gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3.5 text-xs sm:grid-cols-2">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                  Valor e vagas
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-white">
+                  R$ {jogo.valor.toFixed(2).replace(".", ",")}
+                  <span className="font-normal text-[#c5d5e9]">
+                    {" "}
+                    · 15 titulares + 5 suplentes
+                  </span>
+                </p>
+              </div>
+
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                  {jogo.status === "agendado"
+                    ? "Abertura prevista"
+                    : "Prazo de pagamento Pix"}
+                </p>
+                <p className="mt-0.5 text-sm font-semibold capitalize text-white">
+                  {formatarDataHoraFuso(
+                    jogo.status === "agendado"
+                      ? jogo.abertura_prevista
+                      : jogo.prazo_pagamento_padrao,
+                    fuso,
+                  )}
+                </p>
+              </div>
+
+              {temLocal && (
+                <div className="border-t border-white/10 pt-3 sm:col-span-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                        Local da partida
+                      </p>
+                      <p className="mt-0.5 flex items-start gap-1.5 text-sm font-semibold text-white">
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[#38c6ff]"
+                          aria-hidden="true"
+                        >
+                          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                          <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        <span className="break-words">
+                          {localNome || "Localização cadastrada"}
+                        </span>
+                      </p>
+                    </div>
+
+                    {mapaUrl && (
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {osmEmbedUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setMostrarMapa((v) => !v)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+                          >
+                            {mostrarMapa ? "Ocultar mapa" : "Ver mapa"}
+                          </button>
+                        )}
+                        <a
+                          href={mapaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#38c6ff]/50 bg-[#0066e6]/30 px-2.5 py-1.5 text-xs font-semibold text-[#e0f2fe] transition hover:bg-[#0066e6]/55 hover:text-white"
+                        >
+                          Abrir no mapa ↗
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  {mostrarMapa && osmEmbedUrl && (
+                    <div className="mt-3 overflow-hidden rounded-xl border border-white/15 bg-white">
+                      <iframe
+                        title={`Mapa de ${localNome || dadosJogo?.grupo.nome || "local da partida"}`}
+                        src={osmEmbedUrl}
+                        className="h-48 w-full border-0"
+                        loading="lazy"
+                        referrerPolicy="no-referrer-when-downgrade"
+                      />
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
@@ -420,7 +540,7 @@ export function ListaJogoClient() {
               {dadosJogo?.minhaInscricao && (
                 <Link
                   href={`/minha-inscricao?grupoId=${grupoId}`}
-                  className="rounded-xl border border-[#38c6ff]/40 bg-[#0066e6]/30 px-4 py-2.5 text-xs font-bold text-[#38c6ff] transition hover:bg-[#0066e6]/50"
+                  className="rounded-xl border border-[#38c6ff]/60 bg-[#0066e6]/35 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#0066e6]/55"
                 >
                   Minha inscrição:{" "}
                   {dadosJogo.minhaInscricao.tipo === "titular"

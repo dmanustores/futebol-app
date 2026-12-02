@@ -161,7 +161,7 @@ export function PosicaoPerfilClient({
           return (
             <li
               key={v.grupoId}
-              className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-[#1a1a2e]">{v.grupoNome}</p>
@@ -169,7 +169,7 @@ export function PosicaoPerfilClient({
                 {editando ? (
                   <form
                     onSubmit={(e) => salvarApelido(e, v)}
-                    className="mt-1.5 flex flex-wrap items-center gap-2"
+                    className="mt-2 flex w-full flex-col gap-2 sm:flex-row sm:items-center"
                   >
                     <input
                       type="text"
@@ -184,23 +184,25 @@ export function PosicaoPerfilClient({
                       autoFocus
                       disabled={salvandoApelido}
                       aria-label={`Apelido em ${v.grupoNome}`}
-                      className="w-44 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
+                      className="w-full min-w-0 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60 sm:w-48 sm:py-1.5 sm:text-xs"
                     />
-                    <button
-                      type="submit"
-                      disabled={salvandoApelido}
-                      className="rounded-xl bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
-                    >
-                      {salvandoApelido ? "Salvando..." : "Salvar"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={salvandoApelido}
-                      onClick={cancelarEdicaoApelido}
-                      className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
-                    >
-                      Cancelar
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={salvandoApelido}
+                        className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60 sm:py-1.5"
+                      >
+                        {salvandoApelido ? "Salvando..." : "Salvar"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={salvandoApelido}
+                        onClick={cancelarEdicaoApelido}
+                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60 sm:py-1.5"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
                   </form>
                 ) : (
                   <div className="mt-0.5 flex items-center gap-2">

@@ -30,10 +30,21 @@ export async function GET(
 
   const fuso = grupo.fuso || "America/Sao_Paulo";
   const rodada = calcularRodadaAtual(agora, grupo.config, fuso);
+  const configGrupo = extrairConfigGrupo(grupo.config);
+  const grupoPayload = {
+    id: grupo.id,
+    nome: grupo.nome,
+    fuso,
+    chave_pix: configGrupo.chave_pix,
+    local_nome: configGrupo.local_nome,
+    local_url: configGrupo.local_url,
+    local_lat: configGrupo.local_lat,
+    local_lng: configGrupo.local_lng,
+  };
 
   if (!tick.jogoId || !tick.jogo) {
     return jsonOk({
-      grupo: { id: grupo.id, nome: grupo.nome, fuso },
+      grupo: grupoPayload,
       jogo: null,
       ...(incluirLista
         ? {
@@ -57,7 +68,6 @@ export async function GET(
     Boolean(membro?.papel_fiscal);
   const podeRemoverAdm =
     auth.dados.usuario.is_superadmin || Boolean(membro?.papel_adm);
-  const configGrupo = extrairConfigGrupo(grupo.config);
 
   if (incluirLista) {
     const { data: inscricoes, error: erroLista } = await db
@@ -131,12 +141,7 @@ export async function GET(
     );
 
     return jsonOk({
-      grupo: {
-        id: grupo.id,
-        nome: grupo.nome,
-        fuso,
-        chave_pix: configGrupo.chave_pix,
-      },
+      grupo: grupoPayload,
       jogo: {
         ...jogo,
         valor: Number(jogo.valor),
@@ -241,12 +246,7 @@ export async function GET(
   }
 
   return jsonOk({
-    grupo: {
-      id: grupo.id,
-      nome: grupo.nome,
-      fuso,
-      chave_pix: configGrupo.chave_pix,
-    },
+    grupo: grupoPayload,
     jogo: {
       ...jogo,
       valor: Number(jogo.valor),

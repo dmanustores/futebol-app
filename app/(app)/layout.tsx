@@ -5,6 +5,7 @@ import { obterSessao } from "@/src/server/auth/sessao";
 import { listarPendentesDoUsuario } from "@/src/server/pendentes";
 import { AppNav } from "@/src/components/AppNav";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
+import { NovidadeModalClient } from "@/src/components/NovidadeModalClient";
 import {
   PendentesBannerInsistente,
   PendentesNotificacaoProvider,
@@ -47,8 +48,9 @@ async function AppShell({ children }: { children: React.ReactNode }) {
           podeAlternarModo={sessao.usuario.is_superadmin_real}
           modoVisualizacao={sessao.usuario.modo_visualizacao}
         />
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:p-8 md:pb-10">
+        <main className="min-w-0 flex-1 px-4 pt-[calc(4.75rem+env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-8 md:pb-10">
           <InstalarAppBanner modo="app" />
+          <NovidadeModalClient />
           <PendentesBannerInsistente />
           {children}
         </main>

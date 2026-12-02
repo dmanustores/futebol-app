@@ -30,7 +30,7 @@ export function Toast({ mensagem, tipo = "sucesso", onFechar }: ToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className={`pointer-events-none fixed inset-x-4 bottom-20 z-50 mx-auto w-fit max-w-sm rounded-full px-4 py-2.5 text-center text-xs font-semibold shadow-lg md:inset-x-auto md:right-6 md:bottom-6 ${estilos}`}
+      className={`pointer-events-none fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit max-w-sm rounded-full px-4 py-2.5 text-center text-xs font-semibold shadow-lg md:inset-x-auto md:right-6 md:bottom-6 ${estilos}`}
     >
       {mensagem}
     </div>

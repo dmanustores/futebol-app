@@ -6,7 +6,7 @@ export default function TermosPage() {
       <div className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm">
         <div className="bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-6 text-white">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
-            Lista de Futebol · Política curta e transparente
+            Peneira FC · Política curta e transparente
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
             Termo de Consentimento e Privacidade (LGPD)

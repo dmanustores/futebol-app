@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const ABAS = [
   { href: "/superadmin/grupos", label: "Grupos" },
   { href: "/superadmin/usuarios", label: "Usuários" },
+  { href: "/superadmin/novidades", label: "Novidades" },
 ];
 
 export function SuperadminNav() {

@@ -9,6 +9,9 @@ const envSchema = z.object({
   FUSO: z.string().min(1).default("America/Sao_Paulo"),
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
+  EVOLUTION_API_URL: z.url().optional(),
+  EVOLUTION_API_KEY: z.string().min(1).optional(),
+  EVOLUTION_INSTANCE: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -30,6 +33,9 @@ export function getEnv(): Env {
     FUSO: process.env.FUSO || undefined,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || undefined,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || undefined,
+    EVOLUTION_API_URL: process.env.EVOLUTION_API_URL?.trim() || undefined,
+    EVOLUTION_API_KEY: process.env.EVOLUTION_API_KEY?.trim() || undefined,
+    EVOLUTION_INSTANCE: process.env.EVOLUTION_INSTANCE?.trim() || undefined,
   });
 
   if (!resultado.success) {

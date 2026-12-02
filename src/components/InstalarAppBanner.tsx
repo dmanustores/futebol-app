@@ -560,7 +560,7 @@ export function InstalarAppBanner({
               <button
                 type="button"
                 onClick={marcarJaInstalado}
-                className="h-10 w-full rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-4 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2]"
+                className="h-10 w-full rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
               >
                 Já criei o atalho (não mostrar novamente)
               </button>

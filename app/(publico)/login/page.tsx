@@ -57,7 +57,7 @@ export default function LoginPage() {
             Seu grupo. Seu futebol.
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
-            Lista de Futebol
+            Peneira FC
           </h1>
           <p className="mt-1.5 px-2 text-sm text-[#c5d5e9]">
             Entre com seu WhatsApp para confirmar presença e acompanhar os times

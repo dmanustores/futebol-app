@@ -6,6 +6,7 @@ import {
 } from "@/src/domain/inscricao";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
+import { criarAvisoENotificar } from "@/src/server/notificacoes";
 
 export interface ResumoPromocaoServidor {
   removidos: number;
@@ -141,6 +142,29 @@ export async function executarPromocoesERemocoesJogo(
         prazo_pagamento: promo.novoPrazoPagamento,
         ja_confirmado_local: promo.jaConfirmadoNoLocal,
       },
+    });
+
+    const { data: inscPromo } = await db
+      .from("inscricoes")
+      .select("membros!inner(apelido)")
+      .eq("id", promo.inscricaoId)
+      .maybeSingle();
+
+    const membroPromo = Array.isArray(inscPromo?.membros)
+      ? inscPromo.membros[0]
+      : inscPromo?.membros;
+    const apelidoPromo = membroPromo?.apelido || "Um suplente";
+
+    await criarAvisoENotificar({
+      grupoId: jogo.grupo_id,
+      tipo: "suplente_promovido",
+      tituloPush: "Vaga liberada na lista!",
+      texto: `🔄 ${apelidoPromo} foi promovido(a) da suplência para a lista titular!${
+        promo.jaConfirmadoNoLocal
+          ? " Presença já confirmada (pagamento no local)."
+          : " Acesse o app para confirmar o pagamento dentro do prazo."
+      }`,
+      urlPush: `/minha-inscricao?grupoId=${jogo.grupo_id}`,
     });
   }
 

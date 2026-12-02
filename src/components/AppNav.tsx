@@ -272,7 +272,7 @@ export function AppNav({
   return (
     <>
       {/* Barra lateral no computador */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-[#021849] px-4 py-5 text-white md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col bg-[#021849] px-4 py-5 text-white md:sticky md:top-0 md:flex md:h-screen">
         <Link
           href="/inicio"
           className="mb-6 flex items-center gap-3 rounded-xl px-1 py-0.5 transition hover:opacity-95"
@@ -280,7 +280,7 @@ export function AppNav({
           <BrandBadge />
           <div className="min-w-0">
             <p className="truncate text-base font-extrabold tracking-tight text-white">
-              Lista de Futebol
+              Peneira FC
             </p>
             <p className="text-[11px] font-medium text-[#38c6ff]">
               Seu racha organizado
@@ -469,8 +469,8 @@ export function AppNav({
         </div>
       </aside>
 
-      {/* Cabeçalho no celular (limpo: marca à esquerda + avatar de perfil à direita) */}
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-gradient-to-r from-[#021849] to-[#0a2a6b] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-white shadow-sm md:hidden">
+      {/* Cabeçalho fixo no celular (com suporte à área segura / Dynamic Island do iPhone) */}
+      <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-r from-[#021849] to-[#0a2a6b] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-white shadow-sm md:hidden">
         <Link
           href="/inicio"
           onClick={() => setMenuMaisAberto(false)}
@@ -479,7 +479,7 @@ export function AppNav({
           <BrandBadge />
           <div className="min-w-0">
             <span className="block truncate text-sm font-extrabold tracking-tight text-white">
-              Lista de Futebol
+              Peneira FC
             </span>
             <span className="block truncate text-[11px] text-[#38c6ff]">
               Seu racha organizado
@@ -534,7 +534,7 @@ export function AppNav({
             onClick={() => setMenuMaisAberto(false)}
             className="absolute inset-0 bg-[#021849]/50 backdrop-blur-[2px]"
           />
-          <div className="absolute inset-x-0 bottom-[62px] rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-5 shadow-2xl">
+          <div className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-5 shadow-2xl">
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#cbd5e1]" />
             <div className="mb-3 flex items-center justify-between px-1">
               <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
@@ -557,7 +557,7 @@ export function AppNav({
                     onClick={() => alternarModo("jogador")}
                     className={`rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       modoVisualizacao === "jogador"
-                        ? "bg-[#007a38] text-white shadow-sm"
+                        ? "bg-[#0066e6] text-white shadow-sm"
                         : "text-[#5a6270]"
                     }`}
                   >
@@ -569,7 +569,7 @@ export function AppNav({
                     onClick={() => alternarModo("superadmin")}
                     className={`rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       modoVisualizacao === "superadmin"
-                        ? "bg-[#03173d] text-white shadow-sm"
+                        ? "bg-[#021849] text-white shadow-sm"
                         : "text-[#5a6270]"
                     }`}
                   >
@@ -640,10 +640,10 @@ export function AppNav({
         </div>
       )}
 
-      {/* Navegação inferior fixa no celular: 5 abas sem scroll lateral */}
+      {/* Navegação inferior fixa no celular: 5 abas com respiro seguro acima do Home Indicator do iPhone */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#e2e8f0] bg-white/95 px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(3,23,61,0.06)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] md:hidden"
       >
         {abasMobile.map((item) => {
           const ativo = !menuMaisAberto && isAtivo(item.href);

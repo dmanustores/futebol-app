@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
@@ -17,6 +18,15 @@ const ABAS = [
 export function GestaoTabs() {
   const pathname = usePathname();
   const { total: totalPendentes } = usePendentesNotificacao();
+  const ativoRef = useRef<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    ativoRef.current?.scrollIntoView({
+      inline: "center",
+      block: "nearest",
+      behavior: "smooth",
+    });
+  }, [pathname]);
 
   return (
     <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible">
@@ -27,6 +37,7 @@ export function GestaoTabs() {
         return (
           <Link
             key={aba.href}
+            ref={ativo ? ativoRef : undefined}
             href={aba.href}
             className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
               ativo

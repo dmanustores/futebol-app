@@ -392,7 +392,7 @@ export function MembrosGestaoClient() {
                   {podeEditar && editandoNomeMembroId === m.id && (
                     <form
                       onSubmit={(e) => salvarNome(e, m)}
-                      className="mt-1.5 mb-1 flex flex-wrap items-center gap-2"
+                      className="mt-2 mb-1 flex w-full max-w-full flex-col gap-2 sm:flex-row sm:items-center"
                     >
                       <input
                         type="text"
@@ -407,23 +407,25 @@ export function MembrosGestaoClient() {
                         autoFocus
                         disabled={salvandoId === m.id}
                         aria-label={`Nome de cadastro de ${m.apelido}`}
-                        className="w-56 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
+                        className="w-full min-w-0 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60 sm:max-w-xs sm:py-1.5 sm:text-xs"
                       />
-                      <button
-                        type="submit"
-                        disabled={salvandoId === m.id}
-                        className="rounded-xl bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
-                      >
-                        {salvandoId === m.id ? "Salvando..." : "Salvar"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={salvandoId === m.id}
-                        onClick={cancelarEdicaoNome}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
-                      >
-                        Cancelar
-                      </button>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          type="submit"
+                          disabled={salvandoId === m.id}
+                          className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60 sm:py-1.5"
+                        >
+                          {salvandoId === m.id ? "Salvando..." : "Salvar"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={salvandoId === m.id}
+                          onClick={cancelarEdicaoNome}
+                          className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60 sm:py-1.5"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
                     </form>
                   )}
                   <p className="mt-0.5 text-xs text-[#5a6270]">

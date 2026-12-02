@@ -618,13 +618,13 @@ export function NotificacoesPushCard() {
             type="button"
             aria-label="Fechar lembrete de notificações"
             onClick={() => setModalLembreteAberto(false)}
-            className="absolute inset-0 bg-[#03173d]/60 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#021849]/60 backdrop-blur-[2px]"
           />
 
           <div className="relative z-10 flex max-h-[86vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#e2e8f0] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
-            <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#03173d] via-[#06204f] to-[#0a2a5e] px-5 py-4 text-white">
+            <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 py-4 text-white">
               <div>
-                <span className="inline-flex items-center rounded-full border border-[#8de6ad]/40 bg-[#007a38]/30 px-2.5 py-0.5 text-[11px] font-bold text-[#8de6ad]">
+                <span className="inline-flex items-center rounded-full border border-[#38c6ff]/40 bg-[#0066e6]/30 px-2.5 py-0.5 text-[11px] font-bold text-[#38c6ff]">
                   Aviso {numeroAvisoAtual} de {MAX_AVISOS_PUSH}
                 </span>
                 <h2
