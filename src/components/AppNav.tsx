@@ -681,26 +681,85 @@ export function AppNav({
       >
         {abasMobile.map((item) => {
           const ativo = !menuMaisAberto && isAtivo(item.href);
+
+          // Botão central de destaque: Partidas (estilo app esportivo, elevado e colorido)
+          if (item.href === "/partidas") {
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMenuMaisAberto(false)}
+                aria-current={ativo ? "page" : undefined}
+                className="relative flex flex-col items-center justify-end gap-0.5 text-[11px]"
+              >
+                <span
+                  className={`-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#0066e6] via-[#1a7cf0] to-[#38c6ff] text-white ring-4 ring-white transition-all duration-200 active:scale-95 dark:ring-[#071633] ${
+                    ativo
+                      ? "scale-105 shadow-[0_6px_20px_rgba(56,198,255,0.55)]"
+                      : "shadow-[0_4px_14px_rgba(0,102,230,0.35)]"
+                  }`}
+                >
+                  <svg
+                    className="h-7 w-7"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9.5" />
+                    <polygon
+                      points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3"
+                      fill="currentColor"
+                    />
+                    <path d="M12 2.5v5" />
+                    <path d="M21.2 9.2 15.8 10.3" />
+                    <path d="M17.8 19.6 14.3 14.8" />
+                    <path d="M6.2 19.6 9.7 14.8" />
+                    <path d="M2.8 9.2 8.2 10.3" />
+                  </svg>
+                </span>
+                <span
+                  className={`truncate ${
+                    ativo
+                      ? "font-extrabold text-[#0066e6] dark:text-[#38c6ff]"
+                      : "font-semibold text-[#5a6270]"
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </Link>
+            );
+          }
+
           return (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setMenuMaisAberto(false)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition ${
+              aria-current={ativo ? "page" : undefined}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition ${
                 ativo
-                  ? "font-bold text-[#0066e6]"
+                  ? "font-extrabold text-[#0066e6] dark:text-[#38c6ff]"
                   : "font-medium text-[#5a6270]"
               }`}
             >
+              {ativo && (
+                <span className="absolute -top-2 h-[3px] w-8 rounded-full bg-gradient-to-r from-[#0066e6] to-[#38c6ff]" />
+              )}
               <span
-                className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
-                  ativo ? "bg-[#e8f4ff] text-[#0066e6]" : "text-[#5a6270]"
+                className={`flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200 ${
+                  ativo
+                    ? "bg-[#0066e6] text-white shadow-[0_4px_12px_rgba(0,102,230,0.35)]"
+                    : "text-[#5a6270]"
                 }`}
               >
                 <NavIcon
                   name={item.icon}
-                  className={`h-[19px] w-[19px] ${
-                    ativo ? "stroke-[2.2]" : "stroke-[1.8]"
+                  className={`transition-all ${
+                    ativo ? "h-[21px] w-[21px] stroke-[2.3]" : "h-[19px] w-[19px] stroke-[1.8]"
                   }`}
                 />
               </span>
@@ -713,25 +772,30 @@ export function AppNav({
           type="button"
           onClick={() => setMenuMaisAberto((v) => !v)}
           aria-expanded={menuMaisAberto}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition ${
+          className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition ${
             maisAtivo
-              ? "font-bold text-[#0066e6]"
+              ? "font-extrabold text-[#0066e6] dark:text-[#38c6ff]"
               : "font-medium text-[#5a6270]"
           }`}
         >
+          {maisAtivo && (
+            <span className="absolute -top-2 h-[3px] w-8 rounded-full bg-gradient-to-r from-[#0066e6] to-[#38c6ff]" />
+          )}
           <span
-            className={`relative flex h-7 w-12 items-center justify-center rounded-full transition ${
-              maisAtivo ? "bg-[#e8f4ff] text-[#0066e6]" : "text-[#5a6270]"
+            className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200 ${
+              maisAtivo
+                ? "bg-[#0066e6] text-white shadow-[0_4px_12px_rgba(0,102,230,0.35)]"
+                : "text-[#5a6270]"
             }`}
           >
             <NavIcon
               name="mais"
-              className={`h-[19px] w-[19px] ${
-                maisAtivo ? "stroke-[2.2]" : "stroke-[1.8]"
+              className={`transition-all ${
+                maisAtivo ? "h-[21px] w-[21px] stroke-[2.3]" : "h-[19px] w-[19px] stroke-[1.8]"
               }`}
             />
             {podeGestao && totalPendentes > 0 && (
-              <span className="absolute -top-0.5 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+              <span className="absolute -top-0.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-white dark:ring-[#071633]">
                 {totalPendentes}
               </span>
             )}

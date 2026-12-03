@@ -84,7 +84,8 @@ body {
 .dark .bg-\[\#e2e8f0\] {
   background-color: #1a3363;
 }
-.dark .bg-\[\#e8f4ff\] {
+.dark .bg-\[\#e8f4ff\],
+.dark .bg-\[\#e8f4ff\]\/60 {
   background-color: rgba(0, 102, 230, 0.22);
 }
 .dark .bg-\[\#e2e8f0\]\/70 {
