@@ -55,6 +55,7 @@ export async function GET(
       podeEditar,
       podeGerenciarColetes,
       podeExcluirColetes,
+      podeConfigurarConvidados: podeGerenciarColetes,
     },
   });
 }
@@ -113,6 +114,8 @@ export async function PATCH(
     tempo_partida_minutos,
     limite_gols,
     regra_empate,
+    convidados_ativo,
+    convidados_limite_por_membro,
     whatsapp_bot_ativo,
     whatsapp_grupo_jid,
     whatsapp_mensagens,
@@ -131,6 +134,8 @@ export async function PATCH(
     tempo_partida_minutos,
     limite_gols,
     regra_empate,
+    convidados_ativo,
+    convidados_limite_por_membro,
     whatsapp_bot_ativo,
     whatsapp_grupo_jid,
     ...(whatsapp_mensagens !== undefined ? { whatsapp_mensagens } : {}),

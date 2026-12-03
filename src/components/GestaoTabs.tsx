@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 
-type GestaoIconKey =
+export type GestaoIconKey =
   | "pendentes"
   | "membros"
   | "sorteio"
@@ -14,7 +13,7 @@ type GestaoIconKey =
   | "logs"
   | "configuracoes";
 
-const ABAS: Array<{
+export const ABAS_GESTAO: Array<{
   href: string;
   label: string;
   descricao: string;
@@ -64,7 +63,7 @@ const ABAS: Array<{
   },
 ];
 
-function GestaoIcon({
+export function GestaoIcon({
   name,
   className = "h-[18px] w-[18px]",
 }: {
@@ -133,125 +132,45 @@ function GestaoIcon({
 export function GestaoTabs() {
   const pathname = usePathname();
   const { total: totalPendentes } = usePendentesNotificacao();
-  const [menuAberto, setMenuAberto] = useState(false);
 
-  const abaAtual = ABAS.find((a) => a.href === pathname) ?? ABAS[0];
+  const abaAtual = ABAS_GESTAO.find((a) => a.href === pathname) ?? ABAS_GESTAO[0];
 
   return (
     <>
-      {/* Celular: botão limpo que abre o painel deslizante em grade 2 colunas (sem corte lateral) */}
-      <div className="mb-5 md:hidden">
-        <button
-          type="button"
-          onClick={() => setMenuAberto(true)}
-          aria-expanded={menuAberto}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white px-4 py-3 text-left shadow-xs transition active:bg-[#f4f7fc]"
+      {/* Celular: volta direto para o Hub de Gestão (/gestao) em 1 toque, sem menu dentro de menu */}
+      <div className="mb-4 flex items-center justify-between gap-3 md:hidden">
+        <Link
+          href="/gestao"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-bold text-[#1a1a2e] shadow-xs transition active:scale-[0.98]"
         >
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#021849] text-white">
-              <GestaoIcon name={abaAtual.icon} />
+          <svg
+            className="h-3.5 w-3.5 text-[#0066e6]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          <span>Gestão</span>
+          {totalPendentes > 0 && pathname !== "/gestao/pendentes" && (
+            <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white">
+              {totalPendentes}
             </span>
-            <span className="min-w-0">
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-[#5a6270]">
-                Painel de Gestão
-              </span>
-              <span className="flex items-center gap-2 text-sm font-extrabold text-[#1a1a2e]">
-                <span className="truncate">{abaAtual.label}</span>
-                {totalPendentes > 0 && (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-extrabold text-white">
-                    {totalPendentes}
-                  </span>
-                )}
-              </span>
-            </span>
-          </span>
+          )}
+        </Link>
 
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6]">
-            Menu
-            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </span>
-        </button>
+        <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#e8f4ff] px-3 py-1.5 text-xs font-extrabold text-[#0066e6]">
+          <GestaoIcon name={abaAtual.icon} className="h-3.5 w-3.5" />
+          <span>{abaAtual.label}</span>
+        </span>
       </div>
-
-      {/* Painel deslizante da Gestão no celular (mesmo padrão visual do menu Mais) */}
-      {menuAberto && (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <button
-            type="button"
-            aria-label="Fechar menu de gestão"
-            onClick={() => setMenuAberto(false)}
-            className="absolute inset-0 bg-[#021849]/50 backdrop-blur-[2px]"
-          />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47]">
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#cbd5e1] dark:bg-[#274884]" />
-            <div className="mb-3 flex items-center justify-between px-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
-                Menu da Gestão
-              </p>
-              <button
-                type="button"
-                onClick={() => setMenuAberto(false)}
-                className="rounded-lg px-2 py-1 text-xs font-semibold text-[#5a6270] hover:bg-[#f4f7fc]"
-              >
-                Fechar
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              {ABAS.map((aba) => {
-                const ativo = pathname === aba.href;
-                const mostrarBadge =
-                  aba.href === "/gestao/pendentes" && totalPendentes > 0;
-                return (
-                  <Link
-                    key={aba.href}
-                    href={aba.href}
-                    onClick={() => setMenuAberto(false)}
-                    className={`relative flex items-start gap-3 rounded-2xl border p-3 transition ${
-                      ativo
-                        ? "border-[#0066e6] bg-[#e8f4ff]"
-                        : mostrarBadge
-                          ? "border-amber-300 bg-amber-50/70 active:bg-amber-100/70"
-                          : "border-[#e2e8f0] bg-[#f8fafc] active:bg-[#f1f5f9]"
-                    }`}
-                  >
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                        ativo
-                          ? "bg-[#0066e6] text-white"
-                          : "bg-white text-[#021849] ring-1 ring-[#e2e8f0]"
-                      }`}
-                    >
-                      <GestaoIcon name={aba.icon} />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#1a1a2e]">
-                        {aba.label}
-                      </p>
-                      <p className="truncate text-[11px] text-[#5a6270]">
-                        {mostrarBadge
-                          ? `${totalPendentes} pendente${totalPendentes > 1 ? "s" : ""}`
-                          : aba.descricao}
-                      </p>
-                    </div>
-                    {mostrarBadge && (
-                      <span className="absolute top-2 right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-extrabold text-white">
-                        {totalPendentes}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Computador: pílulas completas sem corte */}
       <div className="mb-6 hidden flex-wrap gap-2 pb-1 md:flex">
-        {ABAS.map((aba) => {
+        {ABAS_GESTAO.map((aba) => {
           const ativo = pathname === aba.href;
           const mostrarBadge =
             aba.href === "/gestao/pendentes" && totalPendentes > 0;
@@ -261,7 +180,7 @@ export function GestaoTabs() {
               href={aba.href}
               className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
                 ativo
-                  ? "bg-[#021849] text-white shadow-sm"
+                  ? "bg-[#0066e6] text-white shadow-sm"
                   : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#021849]"
               }`}
             >

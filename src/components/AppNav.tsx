@@ -184,7 +184,7 @@ export function AppNav({
 
   const itensAdminDesktop: NavItem[] = [
     ...(podeGestao
-      ? [{ href: "/gestao/pendentes", label: "Gestão do grupo", icon: "gestao" as const }]
+      ? [{ href: "/gestao", label: "Gestão do grupo", icon: "gestao" as const }]
       : []),
     ...(isSuperadmin
       ? [{ href: "/superadmin/grupos", label: "Superadmin", icon: "admin" as const }]
@@ -221,7 +221,7 @@ export function AppNav({
     ...(podeGestao
       ? [
           {
-            href: "/gestao/pendentes",
+            href: "/gestao",
             label: "Gestão",
             descricao: "ADM e fiscal",
             icon: "gestao" as const,
@@ -397,7 +397,7 @@ export function AppNav({
                 {itensAdminDesktop.map((item) => {
                   const ativo = isAtivo(item.href);
                   const mostrarBadge =
-                    item.href === "/gestao/pendentes" && totalPendentes > 0;
+                    item.href === "/gestao" && totalPendentes > 0;
                   return (
                     <Link
                       key={item.href}
@@ -501,7 +501,7 @@ export function AppNav({
       </aside>
 
       {/* Cabeçalho fixo no celular (altura exata 56px + safe-area top, sólido sem fosco no iOS) */}
-      <header className="fixed inset-x-0 top-0 z-30 box-content flex h-14 items-center justify-between bg-[#021849] px-4 pt-[env(safe-area-inset-top)] text-white shadow-sm md:hidden">
+      <header className="fixed inset-x-0 top-0 z-30 box-content flex h-14 items-center justify-between bg-[#021849] px-4 pt-[env(safe-area-inset-top)] text-white shadow-sm dark:border-b dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_4px_20px_rgba(0,0,0,0.55)] md:hidden">
         <Link
           href="/inicio"
           onClick={() => setMenuMaisAberto(false)}
@@ -617,7 +617,7 @@ export function AppNav({
               {itensMaisMobile.map((item) => {
                 const ativo = isAtivo(item.href);
                 const mostrarBadge =
-                  item.href === "/gestao/pendentes" && totalPendentes > 0;
+                  item.href === "/gestao" && totalPendentes > 0;
                 return (
                   <Link
                     key={item.href}
@@ -677,7 +677,7 @@ export function AppNav({
       {/* Navegação inferior fixa no celular: 5 abas com respiro seguro acima do Home Indicator do iPhone */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] dark:border-[#1e3a6e] dark:bg-[#03132b] dark:shadow-[0_-4px_18px_rgba(0,0,0,0.45)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.6)] md:hidden"
       >
         {abasMobile.map((item) => {
           const ativo = !menuMaisAberto && isAtivo(item.href);

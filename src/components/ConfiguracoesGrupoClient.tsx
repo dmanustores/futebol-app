@@ -52,6 +52,15 @@ export function ConfiguracoesGrupoClient() {
   const [podeGerenciarColetes, setPodeGerenciarColetes] = useState(false);
   const [podeExcluirColetes, setPodeExcluirColetes] = useState(false);
 
+  // Regra de convidados (ADM e Fiscal podem ajustar a qualquer momento)
+  const [podeConfigurarConvidados, setPodeConfigurarConvidados] =
+    useState(false);
+  const [convidadosAtivo, setConvidadosAtivo] = useState(true);
+  const [convidadosLimite, setConvidadosLimite] = useState<number | null>(null);
+  const [salvandoConvidados, setSalvandoConvidados] = useState(false);
+  const [msgConvidados, setMsgConvidados] = useState<string | null>(null);
+  const [erroConvidados, setErroConvidados] = useState<string | null>(null);
+
   const [novoNome, setNovoNome] = useState("");
   const [novaCorHex, setNovaCorHex] = useState("#2563eb");
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -136,6 +145,21 @@ export function ConfiguracoesGrupoClient() {
           Boolean(data.permissoes?.podeGerenciarColetes),
         );
         setPodeExcluirColetes(Boolean(data.permissoes?.podeExcluirColetes));
+        setPodeConfigurarConvidados(
+          Boolean(data.permissoes?.podeConfigurarConvidados),
+        );
+        setConvidadosAtivo(
+          typeof g.config?.convidados_ativo === "boolean"
+            ? g.config.convidados_ativo
+            : true,
+        );
+        setConvidadosLimite(
+          typeof g.config?.convidados_limite_por_membro === "number"
+            ? g.config.convidados_limite_por_membro
+            : null,
+        );
+        setMsgConvidados(null);
+        setErroConvidados(null);
         setColetes(Array.isArray(data.coletes) ? data.coletes : []);
         setWhatsappServidorConfigurado(
           Boolean(data.whatsappBot?.servidorConfigurado),
@@ -179,6 +203,8 @@ export function ConfiguracoesGrupoClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          convidados_ativo: convidadosAtivo,
+          convidados_limite_por_membro: convidadosLimite,
           whatsapp_bot_ativo: whatsappBotAtivo,
           whatsapp_grupo_jid: whatsappGrupoJid,
           whatsapp_mensagens: whatsappMensagens,
@@ -317,6 +343,35 @@ export function ConfiguracoesGrupoClient() {
     }
   }
 
+  async function salvarRegraConvidados() {
+    if (!grupoId || !podeConfigurarConvidados) return;
+    setSalvandoConvidados(true);
+    setMsgConvidados(null);
+    setErroConvidados(null);
+    try {
+      const res = await fetch(`/api/grupos/${grupoId}/config/convidados`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          convidados_ativo: convidadosAtivo,
+          convidados_limite_por_membro: convidadosLimite,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErroConvidados(
+          data.erro || "Não foi possível salvar a regra de convidados.",
+        );
+        return;
+      }
+      setMsgConvidados("Regra de convidados atualizada!");
+    } catch {
+      setErroConvidados("Erro de conexão.");
+    } finally {
+      setSalvandoConvidados(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -425,6 +480,94 @@ export function ConfiguracoesGrupoClient() {
           salvando={salvando}
           onSalvarBot={salvarConfigGrupo}
         />
+      )}
+
+      {/* Seção de regra de convidados (ADM e Fiscal podem alterar antes ou durante o dia do jogo) */}
+      {!carregandoGrupos && !carregandoConfig && grupoId && (
+        <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+          <div>
+            <h2 className="text-base font-extrabold tracking-tight text-[#1a1a2e]">
+              Regra de convidados (fila de suplentes)
+            </h2>
+            <p className="mt-0.5 text-xs text-[#5a6270]">
+              Defina se membros ativos podem adicionar convidados na fila de
+              suplentes e o limite por membro. Convidados ficam atrás dos
+              membros do grupo e têm pagamento obrigatório via Pix caso subam
+              para titular. ADM e Fiscal podem ajustar a qualquer momento.
+            </p>
+          </div>
+
+          {msgConvidados && (
+            <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-semibold text-[#0066e6]">
+              {msgConvidados}
+            </div>
+          )}
+          {erroConvidados && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700">
+              {erroConvidados}
+            </div>
+          )}
+
+          <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[#1a1a2e]">
+                  Permitir convidados na lista
+                </p>
+                <p className="text-xs text-[#5a6270]">
+                  {convidadosAtivo
+                    ? "Membros ativos podem adicionar convidados na fila de suplentes."
+                    : "Novos convidados estão bloqueados neste grupo."}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={convidadosAtivo}
+                disabled={!podeConfigurarConvidados || salvandoConvidados}
+                onChange={(e) => setConvidadosAtivo(e.target.checked)}
+                className="h-5 w-5 accent-[#0066e6]"
+              />
+            </label>
+
+            {convidadosAtivo && (
+              <div className="border-t border-[#e2e8f0] pt-3">
+                <label className="block text-xs font-bold text-[#1a1a2e]">
+                  Limite de convidados por membro (por jogo)
+                </label>
+                <select
+                  value={convidadosLimite === null ? "" : String(convidadosLimite)}
+                  disabled={!podeConfigurarConvidados || salvandoConvidados}
+                  onChange={(e) =>
+                    setConvidadosLimite(
+                      e.target.value === "" ? null : Number(e.target.value),
+                    )
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:max-w-xs"
+                >
+                  <option value="">Livre (sem limite por membro)</option>
+                  <option value="1">Máximo 1 convidado por membro</option>
+                  <option value="2">Máximo 2 convidados por membro</option>
+                  <option value="3">Máximo 3 convidados por membro</option>
+                  <option value="4">Máximo 4 convidados por membro</option>
+                  <option value="5">Máximo 5 convidados por membro</option>
+                </select>
+              </div>
+            )}
+
+            {podeConfigurarConvidados && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  disabled={salvandoConvidados}
+                  onClick={salvarRegraConvidados}
+                  className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                >
+                  {salvandoConvidados ? "Salvando..." : "Salvar regra de convidados"}
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
       {/* Seção de cadastro de cores de coletes (ADM e FISCAL incluem/editam; apenas ADM exclui) */}

@@ -64,7 +64,7 @@ export async function POST(
   const { data: insc, error } = await db
     .from("inscricoes")
     .select(
-      "id, jogo_id, situacao, forma_pagamento, status_pagamento, membros!inner(usuario_id, grupo_id), jogos!inner(id, valor, data_hora, grupos!inner(config))",
+      "id, jogo_id, situacao, eh_convidado, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id), jogos!inner(id, valor, data_hora, grupos!inner(config))",
     )
     .eq("id", inscricaoId)
     .maybeSingle();
@@ -74,7 +74,8 @@ export async function POST(
     return jsonErro("inscricao_nao_encontrada", 404);
   }
 
-  const membro = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
+  const membroRaw = insc.eh_convidado ? insc.convidado_por : insc.membro;
+  const membro = Array.isArray(membroRaw) ? membroRaw[0] : membroRaw;
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
   const grupoRel = jogo?.grupos
     ? Array.isArray(jogo.grupos)
@@ -82,7 +83,7 @@ export async function POST(
       : jogo.grupos
     : null;
 
-  if (membro.usuario_id !== auth.dados.id) {
+  if (!membro || membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
   }
 

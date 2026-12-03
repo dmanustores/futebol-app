@@ -45,7 +45,7 @@ export async function GET(
       ? await db
           .from("pagamentos")
           .select(
-            "id, inscricao_id, valor, codigo_transacao, data_hora_pix, comprovante_path, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(situacao, status_pagamento, membros!inner(apelido, usuarios!inner(nome)))",
+            "id, inscricao_id, valor, codigo_transacao, data_hora_pix, comprovante_path, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
           )
           .in("inscricao_id", inscIds)
           .order("criado_em", { ascending: false })
@@ -54,8 +54,22 @@ export async function GET(
   const pagamentos = await Promise.all(
     (pagamentosRows ?? []).map(async (p) => {
       const insc = Array.isArray(p.inscricoes) ? p.inscricoes[0] : p.inscricoes;
-      const m = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
-      const u = Array.isArray(m.usuarios) ? m.usuarios[0] : m.usuarios;
+      const m = insc?.membro
+        ? Array.isArray(insc.membro)
+          ? insc.membro[0]
+          : insc.membro
+        : null;
+      const u = m?.usuarios
+        ? Array.isArray(m.usuarios)
+          ? m.usuarios[0]
+          : m.usuarios
+        : null;
+      const apelidoPag = insc?.eh_convidado
+        ? `${insc.convidado_nome ?? "Convidado"} (convidado)`
+        : (m?.apelido ?? "Jogador");
+      const nomePag = insc?.eh_convidado
+        ? apelidoPag
+        : (u?.nome ?? apelidoPag);
 
       const comprovanteUrl = p.comprovante_path
         ? await criarUrlVisualizacaoComprovante(p.comprovante_path)
@@ -74,8 +88,8 @@ export async function GET(
         estornado: Boolean(p.estornado),
         motivo_estorno: p.motivo_estorno,
         criado_em: p.criado_em,
-        apelido: m.apelido,
-        nome: u.nome,
+        apelido: apelidoPag,
+        nome: nomePag,
         situacao_inscricao: insc.situacao,
         status_pagamento: insc.status_pagamento,
       };

@@ -91,7 +91,7 @@ export async function GET(
     db
       .from("inscricoes")
       .select(
-        "id, tipo, ordem, posicao, situacao, status_pagamento, com_advertencia, membros!inner(apelido)",
+        "id, tipo, ordem, posicao, situacao, status_pagamento, com_advertencia, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido)",
       )
       .eq("jogo_id", jogoSelecionado.id)
       .in("situacao", ["ativa", "removida_nao_pago"])
@@ -163,7 +163,8 @@ export async function GET(
   });
 
   const todasInscricoes = (inscricoesDetalheRes.data ?? []).map((item) => {
-    const m = Array.isArray(item.membros) ? item.membros[0] : item.membros;
+    const m = Array.isArray(item.membro) ? item.membro[0] : item.membro;
+    const ehConvidado = Boolean(item.eh_convidado);
     return {
       id: item.id,
       tipo: item.tipo as "titular" | "suplente",
@@ -176,7 +177,10 @@ export async function GET(
         | "local"
         | "contestado",
       com_advertencia: Boolean(item.com_advertencia),
-      apelido: m.apelido,
+      eh_convidado: ehConvidado,
+      apelido: ehConvidado
+        ? (item.convidado_nome ?? "Convidado")
+        : (m?.apelido ?? "Jogador"),
     };
   });
 
@@ -203,19 +207,25 @@ export async function GET(
   if (sorteio) {
     const { data: alocRows } = await db
       .from("sorteio_alocacoes")
-      .select("inscricao_id, time, papel, inscricoes!inner(membros!inner(apelido))")
+      .select(
+        "inscricao_id, time, papel, inscricoes!inner(eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido))",
+      )
       .eq("sorteio_id", sorteio.id);
 
     alocacoes = (alocRows ?? []).map((row) => {
       const insc = Array.isArray(row.inscricoes)
         ? row.inscricoes[0]
         : row.inscricoes;
-      const membro = Array.isArray(insc.membros)
-        ? insc.membros[0]
-        : insc.membros;
+      const membro = insc?.membro
+        ? Array.isArray(insc.membro)
+          ? insc.membro[0]
+          : insc.membro
+        : null;
       return {
         inscricaoId: row.inscricao_id,
-        apelido: membro.apelido,
+        apelido: insc?.eh_convidado
+          ? (insc.convidado_nome ?? "Convidado")
+          : (membro?.apelido ?? "Jogador"),
         time: row.time as "A" | "B" | "C",
         papel: row.papel as "goleiro" | "linha",
       };

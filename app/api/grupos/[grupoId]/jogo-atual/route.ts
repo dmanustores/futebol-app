@@ -40,6 +40,9 @@ export async function GET(
     local_url: configGrupo.local_url,
     local_lat: configGrupo.local_lat,
     local_lng: configGrupo.local_lng,
+    convidados_ativo: configGrupo.convidados_ativo ?? true,
+    convidados_limite_por_membro:
+      configGrupo.convidados_limite_por_membro ?? null,
   };
 
   if (!tick.jogoId || !tick.jogo) {
@@ -73,7 +76,7 @@ export async function GET(
     const { data: inscricoes, error: erroLista } = await db
       .from("inscricoes")
       .select(
-        "id, membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membros!inner(apelido, usuarios!inner(nome))",
+        "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
       )
       .eq("jogo_id", jogo.id)
       .in("situacao", ["ativa", "removida_nao_pago"])
@@ -82,11 +85,25 @@ export async function GET(
     if (erroLista) return jsonErro("falha_banco", 500);
 
     const todas = (inscricoes ?? []).map((item) => {
-      const m = Array.isArray(item.membros) ? item.membros[0] : item.membros;
-      const u = Array.isArray(m.usuarios) ? m.usuarios[0] : m.usuarios;
+      const m = Array.isArray(item.membro) ? item.membro[0] : item.membro;
+      const u = m?.usuarios
+        ? Array.isArray(m.usuarios)
+          ? m.usuarios[0]
+          : m.usuarios
+        : null;
+      const convPor = Array.isArray(item.convidado_por)
+        ? item.convidado_por[0]
+        : item.convidado_por;
+      const ehConvidado = Boolean(item.eh_convidado);
+      const apelido = ehConvidado
+        ? (item.convidado_nome ?? "Convidado")
+        : (m?.apelido ?? "Jogador");
       return {
         id: item.id,
         membro_id: item.membro_id,
+        eh_convidado: ehConvidado,
+        convidado_por_membro_id: item.convidado_por_membro_id ?? null,
+        convidado_por_apelido: convPor?.apelido ?? null,
         tipo: item.tipo,
         ordem: item.ordem,
         posicao: item.posicao,
@@ -96,8 +113,8 @@ export async function GET(
         prazo_pagamento: item.prazo_pagamento,
         promovido_em: item.promovido_em,
         com_advertencia: Boolean(item.com_advertencia),
-        apelido: m.apelido,
-        nome: u.nome,
+        apelido,
+        nome: ehConvidado ? apelido : (u?.nome ?? apelido),
       };
     });
 
@@ -113,9 +130,21 @@ export async function GET(
 
     const minhaInscricao = membro
       ? (todas.find(
-          (i) => i.situacao === "ativa" && i.membro_id === membro.id,
+          (i) =>
+            i.situacao === "ativa" &&
+            !i.eh_convidado &&
+            i.membro_id === membro.id,
         ) ?? null)
       : null;
+
+    const meusConvidadosAtivos = membro
+      ? todas.filter(
+          (i) =>
+            i.situacao === "ativa" &&
+            i.eh_convidado &&
+            i.convidado_por_membro_id === membro.id,
+        ).length
+      : 0;
 
     const podeCancelar =
       Boolean(minhaInscricao) &&
@@ -165,6 +194,15 @@ export async function GET(
         podeInscrever: Boolean(membro && membro.status === "ativo"),
         podeCancelar,
         podeTrocarForma,
+        podeConfigurarConvidados: podeLiberar,
+      },
+      convidadosInfo: {
+        ativo: configGrupo.convidados_ativo ?? true,
+        limitePorMembro: configGrupo.convidados_limite_por_membro ?? null,
+        meusConvidadosNoJogo: meusConvidadosAtivos,
+        podeCancelarConvidado:
+          ["aberto", "fechado"].includes(jogo.status) &&
+          podeJogadorCancelar(agora, rodada.dataHoraPrazoPagamento),
       },
       lista: {
         titulares: titularesLista,

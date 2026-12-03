@@ -48,15 +48,18 @@ export async function obterReferenciasRepeticao(
       .select("time, inscricoes!inner(membro_id)")
       .eq("sorteio_id", sorteioId);
 
-    return (data ?? []).map((row) => {
-      const insc = Array.isArray(row.inscricoes)
-        ? row.inscricoes[0]
-        : row.inscricoes;
-      return {
-        membroId: insc.membro_id as string,
-        time: row.time as TimeLetra,
-      };
-    });
+    return (data ?? [])
+      .map((row) => {
+        const insc = Array.isArray(row.inscricoes)
+          ? row.inscricoes[0]
+          : row.inscricoes;
+        if (!insc?.membro_id) return null;
+        return {
+          membroId: insc.membro_id as string,
+          time: row.time as TimeLetra,
+        };
+      })
+      .filter((p): p is ParReferencia => p !== null);
   };
 
   const anterior = await carregarPares(sorteiosAnteriores[0].id);
@@ -74,7 +77,7 @@ export async function obterTitularesParaSorteio(jogoId: string) {
   const { data } = await getDb()
     .from("inscricoes")
     .select(
-      "id, membro_id, ordem, posicao, status_pagamento, membros!inner(apelido, estrelas)",
+      "id, membro_id, eh_convidado, convidado_nome, ordem, posicao, status_pagamento, membro:membros!inscricoes_membro_id_fkey(apelido, estrelas)",
     )
     .eq("jogo_id", jogoId)
     .eq("situacao", "ativa")
@@ -82,13 +85,16 @@ export async function obterTitularesParaSorteio(jogoId: string) {
     .order("ordem", { ascending: true });
 
   return (data ?? []).map((r) => {
-    const m = Array.isArray(r.membros) ? r.membros[0] : r.membros;
+    const m = Array.isArray(r.membro) ? r.membro[0] : r.membro;
+    const ehConvidado = Boolean(r.eh_convidado);
     return {
       inscricaoId: r.id as string,
-      membroId: r.membro_id as string,
-      apelido: m.apelido as string,
+      membroId: (r.membro_id as string | null) ?? `convidado:${r.id}`,
+      apelido: ehConvidado
+        ? ((r.convidado_nome as string | null) ?? "Convidado")
+        : ((m?.apelido as string | null) ?? "Jogador"),
       posicao: r.posicao as "linha" | "goleiro",
-      estrelas: (m.estrelas as number | null) ?? null,
+      estrelas: ehConvidado ? 3 : ((m?.estrelas as number | null) ?? null),
       status_pagamento: r.status_pagamento as string,
     };
   });

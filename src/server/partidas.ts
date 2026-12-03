@@ -1,4 +1,5 @@
 import "server-only";
+import { extrairNomesTimesJogo, obterNomeTime } from "@/src/domain/coletes";
 import {
   decidirProximaPartida,
   extrairConfigPartidas,
@@ -6,6 +7,10 @@ import {
 } from "@/src/domain/partidas";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
+import {
+  criarAvisoENotificar,
+  obterFiscaisEAdmsDoGrupo,
+} from "@/src/server/notificacoes";
 
 export interface ResumoEncerramentoAutomatico {
   encerradas: number;
@@ -22,7 +27,7 @@ export interface ResumoEncerramentoAutomatico {
 /**
  * Verifica partidas com status 'em_andamento' cujo tempo limite já foi atingido.
  * - Se empatada e regra_empate === 'manual': pausa exatamente no tempo limite aguardando ADM/FISCAL escolher quem sai.
- * - Caso contrário: encerra automaticamente no instante exato do tempo limite e registra no log.
+ * - Caso contrário: encerra automaticamente no instante exato do tempo limite, dispara Web Push (vibração nativa no iOS/Android) e registra no log.
  */
 export async function encerrarPartidasExpiradasDoJogo(
   jogoId: string,
@@ -40,6 +45,13 @@ export async function encerrarPartidasExpiradasDoJogo(
   if (error || !ativas || ativas.length === 0) {
     return { encerradas: 0, pausadasNoLimite: 0, ultimaEncerrada: null };
   }
+
+  const { data: jogoRow } = await db
+    .from("jogos")
+    .select("nomes_times")
+    .eq("id", jogoId)
+    .maybeSingle();
+  const nomesTimes = extrairNomesTimesJogo(jogoRow?.nomes_times);
 
   const cfg = extrairConfigPartidas(grupoConfig);
   const agoraMs = agora.getTime();
@@ -59,6 +71,8 @@ export async function encerrarPartidasExpiradasDoJogo(
 
     const golsCasa = Number(p.gols_casa) || 0;
     const golsVis = Number(p.gols_visitante) || 0;
+    const nomeCasa = obterNomeTime(p.time_casa as TimeLetra, nomesTimes);
+    const nomeVis = obterNomeTime(p.time_visitante as TimeLetra, nomesTimes);
 
     if (golsCasa === golsVis && cfg.regra_empate === "manual") {
       const { data: pausada } = await db
@@ -75,6 +89,19 @@ export async function encerrarPartidasExpiradasDoJogo(
 
       if (pausada) {
         pausadasNoLimite += 1;
+        const fiscaisEAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
+        if (fiscaisEAdms.length > 0) {
+          await criarAvisoENotificar({
+            grupoId,
+            tipo: "partidas_resumo",
+            tituloPush: "⏱️ Tempo esgotado!",
+            texto: `Partida #${p.numero} empatada (${nomeCasa} ${golsCasa} × ${golsVis} ${nomeVis}). Escolha qual time sai.`,
+            urlPush: `/partidas?grupoId=${encodeURIComponent(grupoId)}`,
+            destinatariosUsuarioIds: fiscaisEAdms,
+            gravarMural: false,
+            enviarWhatsappGrupo: false,
+          });
+        }
       }
       continue;
     }
@@ -131,6 +158,25 @@ export async function encerrarPartidasExpiradasDoJogo(
           duracao_segundos: duracao,
         },
       });
+
+      // Dispara Web Push para ADM e Fiscais (ativa vibração nativa mesmo com iPhone no silencioso)
+      const fiscaisEAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
+      if (fiscaisEAdms.length > 0) {
+        const resumoResultado =
+          decisao.vencedor === "empate"
+            ? `Empate — ${obterNomeTime(decisao.quemSai, nomesTimes)} sai.`
+            : `Vitória ${obterNomeTime(decisao.vencedor, nomesTimes)}!`;
+        await criarAvisoENotificar({
+          grupoId,
+          tipo: "partidas_resumo",
+          tituloPush: "⏱️ Fim de partida!",
+          texto: `#${p.numero} · ${nomeCasa} ${golsCasa} × ${golsVis} ${nomeVis} — ${resumoResultado}`,
+          urlPush: `/partidas?grupoId=${encodeURIComponent(grupoId)}`,
+          destinatariosUsuarioIds: fiscaisEAdms,
+          gravarMural: false,
+          enviarWhatsappGrupo: false,
+        });
+      }
     }
   }
 

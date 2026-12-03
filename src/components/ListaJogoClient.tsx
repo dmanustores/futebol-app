@@ -24,6 +24,8 @@ interface JogoAtualResponse {
     local_url?: string;
     local_lat?: number | null;
     local_lng?: number | null;
+    convidados_ativo?: boolean;
+    convidados_limite_por_membro?: number | null;
   };
   jogo: {
     id: string;
@@ -34,6 +36,11 @@ interface JogoAtualResponse {
     prazo_pagamento_padrao: string;
     titulares: number;
     suplentes: number;
+  } | null;
+  membro?: {
+    id: string;
+    apelido: string;
+    posicao: "linha" | "goleiro";
   } | null;
   minhaInscricao: {
     id: string;
@@ -46,6 +53,13 @@ interface JogoAtualResponse {
   permissoes: {
     podeLiberar: boolean;
     podeInscrever: boolean;
+    podeConfigurarConvidados?: boolean;
+  };
+  convidadosInfo?: {
+    ativo: boolean;
+    limitePorMembro: number | null;
+    meusConvidadosNoJogo: number;
+    podeCancelarConvidado: boolean;
   };
   lista?: {
     titulares: LinhaInscricao[];
@@ -66,6 +80,9 @@ interface LinhaInscricao {
   status_pagamento: "pendente" | "pago" | "local" | "contestado";
   prazo_pagamento?: string | null;
   com_advertencia?: boolean;
+  eh_convidado?: boolean;
+  convidado_por_membro_id?: string | null;
+  convidado_por_apelido?: string | null;
   apelido: string;
   nome: string;
 }
@@ -119,6 +136,18 @@ export function ListaJogoClient() {
   >("pix");
   const [removendoId, setRemovendoId] = useState<string | null>(null);
   const [mostrarMapa, setMostrarMapa] = useState(false);
+  const [mostrarFormConvidado, setMostrarFormConvidado] = useState(false);
+  const [convidadoNome, setConvidadoNome] = useState("");
+  const [convidadoPosicao, setConvidadoPosicao] = useState<"linha" | "goleiro">(
+    "linha",
+  );
+  const [salvandoConvidado, setSalvandoConvidado] = useState(false);
+  const [mostrarRegraConvidados, setMostrarRegraConvidados] = useState(false);
+  const [regraConvidadosAtivo, setRegraConvidadosAtivo] = useState(true);
+  const [regraConvidadosLimite, setRegraConvidadosLimite] = useState<
+    number | null
+  >(null);
+  const [salvandoRegraConvidados, setSalvandoRegraConvidados] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
 
@@ -323,6 +352,75 @@ export function ListaJogoClient() {
       setToastMsg("Erro de conexão.");
     } finally {
       setRemovendoId(null);
+    }
+  }
+
+  async function adicionarConvidado(e: React.FormEvent) {
+    e.preventDefault();
+    if (!dadosJogo?.jogo?.id) return;
+    const nomeLimpo = convidadoNome.trim();
+    if (nomeLimpo.length < 2) {
+      setToastTipo("erro");
+      setToastMsg("Informe o nome do convidado (mínimo 2 caracteres).");
+      return;
+    }
+    setSalvandoConvidado(true);
+    try {
+      const res = await fetch(`/api/jogos/${dadosJogo.jogo.id}/convidados`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nome: nomeLimpo,
+          posicao: convidadoPosicao,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível adicionar o convidado.");
+        return;
+      }
+      setConvidadoNome("");
+      setConvidadoPosicao("linha");
+      setMostrarFormConvidado(false);
+      setToastTipo("sucesso");
+      setToastMsg(`${nomeLimpo} adicionado na fila de suplentes!`);
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setSalvandoConvidado(false);
+    }
+  }
+
+  async function salvarRegraConvidadosRapido() {
+    if (!grupoId) return;
+    setSalvandoRegraConvidados(true);
+    try {
+      const res = await fetch(`/api/grupos/${grupoId}/config/convidados`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          convidados_ativo: regraConvidadosAtivo,
+          convidados_limite_por_membro: regraConvidadosLimite,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível atualizar a regra.");
+        return;
+      }
+      setMostrarRegraConvidados(false);
+      setToastTipo("sucesso");
+      setToastMsg("Regra de convidados atualizada!");
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setSalvandoRegraConvidados(false);
     }
   }
 
@@ -836,23 +934,37 @@ export function ListaJogoClient() {
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-[#1a1a2e]">
-                            {item.apelido}
-                          </p>
-                          <span
-                            className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
-                              isGoleiro
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-[#e8f4ff] text-[#0066e6]"
-                            }`}
-                          >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate text-sm font-semibold text-[#1a1a2e]">
+                              {item.apelido}
+                            </p>
+                            {item.eh_convidado && (
+                              <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                                Convidado
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                isGoleiro ? "bg-amber-500" : "bg-[#0066e6]"
+                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                                isGoleiro
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-[#e8f4ff] text-[#0066e6]"
                               }`}
-                            />
-                            {isGoleiro ? "Goleiro" : "Linha"}
-                          </span>
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  isGoleiro ? "bg-amber-500" : "bg-[#0066e6]"
+                                }`}
+                              />
+                              {isGoleiro ? "Goleiro" : "Linha"}
+                            </span>
+                            {item.eh_convidado && item.convidado_por_apelido && (
+                              <span className="text-[11px] text-[#5a6270]">
+                                por {item.convidado_por_apelido}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
@@ -896,74 +1008,280 @@ export function ListaJogoClient() {
 
           {/* Suplentes */}
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-              Fila de suplentes ({suplentes.length}/5)
-            </h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                Fila de suplentes ({suplentes.length}/5)
+              </h2>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {dadosJogo?.permissoes.podeConfigurarConvidados && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegraConvidadosAtivo(
+                        dadosJogo.convidadosInfo?.ativo ?? true,
+                      );
+                      setRegraConvidadosLimite(
+                        dadosJogo.convidadosInfo?.limitePorMembro ?? null,
+                      );
+                      setMostrarRegraConvidados((v) => !v);
+                    }}
+                    className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+                  >
+                    Regra de convidados
+                  </button>
+                )}
+
+                {jogo.status === "aberto" &&
+                  dadosJogo?.permissoes.podeInscrever &&
+                  (dadosJogo.convidadosInfo?.ativo ?? true) &&
+                  suplentes.length < 5 &&
+                  titulares.length + suplentes.length < 20 &&
+                  (dadosJogo.convidadosInfo?.limitePorMembro === null ||
+                    dadosJogo.convidadosInfo?.limitePorMembro === undefined ||
+                    (dadosJogo.convidadosInfo?.meusConvidadosNoJogo ?? 0) <
+                      dadosJogo.convidadosInfo.limitePorMembro) && (
+                    <button
+                      type="button"
+                      onClick={() => setMostrarFormConvidado((v) => !v)}
+                      className="rounded-lg bg-[#0066e6] px-3 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                    >
+                      {mostrarFormConvidado
+                        ? "Fechar"
+                        : "+ Adicionar convidado"}
+                    </button>
+                  )}
+              </div>
+            </div>
+
+            {/* Painel rápido ADM/Fiscal para alterar regra de convidados no dia */}
+            {mostrarRegraConvidados &&
+              dadosJogo?.permissoes.podeConfigurarConvidados && (
+                <div className="mb-3 space-y-3 rounded-xl border border-[#bfdbfe] bg-[#f4f7fc] p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-[#021849]">
+                      Ajustar regra de convidados
+                    </p>
+                    <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#1a1a2e]">
+                      <input
+                        type="checkbox"
+                        checked={regraConvidadosAtivo}
+                        onChange={(e) =>
+                          setRegraConvidadosAtivo(e.target.checked)
+                        }
+                        className="h-4 w-4 accent-[#0066e6]"
+                      />
+                      Permitir convidados
+                    </label>
+                  </div>
+
+                  {regraConvidadosAtivo && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-[#5a6270]">
+                        Limite por membro:
+                      </span>
+                      <select
+                        value={
+                          regraConvidadosLimite === null
+                            ? ""
+                            : String(regraConvidadosLimite)
+                        }
+                        onChange={(e) =>
+                          setRegraConvidadosLimite(
+                            e.target.value === ""
+                              ? null
+                              : Number(e.target.value),
+                          )
+                        }
+                        className="rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      >
+                        <option value="">Livre (sem limite)</option>
+                        <option value="1">1 por membro</option>
+                        <option value="2">2 por membro</option>
+                        <option value="3">3 por membro</option>
+                        <option value="4">4 por membro</option>
+                        <option value="5">5 por membro</option>
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={salvandoRegraConvidados}
+                      onClick={salvarRegraConvidadosRapido}
+                      className="rounded-lg bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
+                    >
+                      {salvandoRegraConvidados ? "Salvando..." : "Salvar regra"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMostrarRegraConvidados(false)}
+                      className="rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] hover:text-[#1a1a2e]"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+            {/* Formulário inline para adicionar convidado */}
+            {mostrarFormConvidado && (
+              <form
+                onSubmit={adicionarConvidado}
+                className="mb-3 space-y-3 rounded-xl border border-[#bfdbfe] bg-[#f4f7fc] p-3.5"
+              >
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-[#1a1a2e]">
+                      Nome / apelido do convidado
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={60}
+                      placeholder="Ex.: Carlos (amigo do João)"
+                      value={convidadoNome}
+                      onChange={(e) => setConvidadoNome(e.target.value)}
+                      disabled={salvandoConvidado}
+                      className="mt-1 w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1a1a2e]">
+                      Posição
+                    </label>
+                    <select
+                      value={convidadoPosicao}
+                      onChange={(e) =>
+                        setConvidadoPosicao(
+                          e.target.value as "linha" | "goleiro",
+                        )
+                      }
+                      disabled={salvandoConvidado}
+                      className="mt-1 w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                    >
+                      <option value="linha">Linha</option>
+                      <option value="goleiro">Goleiro</option>
+                    </select>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-[#5a6270]">
+                  O convidado entra na fila de suplentes{" "}
+                  <strong>atrás dos membros do grupo</strong>. Caso suba para
+                  titular, o pagamento é obrigatório via <strong>Pix</strong>{" "}
+                  dentro do prazo.
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={salvandoConvidado}
+                    className="rounded-lg bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
+                  >
+                    {salvandoConvidado
+                      ? "Adicionando..."
+                      : "Confirmar convidado"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMostrarFormConvidado(false)}
+                    className="rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#5a6270] hover:text-[#1a1a2e]"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
+
             {suplentes.length === 0 ? (
               <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
                 Nenhum suplente na fila.
               </p>
             ) : (
               <ul className="divide-y divide-[#f1f5f9]">
-                {suplentes.map((item, idx) => (
-                  <li
-                    key={item.id}
-                    className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f1f5f9] text-xs font-bold text-[#5a6270]">
-                        {16 + idx}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[#1a1a2e]">
-                          {item.apelido}
-                        </p>
-                        <span
-                          className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
-                            item.posicao === "goleiro"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-[#e8f4ff] text-[#0066e6]"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              item.posicao === "goleiro"
-                                ? "bg-amber-500"
-                                : "bg-[#0066e6]"
-                            }`}
-                          />
-                          {item.posicao === "goleiro" ? "Goleiro" : "Linha"}
+                {suplentes.map((item, idx) => {
+                  const podeCancelarMeuConvidado =
+                    Boolean(item.eh_convidado) &&
+                    Boolean(dadosJogo?.membro?.id) &&
+                    item.convidado_por_membro_id === dadosJogo?.membro?.id &&
+                    Boolean(dadosJogo?.convidadosInfo?.podeCancelarConvidado);
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f1f5f9] text-xs font-bold text-[#5a6270]">
+                          {16 + idx}
                         </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate text-sm font-semibold text-[#1a1a2e]">
+                              {item.apelido}
+                            </p>
+                            {item.eh_convidado && (
+                              <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                                Convidado
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                                item.posicao === "goleiro"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-[#e8f4ff] text-[#0066e6]"
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  item.posicao === "goleiro"
+                                    ? "bg-amber-500"
+                                    : "bg-[#0066e6]"
+                                }`}
+                              />
+                              {item.posicao === "goleiro" ? "Goleiro" : "Linha"}
+                            </span>
+                            {item.eh_convidado && item.convidado_por_apelido && (
+                              <span className="text-[11px] text-[#5a6270]">
+                                por {item.convidado_por_apelido}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {item.com_advertencia && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                          Advertência
-                        </span>
-                      )}
-                      {Boolean(item.prazo_pagamento) &&
-                        item.status_pagamento === "pendente" && (
-                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                            Não pago
+                      <div className="flex shrink-0 items-center gap-2">
+                        {item.com_advertencia && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                            Advertência
                           </span>
                         )}
-                      <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]">
-                        Suplente #{idx + 1}
-                      </span>
-                      {podeRemoverAdm && (
-                        <button
-                          type="button"
-                          disabled={removendoId === item.id}
-                          onClick={() => removerInscricaoAdm(item)}
-                          className="rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
-                        >
-                          Remover
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                        {Boolean(item.prazo_pagamento) &&
+                          item.status_pagamento === "pendente" && (
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                              Não pago
+                            </span>
+                          )}
+                        <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]">
+                          Suplente #{idx + 1}
+                        </span>
+                        {(podeRemoverAdm || podeCancelarMeuConvidado) && (
+                          <button
+                            type="button"
+                            disabled={removendoId === item.id}
+                            onClick={() => removerInscricaoAdm(item)}
+                            className="rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Remover
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

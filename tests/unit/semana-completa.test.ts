@@ -114,7 +114,7 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
       .filter((x) => x.situacao === "ativa" && x.tipo === "titular")
       .map((x, idx) => ({
         inscricaoId: x.id,
-        membroId: x.membro_id,
+        membroId: x.membro_id ?? `convidado:${x.id}`,
         apelido: `Jog ${idx + 1}`,
         posicao: idx < 3 ? ("goleiro" as const) : ("linha" as const),
         estrelas: idx < 3 ? null : ((idx % 5) + 1),

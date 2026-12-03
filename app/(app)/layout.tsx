@@ -57,7 +57,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
       podeGestao={podeGestao}
       pendentesIniciais={pendentesIniciais}
     >
-      <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f4f7fc] dark:bg-[#06122c] md:flex-row">
+      <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f4f7fc] dark:bg-[#040b18] md:flex-row">
         <AppNav
           nomeUsuario={sessao.usuario.nome}
           podeGestao={podeGestao}

@@ -15,9 +15,9 @@
 }
 
 .dark {
-  --background: #06122c;
+  --background: #040b18;
   --foreground: #f1f5f9;
-  --surface-card: #0b1e47;
+  --surface-card: #0d1e3d;
   --surface-border: #1e3a6e;
   color-scheme: dark;
 }
@@ -68,21 +68,24 @@ body {
 
 /* Adaptação global coesa do Modo Escuro Peneira FC para todas as telas */
 .dark .bg-\[\#f4f7fc\] {
-  background-color: #06122c;
+  background-color: #040b18;
 }
 .dark .bg-white:not(.switch-thumb) {
-  background-color: #0b1e47;
+  background-color: #0d1e3d;
 }
 .dark .bg-\[\#f8fafc\],
 .dark .bg-zinc-50 {
-  background-color: #0f2554;
+  background-color: #11274e;
 }
 .dark .bg-\[\#f1f5f9\],
 .dark .bg-zinc-100 {
-  background-color: #132c61;
+  background-color: #163161;
+}
+.dark .bg-\[\#e2e8f0\] {
+  background-color: #1a3363;
 }
 .dark .bg-\[\#e8f4ff\] {
-  background-color: rgba(0, 102, 230, 0.2);
+  background-color: rgba(0, 102, 230, 0.22);
 }
 .dark .bg-\[\#e2e8f0\]\/70 {
   background-color: #071636;
@@ -92,12 +95,13 @@ body {
 .dark .hover\:bg-zinc-50:hover,
 .dark .active\:bg-\[\#f4f7fc\]:active,
 .dark .active\:bg-\[\#f1f5f9\]:active {
-  background-color: #143069;
+  background-color: #18366b;
 }
 .dark .hover\:bg-\[\#d6ebff\]:hover {
-  background-color: rgba(0, 102, 230, 0.32);
+  background-color: rgba(0, 102, 230, 0.34);
 }
 
+.dark .border-\[\#f1f5f9\],
 .dark .border-\[\#e2e8f0\],
 .dark .border-zinc-200 {
   border-color: #1e3a6e;
@@ -147,17 +151,20 @@ body {
 
 /* Badges e alertas semânticos no modo escuro */
 .dark .bg-amber-50,
+.dark .bg-amber-50\/40,
 .dark .bg-amber-50\/70 {
   background-color: rgba(245, 158, 11, 0.14);
 }
 .dark .border-amber-200,
 .dark .border-amber-300 {
-  border-color: rgba(251, 191, 36, 0.35);
+  border-color: rgba(251, 191, 36, 0.38);
 }
 .dark .text-amber-950,
 .dark .text-amber-900,
-.dark .text-amber-800 {
-  color: #fde68a;
+.dark .text-amber-800,
+.dark .text-amber-700,
+.dark .text-amber-600 {
+  color: #fcd34d;
 }
 
 .dark .bg-emerald-50 {
@@ -172,16 +179,19 @@ body {
   color: #6ee7b7;
 }
 
-.dark .bg-red-50 {
+.dark .bg-red-50,
+.dark .bg-red-50\/40,
+.dark .bg-red-50\/70 {
   background-color: rgba(239, 68, 68, 0.15);
 }
 .dark .border-red-200,
 .dark .border-red-300 {
-  border-color: rgba(248, 113, 113, 0.35);
+  border-color: rgba(248, 113, 113, 0.4);
 }
+.dark .text-red-600,
 .dark .text-red-700,
 .dark .text-red-800 {
-  color: #fca5a5;
+  color: #f87171;
 }
 
 /* Inputs e selects no modo escuro */

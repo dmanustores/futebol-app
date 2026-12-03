@@ -42,7 +42,7 @@ export async function POST(
   const { data: insc, error } = await getDb()
     .from("inscricoes")
     .select(
-      "id, jogo_id, situacao, forma_pagamento, membros!inner(usuario_id, grupo_id)",
+      "id, jogo_id, situacao, eh_convidado, forma_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id)",
     )
     .eq("id", inscricaoId)
     .maybeSingle();
@@ -52,8 +52,9 @@ export async function POST(
     return jsonErro("inscricao_nao_encontrada", 404);
   }
 
-  const membro = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
-  if (membro.usuario_id !== auth.dados.id) {
+  const membroRaw = insc.eh_convidado ? insc.convidado_por : insc.membro;
+  const membro = Array.isArray(membroRaw) ? membroRaw[0] : membroRaw;
+  if (!membro || membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
   }
 

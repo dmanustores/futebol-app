@@ -71,7 +71,7 @@ export async function executarPromocoesERemocoesJogo(
   const { data: rows } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, tipo, ordem, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia",
+      "id, membro_id, eh_convidado, tipo, ordem, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia",
     )
     .eq("jogo_id", jogoId)
     .eq("situacao", "ativa");
@@ -146,14 +146,16 @@ export async function executarPromocoesERemocoesJogo(
 
     const { data: inscPromo } = await db
       .from("inscricoes")
-      .select("membros!inner(apelido)")
+      .select("eh_convidado, convidado_nome, membros!inscricoes_membro_id_fkey(apelido)")
       .eq("id", promo.inscricaoId)
       .maybeSingle();
 
     const membroPromo = Array.isArray(inscPromo?.membros)
       ? inscPromo.membros[0]
       : inscPromo?.membros;
-    const apelidoPromo = membroPromo?.apelido || "Um suplente";
+    const apelidoPromo = inscPromo?.eh_convidado
+      ? `${inscPromo.convidado_nome || "Convidado"} (convidado)`
+      : membroPromo?.apelido || "Um suplente";
 
     const statusPagamentoTexto = promo.jaConfirmadoNoLocal
       ? "Presença já confirmada (pagamento no local)."

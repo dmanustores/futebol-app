@@ -288,4 +288,81 @@ describe("Regras de cancelamento e promoção de suplentes (PRD seção 21)", ()
       ["normal", "adv", "rebaixado"],
     );
   });
+
+  it("convidado fica atrás dos membros na fila de suplentes e só sobe para titular a partir das 16:00 com prazo Pix", () => {
+    const fila = ordenarFilaSuplentes([
+      {
+        id: "convidado-1",
+        ordem: 1,
+        com_advertencia: false,
+        eh_convidado: true,
+        prazo_pagamento: null,
+        status_pagamento: "pendente",
+      },
+      {
+        id: "membro-adv",
+        ordem: 2,
+        com_advertencia: true,
+        eh_convidado: false,
+        prazo_pagamento: null,
+        status_pagamento: "pendente",
+      },
+      {
+        id: "membro-normal",
+        ordem: 3,
+        com_advertencia: false,
+        eh_convidado: false,
+        prazo_pagamento: null,
+        status_pagamento: "pendente",
+      },
+      {
+        id: "rebaixado",
+        ordem: 4,
+        com_advertencia: false,
+        eh_convidado: false,
+        prazo_pagamento: PRAZO_1600.toISOString(),
+        status_pagamento: "pendente",
+      },
+    ]);
+    assert.deepEqual(
+      fila.map((x) => x.id),
+      ["membro-normal", "membro-adv", "convidado-1", "rebaixado"],
+    );
+
+    // Antes das 16:00 (15:00): mesmo com < 15 titulares, convidado permanece na fila de suplentes
+    const iniciais: InscricaoDominio[] = [
+      criarInscricao({ id: "t1", ordem: 1, status_pagamento: "pago" }),
+      criarInscricao({
+        id: "conv-1",
+        membro_id: null,
+        eh_convidado: true,
+        tipo: "suplente",
+        ordem: 1,
+        forma_pagamento: "pix",
+        status_pagamento: "pendente",
+        prazo_pagamento: null,
+      }),
+    ];
+
+    const r1500 = processarRemocoesEPromocoes(iniciais, {
+      agora: new Date("2026-12-07T18:00:00.000Z"),
+      prazoPagamentoPadrao: PRAZO_1600,
+      limitePromocao: LIMITE_1620,
+    });
+    assert.equal(r1500.promovidos.length, 0);
+
+    // Às 16:00: com vaga disponível, convidado sobe para titular com prazo de 10 min para Pix
+    const r1600 = processarRemocoesEPromocoes(r1500.inscricoes, {
+      agora: new Date("2026-12-07T19:00:00.000Z"),
+      prazoPagamentoPadrao: PRAZO_1600,
+      limitePromocao: LIMITE_1620,
+    });
+    assert.equal(r1600.promovidos.length, 1);
+    assert.equal(r1600.promovidos[0].inscricaoId, "conv-1");
+    assert.equal(r1600.promovidos[0].jaConfirmadoNoLocal, false);
+    assert.equal(
+      r1600.promovidos[0].novoPrazoPagamento,
+      "2026-12-07T19:10:00.000Z",
+    );
+  });
 });

@@ -4,7 +4,8 @@ export const JANELA_SUPLENTE_PADRAO_MIN = 10;
 
 export interface InscricaoDominio {
   id: string;
-  membro_id: string;
+  membro_id: string | null;
+  eh_convidado?: boolean;
   tipo: "titular" | "suplente";
   ordem: number;
   situacao: "ativa" | "cancelada" | "removida_nao_pago" | "removida_adm";
@@ -24,7 +25,7 @@ export interface ContextoPromocao {
 
 export interface PromocaoGerada {
   inscricaoId: string;
-  membroId: string;
+  membroId: string | null;
   novaOrdemTitular: number;
   novoPrazoPagamento: string | null;
   promovidoEm: string;
@@ -33,7 +34,7 @@ export interface PromocaoGerada {
 
 export interface RebaixamentoNaoPago {
   inscricaoId: string;
-  membroId: string;
+  membroId: string | null;
   novaOrdemSuplente: number;
   prazoPagamentoExpirado: string;
 }
@@ -53,12 +54,14 @@ export function ehSuplenteRebaixadoNaoPago(
 
 /**
  * Ordena a fila de suplentes:
- * 1. Suplentes regulares (por ordem)
- * 2. Suplentes com advertência ativa (por ordem)
- * 3. Jogadores movidos da lista de titulares por não pagamento (em último lugar, por ordem; sem gerar advertência)
+ * 1. Membros regulares (por ordem)
+ * 2. Membros com advertência ativa (por ordem)
+ * 3. Convidados (atrás dos membros do grupo, por ordem)
+ * 4. Jogadores movidos da lista de titulares por não pagamento (em último lugar, por ordem; sem gerar advertência)
  */
 export function ordenarFilaSuplentes<
   T extends Pick<InscricaoDominio, "com_advertencia" | "ordem"> & {
+    eh_convidado?: boolean;
     prazo_pagamento?: string | null;
     status_pagamento?: InscricaoDominio["status_pagamento"];
   },
@@ -68,6 +71,9 @@ export function ordenarFilaSuplentes<
       Boolean(item.prazo_pagamento) &&
       item.status_pagamento === "pendente"
     ) {
+      return 3;
+    }
+    if (item.eh_convidado) {
       return 2;
     }
     if (item.com_advertencia) {
@@ -205,12 +211,16 @@ export function processarRemocoesEPromocoes(
       .filter((i) => i.tipo === "titular")
       .reduce((max, i) => Math.max(max, i.ordem), 0);
 
+    const podePromoverConvidados =
+      ctx.agora.getTime() >= ctx.prazoPagamentoPadrao.getTime();
+
     const filaSuplentes = ordenarFilaSuplentes(
       lista.filter(
         (i) =>
           i.situacao === "ativa" &&
           i.tipo === "suplente" &&
-          !ehSuplenteRebaixadoNaoPago(i),
+          !ehSuplenteRebaixadoNaoPago(i) &&
+          (!i.eh_convidado || podePromoverConvidados),
       ),
     );
 

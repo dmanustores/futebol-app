@@ -53,7 +53,7 @@ export async function GET(
   const { data: inscricoes, error: erroLista } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membros!inner(apelido, usuarios!inner(nome))",
+      "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
     )
     .eq("jogo_id", jogoId)
     .in("situacao", ["ativa", "removida_nao_pago"])
@@ -62,11 +62,25 @@ export async function GET(
   if (erroLista) return jsonErro("falha_banco", 500);
 
   const formatar = (item: (typeof inscricoes)[number]) => {
-    const m = Array.isArray(item.membros) ? item.membros[0] : item.membros;
-    const u = Array.isArray(m.usuarios) ? m.usuarios[0] : m.usuarios;
+    const m = Array.isArray(item.membro) ? item.membro[0] : item.membro;
+    const u = m?.usuarios
+      ? Array.isArray(m.usuarios)
+        ? m.usuarios[0]
+        : m.usuarios
+      : null;
+    const convPor = Array.isArray(item.convidado_por)
+      ? item.convidado_por[0]
+      : item.convidado_por;
+    const ehConvidado = Boolean(item.eh_convidado);
+    const apelido = ehConvidado
+      ? (item.convidado_nome ?? "Convidado")
+      : (m?.apelido ?? "Jogador");
     return {
       id: item.id,
       membro_id: item.membro_id,
+      eh_convidado: ehConvidado,
+      convidado_por_membro_id: item.convidado_por_membro_id ?? null,
+      convidado_por_apelido: convPor?.apelido ?? null,
       tipo: item.tipo,
       ordem: item.ordem,
       posicao: item.posicao,
@@ -76,8 +90,8 @@ export async function GET(
       prazo_pagamento: item.prazo_pagamento,
       promovido_em: item.promovido_em,
       com_advertencia: Boolean(item.com_advertencia),
-      apelido: m.apelido,
-      nome: u.nome,
+      apelido,
+      nome: ehConvidado ? apelido : (u?.nome ?? apelido),
     };
   };
 

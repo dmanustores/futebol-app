@@ -62,7 +62,7 @@ export async function GET(
     const { data: rows } = await db
       .from("inscricoes")
       .select(
-        "id, membro_id, ordem, posicao, forma_pagamento, status_pagamento, presenca, membros!inner(apelido)",
+        "id, membro_id, eh_convidado, convidado_nome, ordem, posicao, forma_pagamento, status_pagamento, presenca, membro:membros!inscricoes_membro_id_fkey(apelido)",
       )
       .eq("jogo_id", jogoEscolhido.id)
       .eq("situacao", "ativa")
@@ -70,12 +70,14 @@ export async function GET(
       .order("ordem", { ascending: true });
 
     titulares = (rows ?? []).map((r) => {
-      const m = Array.isArray(r.membros) ? r.membros[0] : r.membros;
+      const m = Array.isArray(r.membro) ? r.membro[0] : r.membro;
       return {
         id: r.id,
-        membro_id: r.membro_id,
+        membro_id: r.membro_id ?? "",
         ordem: r.ordem,
-        apelido: m.apelido,
+        apelido: r.eh_convidado
+          ? `${r.convidado_nome ?? "Convidado"} (convidado)`
+          : (m?.apelido ?? "Jogador"),
         posicao: r.posicao,
         forma_pagamento: r.forma_pagamento,
         status_pagamento: r.status_pagamento,

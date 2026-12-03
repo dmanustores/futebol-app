@@ -73,6 +73,8 @@ export interface GrupoConfigDados {
   tempo_partida_minutos?: number;
   limite_gols?: number | null;
   regra_empate?: RegraEmpateGrupo;
+  convidados_ativo?: boolean;
+  convidados_limite_por_membro?: number | null;
   whatsapp_bot_ativo?: boolean;
   whatsapp_grupo_jid?: string;
   whatsapp_mensagens?: WhatsappMensagensConfig;
@@ -156,6 +158,11 @@ export const camposConfigGrupoSchema = z.object({
     .enum(["sai_quem_estava_ganhando", "sai_quem_entrou_por_ultimo", "manual"])
     .optional()
     .default("sai_quem_estava_ganhando"),
+  convidados_ativo: z.boolean().optional().default(true),
+  convidados_limite_por_membro: z
+    .union([z.number().int().min(1, "Limite mínimo é 1.").max(5, "Limite máximo é 5."), z.null()])
+    .optional()
+    .default(null),
   whatsapp_bot_ativo: z.boolean().optional().default(false),
   whatsapp_grupo_jid: z
     .string()
@@ -197,6 +204,14 @@ export const atualizarGrupoConfigSchema = camposConfigGrupoSchema.extend({
     .trim()
     .min(2, "O nome do grupo deve ter pelo menos 2 caracteres.")
     .max(100, "O nome do grupo deve ter no máximo 100 caracteres."),
+});
+
+export const atualizarRegraConvidadosSchema = z.object({
+  convidados_ativo: z.boolean(),
+  convidados_limite_por_membro: z.union([
+    z.number().int().min(1, "Limite mínimo é 1.").max(5, "Limite máximo é 5."),
+    z.null(),
+  ]),
 });
 
 export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
@@ -256,6 +271,19 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       ? obj.regra_empate
       : "sai_quem_estava_ganhando";
 
+  const convidadosAtivo =
+    typeof obj.convidados_ativo === "boolean" ? obj.convidados_ativo : true;
+
+  let convidadosLimite: number | null = null;
+  if (
+    typeof obj.convidados_limite_por_membro === "number" &&
+    Number.isInteger(obj.convidados_limite_por_membro) &&
+    obj.convidados_limite_por_membro >= 1 &&
+    obj.convidados_limite_por_membro <= 5
+  ) {
+    convidadosLimite = obj.convidados_limite_por_membro;
+  }
+
   const msgRaw =
     obj.whatsapp_mensagens &&
     typeof obj.whatsapp_mensagens === "object" &&
@@ -293,6 +321,8 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     tempo_partida_minutos: tempoPartida,
     limite_gols: limiteGols,
     regra_empate: regraEmpate,
+    convidados_ativo: convidadosAtivo,
+    convidados_limite_por_membro: convidadosLimite,
     whatsapp_bot_ativo: Boolean(obj.whatsapp_bot_ativo),
     whatsapp_grupo_jid:
       typeof obj.whatsapp_grupo_jid === "string" ? obj.whatsapp_grupo_jid : "",

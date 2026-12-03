@@ -32,7 +32,9 @@ export async function GET(
 
   const { data: jogo, error } = await db
     .from("jogos")
-    .select("id, grupo_id, data_hora, status, nomes_times, grupos!inner(nome, fuso, config)")
+    .select(
+      "id, grupo_id, data_hora, status, nomes_times, partidas_encerradas_em, grupos!inner(nome, fuso, config)",
+    )
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -51,6 +53,8 @@ export async function GET(
     auth.dados.usuario.is_superadmin ||
     Boolean(auth.dados.membro?.papel_adm) ||
     Boolean(auth.dados.membro?.papel_fiscal);
+  const podeReabrirDia =
+    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
 
   // Busca último sorteio confirmado (ou desatualizado) para saber os jogadores de cada time
   const { data: sorteio } = await db
@@ -72,15 +76,23 @@ export async function GET(
   if (sorteio) {
     const { data: alocs } = await db
       .from("sorteio_alocacoes")
-      .select("inscricao_id, time, papel, inscricoes!inner(membros!inner(apelido))")
+      .select(
+        "inscricao_id, time, papel, inscricoes!inner(eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido))",
+      )
       .eq("sorteio_id", sorteio.id);
 
     jogadoresTimes = (alocs ?? []).map((a) => {
       const insc = Array.isArray(a.inscricoes) ? a.inscricoes[0] : a.inscricoes;
-      const m = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
+      const m = insc?.membro
+        ? Array.isArray(insc.membro)
+          ? insc.membro[0]
+          : insc.membro
+        : null;
       return {
         inscricaoId: a.inscricao_id as string,
-        apelido: m.apelido as string,
+        apelido: insc?.eh_convidado
+          ? ((insc.convidado_nome as string | null) ?? "Convidado")
+          : ((m?.apelido as string | null) ?? "Jogador"),
         time: a.time as TimeLetra,
         papel: a.papel as "goleiro" | "linha",
       };
@@ -193,7 +205,9 @@ export async function GET(
     configPartidas,
     coletesCores,
     nomesTimes,
-    permissoes: { podeControlar },
+    partidasDiaEncerradas: Boolean(jogo.partidas_encerradas_em),
+    partidasEncerradasEm: jogo.partidas_encerradas_em ?? null,
+    permissoes: { podeControlar, podeReabrirDia },
     temTimesConfirmados: Boolean(sorteio),
     jogadoresTimes,
     partidaAtiva,
@@ -216,7 +230,7 @@ export async function POST(
 
   const { data: jogo, error } = await db
     .from("jogos")
-    .select("id, grupo_id, grupos!inner(config)")
+    .select("id, grupo_id, partidas_encerradas_em, grupos!inner(config)")
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -225,6 +239,14 @@ export async function POST(
 
   const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
   if (!auth.ok) return auth.resposta;
+
+  if (jogo.partidas_encerradas_em) {
+    return jsonErro(
+      "As partidas do dia foram encerradas. Apenas um ADM pode reabrir.",
+      409,
+      "partidas_dia_encerradas",
+    );
+  }
 
   let body: unknown;
   try {

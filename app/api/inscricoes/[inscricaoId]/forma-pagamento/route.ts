@@ -38,7 +38,7 @@ export async function PATCH(
   const { data: insc, error } = await db
     .from("inscricoes")
     .select(
-      "id, tipo, situacao, forma_pagamento, status_pagamento, prazo_pagamento, membros!inner(usuario_id, grupo_id), jogos!inner(id, data_hora, status)",
+      "id, tipo, situacao, eh_convidado, forma_pagamento, status_pagamento, prazo_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), jogos!inner(id, data_hora, status)",
     )
     .eq("id", inscricaoId)
     .maybeSingle();
@@ -46,10 +46,18 @@ export async function PATCH(
   if (error) return jsonErro("falha_banco", 500);
   if (!insc) return jsonErro("inscricao_nao_encontrada", 404);
 
-  const membro = Array.isArray(insc.membros) ? insc.membros[0] : insc.membros;
+  if (insc.eh_convidado) {
+    return jsonErro(
+      "Convidados possuem pagamento obrigatório via Pix.",
+      409,
+      "convidado_somente_pix",
+    );
+  }
+
+  const membro = Array.isArray(insc.membro) ? insc.membro[0] : insc.membro;
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
 
-  if (membro.usuario_id !== auth.dados.id) {
+  if (!membro || membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
   }
 

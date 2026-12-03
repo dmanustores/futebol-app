@@ -1,0 +1,101 @@
+import {
+  atualizarRegraConvidadosSchema,
+  extrairConfigGrupo,
+} from "@/src/schemas/grupos";
+import { getDb } from "@/src/server/db";
+import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
+
+/**
+ * PATCH /api/grupos/[grupoId]/config/convidados
+ * Permite que ADM ou Fiscal ajuste rapidamente a regra de convidados
+ * (ativo/desativado e limite por membro: livre, 1, 2, 3...) antes ou durante o dia do jogo.
+ */
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ grupoId: string }> },
+) {
+  const { grupoId } = await context.params;
+  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  if (!auth.ok) return auth.resposta;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonErro("JSON inválido.", 400, "json_invalido");
+  }
+
+  const parsed = atualizarRegraConvidadosSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "Dados inválidos.",
+      400,
+      "validacao",
+    );
+  }
+
+  const db = getDb();
+  const { data: atual, error: erroBusca } = await db
+    .from("grupos")
+    .select("id, config")
+    .eq("id", grupoId)
+    .maybeSingle();
+
+  if (erroBusca) return jsonErro("falha_banco", 500);
+  if (!atual) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
+
+  const configAtualBruta =
+    atual.config &&
+    typeof atual.config === "object" &&
+    !Array.isArray(atual.config)
+      ? (atual.config as Record<string, unknown>)
+      : {};
+
+  const configAntes = extrairConfigGrupo(atual.config);
+
+  const novaConfigBruta: Record<string, unknown> = {
+    ...configAtualBruta,
+    convidados_ativo: parsed.data.convidados_ativo,
+    convidados_limite_por_membro: parsed.data.convidados_limite_por_membro,
+  };
+
+  const { data: atualizado, error: erroUpdate } = await db
+    .from("grupos")
+    .update({ config: novaConfigBruta })
+    .eq("id", grupoId)
+    .select("id, config")
+    .single();
+
+  if (erroUpdate || !atualizado) {
+    return jsonErro(
+      "Não foi possível atualizar a regra de convidados.",
+      500,
+      "falha_banco",
+    );
+  }
+
+  const configDepois = extrairConfigGrupo(atualizado.config);
+
+  await registrarLog({
+    grupoId,
+    usuarioId: auth.dados.usuario.id,
+    acao: "regra_convidados_atualizada",
+    entidade: "grupos",
+    entidadeId: grupoId,
+    antes: {
+      convidados_ativo: configAntes.convidados_ativo,
+      convidados_limite_por_membro: configAntes.convidados_limite_por_membro,
+    },
+    depois: {
+      convidados_ativo: configDepois.convidados_ativo,
+      convidados_limite_por_membro: configDepois.convidados_limite_por_membro,
+    },
+  });
+
+  return jsonOk({
+    ok: true,
+    convidados_ativo: configDepois.convidados_ativo,
+    convidados_limite_por_membro: configDepois.convidados_limite_por_membro,
+  });
+}
