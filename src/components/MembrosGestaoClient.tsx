@@ -382,11 +382,27 @@ export function MembrosGestaoClient() {
                 className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6"
               >
                 <div className="min-w-0">
-                  <p className="font-bold text-[#1a1a2e]">
-                    {m.apelido}{" "}
-                    <span className="font-normal text-[#5a6270]">
-                      ({m.usuario.nome})
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="break-words font-bold text-[#1a1a2e]">
+                      {m.usuario.nome}
+                    </p>
+                    {m.papel_adm && (
+                      <span className="shrink-0 rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6]">
+                        ADM
+                      </span>
+                    )}
+                    {!m.papel_adm && m.papel_fiscal && (
+                      <span className="shrink-0 rounded-full bg-[#e0ecff] px-2.5 py-0.5 text-[11px] font-bold text-[#021849] dark:bg-[#1a3363] dark:text-[#93c5fd]">
+                        Fiscal
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#5a6270]">
+                    Apelido:{" "}
+                    <span className="font-semibold text-[#1a1a2e]">
+                      {m.apelido}
+                    </span>{" "}
+                    · {formatarTelefone(m.usuario.telefone)}
                   </p>
 
                   {podeEditar && editandoNomeMembroId === m.id && (
@@ -428,28 +444,16 @@ export function MembrosGestaoClient() {
                       </div>
                     </form>
                   )}
-                  <p className="mt-0.5 text-xs text-[#5a6270]">
-                    {formatarTelefone(m.usuario.telefone)} · Posição:{" "}
-                    <span className="font-semibold capitalize text-[#1a1a2e]">
-                      {m.posicao}
-                    </span>
-                  </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    {m.papel_adm && (
-                      <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6]">
-                        ADM
-                      </span>
-                    )}
-                    {!m.papel_adm && m.papel_fiscal && (
-                      <span className="rounded-full bg-[#e0ecff] px-2.5 py-0.5 text-[11px] font-bold text-[#021849]">
-                        Fiscal
-                      </span>
-                    )}
-                    {!m.papel_adm && !m.papel_fiscal && (
-                      <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]">
-                        Jogador
-                      </span>
-                    )}
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        m.posicao === "goleiro"
+                          ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                          : "bg-[#f1f5f9] text-[#5a6270]"
+                      }`}
+                    >
+                      {m.posicao === "goleiro" ? "Goleiro" : "Linha"}
+                    </span>
                     {podeEditar && editandoNomeMembroId !== m.id && (
                       <button
                         type="button"

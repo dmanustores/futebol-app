@@ -20,10 +20,11 @@ export interface ResultadoValidacaoDura {
  */
 export function validarRegrasDuras(
   alocacoes: AlocacaoSorteio[],
-  opcoes?: { permitirIncompleto?: boolean },
+  opcoes?: { permitirIncompleto?: boolean; jogadoresPorTime?: number },
 ): ResultadoValidacaoDura {
   const violacoes: ViolacaoRegraDura[] = [];
   const permitirIncompleto = Boolean(opcoes?.permitirIncompleto);
+  const jogadoresPorTime = opcoes?.jogadoresPorTime ?? 5;
 
   // R2: Nenhum jogador em mais de um time
   const vistos = new Set<string>();
@@ -58,10 +59,10 @@ export function validarRegrasDuras(
           mensagem: `Time ${t} tem ${goleiros} goleiros (máximo 1 por time).`,
         });
       }
-      if (lista.length > 5) {
+      if (lista.length > jogadoresPorTime) {
         violacoes.push({
           codigo: "R3",
-          mensagem: `Time ${t} tem ${lista.length} jogadores (máximo 5 por time).`,
+          mensagem: `Time ${t} tem ${lista.length} jogadores (máximo ${jogadoresPorTime} por time).`,
         });
       }
     } else {
@@ -71,10 +72,10 @@ export function validarRegrasDuras(
           mensagem: `Time ${t} precisa de exatamente 1 goleiro (atual: ${goleiros}).`,
         });
       }
-      if (lista.length !== 5) {
+      if (lista.length !== jogadoresPorTime) {
         violacoes.push({
           codigo: "R3",
-          mensagem: `Time ${t} precisa de exatamente 5 jogadores (atual: ${lista.length}).`,
+          mensagem: `Time ${t} precisa de exatamente ${jogadoresPorTime} jogadores (atual: ${lista.length}).`,
         });
       }
     }
@@ -108,14 +109,17 @@ export function validarRegrasDuras(
     }
   }
 
-  // PRD 9.5: Quem joga na linha precisa ter estrelas cadastradas pelo ADM
+  // PRD 9.5: Quem joga na linha precisa ter estrelas cadastradas (membro pelo ADM; convidado pelo ADM ou Fiscal)
   const semEstrelasNaLinha = alocacoes.filter(
     (a) => a.papel === "linha" && (a.estrelas === null || a.estrelas < 1 || a.estrelas > 5),
   );
   if (semEstrelasNaLinha.length > 0) {
+    const temConvidadoSemEstrelas = semEstrelasNaLinha.some((a) => a.ehConvidado);
     violacoes.push({
       codigo: "ESTRELAS",
-      mensagem: `${semEstrelasNaLinha.length} jogador(es) de linha ainda não possuem estrelas cadastradas pelo ADM.`,
+      mensagem: temConvidadoSemEstrelas
+        ? `${semEstrelasNaLinha.length} jogador(es) de linha ainda não possuem estrelas definidas (membros pelo ADM; convidados pelo ADM ou Fiscal).`
+        : `${semEstrelasNaLinha.length} jogador(es) de linha ainda não possuem estrelas cadastradas pelo ADM.`,
     });
   }
 

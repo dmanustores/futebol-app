@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
-import { GestaoTabs } from "@/src/components/GestaoTabs";
+import { AppLoader } from "@/src/components/AppLoader";
+import { GestaoTabs, GestaoVoltarRodape } from "@/src/components/GestaoTabs";
 
 async function GestaoGuard({ children }: { children: React.ReactNode }) {
   const sessao = await obterSessao();
@@ -27,6 +28,7 @@ async function GestaoGuard({ children }: { children: React.ReactNode }) {
     <div className="mx-auto max-w-5xl">
       <GestaoTabs />
       {children}
+      <GestaoVoltarRodape />
     </div>
   );
 }
@@ -37,9 +39,7 @@ export default function GestaoLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense
-      fallback={<p className="text-sm text-zinc-500">Carregando...</p>}
-    >
+    <Suspense fallback={<AppLoader mensagem="Carregando gestão..." />}>
       <GestaoGuard>{children}</GestaoGuard>
     </Suspense>
   );

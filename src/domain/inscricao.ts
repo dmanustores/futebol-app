@@ -21,6 +21,7 @@ export interface ContextoPromocao {
   prazoPagamentoPadrao: Date;
   limitePromocao: Date;
   janelaSuplenteMinutos?: number;
+  maxTitulares?: number;
 }
 
 export interface PromocaoGerada {
@@ -100,8 +101,12 @@ export function decidirTipoInscricao(params: {
   titularesAtivos: number;
   totalAtivos: number;
   comAdvertencia: boolean;
+  maxTitulares?: number;
+  maxInscritos?: number;
 }): { ok: true; tipo: "titular" | "suplente" } | { ok: false; erro: "lista_lotada" } {
-  if (params.totalAtivos >= MAX_INSCRITOS) {
+  const maxTitulares = params.maxTitulares ?? MAX_TITULARES;
+  const maxInscritos = params.maxInscritos ?? MAX_INSCRITOS;
+  if (params.totalAtivos >= maxInscritos) {
     return { ok: false, erro: "lista_lotada" };
   }
   if (params.comAdvertencia) {
@@ -109,7 +114,7 @@ export function decidirTipoInscricao(params: {
   }
   return {
     ok: true,
-    tipo: params.titularesAtivos < MAX_TITULARES ? "titular" : "suplente",
+    tipo: params.titularesAtivos < maxTitulares ? "titular" : "suplente",
   };
 }
 
@@ -224,8 +229,9 @@ export function processarRemocoesEPromocoes(
       ),
     );
 
+    const maxTitulares = ctx.maxTitulares ?? MAX_TITULARES;
     for (const suplente of filaSuplentes) {
-      if (titularesAtivos >= MAX_TITULARES) break;
+      if (titularesAtivos >= maxTitulares) break;
 
       maiorOrdemTitular += 1;
       titularesAtivos += 1;

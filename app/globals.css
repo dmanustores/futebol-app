@@ -119,6 +119,7 @@ body {
 .dark .ring-\[\#e2e8f0\] {
   --tw-ring-color: #1e3a6e;
 }
+.dark .divide-\[\#f1f5f9\] > :not(:last-child),
 .dark .divide-\[\#e2e8f0\] > :not(:last-child),
 .dark .divide-zinc-200 > :not(:last-child) {
   border-color: #1e3a6e;

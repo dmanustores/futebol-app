@@ -1,4 +1,5 @@
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { criarInscricaoSchema } from "@/src/schemas/jogos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
@@ -111,6 +112,21 @@ export async function POST(
   };
 
   if (!res.ok) {
+    const limites = calcularLimitesListaGrupo(grupo?.config);
+    if (res.erro === "lista_lotada") {
+      return jsonErro(
+        `A lista já atingiu o limite de ${limites.vagasTotais} inscritos.`,
+        409,
+        "lista_lotada",
+      );
+    }
+    if (res.erro === "suplentes_lotados") {
+      return jsonErro(
+        `A fila de suplentes (${limites.vagasSuplentes} vagas) já está completa.`,
+        409,
+        "suplentes_lotados",
+      );
+    }
     const mapeado = MENSAGENS_ERRO_RPC[res.erro ?? ""] ?? {
       texto: "Não foi possível realizar a inscrição.",
       status: 400,

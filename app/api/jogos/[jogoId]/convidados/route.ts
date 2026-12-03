@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { extrairConfigGrupo } from "@/src/schemas/grupos";
+import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -107,12 +107,13 @@ export async function POST(
   };
 
   if (!resultado.ok) {
+    const limites = calcularLimitesListaGrupo(config);
     const mensagens: Record<string, string> = {
       nome_convidado_invalido: "Informe um nome válido para o convidado.",
       posicao_invalida: "Posição inválida.",
       lista_nao_aberta: "A lista não está aberta para novos convidados.",
-      lista_lotada: "A lista já atingiu o limite de 20 inscritos.",
-      suplentes_lotados: "A fila de suplentes (5 vagas) já está completa.",
+      lista_lotada: `A lista já atingiu o limite de ${limites.vagasTotais} inscritos.`,
+      suplentes_lotados: `A fila de suplentes (${limites.vagasSuplentes} vagas) já está completa.`,
       limite_convidados_atingido:
         config.convidados_limite_por_membro === 1
           ? "Você já atingiu o limite de 1 convidado neste jogo."

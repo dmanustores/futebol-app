@@ -139,6 +139,8 @@ export function ConfiguracoesGrupoClient() {
           limite_gols:
             g.config?.limite_gols === undefined ? 2 : g.config.limite_gols,
           regra_empate: g.config?.regra_empate ?? "sai_quem_estava_ganhando",
+          jogadores_linha_por_time: g.config?.jogadores_linha_por_time ?? 4,
+          vagas_suplentes: g.config?.vagas_suplentes ?? 5,
         });
         setPodeEditar(Boolean(data.permissoes?.podeEditar));
         setPodeGerenciarColetes(

@@ -36,6 +36,9 @@ interface JogoAtualResponse {
     prazo_pagamento_padrao: string;
     titulares: number;
     suplentes: number;
+    vagas_titulares?: number;
+    vagas_suplentes?: number;
+    vagas_totais?: number;
   } | null;
   membro?: {
     id: string;
@@ -112,7 +115,7 @@ const BADGE_PAGAMENTO: Record<
 const STATUS_JOGO_LABEL: Record<string, { texto: string; classe: string }> = {
   agendado: { texto: "Aguardando abertura", classe: "bg-zinc-100 text-zinc-700" },
   aberto: { texto: "Lista aberta", classe: "bg-emerald-100 text-emerald-800" },
-  fechado: { texto: "Lista fechada (20/20)", classe: "bg-amber-100 text-amber-800" },
+  fechado: { texto: "Lista fechada", classe: "bg-amber-100 text-amber-800" },
   sorteado: { texto: "Times sorteados", classe: "bg-blue-100 text-blue-800" },
   encerrado: { texto: "Encerrado", classe: "bg-zinc-200 text-zinc-600" },
 };
@@ -453,8 +456,13 @@ export function ListaJogoClient() {
   const pixPendentes = titulares.filter(
     (t) => t.status_pagamento === "pendente" || t.status_pagamento === "contestado",
   );
-  const percentualTitulares = Math.min(100, Math.round((titulares.length / 15) * 100));
-  const vagasTitularesLivres = Math.max(0, 15 - titulares.length);
+  const vagasTitulares = jogo?.vagas_titulares ?? 15;
+  const vagasSuplentes = jogo?.vagas_suplentes ?? 5;
+  const percentualTitulares =
+    vagasTitulares > 0
+      ? Math.min(100, Math.round((titulares.length / vagasTitulares) * 100))
+      : 100;
+  const vagasTitularesLivres = Math.max(0, vagasTitulares - titulares.length);
 
   async function copiarListaWhatsApp() {
     if (!jogo || !dadosJogo) return;
@@ -829,7 +837,9 @@ export function ListaJogoClient() {
               </div>
               <p className="mt-1.5 text-base font-extrabold text-[#1a1a2e]">
                 {titulares.length}
-                <span className="text-xs font-semibold text-[#5a6270]">/15</span>
+                <span className="text-xs font-semibold text-[#5a6270]">
+                  /{vagasTitulares}
+                </span>
               </p>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#e2e8f0]">
                 <div
@@ -845,7 +855,9 @@ export function ListaJogoClient() {
               </p>
               <p className="mt-1.5 text-base font-extrabold text-[#1a1a2e]">
                 {suplentes.length}
-                <span className="text-xs font-semibold text-[#5a6270]">/5</span>
+                <span className="text-xs font-semibold text-[#5a6270]">
+                  /{vagasSuplentes}
+                </span>
               </p>
               <p className="mt-0.5 text-[11px] text-[#5a6270]">
                 {vagasTitularesLivres > 0
@@ -894,7 +906,7 @@ export function ListaJogoClient() {
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                Titulares ({titulares.length}/15)
+                Titulares ({titulares.length}/{vagasTitulares})
               </h2>
               <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#0066e6]">
                 {titulares.filter((t) => t.posicao === "goleiro").length} goleiro(s)
@@ -1010,7 +1022,7 @@ export function ListaJogoClient() {
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                Fila de suplentes ({suplentes.length}/5)
+                Fila de suplentes ({suplentes.length}/{vagasSuplentes})
               </h2>
 
               <div className="flex flex-wrap items-center gap-2">

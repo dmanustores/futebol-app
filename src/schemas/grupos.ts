@@ -73,6 +73,8 @@ export interface GrupoConfigDados {
   tempo_partida_minutos?: number;
   limite_gols?: number | null;
   regra_empate?: RegraEmpateGrupo;
+  jogadores_linha_por_time?: number;
+  vagas_suplentes?: number;
   convidados_ativo?: boolean;
   convidados_limite_por_membro?: number | null;
   whatsapp_bot_ativo?: boolean;
@@ -158,6 +160,20 @@ export const camposConfigGrupoSchema = z.object({
     .enum(["sai_quem_estava_ganhando", "sai_quem_entrou_por_ultimo", "manual"])
     .optional()
     .default("sai_quem_estava_ganhando"),
+  jogadores_linha_por_time: z
+    .number()
+    .int("Informe um número inteiro de jogadores de linha por time.")
+    .min(3, "Mínimo de 3 jogadores de linha por time.")
+    .max(10, "Máximo de 10 jogadores de linha por time.")
+    .optional()
+    .default(4),
+  vagas_suplentes: z
+    .number()
+    .int("Informe um número inteiro de vagas de suplentes.")
+    .min(0, "Mínimo de 0 vagas de suplentes.")
+    .max(15, "Máximo de 15 vagas de suplentes.")
+    .optional()
+    .default(5),
   convidados_ativo: z.boolean().optional().default(true),
   convidados_limite_por_membro: z
     .union([z.number().int().min(1, "Limite mínimo é 1.").max(5, "Limite máximo é 5."), z.null()])
@@ -271,6 +287,22 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       ? obj.regra_empate
       : "sai_quem_estava_ganhando";
 
+  const jogadoresLinhaPorTime =
+    typeof obj.jogadores_linha_por_time === "number" &&
+    Number.isInteger(obj.jogadores_linha_por_time) &&
+    obj.jogadores_linha_por_time >= 3 &&
+    obj.jogadores_linha_por_time <= 10
+      ? obj.jogadores_linha_por_time
+      : 4;
+
+  const vagasSuplentes =
+    typeof obj.vagas_suplentes === "number" &&
+    Number.isInteger(obj.vagas_suplentes) &&
+    obj.vagas_suplentes >= 0 &&
+    obj.vagas_suplentes <= 15
+      ? obj.vagas_suplentes
+      : 5;
+
   const convidadosAtivo =
     typeof obj.convidados_ativo === "boolean" ? obj.convidados_ativo : true;
 
@@ -321,6 +353,8 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     tempo_partida_minutos: tempoPartida,
     limite_gols: limiteGols,
     regra_empate: regraEmpate,
+    jogadores_linha_por_time: jogadoresLinhaPorTime,
+    vagas_suplentes: vagasSuplentes,
     convidados_ativo: convidadosAtivo,
     convidados_limite_por_membro: convidadosLimite,
     whatsapp_bot_ativo: Boolean(obj.whatsapp_bot_ativo),
@@ -345,4 +379,44 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
 export function formatarDiaSemana(dia: number | null): string | null {
   if (dia === null) return null;
   return DIAS_SEMANA.find((d) => d.valor === dia)?.label ?? null;
+}
+
+export interface LimitesListaGrupo {
+  jogadoresLinhaPorTime: number;
+  jogadoresPorTime: number;
+  vagasTitulares: number;
+  vagasSuplentes: number;
+  vagasTotais: number;
+}
+
+export function calcularLimitesListaGrupo(
+  config: Pick<GrupoConfigDados, "jogadores_linha_por_time" | "vagas_suplentes"> | unknown,
+): LimitesListaGrupo {
+  const c =
+    config && typeof config === "object" && "jogadores_linha_por_time" in config
+      ? (config as Pick<GrupoConfigDados, "jogadores_linha_por_time" | "vagas_suplentes">)
+      : extrairConfigGrupo(config);
+  const jogadoresLinhaPorTime =
+    typeof c.jogadores_linha_por_time === "number" &&
+    Number.isInteger(c.jogadores_linha_por_time) &&
+    c.jogadores_linha_por_time >= 3 &&
+    c.jogadores_linha_por_time <= 10
+      ? c.jogadores_linha_por_time
+      : 4;
+  const vagasSuplentes =
+    typeof c.vagas_suplentes === "number" &&
+    Number.isInteger(c.vagas_suplentes) &&
+    c.vagas_suplentes >= 0 &&
+    c.vagas_suplentes <= 15
+      ? c.vagas_suplentes
+      : 5;
+  const jogadoresPorTime = jogadoresLinhaPorTime + 1;
+  const vagasTitulares = 3 * jogadoresPorTime;
+  return {
+    jogadoresLinhaPorTime,
+    jogadoresPorTime,
+    vagasTitulares,
+    vagasSuplentes,
+    vagasTotais: vagasTitulares + vagasSuplentes,
+  };
 }

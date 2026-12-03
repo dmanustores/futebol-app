@@ -29,6 +29,9 @@ interface JogoAtualResponse {
     prazo_pagamento_padrao: string;
     titulares: number;
     suplentes: number;
+    vagas_titulares?: number;
+    vagas_suplentes?: number;
+    vagas_totais?: number;
   } | null;
   membro: {
     id: string;
@@ -548,7 +551,8 @@ export function MinhaInscricaoClient() {
               <strong className="text-white">
                 R$ {jogo.valor.toFixed(2).replace(".", ",")}
               </strong>{" "}
-              · Vagas: {jogo.titulares}/15 titulares, {jogo.suplentes}/5 suplentes
+              · Vagas: {jogo.titulares}/{jogo.vagas_titulares ?? 15} titulares,{" "}
+              {jogo.suplentes}/{jogo.vagas_suplentes ?? 5} suplentes
             </p>
           </section>
 
@@ -889,8 +893,8 @@ export function MinhaInscricaoClient() {
               </div>
             ) : jogo.status !== "aberto" ? (
               <p className="text-sm text-[#5a6270]">
-                A lista está fechada no momento ({jogo.titulares + jogo.suplentes}
-                /20 inscritos).
+                A lista está fechada no momento ({jogo.titulares + jogo.suplentes}/
+                {jogo.vagas_totais ?? 20} inscritos).
               </p>
             ) : (
               <div className="space-y-4">

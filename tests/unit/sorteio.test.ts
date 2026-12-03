@@ -7,6 +7,8 @@ import {
   calcularIndiceRepeticao,
 } from "../../src/domain/sorteio/repeticao.ts";
 import {
+  CONFIG_SORTEIO_PADRAO,
+  extrairConfigSorteio,
   type AlocacaoSorteio,
   type JogadorSorteio,
 } from "../../src/domain/sorteio/tipos.ts";
@@ -166,5 +168,63 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
     const vermelho = avaliarAlertaRepeticao(65, 70, 60);
     assert.equal(vermelho.nivel, "vermelho");
     assert.equal(vermelho.exigeJustificativa, true);
+  });
+
+  it("respeita configuração de 1 goleiro + 5 na linha (6 por time / 18 titulares)", () => {
+    const config = extrairConfigSorteio({ jogadores_linha_por_time: 5 });
+    assert.equal(config.jogadoresLinhaPorTime, 5);
+
+    // 15 titulares deve falhar quando o grupo exige 18
+    const insuf = gerarSorteioAutomatico(
+      criarTitulares(3, [5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 1]),
+      [],
+      config,
+    );
+    assert.equal(insuf.ok, false);
+    if (!insuf.ok) {
+      assert.equal(insuf.codigo, "titulares_insuficientes");
+    }
+
+    // 18 titulares (3 goleiros + 15 de linha) gera 3 times de 6 jogadores
+    const titulares18 = criarTitulares(
+      3,
+      [5, 5, 5, 4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 1, 1],
+    );
+    const res = gerarSorteioAutomatico(titulares18, [], config);
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      assert.equal(res.alocacoes.length, 18);
+      const val = validarRegrasDuras(res.alocacoes, { jogadoresPorTime: 6 });
+      assert.equal(val.valido, true);
+      for (const letra of ["A", "B", "C"] as const) {
+        assert.equal(
+          res.alocacoes.filter((a) => a.time === letra).length,
+          6,
+        );
+      }
+    }
+  });
+
+  it("bloqueia sorteio quando convidado de linha ainda não tem estrelas definidas", () => {
+    const titulares = criarTitulares(
+      3,
+      [5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 1],
+    );
+    titulares[titulares.length - 1] = {
+      ...titulares[titulares.length - 1],
+      ehConvidado: true,
+      estrelas: null,
+    };
+
+    const bloqueado = gerarSorteioAutomatico(titulares, [], CONFIG_SORTEIO_PADRAO);
+    assert.equal(bloqueado.ok, false);
+    if (!bloqueado.ok) {
+      assert.equal(bloqueado.codigo, "estrelas_ausentes");
+    }
+
+    // Após ADM ou Fiscal definir estrelas do convidado, libera o sorteio
+    titulares[titulares.length - 1].estrelas = 3;
+    const liberado = gerarSorteioAutomatico(titulares, [], CONFIG_SORTEIO_PADRAO);
+    assert.equal(liberado.ok, true);
   });
 });

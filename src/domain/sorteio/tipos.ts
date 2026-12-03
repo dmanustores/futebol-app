@@ -9,6 +9,7 @@ export interface JogadorSorteio {
   apelido: string;
   posicao: PapelAlocacao;
   estrelas: number | null;
+  ehConvidado?: boolean;
 }
 
 export interface AlocacaoSorteio {
@@ -17,9 +18,11 @@ export interface AlocacaoSorteio {
   time: TimeLetra;
   papel: PapelAlocacao;
   estrelas: number | null;
+  ehConvidado?: boolean;
 }
 
 export interface ConfigSorteio {
+  jogadoresLinhaPorTime: number; // padrão 4 (1 goleiro + 4 na linha = 5 por time -> 15 titulares)
   toleranciaEstrelas: number; // padrão 2
   limiteRepeticao: number; // padrão 60 (%)
   pesos: {
@@ -32,6 +35,7 @@ export interface ConfigSorteio {
 }
 
 export const CONFIG_SORTEIO_PADRAO: ConfigSorteio = {
+  jogadoresLinhaPorTime: 4,
   toleranciaEstrelas: 2,
   limiteRepeticao: 60,
   pesos: {
@@ -49,6 +53,14 @@ export function extrairConfigSorteio(raw: unknown): ConfigSorteio {
       ? (raw as Record<string, unknown>)
       : {};
 
+  const jogadoresLinhaPorTime =
+    typeof obj.jogadores_linha_por_time === "number" &&
+    Number.isInteger(obj.jogadores_linha_por_time) &&
+    obj.jogadores_linha_por_time >= 3 &&
+    obj.jogadores_linha_por_time <= 10
+      ? obj.jogadores_linha_por_time
+      : CONFIG_SORTEIO_PADRAO.jogadoresLinhaPorTime;
+
   const tolerancia =
     typeof obj.tolerancia_estrelas === "number" &&
     obj.tolerancia_estrelas >= 0 &&
@@ -64,6 +76,7 @@ export function extrairConfigSorteio(raw: unknown): ConfigSorteio {
       : CONFIG_SORTEIO_PADRAO.limiteRepeticao;
 
   return {
+    jogadoresLinhaPorTime,
     toleranciaEstrelas: tolerancia,
     limiteRepeticao: limiteRep,
     pesos: { ...CONFIG_SORTEIO_PADRAO.pesos },

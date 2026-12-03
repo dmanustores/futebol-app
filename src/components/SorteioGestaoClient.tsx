@@ -17,6 +17,15 @@ interface TitularItem {
   apelido: string;
   posicao: "linha" | "goleiro";
   estrelas: number | null;
+  ehConvidado?: boolean;
+  status_pagamento: string;
+}
+
+interface SuplenteConvidadoItem {
+  inscricaoId: string;
+  apelido: string;
+  posicao: "linha" | "goleiro";
+  estrelas: number | null;
   status_pagamento: string;
 }
 
@@ -27,11 +36,20 @@ interface AlocacaoItem {
   time: "A" | "B" | "C";
   papel: "goleiro" | "linha";
   estrelas: number | null;
+  ehConvidado?: boolean;
 }
 
 interface SorteioGestaoResponse {
   jogo: { id: string; data_hora: string; status: string };
+  limites?: {
+    jogadoresLinhaPorTime: number;
+    jogadoresPorTime: number;
+    vagasTitulares: number;
+    vagasSuplentes: number;
+    vagasTotais: number;
+  };
   titulares: TitularItem[];
+  suplentesConvidados?: SuplenteConvidadoItem[];
   permissoes: { podeGestao: boolean; podeLiberarIncompleto: boolean };
   sorteio: {
     id: string;
@@ -249,8 +267,48 @@ export function SorteioGestaoClient() {
     }
   }
 
+  async function atualizarEstrelasConvidado(
+    inscricaoId: string,
+    estrelas: number | null,
+  ) {
+    setProcessando(true);
+    try {
+      const res = await fetch(`/api/inscricoes/${inscricaoId}/estrelas`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ estrelas }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || "Não foi possível salvar as estrelas do convidado.");
+        return;
+      }
+      setToastTipo("sucesso");
+      setToastMsg(
+        estrelas ? `Estrelas do convidado definidas para ${estrelas}★.` : "Estrelas removidas.",
+      );
+      await carregar(grupoId);
+    } finally {
+      setProcessando(false);
+    }
+  }
+
   const titulares = dados?.titulares ?? [];
+  const suplentesConvidados = dados?.suplentesConvidados ?? [];
+  const vagasTitulares = dados?.limites?.vagasTitulares ?? 15;
+  const jogadoresPorTime = dados?.limites?.jogadoresPorTime ?? 5;
+  const jogadoresLinhaPorTime = dados?.limites?.jogadoresLinhaPorTime ?? 4;
   const qtdGoleiros = titulares.filter((t) => t.posicao === "goleiro").length;
+  const convidadosLinhaTitulares = titulares.filter(
+    (t) => t.ehConvidado && t.posicao === "linha",
+  );
+  const convidadosLinhaSuplentes = suplentesConvidados.filter(
+    (s) => s.posicao === "linha",
+  );
+  const convidadosTitularesSemEstrelas = convidadosLinhaTitulares.filter(
+    (t) => t.estrelas === null,
+  ).length;
   const alocadosMap = new Map(
     (dados?.alocacoes ?? []).map((a) => [a.inscricaoId, a]),
   );
@@ -271,7 +329,7 @@ export function SorteioGestaoClient() {
             Sorteio de times
           </h1>
           <p className="text-sm text-[#5a6270]">
-            {titulares.length}/15 titulares · {qtdGoleiros} goleiro(s)
+            {titulares.length}/{vagasTitulares} titulares · {qtdGoleiros} goleiro(s) · 3 times (1 gol + {jogadoresLinhaPorTime} linha)
           </p>
         </div>
 
@@ -307,7 +365,11 @@ export function SorteioGestaoClient() {
           <section className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#e2e8f0] bg-white p-4">
             <button
               type="button"
-              disabled={processando || titulares.length !== 15 || qtdGoleiros !== 3}
+              disabled={
+                processando ||
+                titulares.length !== vagasTitulares ||
+                qtdGoleiros !== 3
+              }
               onClick={sortearAutomatico}
               className="rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
             >
@@ -316,14 +378,14 @@ export function SorteioGestaoClient() {
 
             <button
               type="button"
-              disabled={processando || titulares.length < 15}
+              disabled={processando || titulares.length < vagasTitulares}
               onClick={() => criarRascunhoManual(false)}
               className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
             >
               Montagem manual
             </button>
 
-            {titulares.length < 15 &&
+            {titulares.length < vagasTitulares &&
               titulares.length > 0 &&
               dados.permissoes.podeLiberarIncompleto && (
                 <button
@@ -332,16 +394,96 @@ export function SorteioGestaoClient() {
                   onClick={() => criarRascunhoManual(true)}
                   className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
                 >
-                  Liberar manual incompleto ({titulares.length}/15 · ADM)
+                  Liberar manual incompleto ({titulares.length}/{vagasTitulares} · ADM)
                 </button>
               )}
 
-            {titulares.length === 15 && qtdGoleiros !== 3 && (
+            {titulares.length === vagasTitulares && qtdGoleiros !== 3 && (
               <span className="text-xs font-medium text-amber-700">
                 Automático bloqueado ({qtdGoleiros} goleiros). Use a montagem manual.
               </span>
             )}
           </section>
+
+          {/* Estrelas de convidados (ADM ou Fiscal) */}
+          {(convidadosLinhaTitulares.length > 0 ||
+            convidadosLinhaSuplentes.length > 0) && (
+            <section
+              className={`space-y-3 rounded-2xl border p-4 ${
+                convidadosTitularesSemEstrelas > 0
+                  ? "border-amber-300 bg-amber-50/70"
+                  : "border-[#e2e8f0] bg-white"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#1a1a2e]">
+                    Estrelas de convidados (ADM ou Fiscal)
+                  </h2>
+                  <p className="text-xs text-[#5a6270]">
+                    Convidados de linha entram sem estrelas e precisam ter nota (1★ a 5★) definida antes do sorteio.
+                  </p>
+                </div>
+                {convidadosTitularesSemEstrelas > 0 && (
+                  <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                    {convidadosTitularesSemEstrelas} titular(es) sem ★
+                  </span>
+                )}
+              </div>
+
+              <ul className="divide-y divide-[#e2e8f0]">
+                {[
+                  ...convidadosLinhaTitulares.map((c) => ({
+                    ...c,
+                    etiqueta: "Titular",
+                  })),
+                  ...convidadosLinhaSuplentes.map((c) => ({
+                    ...c,
+                    etiqueta: "Suplente",
+                  })),
+                ].map((conv) => (
+                  <li
+                    key={conv.inscricaoId}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="font-bold text-[#1a1a2e]">
+                        {conv.apelido}
+                      </span>
+                      <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                        Convidado · {conv.etiqueta}
+                      </span>
+                      {conv.estrelas === null && (
+                        <span className="rounded-md bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                          Sem ★
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((nota) => (
+                        <button
+                          key={nota}
+                          type="button"
+                          disabled={processando}
+                          onClick={() =>
+                            atualizarEstrelasConvidado(conv.inscricaoId, nota)
+                          }
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                            conv.estrelas === nota
+                              ? "border-[#0066e6] bg-[#0066e6] text-white"
+                              : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
+                          } disabled:opacity-50`}
+                        >
+                          {nota}★
+                        </button>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {dados.sorteio && (
             <>
@@ -466,7 +608,7 @@ export function SorteioGestaoClient() {
                         className={`flex items-center justify-between px-4 py-3 ${HEADER_TIME[letra]}`}
                       >
                         <h2 className="text-sm font-extrabold tracking-tight">
-                          Time {letra} ({membrosTime.length}/5)
+                          Time {letra} ({membrosTime.length}/{jogadoresPorTime})
                         </h2>
                         <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">
                           {soma} ★
@@ -573,8 +715,11 @@ export function SorteioGestaoClient() {
                           </span>{" "}
                           <span className="capitalize text-[#5a6270]">
                             · {t.posicao}
-                            {t.posicao !== "goleiro" && t.estrelas
-                              ? ` · ${t.estrelas}★`
+                            {t.ehConvidado ? " · convidado" : ""}
+                            {t.posicao !== "goleiro"
+                              ? t.estrelas
+                                ? ` · ${t.estrelas}★`
+                                : " · sem ★"
                               : ""}
                             {aloc ? ` · Time ${aloc.time}` : ""}
                           </span>

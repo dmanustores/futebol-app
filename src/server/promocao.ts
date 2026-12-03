@@ -4,6 +4,7 @@ import {
   processarRemocoesEPromocoes,
   type InscricaoDominio,
 } from "@/src/domain/inscricao";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
@@ -80,11 +81,14 @@ export async function executarPromocoesERemocoesJogo(
     return { removidos: 0, promovidos: 0 };
   }
 
+  const limites = calcularLimitesListaGrupo(grupo?.config);
+
   const resultado = processarRemocoesEPromocoes(rows as InscricaoDominio[], {
     agora,
     prazoPagamentoPadrao: rodada.dataHoraPrazoPagamento,
     limitePromocao: rodada.dataHoraLimitePromocao,
     janelaSuplenteMinutos: rodada.janelaSuplenteMinutos,
+    maxTitulares: limites.vagasTitulares,
   });
 
   // 1. Move titulares não pagos para o fim da lista de suplentes (sem gerar advertência/punição)

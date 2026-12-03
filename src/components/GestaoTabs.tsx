@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
@@ -133,67 +134,89 @@ export function GestaoTabs() {
   const pathname = usePathname();
   const { total: totalPendentes } = usePendentesNotificacao();
 
+  if (pathname === "/gestao") return null;
+
   const abaAtual = ABAS_GESTAO.find((a) => a.href === pathname) ?? ABAS_GESTAO[0];
 
   return (
-    <>
-      {/* Celular: volta direto para o Hub de Gestão (/gestao) em 1 toque, sem menu dentro de menu */}
-      <div className="mb-4 flex items-center justify-between gap-3 md:hidden">
-        <Link
-          href="/gestao"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-bold text-[#1a1a2e] shadow-xs transition active:scale-[0.98]"
+    <div className="mb-5 flex items-center justify-between gap-3">
+      <Link
+        href="/gestao"
+        className="inline-flex items-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-bold text-[#1a1a2e] shadow-xs transition hover:border-[#cbd5e1] active:scale-[0.98]"
+      >
+        <svg
+          className="h-3.5 w-3.5 text-[#0066e6]"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         >
-          <svg
-            className="h-3.5 w-3.5 text-[#0066e6]"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-          <span>Gestão</span>
-          {totalPendentes > 0 && pathname !== "/gestao/pendentes" && (
-            <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white">
-              {totalPendentes}
-            </span>
-          )}
-        </Link>
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+        <span>Voltar para Gestão</span>
+        {totalPendentes > 0 && pathname !== "/gestao/pendentes" && (
+          <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white">
+            {totalPendentes}
+          </span>
+        )}
+      </Link>
 
-        <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#e8f4ff] px-3 py-1.5 text-xs font-extrabold text-[#0066e6]">
-          <GestaoIcon name={abaAtual.icon} className="h-3.5 w-3.5" />
-          <span>{abaAtual.label}</span>
-        </span>
-      </div>
+      <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#e8f4ff] px-3 py-1.5 text-xs font-extrabold text-[#0066e6]">
+        <GestaoIcon name={abaAtual.icon} className="h-3.5 w-3.5" />
+        <span>{abaAtual.label}</span>
+      </span>
+    </div>
+  );
+}
 
-      {/* Computador: pílulas completas sem corte */}
-      <div className="mb-6 hidden flex-wrap gap-2 pb-1 md:flex">
-        {ABAS_GESTAO.map((aba) => {
-          const ativo = pathname === aba.href;
-          const mostrarBadge =
-            aba.href === "/gestao/pendentes" && totalPendentes > 0;
-          return (
-            <Link
-              key={aba.href}
-              href={aba.href}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                ativo
-                  ? "bg-[#0066e6] text-white shadow-sm"
-                  : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#021849]"
-              }`}
-            >
-              <span>{aba.label}</span>
-              {mostrarBadge && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-extrabold text-white">
-                  {totalPendentes}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </div>
-    </>
+export function GestaoVoltarRodape() {
+  const pathname = usePathname();
+  const [temRolagem, setTemRolagem] = useState(false);
+
+  useEffect(() => {
+    if (pathname === "/gestao") return;
+
+    function verificarRolagem() {
+      const alturaConteudo = document.documentElement.scrollHeight;
+      const alturaVisivel = window.innerHeight;
+      setTemRolagem(alturaConteudo > alturaVisivel + 120);
+    }
+
+    const observer = new ResizeObserver(verificarRolagem);
+    observer.observe(document.body);
+    window.addEventListener("resize", verificarRolagem);
+    const timer = window.setTimeout(verificarRolagem, 150);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", verificarRolagem);
+      window.clearTimeout(timer);
+    };
+  }, [pathname]);
+
+  if (pathname === "/gestao" || !temRolagem) return null;
+
+  return (
+    <div className="mt-6">
+      <Link
+        href="/gestao"
+        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#e2e8f0] bg-white px-4 py-3 text-sm font-bold text-[#1a1a2e] shadow-xs transition hover:border-[#cbd5e1] active:scale-[0.98] md:inline-flex md:w-auto md:px-5 md:py-2.5 md:text-xs"
+      >
+        <svg
+          className="h-4 w-4 text-[#0066e6]"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+        <span>Voltar para Gestão</span>
+      </Link>
+    </div>
   );
 }

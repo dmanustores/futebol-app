@@ -1,9 +1,11 @@
 import { connection } from "next/server";
 import { extrairNomesTimesJogo } from "@/src/domain/coletes";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import {
   avaliarSorteioCompleto,
+  obterSuplentesConvidadosParaSorteio,
   obterTitularesParaSorteio,
 } from "@/src/server/sorteio";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -24,7 +26,7 @@ export async function GET(
 
   const { data: jogo, error } = await db
     .from("jogos")
-    .select("id, grupo_id, data_hora, status, nomes_times")
+    .select("id, grupo_id, data_hora, status, nomes_times, grupos!inner(config)")
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -36,6 +38,15 @@ export async function GET(
 
   await executarTickGrupo(jogo.grupo_id);
 
+  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const limites = calcularLimitesListaGrupo(grupo?.config);
+  const jogoPayload = {
+    id: jogo.id,
+    grupo_id: jogo.grupo_id,
+    data_hora: jogo.data_hora,
+    status: jogo.status,
+    nomes_times: jogo.nomes_times,
+  };
   const nomesTimes = extrairNomesTimesJogo(jogo.nomes_times);
 
   const podeGestao =
@@ -61,13 +72,14 @@ export async function GET(
 
   if (!podeGestao) {
     if (!ultimo) {
-      return jsonOk({ jogo, nomesTimes, sorteio: null, alocacoes: [] });
+      return jsonOk({ jogo: jogoPayload, nomesTimes, limites, sorteio: null, alocacoes: [] });
     }
     const av = await avaliarSorteioCompleto(ultimo.id);
-    if (!av) return jsonOk({ jogo, nomesTimes, sorteio: null, alocacoes: [] });
+    if (!av) return jsonOk({ jogo: jogoPayload, nomesTimes, limites, sorteio: null, alocacoes: [] });
     return jsonOk({
-      jogo,
+      jogo: jogoPayload,
       nomesTimes,
+      limites,
       sorteio: av.sorteio,
       alocacoes: av.alocacoes.map((a) => ({
         inscricaoId: a.inscricaoId,
@@ -79,14 +91,19 @@ export async function GET(
     });
   }
 
-  const titulares = await obterTitularesParaSorteio(jogoId);
-  const avaliacao = ultimo ? await avaliarSorteioCompleto(ultimo.id) : null;
+  const [titulares, suplentesConvidados, avaliacao] = await Promise.all([
+    obterTitularesParaSorteio(jogoId),
+    obterSuplentesConvidadosParaSorteio(jogoId),
+    ultimo ? avaliarSorteioCompleto(ultimo.id) : Promise.resolve(null),
+  ]);
 
   return jsonOk({
-    jogo,
+    jogo: jogoPayload,
     nomesTimes,
+    limites,
     permissoes: { podeGestao, podeLiberarIncompleto },
     titulares: avaliacao?.titulares ?? titulares,
+    suplentesConvidados,
     sorteio: avaliacao?.sorteio ?? null,
     alocacoes: avaliacao?.alocacoes ?? [],
     validacaoDura: avaliacao?.validacaoDura ?? null,

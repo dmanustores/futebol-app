@@ -37,26 +37,26 @@ function embaralhar<T>(lista: T[]): T[] {
   return arr;
 }
 
-const ORDEM_SNAKE: TimeLetra[] = [
-  "A",
-  "B",
-  "C",
-  "C",
-  "B",
-  "A",
-  "A",
-  "B",
-  "C",
-  "C",
-  "B",
-  "A",
-];
+function gerarOrdemSnake(totalLinha: number): TimeLetra[] {
+  const ordem: TimeLetra[] = [];
+  let rodada = 0;
+  while (ordem.length < totalLinha) {
+    const seq: readonly TimeLetra[] =
+      rodada % 2 === 0 ? TIMES : [...TIMES].reverse();
+    for (const t of seq) {
+      if (ordem.length >= totalLinha) break;
+      ordem.push(t);
+    }
+    rodada += 1;
+  }
+  return ordem;
+}
 
 /**
  * PRD 9.6 — Sorteio automático:
- * 1. Valida 15 titulares e exatamente 3 goleiros.
+ * 1. Valida titulares (3 * (1 goleiro + jogadoresLinhaPorTime)) e exatamente 3 goleiros.
  * 2. 1 goleiro por time em ordem aleatória.
- * 3. 12 de linha ordenados por estrelas (empates aleatórios) em snake draft.
+ * 3. Jogadores de linha ordenados por estrelas (empates aleatórios) em snake draft.
  * 4. Gera 500 variações trocando jogadores de linha, descarta violações de R1..R4.
  * 5. Calcula penalidade E1..E5 e escolhe aleatoriamente 1 entre as 10 melhores.
  */
@@ -65,11 +65,14 @@ export function gerarSorteioAutomatico(
   anterior: ParReferencia[] = [],
   config: ConfigSorteio = CONFIG_SORTEIO_PADRAO,
 ): ResultadoGeracaoAutomatica | ErroGeracaoAutomatica {
-  if (titulares.length !== 15) {
+  const jogadoresPorTime = config.jogadoresLinhaPorTime + 1;
+  const totalTitularesEsperado = TIMES.length * jogadoresPorTime;
+
+  if (titulares.length !== totalTitularesEsperado) {
     return {
       ok: false,
       codigo: "titulares_insuficientes",
-      erro: `O sorteio automático exige exatamente 15 titulares ativos (atual: ${titulares.length}).`,
+      erro: `O sorteio automático exige exatamente ${totalTitularesEsperado} titulares ativos (${TIMES.length} times de 1 goleiro + ${config.jogadoresLinhaPorTime} na linha; atual: ${titulares.length}).`,
     };
   }
 
@@ -91,7 +94,7 @@ export function gerarSorteioAutomatico(
     return {
       ok: false,
       codigo: "estrelas_ausentes",
-      erro: `Cadastre as estrelas de todos os jogadores de linha antes de sortear (faltam ${semEstrelas.length}).`,
+      erro: `Defina as estrelas de todos os jogadores de linha antes de sortear (faltam ${semEstrelas.length}).`,
     };
   }
 
@@ -103,18 +106,21 @@ export function gerarSorteioAutomatico(
     time,
     papel: "goleiro",
     estrelas: goleirosEmbaralhados[idx].estrelas,
+    ehConvidado: goleirosEmbaralhados[idx].ehConvidado,
   }));
 
   // 2. Base em snake draft (embaralha empates de estrelas)
+  const ordemSnake = gerarOrdemSnake(linha.length);
   const linhaOrdenada = embaralhar(linha).sort(
     (a, b) => (b.estrelas ?? 0) - (a.estrelas ?? 0),
   );
   const baseLinha: AlocacaoSorteio[] = linhaOrdenada.map((j, idx) => ({
     inscricaoId: j.inscricaoId,
     membroId: j.membroId,
-    time: ORDEM_SNAKE[idx],
+    time: ordemSnake[idx],
     papel: "linha",
     estrelas: j.estrelas,
+    ehConvidado: j.ehConvidado,
   }));
 
   const candidatos: Array<{
@@ -125,7 +131,7 @@ export function gerarSorteioAutomatico(
 
   const avaliar = (linhaAloc: AlocacaoSorteio[]) => {
     const completa = [...alocacoesGoleiros, ...linhaAloc];
-    const validacao = validarRegrasDuras(completa);
+    const validacao = validarRegrasDuras(completa, { jogadoresPorTime });
     if (!validacao.valido) return;
     const rep = calcularIndiceRepeticao(completa, anterior);
     const pen = calcularPenalidades(completa, rep.indicePercentual, config);

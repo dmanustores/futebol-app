@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -114,11 +115,14 @@ export async function GET(
   const podeRemoverAdm =
     auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
 
+  const limites = calcularLimitesListaGrupo(tick.grupo?.config);
+
   return jsonOk({
     jogo: {
       ...(jogoAtualizado ?? jogo),
       valor: Number((jogoAtualizado ?? jogo).valor),
     },
+    limites,
     titulares,
     suplentes,
     naoPagos,

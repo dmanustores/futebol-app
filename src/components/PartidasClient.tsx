@@ -918,152 +918,151 @@ export function PartidasClient() {
                 const retaFinal = !tempoEsgotado && segundosRestantes <= 15;
 
                 return (
-                  <div
-                    className={`rounded-2xl border px-4 py-3.5 transition ${
-                      tempoEsgotado
-                        ? "border-red-300 bg-red-50/70"
-                        : retaFinal
-                          ? "border-red-200 bg-red-50/40"
-                          : ultimoMinuto
-                            ? "border-amber-200 bg-amber-50/40"
-                            : "border-[#e2e8f0] bg-[#f8fafc]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
-                          tempoEsgotado
-                            ? "bg-red-600 text-white"
-                            : partidaAtiva.status === "em_andamento"
+                  <div className="space-y-2">
+                    <div
+                      className={`rounded-2xl border px-4 py-3.5 transition ${
+                        tempoEsgotado
+                          ? "border-red-300 bg-red-50/70"
+                          : retaFinal
+                            ? "border-red-200 bg-red-50/40"
+                            : ultimoMinuto
+                              ? "border-amber-200 bg-amber-50/40"
+                              : "border-[#e2e8f0] bg-[#f8fafc]"
+                      }`}
+                    >
+                      {/* Apenas o badge de status no topo, bem limpo */}
+                      <div className="flex justify-center">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                            tempoEsgotado
                               ? "bg-red-600 text-white"
-                              : "bg-[#e2e8f0] text-[#475569]"
-                        }`}
-                      >
-                        {partidaAtiva.status === "em_andamento" &&
-                          !tempoEsgotado && (
-                            <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                          )}
-                        {tempoEsgotado
-                          ? "Tempo esgotado"
-                          : partidaAtiva.status === "em_andamento"
-                            ? "Ao vivo"
-                            : "Pausada"}
-                      </span>
-
-                      <div className="flex items-center gap-1.5">
-                        {telaAtiva && partidaAtiva.status === "em_andamento" && (
-                          <span
-                            title="A tela permanecerá acesa enquanto a partida estiver ao vivo"
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800"
-                          >
-                            <span aria-hidden="true">☀️</span>
-                            <span>Tela ativa</span>
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            desbloquearAudio();
-                            setSomAtivo((atual) => {
-                              const proximo = !atual;
-                              if (proximo) tocarApitoCurto();
-                              return proximo;
-                            });
-                          }}
-                          title={
-                            somAtivo
-                              ? "Sinal sonoro ativo (clique para silenciar)"
-                              : "Som silenciado (clique para ativar)"
-                          }
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
-                            somAtivo
-                              ? "border-[#bfdbfe] bg-white text-[#021849] hover:bg-[#e8f4ff]"
-                              : "border-[#cbd5e1] bg-[#f1f5f9] text-[#64748b]"
+                              : partidaAtiva.status === "em_andamento"
+                                ? "bg-red-600 text-white"
+                                : "bg-[#e2e8f0] text-[#475569]"
                           }`}
                         >
-                          <span>{somAtivo ? "🔊" : "🔇"}</span>
-                          <span>{somAtivo ? "Som" : "Mudo"}</span>
-                        </button>
+                          {partidaAtiva.status === "em_andamento" &&
+                            !tempoEsgotado && (
+                              <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                            )}
+                          {tempoEsgotado
+                            ? "Tempo esgotado"
+                            : partidaAtiva.status === "em_andamento"
+                              ? "Ao vivo"
+                              : "Pausada"}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex flex-col items-center justify-center text-center">
+                        <span
+                          className={`font-mono text-5xl font-black leading-none tracking-tight tabular-nums sm:text-6xl ${
+                            tempoEsgotado || retaFinal
+                              ? "text-red-600"
+                              : ultimoMinuto
+                                ? "text-amber-600"
+                                : "text-[#021849]"
+                          }`}
+                        >
+                          {formatarMinSeg(segundosAtuais)}
+                        </span>
+                        {!tempoEsgotado && (
+                          <p
+                            className={`mt-2 text-xs font-bold tracking-wide ${
+                              ultimoMinuto
+                                ? "text-amber-700"
+                                : "text-[#5a6270]"
+                            }`}
+                          >
+                            Faltam {formatarMinSeg(segundosRestantes)}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0]">
+                        <div
+                          style={{ width: `${progressoPct}%` }}
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            tempoEsgotado || retaFinal
+                              ? "bg-red-600"
+                              : ultimoMinuto
+                                ? "bg-amber-500"
+                                : "bg-[#0066e6]"
+                          }`}
+                        />
+                      </div>
+
+                      <div className="mt-3 text-center">
+                        {(() => {
+                          const defensor = partidaAtiva.time_defensor;
+                          const regra = dados.configPartidas.regra_empate;
+                          let linhaPrincipal: string;
+                          let linhaDetalhe: string | null = null;
+
+                          if (regra === "manual") {
+                            linhaPrincipal = "Em caso de empate";
+                            linhaDetalhe = "(ADM/Fiscal define quem sai)";
+                          } else if (regra === "sai_quem_entrou_por_ultimo") {
+                            linhaPrincipal = defensor
+                              ? `Em caso de empate, fica ${obterNomeTime(defensor, nomesTimes)}`
+                              : "Em caso de empate, sai quem entrou por último";
+                            linhaDetalhe = defensor
+                              ? "(Sai Quem Entrou Agora)"
+                              : null;
+                          } else {
+                            linhaPrincipal = defensor
+                              ? `Em caso de empate, sai ${obterNomeTime(defensor, nomesTimes)}`
+                              : "Em caso de empate, sai o Vencedor Anterior";
+                            linhaDetalhe = defensor
+                              ? "(Vencedor Anterior)"
+                              : null;
+                          }
+
+                          return (
+                            <p className="text-xs font-bold leading-snug text-[#0066e6]">
+                              <span className="block">{linhaPrincipal}</span>
+                              {linhaDetalhe && (
+                                <span className="mt-0.5 block text-[11px] font-semibold text-[#021849]/80">
+                                  {linhaDetalhe}
+                                </span>
+                              )}
+                            </p>
+                          );
+                        })()}
                       </div>
                     </div>
 
-                    <div className="mt-3 flex flex-col items-center justify-center text-center">
-                      <span
-                        className={`font-mono text-5xl font-black leading-none tracking-tight tabular-nums sm:text-6xl ${
-                          tempoEsgotado || retaFinal
-                            ? "text-red-600"
-                            : ultimoMinuto
-                              ? "text-amber-600"
-                              : "text-[#021849]"
-                        }`}
-                      >
-                        {formatarMinSeg(segundosAtuais)}
-                      </span>
-                      <p
-                        className={`mt-2 text-xs font-bold tracking-wide ${
-                          tempoEsgotado
-                            ? "text-red-700"
-                            : ultimoMinuto
-                              ? "text-amber-700"
-                              : "text-[#5a6270]"
-                        }`}
-                      >
-                        {tempoEsgotado
-                          ? "Tempo encerrado!"
-                          : `Faltam ${formatarMinSeg(segundosRestantes)}`}
-                      </p>
-                    </div>
-
-                    <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0]">
-                      <div
-                        style={{ width: `${progressoPct}%` }}
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          tempoEsgotado || retaFinal
-                            ? "bg-red-600"
-                            : ultimoMinuto
-                              ? "bg-amber-500"
-                              : "bg-[#0066e6]"
-                        }`}
-                      />
-                    </div>
-
-                    <div className="mt-3 text-center">
-                      {(() => {
-                        const defensor = partidaAtiva.time_defensor;
-                        const regra = dados.configPartidas.regra_empate;
-                        let linhaPrincipal: string;
-                        let linhaDetalhe: string | null = null;
-
-                        if (regra === "manual") {
-                          linhaPrincipal = "Em caso de empate";
-                          linhaDetalhe = "(ADM/Fiscal define quem sai)";
-                        } else if (regra === "sai_quem_entrou_por_ultimo") {
-                          linhaPrincipal = defensor
-                            ? `Em caso de empate, fica ${obterNomeTime(defensor, nomesTimes)}`
-                            : "Em caso de empate, sai quem entrou por último";
-                          linhaDetalhe = defensor
-                            ? "(Sai Quem Entrou Agora)"
-                            : null;
-                        } else {
-                          linhaPrincipal = defensor
-                            ? `Em caso de empate, sai ${obterNomeTime(defensor, nomesTimes)}`
-                            : "Em caso de empate, sai o Vencedor Anterior";
-                          linhaDetalhe = defensor
-                            ? "(Vencedor Anterior)"
-                            : null;
+                    {/* Botão de som discreto abaixo da janela de tempo */}
+                    <div className="flex items-center justify-center gap-3 text-[11px] text-[#64748b]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          desbloquearAudio();
+                          setSomAtivo((atual) => {
+                            const proximo = !atual;
+                            if (proximo) tocarApitoCurto();
+                            return proximo;
+                          });
+                        }}
+                        title={
+                          somAtivo
+                            ? "Sinal sonoro ativo (clique para silenciar)"
+                            : "Som silenciado (clique para ativar)"
                         }
-
-                        return (
-                          <p className="text-xs font-bold leading-snug text-[#0066e6]">
-                            <span className="block">{linhaPrincipal}</span>
-                            {linhaDetalhe && (
-                              <span className="mt-0.5 block text-[11px] font-semibold text-[#021849]/80">
-                                {linhaDetalhe}
-                              </span>
-                            )}
-                          </p>
-                        );
-                      })()}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-medium text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                      >
+                        <span aria-hidden="true">{somAtivo ? "🔊" : "🔇"}</span>
+                        <span>{somAtivo ? "Som ativo" : "Som silenciado"}</span>
+                      </button>
+                      {telaAtiva && partidaAtiva.status === "em_andamento" && (
+                        <span
+                          title="A tela permanecerá acesa enquanto a partida estiver ao vivo"
+                          className="inline-flex items-center gap-1 font-medium text-[#64748b]"
+                        >
+                          <span>·</span>
+                          <span aria-hidden="true">☀️</span>
+                          <span>Tela ativa</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

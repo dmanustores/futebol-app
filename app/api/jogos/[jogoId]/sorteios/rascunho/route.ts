@@ -1,3 +1,4 @@
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { criarRascunhoSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
@@ -30,7 +31,7 @@ export async function POST(
   const db = getDb();
   const { data: jogo, error } = await db
     .from("jogos")
-    .select("id, grupo_id, status")
+    .select("id, grupo_id, status, grupos!inner(config)")
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -43,13 +44,18 @@ export async function POST(
   await executarTickGrupo(jogo.grupo_id);
   const titulares = await obterTitularesParaSorteio(jogoId);
 
+  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const limites = calcularLimitesListaGrupo(grupo?.config);
+
   const isAdm =
     auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
 
-  if (titulares.length < 15) {
+  const incompleto = titulares.length < limites.vagasTitulares;
+
+  if (incompleto) {
     if (!parsed.data.permitirIncompleto || !isAdm) {
       return jsonErro(
-        `Há apenas ${titulares.length} titular(es) ativo(s). Somente o ADM pode liberar montagem manual com times incompletos.`,
+        `Há apenas ${titulares.length}/${limites.vagasTitulares} titular(es) ativo(s). Somente o ADM pode liberar montagem manual com times incompletos.`,
         409,
         "titulares_insuficientes",
       );
@@ -84,7 +90,7 @@ export async function POST(
       versao,
       tipo: "manual",
       status: "rascunho",
-      permitir_incompleto: titulares.length < 15,
+      permitir_incompleto: incompleto,
       criado_por: auth.dados.usuario.id,
     })
     .select("id")
@@ -100,7 +106,7 @@ export async function POST(
     acao: "sorteio_rascunho_criado",
     entidade: "sorteios",
     entidadeId: sorteio.id,
-    depois: { versao, permitir_incompleto: titulares.length < 15 },
+    depois: { versao, permitir_incompleto: incompleto },
   });
 
   const avaliacao = await avaliarSorteioCompleto(sorteio.id);

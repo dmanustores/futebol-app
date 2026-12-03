@@ -5,7 +5,7 @@ import {
   podeJogadorCancelar,
 } from "@/src/domain/inscricao";
 import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
-import { extrairConfigGrupo } from "@/src/schemas/grupos";
+import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -31,6 +31,7 @@ export async function GET(
   const fuso = grupo.fuso || "America/Sao_Paulo";
   const rodada = calcularRodadaAtual(agora, grupo.config, fuso);
   const configGrupo = extrairConfigGrupo(grupo.config);
+  const limites = calcularLimitesListaGrupo(configGrupo);
   const grupoPayload = {
     id: grupo.id,
     nome: grupo.nome,
@@ -178,7 +179,9 @@ export async function GET(
         prazo_pagamento_padrao: rodada.dataHoraPrazoPagamento.toISOString(),
         titulares: titularesLista.length,
         suplentes: suplentesLista.length,
-        vagas_totais: 20,
+        vagas_titulares: limites.vagasTitulares,
+        vagas_suplentes: limites.vagasSuplentes,
+        vagas_totais: limites.vagasTotais,
       },
       membro: membro
         ? {
@@ -292,7 +295,9 @@ export async function GET(
       prazo_pagamento_padrao: rodada.dataHoraPrazoPagamento.toISOString(),
       titulares,
       suplentes,
-      vagas_totais: 20,
+      vagas_titulares: limites.vagasTitulares,
+      vagas_suplentes: limites.vagasSuplentes,
+      vagas_totais: limites.vagasTotais,
     },
     membro: membro
       ? {

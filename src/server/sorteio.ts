@@ -72,12 +72,13 @@ export async function obterReferenciasRepeticao(
 
 /**
  * Carrega todos os titulares ativos do jogo com estrelas e status de pagamento.
+ * Convidados entram sem estrelas (null) até ADM ou Fiscal definir (1 a 5).
  */
 export async function obterTitularesParaSorteio(jogoId: string) {
   const { data } = await getDb()
     .from("inscricoes")
     .select(
-      "id, membro_id, eh_convidado, convidado_nome, ordem, posicao, status_pagamento, membro:membros!inscricoes_membro_id_fkey(apelido, estrelas)",
+      "id, membro_id, eh_convidado, convidado_nome, convidado_estrelas, ordem, posicao, status_pagamento, membro:membros!inscricoes_membro_id_fkey(apelido, estrelas)",
     )
     .eq("jogo_id", jogoId)
     .eq("situacao", "ativa")
@@ -87,14 +88,52 @@ export async function obterTitularesParaSorteio(jogoId: string) {
   return (data ?? []).map((r) => {
     const m = Array.isArray(r.membro) ? r.membro[0] : r.membro;
     const ehConvidado = Boolean(r.eh_convidado);
+    const posicao = r.posicao as "linha" | "goleiro";
     return {
       inscricaoId: r.id as string,
       membroId: (r.membro_id as string | null) ?? `convidado:${r.id}`,
       apelido: ehConvidado
         ? ((r.convidado_nome as string | null) ?? "Convidado")
         : ((m?.apelido as string | null) ?? "Jogador"),
-      posicao: r.posicao as "linha" | "goleiro",
-      estrelas: ehConvidado ? 3 : ((m?.estrelas as number | null) ?? null),
+      posicao,
+      estrelas:
+        posicao === "goleiro"
+          ? null
+          : ehConvidado
+            ? ((r.convidado_estrelas as number | null) ?? null)
+            : ((m?.estrelas as number | null) ?? null),
+      ehConvidado,
+      status_pagamento: r.status_pagamento as string,
+    };
+  });
+}
+
+/**
+ * Carrega convidados ativos na fila de suplentes para que ADM ou Fiscal
+ * já possam definir estrelas antes mesmo de uma eventual promoção.
+ */
+export async function obterSuplentesConvidadosParaSorteio(jogoId: string) {
+  const { data } = await getDb()
+    .from("inscricoes")
+    .select(
+      "id, convidado_nome, convidado_estrelas, ordem, posicao, status_pagamento",
+    )
+    .eq("jogo_id", jogoId)
+    .eq("situacao", "ativa")
+    .eq("tipo", "suplente")
+    .eq("eh_convidado", true)
+    .order("ordem", { ascending: true });
+
+  return (data ?? []).map((r) => {
+    const posicao = r.posicao as "linha" | "goleiro";
+    return {
+      inscricaoId: r.id as string,
+      apelido: (r.convidado_nome as string | null) ?? "Convidado",
+      posicao,
+      estrelas:
+        posicao === "goleiro"
+          ? null
+          : ((r.convidado_estrelas as number | null) ?? null),
       status_pagamento: r.status_pagamento as string,
     };
   });
@@ -139,6 +178,7 @@ export async function avaliarSorteioCompleto(sorteioId: string) {
         time: a.time as TimeLetra,
         papel: a.papel as "goleiro" | "linha",
         estrelas: t.estrelas,
+        ehConvidado: t.ehConvidado,
       };
     });
 
@@ -151,8 +191,10 @@ export async function avaliarSorteioCompleto(sorteioId: string) {
     configSorteio.limiteRepeticao,
   );
 
+  const jogadoresPorTime = configSorteio.jogadoresLinhaPorTime + 1;
   const validacaoDura = validarRegrasDuras(alocacoes, {
     permitirIncompleto: Boolean(sorteio.permitir_incompleto),
+    jogadoresPorTime,
   });
   const penalidades = calcularPenalidades(
     alocacoes,

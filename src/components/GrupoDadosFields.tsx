@@ -20,6 +20,8 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   local_url: "",
   local_lat: null,
   local_lng: null,
+  jogadores_linha_por_time: 4,
+  vagas_suplentes: 5,
 };
 
 interface GrupoDadosFieldsProps {
@@ -240,6 +242,71 @@ export function GrupoDadosFields({
               {valores.local_lng.toFixed(5)}) — abre direto no Google Maps.
             </p>
           )}
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefixo}-jogadores-linha`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Formação de cada time (3 times: A, B e C)
+          </label>
+          <select
+            id={`${idPrefixo}-jogadores-linha`}
+            disabled={disabled}
+            value={valores.jogadores_linha_por_time ?? 4}
+            onChange={(e) =>
+              atualizar(
+                "jogadores_linha_por_time",
+                Math.max(3, Math.min(10, Number(e.target.value) || 4)),
+              )
+            }
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+          >
+            {[3, 4, 5, 6, 7, 8, 9, 10].map((linha) => {
+              const porTime = linha + 1;
+              const titulares = porTime * 3;
+              return (
+                <option key={linha} value={linha}>
+                  1 goleiro + {linha} na linha ({porTime}/time · {titulares} titulares)
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefixo}-vagas-suplentes`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Vagas na fila de suplentes
+          </label>
+          <input
+            id={`${idPrefixo}-vagas-suplentes`}
+            type="number"
+            min={0}
+            max={15}
+            disabled={disabled}
+            value={valores.vagas_suplentes ?? 5}
+            onChange={(e) =>
+              atualizar(
+                "vagas_suplentes",
+                Math.max(0, Math.min(15, Number(e.target.value) || 0)),
+              )
+            }
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+          />
+          <p className="mt-1 text-[11px] text-[#5a6270]">
+            Total da lista:{" "}
+            <strong>
+              {((valores.jogadores_linha_por_time ?? 4) + 1) * 3} titulares +{" "}
+              {valores.vagas_suplentes ?? 5} suplentes ={" "}
+              {((valores.jogadores_linha_por_time ?? 4) + 1) * 3 +
+                (valores.vagas_suplentes ?? 5)}{" "}
+              vagas
+            </strong>
+          </p>
         </div>
 
         <div>
