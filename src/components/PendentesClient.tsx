@@ -240,10 +240,10 @@ export function PendentesClient() {
             {pendentes.map((p) => (
               <li
                 key={p.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div>
-                  <p className="font-bold text-[#1a1a2e]">
+                <div className="min-w-0">
+                  <p className="font-bold text-[#1a1a2e] break-words">
                     {p.usuario.nome}{" "}
                     <span className="font-normal text-[#5a6270]">
                       ({p.apelido})
@@ -257,12 +257,12 @@ export function PendentesClient() {
                   </p>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
                   <button
                     type="button"
                     disabled={acaoId === p.id}
                     onClick={() => decidir(p.id, "aprovar")}
-                    className="rounded-xl bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                    className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:py-1.5"
                   >
                     Aprovar
                   </button>
@@ -270,7 +270,7 @@ export function PendentesClient() {
                     type="button"
                     disabled={acaoId === p.id}
                     onClick={() => decidir(p.id, "recusar")}
-                    className="rounded-xl border border-red-200 px-3.5 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                    className="rounded-xl border border-red-200 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60 sm:py-1.5"
                   >
                     Recusar
                   </button>

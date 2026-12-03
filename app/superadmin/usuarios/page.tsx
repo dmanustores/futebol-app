@@ -262,11 +262,11 @@ export default function SuperadminUsuariosPage() {
             {usuarios.map((u) => (
               <li
                 key={u.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between md:gap-6"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-bold text-[#1a1a2e]">
+                    <p className="font-bold text-[#1a1a2e] break-words">
                       {u.nome}{" "}
                       {u.is_superadmin && (
                         <span className="ml-1 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6]">
@@ -279,7 +279,7 @@ export default function SuperadminUsuariosPage() {
                         type="button"
                         disabled={resetandoId === u.id}
                         onClick={() => iniciarEdicaoNome(u)}
-                        className="text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
+                        className="shrink-0 text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
                       >
                         Editar nome
                       </button>
@@ -325,12 +325,12 @@ export default function SuperadminUsuariosPage() {
                       </div>
                     </form>
                   )}
-                  <p className="text-xs text-[#5a6270]">
+                  <p className="text-xs text-[#5a6270] break-all">
                     {formatarTelefone(u.telefone)}
                     {u.email ? ` · ${u.email}` : ""}
                   </p>
                   {u.membros && u.membros.length > 0 && (
-                    <p className="mt-1 text-xs text-[#5a6270]">
+                    <p className="text-xs text-[#5a6270]">
                       Grupos:{" "}
                       {u.membros
                         .map((m) => {
@@ -344,12 +344,12 @@ export default function SuperadminUsuariosPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 md:shrink-0 md:flex-nowrap">
                   <button
                     type="button"
                     disabled={resetandoId === u.id}
                     onClick={() => resetarSenha(u)}
-                    className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-60"
+                    className="flex-1 whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-center text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-60 md:flex-none md:py-1.5"
                   >
                     {resetandoId === u.id
                       ? "Aguarde..."
@@ -360,7 +360,7 @@ export default function SuperadminUsuariosPage() {
                       type="button"
                       disabled={resetandoId === u.id}
                       onClick={() => anonimizarConta(u)}
-                      className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                      className="flex-1 whitespace-nowrap rounded-xl border border-red-200 px-3 py-2 text-center text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60 md:flex-none md:py-1.5"
                     >
                       Anonimizar (LGPD)
                     </button>
