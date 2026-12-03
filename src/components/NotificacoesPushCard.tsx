@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { NativeSwitch } from "@/src/components/NativeSwitch";
 import { Toast } from "@/src/components/Toast";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 
@@ -303,7 +304,7 @@ function montarGuiaPersonalizado(
         resumo: "A permissão de notificações está negada para o app no iPhone/iPad.",
         passos: [
           "Abra o app Ajustes do iPhone/iPad.",
-          "Toque em Notificações e procure por Lista de Futebol.",
+          "Toque em Notificações e procure por Peneira FC.",
           'Ative "Permitir Notificações" e escolha o estilo de alerta desejado.',
           "Volte ao app e toque em “Ativar avisos”.",
         ],
@@ -765,34 +766,37 @@ export function NotificacoesPushCard() {
                   : "Receba avisos de lista aberta, promoção e times sorteados."}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               {!inscrito && (
                 <button
                   type="button"
                   onClick={() =>
                     setMotivoAjuda((atual) => (atual ? null : "manual"))
                   }
-                  className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-semibold text-[#475569] transition hover:bg-[#f4f7fc]"
+                  className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#475569] transition hover:bg-[#f4f7fc]"
                 >
                   {motivoAjuda ? "Ocultar ajuda" : "Como ativar?"}
                 </button>
               )}
-              <button
-                type="button"
-                disabled={processando}
-                onClick={inscrito ? desativarPush : ativarPush}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition disabled:opacity-60 ${
-                  inscrito
-                    ? "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"
-                    : "bg-[#0066e6] text-white shadow-sm hover:bg-[#0052bd]"
-                }`}
-              >
-                {processando
-                  ? "Aguarde..."
-                  : inscrito
-                    ? "Desativar"
-                    : "Ativar avisos"}
-              </button>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[#5a6270]">
+                  {processando
+                    ? "Aguarde..."
+                    : inscrito
+                      ? "Ativado"
+                      : "Desativado"}
+                </span>
+                <NativeSwitch
+                  checked={inscrito}
+                  disabled={processando}
+                  onChange={inscrito ? desativarPush : ativarPush}
+                  ariaLabel={
+                    inscrito
+                      ? "Desativar notificações push"
+                      : "Ativar notificações push"
+                  }
+                />
+              </div>
             </div>
           </div>
 

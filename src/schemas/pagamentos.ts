@@ -52,6 +52,7 @@ export const registrarComprovanteSchema = z.object({
     .trim()
     .min(5, "Caminho do comprovante inválido.")
     .max(300),
+  token_validacao: z.string().trim().min(10).max(2000).optional(),
 });
 
 export const contestarPagamentoSchema = z.object({

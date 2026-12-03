@@ -47,6 +47,14 @@ function real(v: number): string {
   return `R$ ${v.toFixed(2).replace(".", ",")}`;
 }
 
+function urlEhPdf(url: string): boolean {
+  try {
+    return new URL(url).pathname.toLowerCase().endsWith(".pdf");
+  } catch {
+    return url.toLowerCase().includes(".pdf");
+  }
+}
+
 export function FinanceiroGestaoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
@@ -58,6 +66,8 @@ export function FinanceiroGestaoClient() {
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [acaoId, setAcaoId] = useState<string | null>(null);
+  const [comprovanteAberto, setComprovanteAberto] =
+    useState<PagamentoItem | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
 
@@ -130,6 +140,15 @@ export function FinanceiroGestaoClient() {
       ativo = false;
     };
   }, [grupoId, carregar]);
+
+  useEffect(() => {
+    if (!comprovanteAberto) return;
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key === "Escape") setComprovanteAberto(null);
+    }
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [comprovanteAberto]);
 
   async function contestar(p: PagamentoItem) {
     const motivo = window.prompt(
@@ -360,14 +379,13 @@ export function FinanceiroGestaoClient() {
 
                     <div className="flex flex-wrap items-center gap-2">
                       {p.comprovante_url ? (
-                        <a
-                          href={p.comprovante_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => setComprovanteAberto(p)}
                           className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#021849] transition hover:bg-[#f1f5f9]"
                         >
-                          Ver comprovante ↗
-                        </a>
+                          Ver comprovante
+                        </button>
                       ) : (
                         <span className="rounded-lg bg-[#f4f7fc] px-2.5 py-1 text-[11px] font-medium text-[#5a6270]">
                           Arquivo limpo
@@ -402,6 +420,79 @@ export function FinanceiroGestaoClient() {
             )}
           </section>
         </>
+      )}
+
+      {/* Modal in-app para visualização do comprovante Pix */}
+      {comprovanteAberto && comprovanteAberto.comprovante_url && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Comprovante Pix de ${comprovanteAberto.apelido}`}
+          onClick={() => setComprovanteAberto(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#e2e8f0] px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-[#1a1a2e]">
+                  {comprovanteAberto.apelido} · {real(comprovanteAberto.valor)}
+                </p>
+                <p className="truncate text-[11px] text-[#5a6270]">
+                  {formatarDataHoraFuso(comprovanteAberto.data_hora_pix, fuso)}
+                </p>
+                <p className="mt-0.5 truncate font-mono text-[11px] text-[#5a6270]">
+                  {comprovanteAberto.codigo_transacao}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setComprovanteAberto(null)}
+                aria-label="Fechar comprovante"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-[#f8fafc] p-3">
+              {urlEhPdf(comprovanteAberto.comprovante_url) ? (
+                <iframe
+                  src={comprovanteAberto.comprovante_url}
+                  title={`Comprovante PDF de ${comprovanteAberto.apelido}`}
+                  className="h-[68vh] w-full rounded-xl border border-[#e2e8f0] bg-white"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={comprovanteAberto.comprovante_url}
+                  alt={`Comprovante Pix de ${comprovanteAberto.apelido}`}
+                  className="max-h-[68vh] w-auto max-w-full rounded-xl object-contain shadow-xs"
+                />
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-[#e2e8f0] px-4 py-2.5">
+              <a
+                href={comprovanteAberto.comprovante_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-semibold text-[#0066e6] hover:underline"
+              >
+                Abrir original ↗
+              </a>
+              <button
+                type="button"
+                onClick={() => setComprovanteAberto(null)}
+                className="rounded-xl bg-[#021849] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#0a2a6b]"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -184,8 +184,8 @@ export function GestaoTabs() {
             onClick={() => setMenuAberto(false)}
             className="absolute inset-0 bg-[#021849]/50 backdrop-blur-[2px]"
           />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] shadow-2xl">
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#cbd5e1]" />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47]">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#cbd5e1] dark:bg-[#274884]" />
             <div className="mb-3 flex items-center justify-between px-1">
               <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
                 Menu da Gestão

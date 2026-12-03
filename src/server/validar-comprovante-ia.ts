@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import {
   chavePixCompativel,
@@ -6,7 +7,7 @@ import {
   validarCodigoPixE2E,
 } from "@/src/domain/pix";
 import { getEnv } from "@/src/server/env";
-import { analisarComprovanteLocal } from "@/src/server/validar-comprovante-local";
+import { analisarComprovantePdfLocal } from "@/src/server/validar-comprovante-local";
 
 const respostaIaSchema = z.object({
   eh_comprovante_pix: z.boolean(),
@@ -63,27 +64,43 @@ Regras obrigatórias:
 7. "destinatario_chave": chave Pix do recebedor exatamente como exibida (se visível), senão null.
 8. Nunca invente dados que não estejam visíveis no arquivo.`;
 
+let indiceRoundRobinGemini = 0;
+let indiceRoundRobinGroq = 0;
+
+function separarChaves(raw?: string): string[] {
+  if (!raw) return [];
+  const lista: string[] = [];
+  for (const parte of raw.split(/[,\n;]+/)) {
+    const limpa = parte.trim();
+    if (limpa && !lista.includes(limpa)) lista.push(limpa);
+  }
+  return lista;
+}
+
+function rotacionarLista<T>(itens: T[], indiceInicial: number): T[] {
+  if (itens.length <= 1) return itens;
+  const offset = indiceInicial % itens.length;
+  return [...itens.slice(offset), ...itens.slice(0, offset)];
+}
+
 function obterChavesGemini(): string[] {
   const env = getEnv();
-  const lista: string[] = [];
-
-  if (env.GEMINI_API_KEYS) {
-    for (const parte of env.GEMINI_API_KEYS.split(/[,\n;]+/)) {
-      const limpa = parte.trim();
-      if (limpa && !lista.includes(limpa)) lista.push(limpa);
-    }
-  }
+  const lista = separarChaves(env.GEMINI_API_KEYS);
   if (env.GOOGLE_API_KEY && !lista.includes(env.GOOGLE_API_KEY)) {
     lista.push(env.GOOGLE_API_KEY);
   }
   return lista;
 }
 
+function obterChavesGroq(): string[] {
+  return separarChaves(getEnv().GROQ_API_KEY);
+}
+
 export function iaValidacaoConfigurada(): boolean {
   const env = getEnv();
   return (
     obterChavesGemini().length > 0 ||
-    Boolean(env.GROQ_API_KEY) ||
+    obterChavesGroq().length > 0 ||
     Boolean(env.OPENROUTER_API_KEY)
   );
 }
@@ -159,10 +176,7 @@ async function analisarViaGemini(
   apiKey: string,
   modelo: string,
 ): Promise<AnaliseComprovanteIA> {
-  // Chaves `AQ.` são Vertex AI Express Mode; chaves `AIza` são Google AI Studio
-  const url = apiKey.startsWith("AQ.")
-    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`
-    : `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const res = await fetch(url, {
     method: "POST",
@@ -273,9 +287,16 @@ export async function analisarComprovanteComIA(
   const base64 = Buffer.from(bytes).toString("base64");
   const erros: string[] = [];
 
-  // 1. Gemini (aceita JPG, PNG e PDF nativamente)
-  const chavesGemini = obterChavesGemini();
-  const modelosGemini = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  // 1. Gemini (aceita JPG, PNG e PDF nativamente) com round-robin + failover entre chaves
+  const chavesGemini = rotacionarLista(
+    obterChavesGemini(),
+    indiceRoundRobinGemini++,
+  );
+  const modelosGemini = [
+    "gemini-3-flash-preview",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-latest",
+  ];
 
   for (const chave of chavesGemini) {
     for (const modelo of modelosGemini) {
@@ -283,28 +304,45 @@ export async function analisarComprovanteComIA(
         return await analisarViaGemini(base64, contentType, chave, modelo);
       } catch (err) {
         erros.push(err instanceof Error ? err.message : String(err));
-        // Se deu 429 ou 403 na chave, tenta a próxima chave imediatamente
+        // Se deu 429, 403 ou 400 na chave, pula imediatamente para a próxima chave
         const msg = erros[erros.length - 1] ?? "";
-        if (msg.includes("HTTP 429") || msg.includes("HTTP 403") || msg.includes("HTTP 400")) {
+        if (
+          msg.includes("HTTP 429") ||
+          msg.includes("HTTP 403") ||
+          msg.includes("HTTP 400")
+        ) {
           break;
         }
       }
     }
   }
 
-  // 2. Fallback para Groq Vision (apenas imagens JPG/PNG)
-  if (env.GROQ_API_KEY && contentType !== "application/pdf") {
-    try {
-      return await analisarViaOpenAiCompat({
-        endpoint: "https://api.groq.com/openai/v1/chat/completions",
-        apiKey: env.GROQ_API_KEY,
-        modelo: "meta-llama/llama-4-scout-17b-16e-instruct",
-        base64,
-        contentType,
-        provedor: "groq:llama-4-scout",
-      });
-    } catch (err) {
-      erros.push(err instanceof Error ? err.message : String(err));
+  // 2. Fallback para Groq Vision (apenas imagens JPG/PNG) com round-robin + failover
+  if (contentType !== "application/pdf") {
+    const chavesGroq = rotacionarLista(
+      obterChavesGroq(),
+      indiceRoundRobinGroq++,
+    );
+    const modelosGroq = ["qwen/qwen3.8-27b"];
+    for (const chaveGroq of chavesGroq) {
+      for (const modeloGroq of modelosGroq) {
+        try {
+          return await analisarViaOpenAiCompat({
+            endpoint: "https://api.groq.com/openai/v1/chat/completions",
+            apiKey: chaveGroq,
+            modelo: modeloGroq,
+            base64,
+            contentType,
+            provedor: `groq:${modeloGroq}`,
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          erros.push(msg);
+          if (msg.includes("HTTP 429") || msg.includes("HTTP 401") || msg.includes("HTTP 403")) {
+            break;
+          }
+        }
+      }
     }
   }
 
@@ -324,7 +362,10 @@ export async function analisarComprovanteComIA(
     }
   }
 
-  console.error("[validar-comprovante-ia] Todos os provedores externos falharam:", erros);
+  console.error(
+    "[validar-comprovante-ia] Todos os provedores externos falharam:",
+    erros,
+  );
   throw new Error(
     "Não foi possível validar o comprovante automaticamente no momento. Tente novamente em instantes.",
   );
@@ -332,25 +373,112 @@ export async function analisarComprovanteComIA(
 
 /**
  * Pipeline unificado de análise de comprovante Pix:
- * 1) Se houver chave de IA configurada no .env, usa IA de visão (com rotação e fallback).
- * 2) Se não houver chave no .env (ou se todos os provedores externos falharem),
- *    usa o analisador 100% local (extração de texto PDF + OCR local Tesseract.js),
- *    sem depender de nenhuma chave externa.
+ * 1) Usa IA de visão (Gemini/Groq/OpenRouter) com round-robin e failover entre chaves.
+ * 2) Para PDF, se não houver IA ou se ela falhar, usa extração nativa instantânea (`unpdf`).
+ * 3) Para imagem sem IA configurada, orienta a configurar a chave ou enviar o PDF do banco.
  */
 export async function analisarComprovanteAutomatico(
   bytes: Uint8Array,
   contentType: "image/jpeg" | "image/png" | "application/pdf",
   valorEsperado?: number,
 ): Promise<AnaliseComprovanteIA> {
+  // Para PDF, se não houver Gemini configurado, vai direto para leitura nativa instantânea (`unpdf`)
+  if (contentType === "application/pdf" && obterChavesGemini().length === 0) {
+    return analisarComprovantePdfLocal(bytes, valorEsperado);
+  }
+
   if (iaValidacaoConfigurada()) {
     try {
       return await analisarComprovanteComIA(bytes, contentType);
-    } catch {
-      // Fallback silencioso para análise local caso provedores externos estejam indisponíveis
+    } catch (err) {
+      if (contentType === "application/pdf") {
+        return analisarComprovantePdfLocal(bytes, valorEsperado);
+      }
+      throw err;
     }
   }
 
-  return analisarComprovanteLocal(bytes, contentType, valorEsperado);
+  if (contentType === "application/pdf") {
+    return analisarComprovantePdfLocal(bytes, valorEsperado);
+  }
+
+  throw new Error(
+    "Validação de imagens por IA não está configurada no servidor. Envie o comprovante em PDF gerado pelo banco ou configure GROQ_API_KEY / GEMINI_API_KEYS.",
+  );
+}
+
+export interface PayloadTokenComprovante {
+  inscricaoId: string;
+  sha256: string;
+  codigo_transacao: string | null;
+  codigo_valido_e2e: boolean;
+  exp: number;
+}
+
+export function calcularSha256Arquivo(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/**
+ * Gera token HMAC-SHA256 curto (15 min) vinculando a inscrição ao hash exato
+ * do arquivo já aprovado em `/comprovante/analisar`, evitando chamar a IA duas vezes.
+ */
+export function gerarTokenValidacaoComprovante(params: {
+  inscricaoId: string;
+  bytes: Uint8Array;
+  codigo_transacao: string | null;
+  codigo_valido_e2e: boolean;
+}): string {
+  const payload: PayloadTokenComprovante = {
+    inscricaoId: params.inscricaoId,
+    sha256: calcularSha256Arquivo(params.bytes),
+    codigo_transacao: params.codigo_transacao,
+    codigo_valido_e2e: params.codigo_valido_e2e,
+    exp: Date.now() + 15 * 60 * 1000,
+  };
+  const data = Buffer.from(JSON.stringify(payload), "utf8").toString(
+    "base64url",
+  );
+  const sig = createHmac("sha256", getEnv().CRON_SECRET)
+    .update(data)
+    .digest("base64url");
+  return `${data}.${sig}`;
+}
+
+export function verificarTokenValidacaoComprovante(params: {
+  token: string;
+  inscricaoId: string;
+  bytes: Uint8Array;
+}): PayloadTokenComprovante | null {
+  const partes = params.token.split(".");
+  if (partes.length !== 2) return null;
+  const [data, sig] = partes;
+  if (!data || !sig) return null;
+
+  const esperado = createHmac("sha256", getEnv().CRON_SECRET)
+    .update(data)
+    .digest("base64url");
+
+  const a = Buffer.from(sig);
+  const b = Buffer.from(esperado);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(data, "base64url").toString("utf8"),
+    ) as PayloadTokenComprovante;
+    if (
+      parsed.inscricaoId !== params.inscricaoId ||
+      typeof parsed.exp !== "number" ||
+      Date.now() > parsed.exp ||
+      parsed.sha256 !== calcularSha256Arquivo(params.bytes)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 /**

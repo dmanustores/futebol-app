@@ -11,17 +11,19 @@ import { registrarLog } from "@/src/server/logs";
 function calcularSegundosAtuais(partida: {
   status: string;
   segundos_acumulados: number;
+  duracao_segundos?: number;
   retomada_em: string | null;
 }): number {
   const base = Number(partida.segundos_acumulados) || 0;
+  const limite = Number(partida.duracao_segundos) || Infinity;
   if (partida.status !== "em_andamento" || !partida.retomada_em) {
-    return base;
+    return Math.min(base, limite);
   }
   const delta = Math.max(
     0,
     Math.floor((Date.now() - new Date(partida.retomada_em).getTime()) / 1000),
   );
-  return base + delta;
+  return Math.min(base + delta, limite);
 }
 
 export async function PATCH(

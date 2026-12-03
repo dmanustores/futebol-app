@@ -6,12 +6,11 @@ import {
   formatarDiaSemana,
   type GrupoConfigDados,
 } from "@/src/schemas/grupos";
-import {
-  obterSaldoPublicoGrupo,
-  type SaldoPublicoGrupo,
-} from "@/src/server/caixa";
+import { obterSaldoPublicoGrupo } from "@/src/server/caixa";
 import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
+import { obterEstatisticasTemporadaUsuario } from "@/src/server/temporada";
+import { AppLoader } from "@/src/components/AppLoader";
 import { MuralAvisosClient } from "@/src/components/MuralAvisosClient";
 import { NotificacoesPushCard } from "@/src/components/NotificacoesPushCard";
 
@@ -70,14 +69,15 @@ async function InicioConteudo() {
         };
       });
 
-  const grupos: Array<
-    (typeof gruposBase)[number] & { saldoCaixa: SaldoPublicoGrupo | null }
-  > = await Promise.all(
-    gruposBase.map(async (g) => ({
-      ...g,
-      saldoCaixa: await obterSaldoPublicoGrupo(g.id, g.fuso),
-    })),
-  );
+  const [grupos, statsTemporada] = await Promise.all([
+    Promise.all(
+      gruposBase.map(async (g) => ({
+        ...g,
+        saldoCaixa: await obterSaldoPublicoGrupo(g.id, g.fuso),
+      })),
+    ),
+    obterEstatisticasTemporadaUsuario(usuario.id, usuario.nome),
+  ]);
 
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0] || usuario.nome;
   const grupoPrincipal = grupos[0] ?? null;
@@ -105,33 +105,208 @@ async function InicioConteudo() {
             </span>
           )}
         </div>
+      </section>
 
-        {grupoPrincipal && (
-          <div className="mt-5 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
+      {/* Hub 2x2 estilo app nativo com gradientes */}
+      {grupoPrincipal && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
+              Acesso rápido
+            </h2>
+            <span className="text-xs font-medium text-[#5a6270]">
+              {grupoPrincipal.nome}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
             <Link
               href={`/lista?grupoId=${grupoPrincipal.id}`}
-              className="inline-flex items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+              className="group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0066e6] via-[#0055cc] to-[#023c94] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
             >
-              Ver lista do jogo →
+              <div className="flex items-center justify-between">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="4" y="4" width="16" height="16" rx="3" />
+                    <path d="M8 9h8M8 13h8M8 17h5" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-white/80 transition group-hover:translate-x-0.5">
+                  →
+                </span>
+              </div>
+              <div className="mt-3">
+                <p className="text-sm font-extrabold tracking-tight text-white">
+                  Lista do jogo
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/80">
+                  Vagas e presença
+                </p>
+              </div>
             </Link>
+
             <Link
               href={`/minha-inscricao?grupoId=${grupoPrincipal.id}`}
-              className="inline-flex items-center justify-center rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0a2a6b]"
+              className="group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#053b73] via-[#075094] to-[#0b6ec2] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
             >
-              Minha inscrição
+              <div className="flex items-center justify-between">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 12l2 2 4-4" />
+                    <circle cx="12" cy="12" r="9" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-white/80 transition group-hover:translate-x-0.5">
+                  →
+                </span>
+              </div>
+              <div className="mt-3">
+                <p className="text-sm font-extrabold tracking-tight text-white">
+                  Minha inscrição
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/80">
+                  Confirmar e Pix
+                </p>
+              </div>
             </Link>
+
             <Link
               href={`/times?grupoId=${grupoPrincipal.id}`}
-              className="inline-flex items-center justify-center rounded-xl border border-[#3c506f] bg-transparent px-4 py-2.5 text-sm font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b]/60 hover:text-white"
+              className="group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#0a2a6b] to-[#113d8f] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
             >
-              Times sorteados
+              <div className="flex items-center justify-between">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-[#38c6ff]/35 text-[#38c6ff]">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3 4 7v6c0 5 3.4 7.8 8 9 4.6-1.2 8-4 8-9V7l-8-4Z" />
+                    <path d="M12 3v19" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-[#38c6ff] transition group-hover:translate-x-0.5">
+                  →
+                </span>
+              </div>
+              <div className="mt-3">
+                <p className="text-sm font-extrabold tracking-tight text-white">
+                  Times sorteados
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#c5d5e9]">
+                  Escalação da rodada
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href={`/partidas?grupoId=${grupoPrincipal.id}`}
+              className="group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d3b66] via-[#0f5288] to-[#1474b8] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="13" r="8" />
+                    <path d="M12 9v4l2.5 1.5" />
+                    <path d="M9 2h6" />
+                    <path d="M12 2v3" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-white/80 transition group-hover:translate-x-0.5">
+                  →
+                </span>
+              </div>
+              <div className="mt-3">
+                <p className="text-sm font-extrabold tracking-tight text-white">
+                  Partidas ao vivo
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/80">
+                  Placar e histórico
+                </p>
+              </div>
             </Link>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* Notificações push bem acima para garantir que o jogador ative */}
       <NotificacoesPushCard />
+
+      {/* Card Sua Temporada */}
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#0066e6]">
+              Temporada {statsTemporada.ano}
+            </p>
+            <h2 className="text-base font-extrabold tracking-tight text-[#1a1a2e]">
+              Sua temporada
+            </h2>
+          </div>
+          <Link
+            href="/perfil"
+            className="inline-flex items-center gap-1 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+          >
+            Ver carta →
+          </Link>
+        </div>
+
+        <div className="mt-4 grid grid-cols-4 gap-2">
+          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center">
+            <p className="text-lg font-black text-[#1a1a2e]">
+              {statsTemporada.rodadas}
+            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5a6270]">
+              Rodadas
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center">
+            <p className="text-lg font-black text-[#0066e6]">
+              {statsTemporada.gols}
+            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5a6270]">
+              Gols
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center">
+            <p className="text-lg font-black text-[#1a1a2e]">
+              {statsTemporada.assistencias}
+            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5a6270]">
+              Assist.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center">
+            <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+              {statsTemporada.vitorias}
+            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5a6270]">
+              Vitórias
+            </p>
+          </div>
+        </div>
+
+        {statsTemporada.partidas > 0 ? (
+          <div className="mt-3.5">
+            <div className="mb-1 flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-[#5a6270]">
+                Aproveitamento em {statsTemporada.partidas}{" "}
+                {statsTemporada.partidas === 1 ? "partida" : "partidas"}
+              </span>
+              <span className="font-extrabold text-[#0066e6]">
+                {statsTemporada.aproveitamento}%
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0] dark:bg-[#132c61]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#0066e6] to-[#38c6ff] transition-all"
+                style={{ width: `${Math.min(100, statsTemporada.aproveitamento)}%` }}
+              />
+            </div>
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-[#5a6270]">
+            Suas estatísticas de gols, assistências e vitórias aparecem aqui
+            conforme as partidas da temporada forem encerradas.
+          </p>
+        )}
+      </section>
 
       {/* Seus grupos */}
       <section className="space-y-3">
@@ -319,9 +494,7 @@ async function InicioConteudo() {
 
 export default function InicioPage() {
   return (
-    <Suspense
-      fallback={<p className="text-sm text-zinc-500">Carregando...</p>}
-    >
+    <Suspense fallback={<AppLoader mensagem="Carregando início..." />}>
       <InicioConteudo />
     </Suspense>
   );

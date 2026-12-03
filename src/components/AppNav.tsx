@@ -3,7 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import {
+  GrupoSeletorTopo,
+  type GrupoResumoNav,
+} from "@/src/components/GrupoSeletorTopo";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
+import { ThemeToggle } from "@/src/components/ThemeToggle";
 
 interface Props {
   nomeUsuario: string;
@@ -11,6 +16,7 @@ interface Props {
   isSuperadmin: boolean;
   podeAlternarModo?: boolean;
   modoVisualizacao?: "superadmin" | "jogador";
+  grupos?: GrupoResumoNav[];
 }
 
 type IconKey =
@@ -19,6 +25,7 @@ type IconKey =
   | "inscricao"
   | "times"
   | "partidas"
+  | "ranking"
   | "historico"
   | "gestao"
   | "admin"
@@ -69,6 +76,17 @@ function NavIcon({
         <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 3 4 7v6c0 5 3.4 7.8 8 9 4.6-1.2 8-4 8-9V7l-8-4Z" />
           <path d="M12 3v19" />
+        </svg>
+      );
+    case "ranking":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
         </svg>
       );
     case "historico":
@@ -145,6 +163,7 @@ export function AppNav({
   isSuperadmin,
   podeAlternarModo = false,
   modoVisualizacao = "jogador",
+  grupos = [],
 }: Props) {
   const pathname = usePathname();
   const router = useRouter();
@@ -159,6 +178,8 @@ export function AppNav({
     { href: "/minha-inscricao", label: "Minha inscrição", icon: "inscricao" },
     { href: "/times", label: "Times", icon: "times" },
     { href: "/partidas", label: "Partidas", icon: "partidas" },
+    { href: "/ranking", label: "Ranking", icon: "ranking" },
+    { href: "/historico", label: "Histórico", icon: "historico" },
   ];
 
   const itensAdminDesktop: NavItem[] = [
@@ -184,6 +205,18 @@ export function AppNav({
       label: "Minha inscrição",
       descricao: "Confirmar vaga e Pix",
       icon: "inscricao",
+    },
+    {
+      href: "/ranking",
+      label: "Ranking",
+      descricao: "Artilharia e vitórias",
+      icon: "ranking",
+    },
+    {
+      href: "/historico",
+      label: "Histórico",
+      descricao: "Rodadas anteriores",
+      icon: "historico",
     },
     ...(podeGestao
       ? [
@@ -276,10 +309,12 @@ export function AppNav({
               Peneira FC
             </p>
             <p className="text-[11px] font-medium text-[#38c6ff]">
-              Seu racha organizado
+              {grupos.length === 1 ? grupos[0].nome : "Seu racha organizado"}
             </p>
           </div>
         </Link>
+
+        <GrupoSeletorTopo grupos={grupos} variant="sidebar" />
 
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto">
           <div>
@@ -430,6 +465,9 @@ export function AppNav({
           </div>
         )}
 
+        {/* Alternador de tema claro / escuro */}
+        <ThemeToggle variant="sidebar" />
+
         {/* Rodapé da sidebar: Perfil clicável + botão Sair discreto */}
         <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#3c506f]/60 bg-[#0a2a6b]/70 p-2.5">
           <Link
@@ -475,11 +513,12 @@ export function AppNav({
               Peneira FC
             </span>
             <span className="block truncate text-[11px] text-[#38c6ff]">
-              Seu racha organizado
+              {grupos.length === 1 ? grupos[0].nome : "Seu racha organizado"}
             </span>
           </div>
         </Link>
         <div className="flex shrink-0 items-center gap-2">
+          <GrupoSeletorTopo grupos={grupos} variant="mobile" />
           {podeGestao && totalPendentes > 0 && (
             <button
               type="button"
@@ -527,16 +566,18 @@ export function AppNav({
             onClick={() => setMenuMaisAberto(false)}
             className="absolute inset-0 bg-[#021849]/50 backdrop-blur-[2px]"
           />
-          <div className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-5 shadow-2xl">
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#cbd5e1]" />
+          <div className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-5 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47]">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#cbd5e1] dark:bg-[#274884]" />
             <div className="mb-3 flex items-center justify-between px-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#9fb3d1]">
                 Mais opções
               </p>
-              <span className="text-xs font-semibold text-[#1a1a2e]">
+              <span className="text-xs font-semibold text-[#1a1a2e] dark:text-white">
                 {nomeUsuario}
               </span>
             </div>
+
+            <ThemeToggle variant="drawer" />
 
             {podeAlternarModo && (
               <div className="mb-3 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-2">
@@ -636,7 +677,7 @@ export function AppNav({
       {/* Navegação inferior fixa no celular: 5 abas com respiro seguro acima do Home Indicator do iPhone */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] dark:border-[#1e3a6e] dark:bg-[#03132b] dark:shadow-[0_-4px_18px_rgba(0,0,0,0.45)] md:hidden"
       >
         {abasMobile.map((item) => {
           const ativo = !menuMaisAberto && isAtivo(item.href);

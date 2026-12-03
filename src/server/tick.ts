@@ -3,6 +3,7 @@ import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
+import { encerrarPartidasExpiradasDoJogo } from "@/src/server/partidas";
 import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
 import { executarLimpezaComprovantesGrupo } from "@/src/server/storage";
 
@@ -264,6 +265,9 @@ export async function executarTickGrupo(
     removidosNaoPagos = resumo.removidos;
     suplentesPromovidos = resumo.promovidos;
   }
+
+  // Encerra automaticamente partidas em andamento cujo tempo limite já expirou
+  await encerrarPartidasExpiradasDoJogo(jogo.id, grupoId, grupo.config, agora);
 
   return {
     grupoId,

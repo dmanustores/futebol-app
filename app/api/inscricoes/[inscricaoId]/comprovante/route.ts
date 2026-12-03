@@ -1,5 +1,6 @@
 import {
   inferirContentTypePorExtensao,
+  normalizarCodigoPix,
   validarAssinaturaArquivoComprovante,
   validarCodigoPixE2E,
   validarJanelaTemporalPix,
@@ -19,6 +20,7 @@ import {
 import {
   analisarComprovanteAutomatico,
   avaliarAnaliseComprovante,
+  verificarTokenValidacaoComprovante,
 } from "@/src/server/validar-comprovante-ia";
 
 /**
@@ -173,42 +175,70 @@ export async function POST(
     );
   }
 
-  // Validação do conteúdo do comprovante (IA externa se configurada no .env, ou OCR/PDF local sem chaves)
-  const configGrupo = extrairConfigGrupo(grupoRel?.config);
-  try {
-    const analise = await analisarComprovanteAutomatico(
-      bytesArquivo,
-      contentType,
-      Number(jogo.valor),
-    );
-    const avaliacao = avaliarAnaliseComprovante({
-      analise,
-      valorEsperado: Number(jogo.valor),
-      chavePixGrupo: configGrupo.chave_pix,
-      codigoInformado: validacaoE2e.codigo,
-    });
+  // Validação do conteúdo do comprovante:
+  // Se o arquivo já foi validado em `/comprovante/analisar` (mesmo SHA-256 + assinatura HMAC),
+  // reaproveita o resultado sem chamar a IA duas vezes. Caso contrário, analisa agora no servidor.
+  const tokenVerificado = parsed.data.token_validacao
+    ? verificarTokenValidacaoComprovante({
+        token: parsed.data.token_validacao,
+        inscricaoId,
+        bytes: bytesArquivo,
+      })
+    : null;
 
-    if (!avaliacao.valido) {
+  if (tokenVerificado) {
+    if (
+      tokenVerificado.codigo_transacao &&
+      tokenVerificado.codigo_valido_e2e &&
+      normalizarCodigoPix(tokenVerificado.codigo_transacao).toUpperCase() !==
+        validacaoE2e.codigo.toUpperCase()
+    ) {
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(
         () => undefined,
       );
       return jsonErro(
-        avaliacao.erro ?? "Comprovante Pix rejeitado na validação.",
+        "O código da transação informado não confere com o ID presente no comprovante.",
         422,
         "comprovante_rejeitado",
       );
     }
-  } catch (err) {
-    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
-      () => undefined,
-    );
-    return jsonErro(
-      err instanceof Error
-        ? err.message
-        : "Não foi possível validar o comprovante no momento. Tente novamente.",
-      503,
-      "falha_validacao",
-    );
+  } else {
+    const configGrupo = extrairConfigGrupo(grupoRel?.config);
+    try {
+      const analise = await analisarComprovanteAutomatico(
+        bytesArquivo,
+        contentType,
+        Number(jogo.valor),
+      );
+      const avaliacao = avaliarAnaliseComprovante({
+        analise,
+        valorEsperado: Number(jogo.valor),
+        chavePixGrupo: configGrupo.chave_pix,
+        codigoInformado: validacaoE2e.codigo,
+      });
+
+      if (!avaliacao.valido) {
+        await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+          () => undefined,
+        );
+        return jsonErro(
+          avaliacao.erro ?? "Comprovante Pix rejeitado na validação.",
+          422,
+          "comprovante_rejeitado",
+        );
+      }
+    } catch (err) {
+      await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+        () => undefined,
+      );
+      return jsonErro(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível validar o comprovante no momento. Tente novamente.",
+        503,
+        "falha_validacao",
+      );
+    }
   }
 
   const dataHoraPixIso = dataInformada.toISOString();

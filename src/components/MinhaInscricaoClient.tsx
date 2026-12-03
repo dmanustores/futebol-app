@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AppLoader } from "@/src/components/AppLoader";
+import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { normalizarCodigoPix, validarCodigoPixE2E } from "@/src/domain/pix";
 import {
@@ -116,6 +118,7 @@ export function MinhaInscricaoClient() {
     destinatario_nome: string | null;
     preencheuCodigo: boolean;
   } | null>(null);
+  const [tokenValidacao, setTokenValidacao] = useState<string | null>(null);
   const [codigoTransacao, setCodigoTransacao] = useState("");
   const [dataHoraPix, setDataHoraPix] = useState(() => dataHoraLocalAtual());
   const [enviandoComprovante, setEnviandoComprovante] = useState(false);
@@ -152,8 +155,11 @@ export function MinhaInscricaoClient() {
         const lista = (data.grupos ?? []) as GrupoItem[];
         setGrupos(lista);
         if (lista.length > 0) {
+          const salvo = lerGrupoSalvo();
           const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
+            lista.find((g) => g.id === grupoIdQuery)?.id ??
+            lista.find((g) => g.id === salvo)?.id ??
+            lista[0].id;
           setGrupoId(inicial);
         } else {
           setCarregando(false);
@@ -297,6 +303,7 @@ export function MinhaInscricaoClient() {
     setArquivoPreparado(null);
     setErroArquivo(null);
     setResumoAnalise(null);
+    setTokenValidacao(null);
 
     if (!novoArquivo || !dados?.minhaInscricao?.id) return;
 
@@ -337,6 +344,9 @@ export function MinhaInscricaoClient() {
       }
 
       if (json.ia_ativa && json.analise) {
+        if (typeof json.token_validacao === "string") {
+          setTokenValidacao(json.token_validacao);
+        }
         let preencheuCodigo = false;
         if (
           typeof json.analise.codigo_transacao === "string" &&
@@ -440,6 +450,7 @@ export function MinhaInscricaoClient() {
             codigo_transacao: validacaoE2e.codigo,
             data_hora_pix: new Date(dataHoraPix).toISOString(),
             comprovante_path: jsonUrl.path,
+            token_validacao: tokenValidacao ?? undefined,
           }),
         },
       );
@@ -452,6 +463,7 @@ export function MinhaInscricaoClient() {
       setArquivoPreparado(null);
       setErroArquivo(null);
       setResumoAnalise(null);
+      setTokenValidacao(null);
       setCodigoTransacao("");
       setToastTipo("sucesso");
       setToastMsg("Comprovante validado e enviado! Pagamento confirmado.");
@@ -516,9 +528,7 @@ export function MinhaInscricaoClient() {
       </div>
 
       {carregando ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
-          Carregando...
-        </div>
+        <AppLoader mensagem="Carregando sua inscrição..." />
       ) : !jogo ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
           Nenhum jogo encontrado para este grupo.
@@ -723,11 +733,6 @@ export function MinhaInscricaoClient() {
                           }}
                           className="mt-1.5 block w-full text-xs text-[#5a6270] file:mr-3 file:rounded-xl file:border-0 file:bg-[#021849] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#0a2a6b] disabled:opacity-60"
                         />
-                        {analisandoArquivo && (
-                          <p className="mt-2 rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-2 text-xs font-medium text-[#021849]">
-                            Validando comprovante e extraindo dados do Pix...
-                          </p>
-                        )}
                         {erroArquivo && (
                           <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
                             {erroArquivo}
@@ -746,11 +751,11 @@ export function MinhaInscricaoClient() {
                                 Destinatário: {resumoAnalise.destinatario_nome}
                               </p>
                             )}
-                            <p className="mt-0.5 text-[11px] text-emerald-700">
-                              {resumoAnalise.preencheuCodigo
-                                ? "Código ID e data preenchidos automaticamente — confira abaixo antes de confirmar."
-                                : "Não foi possível ler o ID da transação na imagem; cole o código de 32 caracteres (E...) abaixo."}
-                            </p>
+                            {!resumoAnalise.preencheuCodigo && (
+                              <p className="mt-0.5 text-[11px] text-emerald-700">
+                                Cole o ID da transação (32 caracteres, começa com E) abaixo.
+                              </p>
+                            )}
                           </div>
                         )}
                       </div>
@@ -815,7 +820,7 @@ export function MinhaInscricaoClient() {
                           required
                           value={dataHoraPix}
                           onChange={(e) => setDataHoraPix(e.target.value)}
-                          className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20"
+                          className="mt-1.5 block w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20"
                         />
                       </div>
 
@@ -830,9 +835,9 @@ export function MinhaInscricaoClient() {
                         className="h-11 w-full rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {analisandoArquivo
-                          ? "Analisando comprovante..."
+                          ? "Validando comprovante..."
                           : enviandoComprovante
-                            ? "Validando e enviando..."
+                            ? "Confirmando pagamento..."
                             : "Confirmar pagamento Pix"}
                       </button>
                     </form>

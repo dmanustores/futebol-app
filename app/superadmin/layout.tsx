@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { obterSessao } from "@/src/server/auth/sessao";
+import { AppLoader } from "@/src/components/AppLoader";
 import { AppNav } from "@/src/components/AppNav";
 import { PullToRefresh } from "@/src/components/PullToRefresh";
 import { SuperadminNav } from "@/src/components/SuperadminNav";
@@ -12,7 +13,7 @@ async function SuperadminShell({ children }: { children: React.ReactNode }) {
   if (!sessao.usuario.is_superadmin) redirect("/inicio");
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f4f7fc] md:flex-row">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f4f7fc] dark:bg-[#06122c] md:flex-row">
       <AppNav
         nomeUsuario={sessao.usuario.nome}
         podeGestao={true}
@@ -37,13 +38,7 @@ export default function SuperadminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-1 items-center justify-center p-8 text-sm text-zinc-500">
-          Carregando...
-        </div>
-      }
-    >
+    <Suspense fallback={<AppLoader telaCheia mensagem="Carregando painel..." />}>
       <SuperadminShell>{children}</SuperadminShell>
     </Suspense>
   );

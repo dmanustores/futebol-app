@@ -15,6 +15,7 @@ import { iniciarPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { encerrarPartidasExpiradasDoJogo } from "@/src/server/partidas";
 import {
   caminhoDestinoAviso,
   gerarLinkWhatsapp,
@@ -85,6 +86,13 @@ export async function GET(
       };
     });
   }
+
+  // Encerra automaticamente qualquer partida cujo tempo limite já foi atingido
+  const autoEncerramento = await encerrarPartidasExpiradasDoJogo(
+    jogoId,
+    jogo.grupo_id,
+    grupo?.config,
+  );
 
   const { data: partidasRows } = await db
     .from("partidas")
@@ -194,6 +202,7 @@ export async function GET(
     sugestaoProxima,
     classificacao,
     ranking,
+    encerradaAutomaticamente: autoEncerramento.ultimaEncerrada,
     whatsappResumoUrl: gerarLinkWhatsapp(textoResumo, urlPartidas),
   });
 }
@@ -233,6 +242,11 @@ export async function POST(
     );
   }
 
+  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+
+  // Garante que uma partida anterior cujo tempo já acabou seja encerrada antes de iniciar a próxima
+  await encerrarPartidasExpiradasDoJogo(jogoId, jogo.grupo_id, grupo?.config);
+
   // Verifica se já há partida em andamento
   const { data: ativa } = await db
     .from("partidas")
@@ -259,7 +273,6 @@ export async function POST(
     .maybeSingle();
 
   const numero = (ultima?.numero ?? 0) + 1;
-  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const cfg = extrairConfigPartidas(grupo?.config);
   const agora = new Date().toISOString();
 

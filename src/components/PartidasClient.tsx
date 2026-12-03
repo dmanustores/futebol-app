@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AppLoader } from "@/src/components/AppLoader";
+import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import {
   obterEstiloCorTime,
   obterNomeCurtoTime,
@@ -17,7 +19,13 @@ import {
   type LinhaRankingJogador,
   type TimeLetra,
 } from "@/src/domain/partidas";
+import {
+  desbloquearAudio,
+  tocarApitoCurto,
+  tocarApitoFinal,
+} from "@/src/lib/apito";
 import { Toast } from "@/src/components/Toast";
+import { BrasaoTime } from "@/src/components/BrasaoTime";
 import { HistoricoClient } from "@/src/components/HistoricoClient";
 
 interface GrupoItem {
@@ -77,6 +85,13 @@ interface PartidasResponse {
   };
   classificacao: LinhaClassificacao[];
   ranking: LinhaRankingJogador[];
+  encerradaAutomaticamente?: {
+    id: string;
+    numero: number;
+    vencedor: TimeLetra | "empate";
+    quemSai: TimeLetra;
+    quemFica: TimeLetra;
+  } | null;
   whatsappResumoUrl: string;
 }
 
@@ -91,12 +106,15 @@ function formatarMinSeg(totalSegundos: number): string {
 
 function calcularSegundosCorridos(p: PartidaItem, agoraMs: number): number {
   const base = Number(p.segundos_acumulados) || 0;
-  if (p.status !== "em_andamento" || !p.retomada_em) return base;
+  const limite = Number(p.duracao_segundos) || Infinity;
+  if (p.status !== "em_andamento" || !p.retomada_em) {
+    return Math.min(base, limite);
+  }
   const delta = Math.max(
     0,
     Math.floor((agoraMs - new Date(p.retomada_em).getTime()) / 1000),
   );
-  return base + delta;
+  return Math.min(base + delta, limite);
 }
 
 function BolinhaCor({
@@ -153,9 +171,12 @@ export function PartidasClient() {
   const [assistGolId, setAssistGolId] = useState("");
   const [golContra, setGolContra] = useState(false);
 
-  // Cronômetro ao vivo
+  // Cronômetro ao vivo, sinal sonoro e tela sempre acesa (Wake Lock)
   const [agoraMs, setAgoraMs] = useState(() => Date.now());
   const [ouvindoVoz, setOuvindoVoz] = useState(false);
+  const [somAtivo, setSomAtivo] = useState(true);
+  const [telaAtiva, setTelaAtiva] = useState(false);
+  const partidaExpiradaTratadaRef = useRef<string | null>(null);
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
@@ -201,8 +222,11 @@ export function PartidasClient() {
         const lista = (data.grupos ?? []) as GrupoItem[];
         setGrupos(lista);
         if (lista.length > 0) {
+          const salvo = lerGrupoSalvo();
           const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
+            lista.find((g) => g.id === grupoIdQuery)?.id ??
+            lista.find((g) => g.id === salvo)?.id ??
+            lista[0].id;
           setGrupoId(inicial);
         } else {
           setCarregando(false);
@@ -228,12 +252,148 @@ export function PartidasClient() {
     };
   }, [grupoId, carregar]);
 
-  // Atualiza relógio a cada 1 segundo quando há partida em andamento
+  // Atualiza relógio a cada 1 segundo (e ao voltar do segundo plano) quando há partida em andamento
   useEffect(() => {
     if (dados?.partidaAtiva?.status !== "em_andamento") return;
-    const id = setInterval(() => setAgoraMs(Date.now()), 1000);
-    return () => clearInterval(id);
+    const atualizar = () => setAgoraMs(Date.now());
+    const id = setInterval(atualizar, 500);
+    const aoVoltarTela = () => {
+      if (document.visibilityState === "visible") atualizar();
+    };
+    document.addEventListener("visibilitychange", aoVoltarTela);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", aoVoltarTela);
+    };
   }, [dados?.partidaAtiva?.status]);
+
+  // Mantém a tela acesa automaticamente (Android e iOS 16.4+) enquanto a partida estiver em andamento
+  const emAndamento = dados?.partidaAtiva?.status === "em_andamento";
+  useEffect(() => {
+    if (!emAndamento) return;
+    if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+
+    let cancelado = false;
+    let sentinel: WakeLockSentinel | null = null;
+
+    const solicitarWakeLock = async () => {
+      try {
+        if (document.visibilityState !== "visible") return;
+        const wl = await navigator.wakeLock.request("screen");
+        if (cancelado) {
+          await wl.release().catch(() => {});
+          return;
+        }
+        sentinel = wl;
+        setTelaAtiva(true);
+        wl.addEventListener("release", () => {
+          if (!cancelado) setTelaAtiva(false);
+        });
+      } catch {
+        if (!cancelado) setTelaAtiva(false);
+      }
+    };
+
+    void solicitarWakeLock();
+
+    const aoVoltarVisivel = () => {
+      if (document.visibilityState === "visible") {
+        void solicitarWakeLock();
+      }
+    };
+    document.addEventListener("visibilitychange", aoVoltarVisivel);
+
+    return () => {
+      cancelado = true;
+      document.removeEventListener("visibilitychange", aoVoltarVisivel);
+      if (sentinel) {
+        void sentinel.release().catch(() => {});
+        sentinel = null;
+      }
+      setTelaAtiva(false);
+    };
+  }, [emAndamento]);
+
+  // Apita e encerra automaticamente quando o tempo determinado chega ao fim
+  const partidaAtivaId = dados?.partidaAtiva?.id ?? null;
+  const partidaAtivaStatus = dados?.partidaAtiva?.status ?? null;
+  const partidaAtivaDuracao = dados?.partidaAtiva?.duracao_segundos ?? 0;
+  const segundosCorridosEfeito = dados?.partidaAtiva
+    ? calcularSegundosCorridos(dados.partidaAtiva, agoraMs)
+    : 0;
+
+  useEffect(() => {
+    if (
+      !partidaAtivaId ||
+      partidaAtivaStatus !== "em_andamento" ||
+      partidaAtivaDuracao <= 0 ||
+      segundosCorridosEfeito < partidaAtivaDuracao ||
+      partidaExpiradaTratadaRef.current === partidaAtivaId
+    ) {
+      return;
+    }
+
+    partidaExpiradaTratadaRef.current = partidaAtivaId;
+    if (somAtivo) {
+      tocarApitoFinal();
+    }
+
+    const partidaAtual = dados?.partidaAtiva;
+    const empatado =
+      partidaAtual !== null &&
+      partidaAtual !== undefined &&
+      partidaAtual.gols_casa === partidaAtual.gols_visitante;
+    const regraManual = dados?.configPartidas.regra_empate === "manual";
+    const nomesAtuais = dados?.nomesTimes ?? {};
+
+    (async () => {
+      // Recarrega da API — o servidor encerra automaticamente (ou pausa se empate manual)
+      if (!grupoId) return;
+      try {
+        const resPart = jogoId
+          ? await fetch(`/api/jogos/${jogoId}/partidas`)
+          : null;
+        if (resPart && resPart.ok) {
+          const jsonPart = (await resPart.json()) as PartidasResponse;
+          setDados(jsonPart);
+          setCasaNova(jsonPart.sugestaoProxima.time_casa);
+          setVisitanteNova(jsonPart.sugestaoProxima.time_visitante);
+
+          if (empatado && regraManual) {
+            setToastTipo("sucesso");
+            setToastMsg("⏱️ Tempo esgotado! Empate — escolha qual time sai.");
+          } else if (jsonPart.encerradaAutomaticamente) {
+            const enc = jsonPart.encerradaAutomaticamente;
+            setToastTipo("sucesso");
+            setToastMsg(
+              enc.vencedor === "empate"
+                ? `⏱️ Fim de jogo! Empate — ${obterNomeTime(enc.quemSai, nomesAtuais)} sai, ${obterNomeTime(enc.quemFica, nomesAtuais)} fica.`
+                : `⏱️ Fim de jogo! Vitória do ${obterNomeTime(enc.vencedor, nomesAtuais)}!`,
+            );
+          } else {
+            setToastTipo("sucesso");
+            setToastMsg("⏱️ Tempo esgotado! Partida finalizada.");
+          }
+          return;
+        }
+      } catch {
+        // Fallback: recarrega pelo método padrão
+      }
+      await carregar(grupoId);
+    })();
+  }, [
+    partidaAtivaId,
+    partidaAtivaStatus,
+    partidaAtivaDuracao,
+    segundosCorridosEfeito,
+    somAtivo,
+    dados?.partidaAtiva,
+    dados?.configPartidas.regra_empate,
+    dados?.nomesTimes,
+    grupoId,
+    jogoId,
+    carregar,
+  ]);
 
   async function atualizarCorTime(letra: TimeLetra, coleteId: string) {
     if (!jogoId || !dados) return;
@@ -285,6 +445,7 @@ export function PartidasClient() {
 
   async function iniciarPartida() {
     if (!jogoId || !dados) return;
+    desbloquearAudio();
     if (casaNova === visitanteNova) {
       setToastTipo("erro");
       setToastMsg("Escolha dois times diferentes.");
@@ -307,6 +468,7 @@ export function PartidasClient() {
         setToastMsg(json.erro || "Não foi possível iniciar a partida.");
         return;
       }
+      partidaExpiradaTratadaRef.current = null;
       setColetesAberto(false);
       setToastTipo("sucesso");
       setToastMsg(`Partida #${json.partida.numero} iniciada!`);
@@ -321,6 +483,7 @@ export function PartidasClient() {
     quemSaiManual?: TimeLetra | null,
   ) {
     if (!dados?.partidaAtiva) return;
+    desbloquearAudio();
     setProcessando(true);
     try {
       const res = await fetch(`/api/partidas/${dados.partidaAtiva.id}`, {
@@ -602,9 +765,7 @@ export function PartidasClient() {
       {abaAtiva === "historico" ? (
         <HistoricoClient embutido grupoIdExterno={grupoId || undefined} />
       ) : carregando ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-5 text-sm text-[#5a6270] shadow-sm">
-          Carregando partidas...
-        </div>
+        <AppLoader mensagem="Carregando partidas..." />
       ) : !dados ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-5 text-sm text-[#5a6270] shadow-sm">
           Nenhum jogo encontrado para hoje.
@@ -614,77 +775,217 @@ export function PartidasClient() {
           {/* Card da Partida Ao Vivo */}
           {partidaAtiva ? (
             <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
-              {/* Placar simétrico (3 colunas) */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex min-w-0 flex-col items-center gap-1.5">
-                  <span
-                    style={obterEstiloCorTime(
-                      partidaAtiva.time_casa,
-                      nomesTimes,
-                    )}
-                    className="flex h-12 w-12 items-center justify-center rounded-2xl border text-lg font-extrabold shadow-sm"
-                  >
-                    {partidaAtiva.time_casa}
-                  </span>
-                  <span className="max-w-full truncate text-center text-xs font-bold text-[#1a1a2e]">
-                    {obterNomeTime(partidaAtiva.time_casa, nomesTimes)}
-                    {partidaAtiva.time_defensor === partidaAtiva.time_casa
-                      ? " ★"
-                      : ""}
-                  </span>
-                </div>
-
-                <div className="flex flex-col items-center px-1">
-                  <div className="flex items-center gap-2.5 text-4xl font-black tracking-tight text-[#1a1a2e] sm:gap-3">
-                    <span>{partidaAtiva.gols_casa}</span>
-                    <span className="text-xs font-bold uppercase text-[#94a3b8]">
-                      vs
+              {/* Placar simétrico com brasões e espaço amplo para os nomes sem cortar palavras */}
+              <div className="space-y-1.5 pt-1">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
+                  <div className="flex min-w-0 flex-col items-center gap-1.5">
+                    <BrasaoTime
+                      letra={partidaAtiva.time_casa}
+                      nomesTimes={nomesTimes}
+                      tamanho={62}
+                    />
+                    <span className="w-full break-normal text-center text-xs font-extrabold leading-tight text-[#1a1a2e] sm:text-sm">
+                      {obterNomeTime(partidaAtiva.time_casa, nomesTimes)}
                     </span>
-                    <span>{partidaAtiva.gols_visitante}</span>
                   </div>
-                  <div className="mt-1.5 flex items-center gap-1.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        partidaAtiva.status === "em_andamento"
-                          ? "bg-red-600 text-white"
-                          : "bg-[#f1f5f9] text-[#5a6270]"
-                      }`}
-                    >
-                      {partidaAtiva.status === "em_andamento"
-                        ? "Ao vivo"
-                        : "Pausada"}
-                    </span>
-                    <span
-                      className={`font-mono text-sm font-bold ${
-                        tempoEsgotado ? "text-red-600" : "text-[#1a1a2e]"
-                      }`}
-                    >
-                      {formatarMinSeg(segundosAtuais)}
-                    </span>
-                    <span className="text-[11px] text-[#94a3b8]">
-                      / {formatarMinSeg(partidaAtiva.duracao_segundos)}
+
+                  <div className="flex flex-col items-center justify-center self-center px-1">
+                    <div className="flex items-center gap-2 text-4xl font-black tracking-tight text-[#1a1a2e] tabular-nums sm:gap-3 sm:text-5xl">
+                      <span>{partidaAtiva.gols_casa}</span>
+                      <span className="text-xs font-bold uppercase text-[#94a3b8]">
+                        vs
+                      </span>
+                      <span>{partidaAtiva.gols_visitante}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex min-w-0 flex-col items-center gap-1.5">
+                    <BrasaoTime
+                      letra={partidaAtiva.time_visitante}
+                      nomesTimes={nomesTimes}
+                      tamanho={62}
+                    />
+                    <span className="w-full break-normal text-center text-xs font-extrabold leading-tight text-[#1a1a2e] sm:text-sm">
+                      {obterNomeTime(partidaAtiva.time_visitante, nomesTimes)}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex min-w-0 flex-col items-center gap-1.5">
-                  <span
-                    style={obterEstiloCorTime(
-                      partidaAtiva.time_visitante,
-                      nomesTimes,
-                    )}
-                    className="flex h-12 w-12 items-center justify-center rounded-2xl border text-lg font-extrabold shadow-sm"
-                  >
-                    {partidaAtiva.time_visitante}
-                  </span>
-                  <span className="max-w-full truncate text-center text-xs font-bold text-[#1a1a2e]">
-                    {obterNomeTime(partidaAtiva.time_visitante, nomesTimes)}
-                    {partidaAtiva.time_defensor === partidaAtiva.time_visitante
-                      ? " ★"
-                      : ""}
-                  </span>
-                </div>
+                <p className="text-center text-[11px] font-medium text-[#64748b]">
+                  Tempo de partida:{" "}
+                  {Math.max(1, Math.round(partidaAtiva.duracao_segundos / 60))}{" "}
+                  {Math.max(
+                    1,
+                    Math.round(partidaAtiva.duracao_segundos / 60),
+                  ) === 1
+                    ? "minuto"
+                    : "minutos"}
+                </p>
               </div>
+
+              {/* Cronômetro em destaque abaixo do placar */}
+              {(() => {
+                const duracao = Math.max(1, partidaAtiva.duracao_segundos);
+                const segundosRestantes = Math.max(0, duracao - segundosAtuais);
+                const progressoPct = Math.min(
+                  100,
+                  Math.round((segundosAtuais / duracao) * 100),
+                );
+                const ultimoMinuto =
+                  !tempoEsgotado && segundosRestantes <= 60;
+                const retaFinal = !tempoEsgotado && segundosRestantes <= 15;
+
+                return (
+                  <div
+                    className={`rounded-2xl border px-4 py-3.5 transition ${
+                      tempoEsgotado
+                        ? "border-red-300 bg-red-50/70"
+                        : retaFinal
+                          ? "border-red-200 bg-red-50/40"
+                          : ultimoMinuto
+                            ? "border-amber-200 bg-amber-50/40"
+                            : "border-[#e2e8f0] bg-[#f8fafc]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                          tempoEsgotado
+                            ? "bg-red-600 text-white"
+                            : partidaAtiva.status === "em_andamento"
+                              ? "bg-red-600 text-white"
+                              : "bg-[#e2e8f0] text-[#475569]"
+                        }`}
+                      >
+                        {partidaAtiva.status === "em_andamento" &&
+                          !tempoEsgotado && (
+                            <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                          )}
+                        {tempoEsgotado
+                          ? "Tempo esgotado"
+                          : partidaAtiva.status === "em_andamento"
+                            ? "Ao vivo"
+                            : "Pausada"}
+                      </span>
+
+                      <div className="flex items-center gap-1.5">
+                        {telaAtiva && partidaAtiva.status === "em_andamento" && (
+                          <span
+                            title="A tela permanecerá acesa enquanto a partida estiver ao vivo"
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800"
+                          >
+                            <span aria-hidden="true">☀️</span>
+                            <span>Tela ativa</span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            desbloquearAudio();
+                            setSomAtivo((atual) => {
+                              const proximo = !atual;
+                              if (proximo) tocarApitoCurto();
+                              return proximo;
+                            });
+                          }}
+                          title={
+                            somAtivo
+                              ? "Sinal sonoro ativo (clique para silenciar)"
+                              : "Som silenciado (clique para ativar)"
+                          }
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                            somAtivo
+                              ? "border-[#bfdbfe] bg-white text-[#021849] hover:bg-[#e8f4ff]"
+                              : "border-[#cbd5e1] bg-[#f1f5f9] text-[#64748b]"
+                          }`}
+                        >
+                          <span>{somAtivo ? "🔊" : "🔇"}</span>
+                          <span>{somAtivo ? "Som" : "Mudo"}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-col items-center justify-center text-center">
+                      <span
+                        className={`font-mono text-5xl font-black leading-none tracking-tight tabular-nums sm:text-6xl ${
+                          tempoEsgotado || retaFinal
+                            ? "text-red-600"
+                            : ultimoMinuto
+                              ? "text-amber-600"
+                              : "text-[#021849]"
+                        }`}
+                      >
+                        {formatarMinSeg(segundosAtuais)}
+                      </span>
+                      <p
+                        className={`mt-2 text-xs font-bold tracking-wide ${
+                          tempoEsgotado
+                            ? "text-red-700"
+                            : ultimoMinuto
+                              ? "text-amber-700"
+                              : "text-[#5a6270]"
+                        }`}
+                      >
+                        {tempoEsgotado
+                          ? "Tempo encerrado!"
+                          : `Faltam ${formatarMinSeg(segundosRestantes)}`}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0]">
+                      <div
+                        style={{ width: `${progressoPct}%` }}
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          tempoEsgotado || retaFinal
+                            ? "bg-red-600"
+                            : ultimoMinuto
+                              ? "bg-amber-500"
+                              : "bg-[#0066e6]"
+                        }`}
+                      />
+                    </div>
+
+                    <div className="mt-3 text-center">
+                      {(() => {
+                        const defensor = partidaAtiva.time_defensor;
+                        const regra = dados.configPartidas.regra_empate;
+                        let linhaPrincipal: string;
+                        let linhaDetalhe: string | null = null;
+
+                        if (regra === "manual") {
+                          linhaPrincipal = "Em caso de empate";
+                          linhaDetalhe = "(ADM/Fiscal define quem sai)";
+                        } else if (regra === "sai_quem_entrou_por_ultimo") {
+                          linhaPrincipal = defensor
+                            ? `Em caso de empate, fica ${obterNomeTime(defensor, nomesTimes)}`
+                            : "Em caso de empate, sai quem entrou por último";
+                          linhaDetalhe = defensor
+                            ? "(Sai Quem Entrou Agora)"
+                            : null;
+                        } else {
+                          linhaPrincipal = defensor
+                            ? `Em caso de empate, sai ${obterNomeTime(defensor, nomesTimes)}`
+                            : "Em caso de empate, sai o Vencedor Anterior";
+                          linhaDetalhe = defensor
+                            ? "(Vencedor Anterior)"
+                            : null;
+                        }
+
+                        return (
+                          <p className="text-xs font-bold leading-snug text-[#0066e6]">
+                            <span className="block">{linhaPrincipal}</span>
+                            {linhaDetalhe && (
+                              <span className="mt-0.5 block text-[11px] font-semibold text-[#021849]/80">
+                                {linhaDetalhe}
+                              </span>
+                            )}
+                          </p>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Controles de Fiscal / ADM */}
               {dados.permissoes.podeControlar && (

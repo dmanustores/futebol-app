@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AppLoader } from "@/src/components/AppLoader";
+import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import {
   corHexEhClara,
   obterEstiloCorTime,
@@ -80,8 +82,11 @@ export function TimesClient() {
         const lista = (data.grupos ?? []) as GrupoItem[];
         setGrupos(lista);
         if (lista.length > 0) {
+          const salvo = lerGrupoSalvo();
           const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
+            lista.find((g) => g.id === grupoIdQuery)?.id ??
+            lista.find((g) => g.id === salvo)?.id ??
+            lista[0].id;
           setGrupoId(inicial);
         } else {
           setCarregando(false);
@@ -227,9 +232,7 @@ export function TimesClient() {
       </div>
 
       {carregando ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
-          Carregando times...
-        </div>
+        <AppLoader mensagem="Carregando times sorteados..." />
       ) : !dados?.sorteio ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center">
           <p className="text-base font-bold text-[#1a1a2e]">

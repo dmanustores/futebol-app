@@ -8,39 +8,18 @@ async function extrairTextoPdf(bytes: Uint8Array): Promise<string> {
   return typeof text === "string" ? text : "";
 }
 
-async function extrairTextoImagemOcr(bytes: Uint8Array): Promise<string> {
-  const { createWorker } = await import("tesseract.js");
-  // Usa 'por' (português) para reconhecer acentos, "Transferência", "R$", datas e E2EID
-  const worker = await createWorker("por");
-  try {
-    const {
-      data: { text },
-    } = await worker.recognize(Buffer.from(bytes));
-    return text ?? "";
-  } finally {
-    await worker.terminate();
-  }
-}
-
 /**
- * Analisa comprovante Pix 100% localmente (sem nenhuma chave de API externa):
- * - PDF: extrai texto nativo via `unpdf`
- * - JPG/PNG: executa OCR local via `tesseract.js`
+ * Fallback local instantâneo apenas para PDFs bancários nativos (via `unpdf`).
+ * Para imagens (JPG/PNG), a validação de conteúdo requer IA de visão configurada
+ * via variáveis de ambiente (`GEMINI_API_KEYS`, `GOOGLE_API_KEY`, `GROQ_API_KEY` ou `OPENROUTER_API_KEY`).
  */
-export async function analisarComprovanteLocal(
+export async function analisarComprovantePdfLocal(
   bytes: Uint8Array,
-  contentType: "image/jpeg" | "image/png" | "application/pdf",
   valorEsperado?: number,
 ): Promise<AnaliseComprovanteIA> {
-  const texto =
-    contentType === "application/pdf"
-      ? await extrairTextoPdf(bytes)
-      : await extrairTextoImagemOcr(bytes);
-
+  const texto = await extrairTextoPdf(bytes);
   const parsed = interpretarTextoComprovantePix(texto);
 
-  // Se o documento contiver múltiplos valores em R$ (ex.: saldo + valor do Pix),
-  // prioriza o valor que bate com o valor esperado do jogo para evitar falso negativo.
   let valorSelecionado = parsed.valor;
   if (
     valorEsperado !== undefined &&
@@ -64,9 +43,6 @@ export async function analisarComprovanteLocal(
     destinatario_nome: parsed.destinatario_nome,
     destinatario_chave: parsed.destinatario_chave,
     motivo_rejeicao: parsed.motivo_rejeicao,
-    provedor:
-      contentType === "application/pdf"
-        ? "local:pdf-text"
-        : "local:tesseract-ocr",
+    provedor: "local:pdf-text",
   };
 }

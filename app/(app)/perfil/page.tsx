@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
+import { obterEstatisticasTemporadaUsuario } from "@/src/server/temporada";
 import { formatarTelefone } from "@/src/lib/telefone";
+import { AppLoader } from "@/src/components/AppLoader";
+import { CartaJogadorCard } from "@/src/components/CartaJogadorCard";
 import { TrocarSenhaForm } from "@/src/components/TrocarSenhaForm";
 import { PosicaoPerfilClient } from "@/src/components/PosicaoPerfilClient";
 import { TermoPerfilCard } from "@/src/components/TermoPerfilCard";
@@ -12,20 +15,23 @@ async function PerfilConteudo() {
 
   const { usuario } = sessao;
 
-  const { data: usuarioDados } = await getDb()
-    .from("usuarios")
-    .select("aceitou_termo_em")
-    .eq("id", usuario.id)
-    .maybeSingle();
+  const [{ data: usuarioDados }, { data: membros }, statsTemporada] =
+    await Promise.all([
+      getDb()
+        .from("usuarios")
+        .select("aceitou_termo_em")
+        .eq("id", usuario.id)
+        .maybeSingle(),
+      getDb()
+        .from("membros")
+        .select("grupo_id, apelido, posicao, grupos!inner(nome)")
+        .eq("usuario_id", usuario.id)
+        .eq("status", "ativo"),
+      obterEstatisticasTemporadaUsuario(usuario.id, usuario.nome),
+    ]);
 
   const aceitouTermoEm =
     (usuarioDados?.aceitou_termo_em as string | null) ?? null;
-
-  const { data: membros } = await getDb()
-    .from("membros")
-    .select("grupo_id, apelido, posicao, grupos!inner(nome)")
-    .eq("usuario_id", usuario.id)
-    .eq("status", "ativo");
 
   const vinculos = (membros ?? []).map((m) => {
     const g = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
@@ -62,6 +68,9 @@ async function PerfilConteudo() {
         </div>
       </section>
 
+      {/* Carta do Jogador com estatísticas reais da temporada */}
+      <CartaJogadorCard nomeUsuario={usuario.nome} stats={statsTemporada} />
+
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         <h2 className="mb-1 text-base font-bold tracking-tight text-[#1a1a2e]">
           Apelido e posição
@@ -86,9 +95,7 @@ async function PerfilConteudo() {
 
 export default function PerfilPage() {
   return (
-    <Suspense
-      fallback={<p className="text-sm text-zinc-500">Carregando...</p>}
-    >
+    <Suspense fallback={<AppLoader mensagem="Carregando perfil..." />}>
       <PerfilConteudo />
     </Suspense>
   );

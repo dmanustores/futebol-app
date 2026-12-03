@@ -17,6 +17,9 @@ export async function DELETE(
 
   if (error) return jsonErro("falha_banco", 500);
   if (!partida) return jsonErro("partida_nao_encontrada", 404);
+  if (partida.status === "encerrada") {
+    return jsonErro("A partida já está encerrada.", 409, "ja_encerrada");
+  }
 
   const jogo = Array.isArray(partida.jogos) ? partida.jogos[0] : partida.jogos;
   const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");

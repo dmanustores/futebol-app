@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { AppLoader } from "@/src/components/AppLoader";
 import { obterSessao } from "@/src/server/auth/sessao";
 
 async function RedirecionarInicial(): Promise<React.ReactNode> {
@@ -15,13 +16,7 @@ async function RedirecionarInicial(): Promise<React.ReactNode> {
 
 export default function Home() {
   return (
-    <Suspense
-      fallback={
-        <main className="flex flex-1 items-center justify-center p-8 text-sm text-zinc-500">
-          Carregando...
-        </main>
-      }
-    >
+    <Suspense fallback={<AppLoader telaCheia mensagem="Abrindo Peneira FC..." />}>
       <RedirecionarInicial />
     </Suspense>
   );

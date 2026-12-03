@@ -9,6 +9,7 @@ import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import {
   analisarComprovanteAutomatico,
   avaliarAnaliseComprovante,
+  gerarTokenValidacaoComprovante,
 } from "@/src/server/validar-comprovante-ia";
 
 /**
@@ -112,10 +113,18 @@ export async function POST(
       );
     }
 
+    const tokenValidacao = gerarTokenValidacaoComprovante({
+      inscricaoId,
+      bytes,
+      codigo_transacao: analise.codigo_transacao,
+      codigo_valido_e2e: analise.codigo_valido_e2e,
+    });
+
     return jsonOk({
       ok: true,
       ia_ativa: true,
       provedor: analise.provedor,
+      token_validacao: tokenValidacao,
       analise: {
         codigo_transacao: analise.codigo_transacao,
         codigo_valido_e2e: analise.codigo_valido_e2e,

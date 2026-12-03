@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
+import { AppLoader } from "@/src/components/AppLoader";
+import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { Toast } from "@/src/components/Toast";
 
 interface GrupoItem {
@@ -111,6 +113,10 @@ export function ListaJogoClient() {
   const [podeRemoverAdm, setPodeRemoverAdm] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [liberando, setLiberando] = useState(false);
+  const [processandoPresenca, setProcessandoPresenca] = useState(false);
+  const [formaPagamentoRapida, setFormaPagamentoRapida] = useState<
+    "pix" | "dinheiro" | "cartao"
+  >("pix");
   const [removendoId, setRemovendoId] = useState<string | null>(null);
   const [mostrarMapa, setMostrarMapa] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -169,8 +175,11 @@ export function ListaJogoClient() {
         const lista = (data.grupos ?? []) as GrupoItem[];
         setGrupos(lista);
         if (lista.length > 0) {
+          const salvo = lerGrupoSalvo();
           const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
+            lista.find((g) => g.id === grupoIdQuery)?.id ??
+            lista.find((g) => g.id === salvo)?.id ??
+            lista[0].id;
           setGrupoId((atual) => (atual === inicial ? atual : inicial));
         } else {
           setCarregando(false);
@@ -194,6 +203,68 @@ export function ListaJogoClient() {
       controller.abort();
     };
   }, [grupoId, carregarTudo]);
+
+  async function confirmarVouDireto() {
+    if (!dadosJogo?.jogo?.id || processandoPresenca) return;
+    setProcessandoPresenca(true);
+    try {
+      const res = await fetch(`/api/jogos/${dadosJogo.jogo.id}/inscricoes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forma_pagamento: formaPagamentoRapida }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível confirmar sua vaga.");
+        return;
+      }
+      const rotulo =
+        data.tipo === "titular"
+          ? `Titular #${data.ordem}`
+          : `Suplente #${data.ordem}`;
+      setToastTipo("sucesso");
+      setToastMsg(`Presença confirmada! Você entrou como ${rotulo}.`);
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setProcessandoPresenca(false);
+    }
+  }
+
+  async function cancelarNaoVouDireto() {
+    if (!dadosJogo?.jogo?.id || processandoPresenca) return;
+    if (
+      !window.confirm(
+        "Confirmar que você não vai? Sua vaga será liberada para o próximo da fila.",
+      )
+    ) {
+      return;
+    }
+    setProcessandoPresenca(true);
+    try {
+      const res = await fetch(
+        `/api/jogos/${dadosJogo.jogo.id}/inscricoes/minha`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível cancelar sua inscrição.");
+        return;
+      }
+      setToastTipo("sucesso");
+      setToastMsg("Inscrição cancelada. Sua vaga foi liberada.");
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setProcessandoPresenca(false);
+    }
+  }
 
   async function liberarLista() {
     if (!dadosJogo?.jogo?.id) return;
@@ -306,7 +377,7 @@ export function ListaJogoClient() {
                 : t.status_pagamento === "local"
                   ? "💵"
                   : "⏳";
-            const pos = t.posicao === "goleiro" ? " (GK)" : "";
+            const pos = t.posicao === "goleiro" ? " (Goleiro)" : "";
             return `${i + 1}. ${t.apelido}${pos} ${iconePag}`;
           })),
     ];
@@ -314,7 +385,7 @@ export function ListaJogoClient() {
     if (suplentes.length > 0) {
       linhas.push("", `*SUPLENTES (${suplentes.length}/5):*`);
       suplentes.forEach((s, i) => {
-        const pos = s.posicao === "goleiro" ? " (GK)" : "";
+        const pos = s.posicao === "goleiro" ? " (Goleiro)" : "";
         linhas.push(`${16 + i}. ${s.apelido}${pos}`);
       });
     }
@@ -393,9 +464,7 @@ export function ListaJogoClient() {
       </div>
 
       {carregando ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
-          Carregando lista...
-        </div>
+        <AppLoader mensagem="Carregando lista do jogo..." />
       ) : !jogo ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
           Nenhum grupo ou jogo encontrado.
@@ -518,7 +587,85 @@ export function ListaJogoClient() {
               )}
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
+            {/* Resposta rápida 1-toque: ✓ Vou / ✕ Não vou */}
+            {dadosJogo?.permissoes.podeInscrever &&
+              (jogo.status === "aberto" ||
+                (dadosJogo.minhaInscricao &&
+                  ["aberto", "fechado"].includes(jogo.status))) && (
+                <div className="mt-4 rounded-xl border border-white/15 bg-white/[0.07] p-3">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#93c5fd]">
+                      Sua resposta para o jogo
+                    </p>
+                    {!dadosJogo.minhaInscricao && (
+                      <div className="inline-flex rounded-lg bg-[#021849]/70 p-0.5 text-[11px]">
+                        {(
+                          [
+                            { id: "pix", label: "Pix" },
+                            { id: "dinheiro", label: "Dinheiro" },
+                            { id: "cartao", label: "Cartão" },
+                          ] as const
+                        ).map((fp) => (
+                          <button
+                            key={fp.id}
+                            type="button"
+                            onClick={() => setFormaPagamentoRapida(fp.id)}
+                            className={`rounded-md px-2.5 py-1 font-bold transition ${
+                              formaPagamentoRapida === fp.id
+                                ? "bg-[#0066e6] text-white shadow-xs"
+                                : "text-[#c5d5e9] hover:text-white"
+                            }`}
+                          >
+                            {fp.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {dadosJogo.minhaInscricao ? (
+                      <>
+                        <Link
+                          href={`/minha-inscricao?grupoId=${grupoId}`}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-white shadow-sm ring-2 ring-emerald-300/50 transition hover:bg-emerald-600 active:scale-[0.98]"
+                        >
+                          <span>✓ Vou</span>
+                          <span className="rounded-md bg-black/15 px-1.5 py-0.5 text-[10px]">
+                            {dadosJogo.minhaInscricao.tipo === "titular"
+                              ? `#${dadosJogo.minhaInscricao.ordem}`
+                              : `Sup #${dadosJogo.minhaInscricao.ordem}`}
+                          </span>
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={processandoPresenca}
+                          onClick={cancelarNaoVouDireto}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/15 px-3 py-2.5 text-xs font-extrabold text-red-200 transition hover:bg-red-500/25 active:scale-[0.98] disabled:opacity-60"
+                        >
+                          {processandoPresenca ? "Cancelando..." : "✕ Não vou"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={processandoPresenca}
+                          onClick={confirmarVouDireto}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.98] disabled:opacity-60"
+                        >
+                          {processandoPresenca ? "Confirmando..." : "✓ Vou"}
+                        </button>
+                        <div className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-bold text-[#c5d5e9]">
+                          ✕ Fora da lista
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
               {jogo.status === "agendado" && dadosJogo?.permissoes.podeLiberar && (
                 <button
                   type="button"
@@ -530,26 +677,12 @@ export function ListaJogoClient() {
                 </button>
               )}
 
-              {jogo.status === "aberto" &&
-                dadosJogo?.permissoes.podeInscrever &&
-                !dadosJogo.minhaInscricao && (
-                  <Link
-                    href={`/minha-inscricao?grupoId=${grupoId}`}
-                    className="inline-flex items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-center text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
-                  >
-                    ✓ Entrar na lista
-                  </Link>
-                )}
-
               {dadosJogo?.minhaInscricao && (
                 <Link
                   href={`/minha-inscricao?grupoId=${grupoId}`}
                   className="inline-flex items-center justify-center rounded-xl border border-[#38c6ff]/60 bg-[#0066e6]/35 px-4 py-2.5 text-center text-xs font-bold text-white transition hover:bg-[#0066e6]/55"
                 >
-                  Minha inscrição:{" "}
-                  {dadosJogo.minhaInscricao.tipo === "titular"
-                    ? `Titular #${dadosJogo.minhaInscricao.ordem}`
-                    : `Suplente #${dadosJogo.minhaInscricao.ordem}`}
+                  Ver Pix e comprovante →
                 </Link>
               )}
 
@@ -679,6 +812,14 @@ export function ListaJogoClient() {
                 {titulares.map((item, idx) => {
                   const badge = BADGE_PAGAMENTO[item.status_pagamento];
                   const isGoleiro = item.posicao === "goleiro";
+                  const ehMinhaInscricao = Boolean(
+                    dadosJogo?.minhaInscricao?.id &&
+                      item.id === dadosJogo.minhaInscricao.id,
+                  );
+                  const podePagarAgora =
+                    ehMinhaInscricao &&
+                    (item.status_pagamento === "pendente" ||
+                      item.status_pagamento === "contestado");
                   return (
                     <li
                       key={item.id}
@@ -695,27 +836,46 @@ export function ListaJogoClient() {
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <p className="truncate text-sm font-semibold text-[#1a1a2e]">
-                              {item.apelido}
-                            </p>
-                            {isGoleiro && (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                                GK
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs capitalize text-[#5a6270]">
-                            {item.posicao}
+                          <p className="truncate text-sm font-semibold text-[#1a1a2e]">
+                            {item.apelido}
                           </p>
+                          <span
+                            className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                              isGoleiro
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-[#e8f4ff] text-[#0066e6]"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                isGoleiro ? "bg-amber-500" : "bg-[#0066e6]"
+                              }`}
+                            />
+                            {isGoleiro ? "Goleiro" : "Linha"}
+                          </span>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.classe}`}
-                        >
-                          {badge.texto}
-                        </span>
+                        {podePagarAgora ? (
+                          <Link
+                            href={`/minha-inscricao?grupoId=${grupoId}`}
+                            title="Clique para enviar seu comprovante de pagamento"
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 transition ${
+                              item.status_pagamento === "contestado"
+                                ? "bg-red-100 text-red-800 ring-red-300 hover:bg-red-200"
+                                : "bg-amber-100 text-amber-900 ring-amber-300 hover:bg-amber-200"
+                            }`}
+                          >
+                            {badge.texto}
+                            <span aria-hidden="true">→</span>
+                          </Link>
+                        ) : (
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.classe}`}
+                          >
+                            {badge.texto}
+                          </span>
+                        )}
                         {podeRemoverAdm && (
                           <button
                             type="button"
@@ -758,9 +918,22 @@ export function ListaJogoClient() {
                         <p className="truncate text-sm font-semibold text-[#1a1a2e]">
                           {item.apelido}
                         </p>
-                        <p className="text-xs capitalize text-[#5a6270]">
-                          {item.posicao}
-                        </p>
+                        <span
+                          className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                            item.posicao === "goleiro"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-[#e8f4ff] text-[#0066e6]"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              item.posicao === "goleiro"
+                                ? "bg-amber-500"
+                                : "bg-[#0066e6]"
+                            }`}
+                          />
+                          {item.posicao === "goleiro" ? "Goleiro" : "Linha"}
+                        </span>
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">

@@ -1,0 +1,138 @@
+import "server-only";
+import {
+  decidirProximaPartida,
+  extrairConfigPartidas,
+  type TimeLetra,
+} from "@/src/domain/partidas";
+import { getDb } from "@/src/server/db";
+import { registrarLog } from "@/src/server/logs";
+
+export interface ResumoEncerramentoAutomatico {
+  encerradas: number;
+  pausadasNoLimite: number;
+  ultimaEncerrada: {
+    id: string;
+    numero: number;
+    vencedor: TimeLetra | "empate";
+    quemSai: TimeLetra;
+    quemFica: TimeLetra;
+  } | null;
+}
+
+/**
+ * Verifica partidas com status 'em_andamento' cujo tempo limite já foi atingido.
+ * - Se empatada e regra_empate === 'manual': pausa exatamente no tempo limite aguardando ADM/FISCAL escolher quem sai.
+ * - Caso contrário: encerra automaticamente no instante exato do tempo limite e registra no log.
+ */
+export async function encerrarPartidasExpiradasDoJogo(
+  jogoId: string,
+  grupoId: string,
+  grupoConfig: unknown,
+  agora = new Date(),
+): Promise<ResumoEncerramentoAutomatico> {
+  const db = getDb();
+  const { data: ativas, error } = await db
+    .from("partidas")
+    .select("*")
+    .eq("jogo_id", jogoId)
+    .eq("status", "em_andamento");
+
+  if (error || !ativas || ativas.length === 0) {
+    return { encerradas: 0, pausadasNoLimite: 0, ultimaEncerrada: null };
+  }
+
+  const cfg = extrairConfigPartidas(grupoConfig);
+  const agoraMs = agora.getTime();
+  let encerradas = 0;
+  let pausadasNoLimite = 0;
+  let ultimaEncerrada: ResumoEncerramentoAutomatico["ultimaEncerrada"] = null;
+
+  for (const p of ativas) {
+    if (!p.retomada_em) continue;
+    const duracao = Number(p.duracao_segundos) || cfg.tempo_partida_minutos * 60;
+    const base = Number(p.segundos_acumulados) || 0;
+    const retomadaMs = new Date(p.retomada_em).getTime();
+    const delta = Math.max(0, Math.floor((agoraMs - retomadaMs) / 1000));
+    const totalCorrido = base + delta;
+
+    if (totalCorrido < duracao) continue;
+
+    const golsCasa = Number(p.gols_casa) || 0;
+    const golsVis = Number(p.gols_visitante) || 0;
+
+    if (golsCasa === golsVis && cfg.regra_empate === "manual") {
+      const { data: pausada } = await db
+        .from("partidas")
+        .update({
+          status: "pausada",
+          segundos_acumulados: duracao,
+          retomada_em: null,
+        })
+        .eq("id", p.id)
+        .eq("status", "em_andamento")
+        .select("id")
+        .maybeSingle();
+
+      if (pausada) {
+        pausadasNoLimite += 1;
+      }
+      continue;
+    }
+
+    const decisao = decidirProximaPartida({
+      timeCasa: p.time_casa as TimeLetra,
+      timeVisitante: p.time_visitante as TimeLetra,
+      golsCasa,
+      golsVisitante: golsVis,
+      timeDefensor: (p.time_defensor as TimeLetra | null) ?? null,
+      regraEmpate: cfg.regra_empate,
+    });
+
+    const segundosRestantesNaRetomada = Math.max(0, duracao - base);
+    const encerradaEmIso = new Date(
+      Math.min(agoraMs, retomadaMs + segundosRestantesNaRetomada * 1000),
+    ).toISOString();
+
+    const { data: atualizada } = await db
+      .from("partidas")
+      .update({
+        status: "encerrada",
+        segundos_acumulados: duracao,
+        retomada_em: null,
+        encerrada_em: encerradaEmIso,
+        vencedor: decisao.vencedor,
+        proximo_fora: decisao.quemSai,
+      })
+      .eq("id", p.id)
+      .eq("status", "em_andamento")
+      .select("id, numero")
+      .maybeSingle();
+
+    if (atualizada) {
+      encerradas += 1;
+      ultimaEncerrada = {
+        id: atualizada.id as string,
+        numero: Number(atualizada.numero),
+        vencedor: decisao.vencedor,
+        quemSai: decisao.quemSai,
+        quemFica: decisao.quemFica,
+      };
+
+      await registrarLog({
+        grupoId,
+        acao: "partida_encerrada_tempo",
+        entidade: "partidas",
+        entidadeId: p.id as string,
+        depois: {
+          numero: Number(p.numero),
+          placar: `${p.time_casa} ${golsCasa} x ${golsVis} ${p.time_visitante}`,
+          vencedor: decisao.vencedor,
+          quem_sai: decisao.quemSai,
+          duracao_segundos: duracao,
+        },
+      });
+    }
+  }
+
+  return { encerradas, pausadasNoLimite, ultimaEncerrada };
+}

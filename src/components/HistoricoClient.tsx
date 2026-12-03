@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AppLoader } from "@/src/components/AppLoader";
 import {
   corHexEhClara,
   obterEstiloCorTime,
@@ -292,9 +293,7 @@ export function HistoricoClient({
       )}
 
       {carregando ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-5 text-sm text-[#5a6270] shadow-sm">
-          Carregando histórico...
-        </div>
+        <AppLoader mensagem="Carregando histórico..." />
       ) : erro ? (
         <div className="rounded-2xl border border-red-200 bg-white p-5 text-sm text-red-700 shadow-sm">
           {erro}
@@ -575,8 +574,9 @@ export function HistoricoClient({
                                   {j.apelido}
                                 </span>
                                 {j.papel === "goleiro" && (
-                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                                    GK
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                                    Goleiro
                                   </span>
                                 )}
                               </li>
@@ -628,15 +628,24 @@ export function HistoricoClient({
                             >
                               {idx + 1}
                             </span>
-                            <div className="flex min-w-0 items-center gap-1.5">
+                            <div className="min-w-0">
                               <p className="truncate text-sm font-semibold text-[#1a1a2e]">
                                 {item.apelido}
                               </p>
-                              {isGoleiro && (
-                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                                  GK
-                                </span>
-                              )}
+                              <span
+                                className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                                  isGoleiro
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-[#e8f4ff] text-[#0066e6]"
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    isGoleiro ? "bg-amber-500" : "bg-[#0066e6]"
+                                  }`}
+                                />
+                                {isGoleiro ? "Goleiro" : "Linha"}
+                              </span>
                             </div>
                           </div>
                           <span
@@ -671,8 +680,21 @@ export function HistoricoClient({
                             {item.apelido}
                           </span>
                         </div>
-                        <span className="text-xs capitalize text-[#5a6270]">
-                          {item.posicao}
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                            item.posicao === "goleiro"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-[#e8f4ff] text-[#0066e6]"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              item.posicao === "goleiro"
+                                ? "bg-amber-500"
+                                : "bg-[#0066e6]"
+                            }`}
+                          />
+                          {item.posicao === "goleiro" ? "Goleiro" : "Linha"}
                         </span>
                       </li>
                     ))}

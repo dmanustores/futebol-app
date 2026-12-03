@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f4f7fc;
@@ -10,6 +11,15 @@
   --brand-mint: #38c6ff;
   --surface-card: #ffffff;
   --surface-border: #e2e8f0;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #06122c;
+  --foreground: #f1f5f9;
+  --surface-card: #0b1e47;
+  --surface-border: #1e3a6e;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -54,4 +64,135 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Adaptação global coesa do Modo Escuro Peneira FC para todas as telas */
+.dark .bg-\[\#f4f7fc\] {
+  background-color: #06122c;
+}
+.dark .bg-white:not(.switch-thumb) {
+  background-color: #0b1e47;
+}
+.dark .bg-\[\#f8fafc\],
+.dark .bg-zinc-50 {
+  background-color: #0f2554;
+}
+.dark .bg-\[\#f1f5f9\],
+.dark .bg-zinc-100 {
+  background-color: #132c61;
+}
+.dark .bg-\[\#e8f4ff\] {
+  background-color: rgba(0, 102, 230, 0.2);
+}
+.dark .bg-\[\#e2e8f0\]\/70 {
+  background-color: #071636;
+}
+.dark .hover\:bg-\[\#f4f7fc\]:hover,
+.dark .hover\:bg-\[\#f1f5f9\]:hover,
+.dark .hover\:bg-zinc-50:hover,
+.dark .active\:bg-\[\#f4f7fc\]:active,
+.dark .active\:bg-\[\#f1f5f9\]:active {
+  background-color: #143069;
+}
+.dark .hover\:bg-\[\#d6ebff\]:hover {
+  background-color: rgba(0, 102, 230, 0.32);
+}
+
+.dark .border-\[\#e2e8f0\],
+.dark .border-zinc-200 {
+  border-color: #1e3a6e;
+}
+.dark .border-\[\#cbd5e1\],
+.dark .border-zinc-300 {
+  border-color: #274884;
+}
+.dark .border-\[\#bfdbfe\] {
+  border-color: rgba(56, 198, 255, 0.35);
+}
+.dark .hover\:border-\[\#cbd5e1\]:hover {
+  border-color: #345ea3;
+}
+.dark .ring-\[\#e2e8f0\] {
+  --tw-ring-color: #1e3a6e;
+}
+.dark .divide-\[\#e2e8f0\] > :not(:last-child),
+.dark .divide-zinc-200 > :not(:last-child) {
+  border-color: #1e3a6e;
+}
+
+.dark .text-\[\#1a1a2e\],
+.dark .text-\[\#021849\],
+.dark .text-zinc-900,
+.dark .text-zinc-800 {
+  color: #f1f5f9;
+}
+.dark .text-\[\#021849\]\/80 {
+  color: #cbd5e1;
+}
+.dark .text-\[\#334155\],
+.dark .text-\[\#475569\],
+.dark .text-\[\#5a6270\],
+.dark .text-zinc-700,
+.dark .text-zinc-600,
+.dark .text-zinc-500 {
+  color: #9fb3d1;
+}
+.dark .text-\[\#0066e6\] {
+  color: #5eb5ff;
+}
+.dark .hover\:text-\[\#1a1a2e\]:hover,
+.dark .hover\:text-\[\#021849\]:hover {
+  color: #ffffff;
+}
+
+/* Badges e alertas semânticos no modo escuro */
+.dark .bg-amber-50,
+.dark .bg-amber-50\/70 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+.dark .border-amber-200,
+.dark .border-amber-300 {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+.dark .text-amber-950,
+.dark .text-amber-900,
+.dark .text-amber-800 {
+  color: #fde68a;
+}
+
+.dark .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+.dark .border-emerald-200,
+.dark .border-emerald-300 {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+.dark .text-emerald-800,
+.dark .text-emerald-700 {
+  color: #6ee7b7;
+}
+
+.dark .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.15);
+}
+.dark .border-red-200,
+.dark .border-red-300 {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+.dark .text-red-700,
+.dark .text-red-800 {
+  color: #fca5a5;
+}
+
+/* Inputs e selects no modo escuro */
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.dark select,
+.dark textarea {
+  background-color: #08183a;
+  border-color: #254580;
+  color: #f1f5f9;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #6b84ad;
 }
