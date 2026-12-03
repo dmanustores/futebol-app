@@ -87,19 +87,29 @@ async function chamarBot<T>(
   }
 }
 
-export async function obterStatusBotWhatsapp() {
-  return chamarBot<StatusBotWhatsapp>("/status");
+export async function obterStatusBotWhatsapp(instancia: string) {
+  return chamarBot<StatusBotWhatsapp>(
+    `/status?instancia=${encodeURIComponent(instancia)}`,
+  );
 }
 
-export async function listarGruposBotWhatsapp(): Promise<
+export async function listarGruposBotWhatsapp(
+  instancia: string,
+): Promise<
   { ok: true; grupos: GrupoWhatsappItem[] } | { ok: false; erro: string }
 > {
-  const res = await chamarBot<{ grupos?: GrupoWhatsappItem[] }>("/grupos");
+  const res = await chamarBot<{ grupos?: GrupoWhatsappItem[] }>(
+    `/grupos?instancia=${encodeURIComponent(instancia)}`,
+  );
   if (!res.ok) return res;
-  return { ok: true, grupos: Array.isArray(res.dados.grupos) ? res.dados.grupos : [] };
+  return {
+    ok: true,
+    grupos: Array.isArray(res.dados.grupos) ? res.dados.grupos : [],
+  };
 }
 
 export async function enviarMensagemGrupoBotWhatsapp(params: {
+  instancia: string;
   grupoJid: string;
   texto: string;
 }): Promise<{ ok: true } | { ok: false; erro: string }> {
@@ -110,16 +120,26 @@ export async function enviarMensagemGrupoBotWhatsapp(params: {
 
   const res = await chamarBot<{ ok: boolean }>("/enviar-grupo", {
     method: "POST",
-    body: { grupoJid: jid, texto: params.texto },
+    body: {
+      instancia: params.instancia,
+      grupoJid: jid,
+      texto: params.texto,
+    },
   });
   if (!res.ok) return res;
   return { ok: true };
 }
 
-export async function reconectarBotWhatsapp() {
-  return chamarBot<StatusBotWhatsapp>("/reconectar", { method: "POST" });
+export async function reconectarBotWhatsapp(instancia: string) {
+  return chamarBot<StatusBotWhatsapp>("/reconectar", {
+    method: "POST",
+    body: { instancia },
+  });
 }
 
-export async function desconectarBotWhatsapp() {
-  return chamarBot<StatusBotWhatsapp>("/desconectar", { method: "POST" });
+export async function desconectarBotWhatsapp(instancia: string) {
+  return chamarBot<StatusBotWhatsapp>("/desconectar", {
+    method: "POST",
+    body: { instancia },
+  });
 }

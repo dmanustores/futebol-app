@@ -6,7 +6,6 @@ const PORT = Number(process.env.PORT || 3001);
 const SUPABASE_URL = process.env.SUPABASE_URL?.trim();
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const BOT_SECRET = process.env.BOT_SECRET?.trim();
-const BOT_INSTANCE = process.env.BOT_INSTANCE?.trim() || "principal";
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error(
@@ -26,10 +25,55 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const whatsapp = criarGerenciadorWhatsapp({
-  supabase,
-  instancia: BOT_INSTANCE,
-});
+/** Mapa de instâncias independentes por grupoId: Map<string, ReturnType<typeof criarGerenciadorWhatsapp>> */
+const instancias = new Map();
+
+function normalizarInstancia(valor) {
+  const limpo = String(valor || "")
+    .trim()
+    .slice(0, 80);
+  if (!limpo || !/^[a-zA-Z0-9_-]+$/.test(limpo)) {
+    throw new Error("Identificador de instância (grupo) inválido.");
+  }
+  return limpo;
+}
+
+function obterOuCriarInstancia(instanciaId) {
+  let ger = instancias.get(instanciaId);
+  if (!ger) {
+    ger = criarGerenciadorWhatsapp({ supabase, instancia: instanciaId });
+    instancias.set(instanciaId, ger);
+  }
+  return ger;
+}
+
+async function restaurarInstanciasSalvas() {
+  try {
+    const { data, error } = await supabase
+      .from("whatsapp_bot_sessoes")
+      .select("instancia")
+      .eq("chave", "creds");
+
+    if (error) {
+      console.error("[bot] Falha ao listar sessões salvas:", error.message);
+      return;
+    }
+
+    const ids = Array.from(new Set((data ?? []).map((r) => r.instancia)));
+    if (ids.length === 0) {
+      console.log("[bot] Nenhuma sessão salva ainda. Aguardando primeiro QR Code.");
+      return;
+    }
+
+    console.log(`[bot] Restaurando ${ids.length} instância(s) salva(s)...`);
+    for (const id of ids) {
+      const ger = obterOuCriarInstancia(id);
+      void ger.iniciar();
+    }
+  } catch (err) {
+    console.error("[bot] Erro ao restaurar instâncias:", err);
+  }
+}
 
 function responderJson(res, status, dados) {
   const body = JSON.stringify(dados);
@@ -81,11 +125,14 @@ const server = http.createServer(async (req, res) => {
 
   // Healthcheck público para Render / cron-job.org (não expõe dados sensíveis)
   if (method === "GET" && (path === "/" || path === "/health")) {
-    const info = whatsapp.obterStatus();
+    let conectadas = 0;
+    for (const ger of instancias.values()) {
+      if (ger.obterStatus().conectado) conectadas += 1;
+    }
     return responderJson(res, 200, {
       ok: true,
-      status: info.status,
-      conectado: info.conectado,
+      instanciasAtivas: instancias.size,
+      conectadas,
     });
   }
 
@@ -95,29 +142,76 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (method === "GET" && path === "/status") {
-      return responderJson(res, 200, whatsapp.obterStatus());
+      const instanciaId = normalizarInstancia(url.searchParams.get("instancia"));
+      const ger = instancias.get(instanciaId);
+      if (!ger) {
+        return responderJson(res, 200, {
+          status: "desconectado",
+          conectado: false,
+          numeroConectado: null,
+          nomeConectado: null,
+          qrDataUrl: null,
+          ultimoErro: null,
+        });
+      }
+      return responderJson(res, 200, ger.obterStatus());
     }
 
     if (method === "GET" && path === "/grupos") {
-      const grupos = await whatsapp.listarGrupos();
+      const instanciaId = normalizarInstancia(url.searchParams.get("instancia"));
+      const ger = instancias.get(instanciaId);
+      if (!ger) {
+        return responderJson(res, 400, {
+          erro: "Este grupo ainda não conectou um número de WhatsApp.",
+        });
+      }
+      const grupos = await ger.listarGrupos();
       return responderJson(res, 200, { grupos });
     }
 
     if (method === "POST" && path === "/enviar-grupo") {
       const body = await lerJsonBody(req);
-      await whatsapp.enviarParaGrupo(body.grupoJid, body.texto);
+      const instanciaId = normalizarInstancia(body.instancia);
+      const ger = instancias.get(instanciaId);
+      if (!ger) {
+        return responderJson(res, 400, {
+          erro: "Este grupo ainda não conectou um número de WhatsApp.",
+        });
+      }
+      await ger.enviarParaGrupo(body.grupoJid, body.texto);
       return responderJson(res, 200, { ok: true });
     }
 
     if (method === "POST" && path === "/reconectar") {
-      void whatsapp.iniciar();
-      return responderJson(res, 200, { ok: true, ...whatsapp.obterStatus() });
+      const body = await lerJsonBody(req);
+      const instanciaId = normalizarInstancia(body.instancia);
+      const ger = obterOuCriarInstancia(instanciaId);
+      void ger.iniciar();
+      return responderJson(res, 200, { ok: true, ...ger.obterStatus() });
     }
 
     if (method === "POST" && path === "/desconectar") {
-      await whatsapp.desconectar();
-      void whatsapp.iniciar();
-      return responderJson(res, 200, { ok: true, ...whatsapp.obterStatus() });
+      const body = await lerJsonBody(req);
+      const instanciaId = normalizarInstancia(body.instancia);
+      const ger = instancias.get(instanciaId);
+      if (ger) {
+        await ger.desconectar();
+        instancias.delete(instanciaId);
+      } else {
+        await supabase
+          .from("whatsapp_bot_sessoes")
+          .delete()
+          .eq("instancia", instanciaId);
+      }
+      return responderJson(res, 200, {
+        ok: true,
+        status: "desconectado",
+        conectado: false,
+        numeroConectado: null,
+        nomeConectado: null,
+        qrDataUrl: null,
+        ultimoErro: null,
+      });
     }
 
     return responderJson(res, 404, { erro: "rota_nao_encontrada" });
@@ -128,6 +222,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`[bot] Servidor Baileys rodando na porta ${PORT} (instância: ${BOT_INSTANCE})`);
-  void whatsapp.iniciar();
+  console.log(`[bot] Servidor Baileys multi-instância rodando na porta ${PORT}`);
+  void restaurarInstanciasSalvas();
 });

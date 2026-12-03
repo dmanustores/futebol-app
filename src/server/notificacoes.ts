@@ -173,6 +173,7 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
         const textoGrupo = montarTextoWhatsappComLink(textoBase, urlDestino);
 
         await enviarMensagemGrupoBotWhatsapp({
+          instancia: params.grupoId,
           grupoJid: cfg.whatsapp_grupo_jid,
           texto: textoGrupo,
         });

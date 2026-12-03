@@ -55,14 +55,14 @@ export async function GET(
   const url = new URL(request.url);
   const incluirGrupos = url.searchParams.get("grupos") === "1";
 
-  const statusRes = await obterStatusBotWhatsapp();
+  const statusRes = await obterStatusBotWhatsapp(grupoId);
   if (!statusRes.ok) {
     return jsonErro(statusRes.erro, 502, "bot_indisponivel");
   }
 
   let grupos: Array<{ id: string; subject: string; size?: number }> = [];
   if (incluirGrupos && statusRes.dados.conectado) {
-    const gruposRes = await listarGruposBotWhatsapp();
+    const gruposRes = await listarGruposBotWhatsapp(grupoId);
     if (gruposRes.ok) {
       grupos = gruposRes.grupos;
     }
@@ -113,13 +113,13 @@ export async function POST(
   }
 
   if (parsed.data.acao === "reconectar") {
-    const res = await reconectarBotWhatsapp();
+    const res = await reconectarBotWhatsapp(grupoId);
     if (!res.ok) return jsonErro(res.erro, 502, "falha_bot");
     return jsonOk({ ok: true, status: res.dados });
   }
 
   if (parsed.data.acao === "desconectar") {
-    const res = await desconectarBotWhatsapp();
+    const res = await desconectarBotWhatsapp(grupoId);
     if (!res.ok) return jsonErro(res.erro, 502, "falha_bot");
     return jsonOk({ ok: true, status: res.dados });
   }
@@ -160,6 +160,7 @@ export async function POST(
   );
 
   const envio = await enviarMensagemGrupoBotWhatsapp({
+    instancia: grupoId,
     grupoJid: jid,
     texto,
   });
