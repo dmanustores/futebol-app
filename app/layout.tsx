@@ -18,7 +18,6 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -38,7 +37,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Peneira FC",
-    statusBarStyle: "default",
+    statusBarStyle: "black",
   },
 };
 
