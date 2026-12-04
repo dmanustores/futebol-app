@@ -1403,12 +1403,19 @@ export function ListaJogoClient() {
                   </div>
                 </div>
 
-                <p className="text-xs text-[#5a6270]">
-                  O convidado entra na fila de suplentes{" "}
-                  <strong>atrás dos membros do grupo</strong>. Caso suba para
-                  titular, o pagamento é obrigatório via <strong>Pix</strong>{" "}
-                  dentro do prazo.
-                </p>
+                <div className="space-y-1 text-xs text-[#5a6270]">
+                  <p>
+                    O convidado entra na fila de suplentes{" "}
+                    <strong>atrás dos membros do grupo</strong>.
+                  </p>
+                  <p>
+                    Caso suba para titular, precisa realizar o pagamento{" "}
+                    <strong>PIX em até 10 min</strong>.
+                  </p>
+                  <p className="italic">
+                    (Caso não realize, a vaga será liberada para outro suplente.)
+                  </p>
+                </div>
 
                 <div className="flex items-center gap-2">
                   <button

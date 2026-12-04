@@ -166,8 +166,12 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
     linhas.push("🔒 A lista ainda não foi liberada.");
   } else {
     const vagasRestantes = Math.max(0, maxTitulares - titulares.length);
+    const qtdGoleiros = titulares.filter((i) => i.posicao === "goleiro").length;
+    const qtdLinha = titulares.length - qtdGoleiros;
+
     linhas.push(
       `*Titulares (${titulares.length}/${maxTitulares})*${vagasRestantes > 0 ? ` — ${vagasRestantes} vaga(s)` : " — Lotada"}`,
+      `🧤 Goleiros: ${qtdGoleiros} · 🏃 Linha: ${qtdLinha}`,
     );
 
     if (titulares.length === 0) {
@@ -175,7 +179,7 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
     } else {
       titulares.forEach((item, idx) => {
         const nome = obterNomeInscricao(item);
-        const goleiro = item.posicao === "goleiro" ? " (G)" : "";
+        const goleiro = item.posicao === "goleiro" ? " 🧤" : "";
         linhas.push(`${idx + 1}. ${nome}${goleiro} ${iconePagamento(item.status_pagamento)}`);
       });
     }
@@ -184,12 +188,12 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
       linhas.push("", `*Suplentes (${suplentes.length})*`);
       suplentes.forEach((item, idx) => {
         const nome = obterNomeInscricao(item);
-        const goleiro = item.posicao === "goleiro" ? " (G)" : "";
+        const goleiro = item.posicao === "goleiro" ? " 🧤" : "";
         linhas.push(`${idx + 1}. ${nome}${goleiro}`);
       });
     }
 
-    linhas.push("", "_Legenda: ✅ Pix pago · 💵 No local · ⏳ Pendente_");
+    linhas.push("", "_Legenda: 🧤 Goleiro · ✅ Pix pago · 💵 No local · ⏳ Pendente_");
   }
 
   if (linkLista) {

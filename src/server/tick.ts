@@ -1,5 +1,7 @@
 import "server-only";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { avaliarLembreteVagasAbertas } from "@/src/domain/lembrete-vagas";
+import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
@@ -268,6 +270,89 @@ export async function executarTickGrupo(
 
   // Encerra automaticamente partidas em andamento cujo tempo limite já expirou
   await encerrarPartidasExpiradasDoJogo(jogo.id, grupoId, grupo.config, agora);
+
+  // Lembrete automático de vagas abertas (2x/dia: manhã e tarde, após 2h da abertura e 3h+ sem inscrição)
+  if (opcoes?.forcarManutencao && statusFinal === "aberto") {
+    const cfgGrupo = extrairConfigGrupo(grupo.config);
+    if (
+      cfgGrupo.whatsapp_bot_ativo &&
+      cfgGrupo.whatsapp_grupo_jid &&
+      cfgGrupo.whatsapp_eventos?.lembrete_vagas !== false
+    ) {
+      const linhaPorTime = cfgGrupo.jogadores_linha_por_time ?? 4;
+      const maxTitulares = linhaPorTime * 3 + 3;
+
+      const [inscRes, ultimoLembreteRes] = await Promise.all([
+        db
+          .from("inscricoes")
+          .select("tipo, posicao, criado_em")
+          .eq("jogo_id", jogo.id)
+          .eq("situacao", "ativa"),
+        db
+          .from("avisos")
+          .select("criado_em")
+          .eq("grupo_id", grupoId)
+          .eq("tipo", "lembrete_vagas")
+          .order("criado_em", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      const inscricoesAtivas = inscRes.data ?? [];
+      const titularesAtivos = inscricoesAtivas.filter(
+        (i) => i.tipo === "titular",
+      );
+      const qtdGoleiros = titularesAtivos.filter(
+        (i) => i.posicao === "goleiro",
+      ).length;
+
+      let ultimaInscricaoEm: Date | null = null;
+      for (const item of inscricoesAtivas) {
+        if (item.criado_em) {
+          const dt = new Date(item.criado_em);
+          if (
+            !Number.isNaN(dt.getTime()) &&
+            (!ultimaInscricaoEm || dt.getTime() > ultimaInscricaoEm.getTime())
+          ) {
+            ultimaInscricaoEm = dt;
+          }
+        }
+      }
+
+      const abertoEm = jogo.aberto_em ? new Date(jogo.aberto_em) : null;
+      const ultimoLembreteEm = ultimoLembreteRes.data?.criado_em
+        ? new Date(ultimoLembreteRes.data.criado_em)
+        : null;
+
+      const avaliacao = avaliarLembreteVagasAbertas({
+        agora,
+        fuso,
+        statusJogo: statusFinal,
+        dataHoraJogo: new Date(jogo.data_hora),
+        abertoEm,
+        ultimaInscricaoEm,
+        titularesAtivos: titularesAtivos.length,
+        maxTitulares,
+        ultimoLembreteEnviadoEm: ultimoLembreteEm,
+      });
+
+      if (avaliacao.deveEnviar) {
+        await criarAvisoENotificar({
+          grupoId,
+          tipo: "lembrete_vagas",
+          tituloPush: `Ainda há ${avaliacao.vagasRestantes} vaga(s) aberta(s)!`,
+          texto: `📢 Ainda temos ${avaliacao.vagasRestantes} vaga(s) aberta(s) para a partida! (${titularesAtivos.length}/${maxTitulares} confirmados · 🧤 ${qtdGoleiros} goleiro(s)). Garanta sua vaga na lista!`,
+          urlPush: `/lista?grupoId=${grupoId}`,
+          variaveisTemplate: {
+            vagas: String(avaliacao.vagasRestantes),
+            titulares: String(titularesAtivos.length),
+            max_titulares: String(maxTitulares),
+            goleiros: String(qtdGoleiros),
+          },
+        });
+      }
+    }
+  }
 
   return {
     grupoId,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Toast } from "@/src/components/Toast";
 import {
@@ -404,6 +405,13 @@ export function SorteioGestaoClient() {
                 Automático bloqueado ({qtdGoleiros} goleiros). Use a montagem manual.
               </span>
             )}
+
+            <Link
+              href={`/gestao/configuracoes?aba=coletes${grupoId ? `&grupoId=${grupoId}` : ""}`}
+              className="ml-auto inline-flex items-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#0066e6] transition hover:border-[#cbd5e1] hover:bg-[#e8f4ff]"
+            >
+              Cores de coletes →
+            </Link>
           </section>
 
           {/* Estrelas de convidados (ADM ou Fiscal) */}

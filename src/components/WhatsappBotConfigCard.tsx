@@ -48,6 +48,12 @@ const ITENS_MENSAGEM = [
     temToggle: true,
   },
   {
+    chave: "lembrete_vagas",
+    titulo: "Lembrete de vagas abertas (manhã e tarde se ficar 3h+ sem inscrição)",
+    dica: "Variáveis: {vagas}, {titulares}, {max_titulares}, {goleiros}, {grupo}",
+    temToggle: true,
+  },
+  {
     chave: "suplente_promovido",
     titulo: "Suplente promovido para titular",
     dica: "Variáveis: {jogador}, {status_pagamento}, {grupo}",

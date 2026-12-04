@@ -44,6 +44,7 @@ export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
   const qs = grupoId ? `?grupoId=${encodeURIComponent(grupoId)}` : "";
   switch (tipo) {
     case "lista_aberta":
+    case "lembrete_vagas":
       return `/lista${qs}`;
     case "times_confirmados":
       return `/times${qs}`;
@@ -117,6 +118,7 @@ const EVENTOS_WHATSAPP_CONFIGURAVEIS = new Set<
   keyof WhatsappEventosAtivosConfig
 >([
   "lista_aberta",
+  "lembrete_vagas",
   "suplente_promovido",
   "times_confirmados",
   "sorteio_desatualizado",

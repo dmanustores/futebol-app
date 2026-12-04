@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { avaliarLembreteVagasAbertas } from "../../src/domain/lembrete-vagas.ts";
+
+const FUSO = "America/Sao_Paulo";
+const JOGO_SEGUNDA_19H = new Date("2026-12-07T19:00:00-03:00");
+
+describe("Regras do lembrete automático de vagas abertas", () => {
+  it("bloqueia se não passaram 2h desde a abertura da lista", () => {
+    const res = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-04T10:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T09:00:00-03:00"),
+      ultimaInscricaoEm: null,
+      titularesAtivos: 10,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+    });
+    assert.equal(res.deveEnviar, false);
+    assert.equal(res.motivo, "menos_de_2h_abertura");
+  });
+
+  it("bloqueia se houve inscrição há menos de 3h", () => {
+    const res = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-04T14:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T09:00:00-03:00"),
+      ultimaInscricaoEm: new Date("2026-12-04T12:00:00-03:00"),
+      titularesAtivos: 12,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+    });
+    assert.equal(res.deveEnviar, false);
+    assert.equal(res.motivo, "movimentacao_recente");
+  });
+
+  it("dispara na manhã e novamente na tarde quando fica 3h+ sem movimentação e faltam vagas", () => {
+    const manha = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T10:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: new Date("2026-12-04T20:00:00-03:00"),
+      titularesAtivos: 11,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+    });
+    assert.equal(manha.deveEnviar, true);
+    assert.equal(manha.periodo, "manha");
+    assert.equal(manha.vagasRestantes, 4);
+
+    // Segundo disparo na mesma manhã deve ser bloqueado
+    const mesmaManha = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T11:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: new Date("2026-12-04T20:00:00-03:00"),
+      titularesAtivos: 11,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: new Date("2026-12-05T10:00:00-03:00"),
+    });
+    assert.equal(mesmaManha.deveEnviar, false);
+    assert.equal(mesmaManha.motivo, "ja_enviado_neste_periodo");
+
+    // Na tarde do mesmo dia, pode enviar o 2º lembrete
+    const tarde = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T15:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: new Date("2026-12-04T20:00:00-03:00"),
+      titularesAtivos: 11,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: new Date("2026-12-05T10:00:00-03:00"),
+    });
+    assert.equal(tarde.deveEnviar, true);
+    assert.equal(tarde.periodo, "tarde");
+  });
+
+  it("bloqueia fora do horário (noite/madrugada), após a hora do jogo ou quando a lista está completa", () => {
+    const noite = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T21:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: null,
+      titularesAtivos: 10,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+    });
+    assert.equal(noite.deveEnviar, false);
+    assert.equal(noite.motivo, "fora_horario_permitido");
+
+    const completa = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T15:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: null,
+      titularesAtivos: 15,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+    });
+    assert.equal(completa.deveEnviar, false);
+    assert.equal(completa.motivo, "lista_completa");
+
+    const aposJogo = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-07T19:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: null,
+      titularesAtivos: 10,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+    });
+    assert.equal(aposJogo.deveEnviar, false);
+    assert.equal(aposJogo.motivo, "apos_hora_jogo");
+  });
+});

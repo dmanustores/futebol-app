@@ -38,22 +38,22 @@ export const ABAS_GESTAO: Array<{
     icon: "pendentes",
   },
   {
-    href: "/gestao/membros",
-    label: "Membros",
-    descricao: "Notas e papéis",
-    icon: "membros",
-  },
-  {
     href: "/gestao/sorteio",
     label: "Sorteio",
     descricao: "Montar 3 times",
     icon: "sorteio",
   },
   {
-    href: "/gestao/financeiro",
-    label: "Financeiro",
-    descricao: "Pix e caixa mensal",
-    icon: "financeiro",
+    href: "/gestao/configuracoes",
+    label: "Configurações do Grupo",
+    descricao: "Dados, regras, coletes e bot",
+    icon: "configuracoes",
+  },
+  {
+    href: "/gestao/membros",
+    label: "Membros",
+    descricao: "Notas e papéis",
+    icon: "membros",
   },
   {
     href: "/gestao/presenca",
@@ -62,16 +62,16 @@ export const ABAS_GESTAO: Array<{
     icon: "presenca",
   },
   {
+    href: "/gestao/financeiro",
+    label: "Financeiro",
+    descricao: "Pix e caixa mensal",
+    icon: "financeiro",
+  },
+  {
     href: "/gestao/logs",
     label: "Logs",
     descricao: "Auditoria do grupo",
     icon: "logs",
-  },
-  {
-    href: "/gestao/configuracoes",
-    label: "Configurações",
-    descricao: "Pix, local e bot",
-    icon: "configuracoes",
   },
 ];
 

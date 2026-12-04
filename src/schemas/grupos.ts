@@ -18,6 +18,7 @@ export type RegraEmpateGrupo =
 export interface WhatsappMensagensConfig {
   teste: string;
   lista_aberta: string;
+  lembrete_vagas: string;
   suplente_promovido: string;
   times_confirmados: string;
   sorteio_desatualizado: string;
@@ -25,6 +26,7 @@ export interface WhatsappMensagensConfig {
 
 export interface WhatsappEventosAtivosConfig {
   lista_aberta: boolean;
+  lembrete_vagas: boolean;
   suplente_promovido: boolean;
   times_confirmados: boolean;
   sorteio_desatualizado: boolean;
@@ -35,6 +37,8 @@ export const WHATSAPP_MENSAGENS_PADRAO: WhatsappMensagensConfig = {
     "🤖 Teste do bot {grupo}!\nOs avisos automáticos da partida estão conectados a este grupo.",
   lista_aberta:
     "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
+  lembrete_vagas:
+    "📢 Ainda temos {vagas} vaga(s) aberta(s) para a partida! ({titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s)). Garanta sua vaga na lista!",
   suplente_promovido:
     "🔄 {jogador} foi promovido(a) da suplência para a lista titular da partida! {status_pagamento}",
   times_confirmados: "🏆 Times confirmados para a partida!\n{times}",
@@ -44,6 +48,7 @@ export const WHATSAPP_MENSAGENS_PADRAO: WhatsappMensagensConfig = {
 
 export const WHATSAPP_EVENTOS_PADRAO: WhatsappEventosAtivosConfig = {
   lista_aberta: true,
+  lembrete_vagas: true,
   suplente_promovido: true,
   times_confirmados: true,
   sorteio_desatualizado: true,
@@ -196,6 +201,7 @@ export const camposConfigGrupoSchema = z.object({
     .object({
       teste: z.string().trim().max(500).optional(),
       lista_aberta: z.string().trim().max(500).optional(),
+      lembrete_vagas: z.string().trim().max(500).optional(),
       suplente_promovido: z.string().trim().max(500).optional(),
       times_confirmados: z.string().trim().max(500).optional(),
       sorteio_desatualizado: z.string().trim().max(500).optional(),
@@ -204,6 +210,7 @@ export const camposConfigGrupoSchema = z.object({
   whatsapp_eventos: z
     .object({
       lista_aberta: z.boolean().optional(),
+      lembrete_vagas: z.boolean().optional(),
       suplente_promovido: z.boolean().optional(),
       times_confirmados: z.boolean().optional(),
       sorteio_desatualizado: z.boolean().optional(),
@@ -369,12 +376,14 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     whatsapp_mensagens: {
       teste: lerMsg("teste"),
       lista_aberta: lerMsg("lista_aberta"),
+      lembrete_vagas: lerMsg("lembrete_vagas"),
       suplente_promovido: lerMsg("suplente_promovido"),
       times_confirmados: lerMsg("times_confirmados"),
       sorteio_desatualizado: lerMsg("sorteio_desatualizado"),
     },
     whatsapp_eventos: {
       lista_aberta: lerEv("lista_aberta"),
+      lembrete_vagas: lerEv("lembrete_vagas"),
       suplente_promovido: lerEv("suplente_promovido"),
       times_confirmados: lerEv("times_confirmados"),
       sorteio_desatualizado: lerEv("sorteio_desatualizado"),
