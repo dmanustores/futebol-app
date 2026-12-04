@@ -12,7 +12,37 @@ const COOLDOWN_COMANDO_MS = 60_000; // 60s para o mesmo comando no grupo
 const COOLDOWN_GLOBAL_GRUPO_MS = 10_000; // 10s entre quaisquer respostas no grupo
 const JANELA_LIMITE_MS = 5 * 60_000; // janela de 5 minutos
 const MAX_RESPOSTAS_POR_JANELA = 6; // máx. 6 respostas a cada 5 min por grupo
-const MAX_TITULARES = 15;
+const LINHA_POR_TIME_PADRAO = 4;
+
+function calcularMaxTitulares(cfg) {
+  const raw = Number(cfg?.jogadores_linha_por_time);
+  const linha =
+    Number.isInteger(raw) && raw >= 3 && raw <= 10 ? raw : LINHA_POR_TIME_PADRAO;
+  return 3 * (linha + 1);
+}
+
+function obterNomeInscricao(item) {
+  if (item?.eh_convidado) {
+    return `${item.convidado_nome || "Convidado"} (Convidado)`;
+  }
+  const m = Array.isArray(item?.membro) ? item.membro[0] : item?.membro;
+  return m?.apelido || "Jogador";
+}
+
+function ordenarSuplentes(suplentes) {
+  const prioridade = (item) => {
+    if (Boolean(item.prazo_pagamento) && item.status_pagamento === "pendente") {
+      return 3;
+    }
+    if (item.eh_convidado) return 2;
+    if (item.com_advertencia) return 1;
+    return 0;
+  };
+  return [...suplentes].sort((a, b) => {
+    const diff = prioridade(a) - prioridade(b);
+    return diff !== 0 ? diff : (a.ordem ?? 0) - (b.ordem ?? 0);
+  });
+}
 
 const ultimoUsoComando = new Map();
 const ultimoUsoGrupo = new Map();
@@ -93,7 +123,7 @@ async function buscarJogoAtual(supabase, grupoId) {
   return data ?? null;
 }
 
-async function responderLista(supabase, grupo, appUrl) {
+async function responderLista(supabase, grupo, cfg, appUrl) {
   const jogo = await buscarJogoAtual(supabase, grupo.id);
   const linkLista = appUrl
     ? `${appUrl}/lista?grupoId=${encodeURIComponent(grupo.id)}`
@@ -107,16 +137,23 @@ async function responderLista(supabase, grupo, appUrl) {
     ].join("\n");
   }
 
-  const { data: inscricoes } = await supabase
+  const { data: inscricoes, error } = await supabase
     .from("inscricoes")
-    .select("tipo, ordem, posicao, status_pagamento, membros!inner(apelido)")
+    .select(
+      "tipo, ordem, posicao, status_pagamento, eh_convidado, convidado_nome, com_advertencia, prazo_pagamento, membro:membros!inscricoes_membro_id_fkey(apelido)",
+    )
     .eq("jogo_id", jogo.id)
     .eq("situacao", "ativa")
     .order("ordem", { ascending: true });
 
+  if (error) {
+    console.error("[bot] Erro ao consultar inscricoes em responderLista:", error.message);
+  }
+
   const todas = inscricoes ?? [];
+  const maxTitulares = calcularMaxTitulares(cfg);
   const titulares = todas.filter((i) => i.tipo === "titular");
-  const suplentes = todas.filter((i) => i.tipo === "suplente");
+  const suplentes = ordenarSuplentes(todas.filter((i) => i.tipo === "suplente"));
 
   const linhas = [
     `⚽ *Lista da partida — ${grupo.nome}*`,
@@ -128,17 +165,16 @@ async function responderLista(supabase, grupo, appUrl) {
   if (jogo.status === "agendado") {
     linhas.push("🔒 A lista ainda não foi liberada.");
   } else {
-    const vagasRestantes = Math.max(0, MAX_TITULARES - titulares.length);
+    const vagasRestantes = Math.max(0, maxTitulares - titulares.length);
     linhas.push(
-      `*Titulares (${titulares.length}/${MAX_TITULARES})*${vagasRestantes > 0 ? ` — ${vagasRestantes} vaga(s)` : " — Lotada"}`,
+      `*Titulares (${titulares.length}/${maxTitulares})*${vagasRestantes > 0 ? ` — ${vagasRestantes} vaga(s)` : " — Lotada"}`,
     );
 
     if (titulares.length === 0) {
       linhas.push("_Nenhum jogador inscrito ainda._");
     } else {
       titulares.forEach((item, idx) => {
-        const m = Array.isArray(item.membros) ? item.membros[0] : item.membros;
-        const nome = m?.apelido || "Jogador";
+        const nome = obterNomeInscricao(item);
         const goleiro = item.posicao === "goleiro" ? " (G)" : "";
         linhas.push(`${idx + 1}. ${nome}${goleiro} ${iconePagamento(item.status_pagamento)}`);
       });
@@ -147,8 +183,7 @@ async function responderLista(supabase, grupo, appUrl) {
     if (suplentes.length > 0) {
       linhas.push("", `*Suplentes (${suplentes.length})*`);
       suplentes.forEach((item, idx) => {
-        const m = Array.isArray(item.membros) ? item.membros[0] : item.membros;
-        const nome = m?.apelido || "Jogador";
+        const nome = obterNomeInscricao(item);
         const goleiro = item.posicao === "goleiro" ? " (G)" : "";
         linhas.push(`${idx + 1}. ${nome}${goleiro}`);
       });
@@ -195,10 +230,16 @@ async function responderTimes(supabase, grupo, appUrl) {
     ].join("\n");
   }
 
-  const { data: alocacoes } = await supabase
+  const { data: alocacoes, error: errAloc } = await supabase
     .from("sorteio_alocacoes")
-    .select("time, papel, inscricoes!inner(membros!inner(apelido))")
+    .select(
+      "time, papel, inscricao:inscricoes!inner(eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido))",
+    )
     .eq("sorteio_id", sorteio.id);
+
+  if (errAloc) {
+    console.error("[bot] Erro ao consultar alocacoes em responderTimes:", errAloc.message);
+  }
 
   const lista = alocacoes ?? [];
   const linhas = [
@@ -217,9 +258,8 @@ async function responderTimes(supabase, grupo, appUrl) {
 
     linhas.push("", `*Time ${letra}*`);
     for (const j of jogadores) {
-      const insc = Array.isArray(j.inscricoes) ? j.inscricoes[0] : j.inscricoes;
-      const m = Array.isArray(insc?.membros) ? insc.membros[0] : insc?.membros;
-      const apelido = m?.apelido || "Jogador";
+      const insc = Array.isArray(j.inscricao) ? j.inscricao[0] : j.inscricao;
+      const apelido = obterNomeInscricao(insc);
       linhas.push(
         j.papel === "goleiro" ? `🧤 ${apelido} (Goleiro)` : `• ${apelido}`,
       );
@@ -383,7 +423,7 @@ export async function tratarComandoGrupo({
 
   switch (comando) {
     case "lista":
-      return responderLista(supabase, grupo, urlLimpa);
+      return responderLista(supabase, grupo, cfg, urlLimpa);
     case "times":
       return responderTimes(supabase, grupo, urlLimpa);
     case "pix":
