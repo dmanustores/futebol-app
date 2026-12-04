@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Flag,
   Goal,
+  Lock,
   Mic,
   Play,
   Shirt,
@@ -506,6 +507,13 @@ export function PartidasClient() {
 
   async function iniciarPartida() {
     if (!jogoId || !dados) return;
+    if (!dados.temTimesConfirmados) {
+      setToastTipo("erro");
+      setToastMsg(
+        "Confirme o sorteio dos times em Gestão → Sorteio antes de iniciar as partidas.",
+      );
+      return;
+    }
     desbloquearAudio();
     if (casaNova === visitanteNova) {
       setToastTipo("erro");
@@ -1483,6 +1491,36 @@ export function PartidasClient() {
                 )}
               </div>
             </section>
+          ) : !dados.temTimesConfirmados && encerradas.length === 0 ? (
+            /* Bloqueado até a confirmação do sorteio dos times */
+            <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-5 text-center shadow-sm">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+                <Lock size={ICON_SIZE.lg} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-base font-extrabold text-[#1a1a2e]">
+                  Aguardando confirmação do sorteio
+                </p>
+                <p className="mt-1 text-xs text-[#5a6270]">
+                  As partidas só podem ser iniciadas depois que o sorteio dos
+                  times for confirmado.
+                </p>
+              </div>
+              {dados.permissoes.podeControlar && (
+                <div className="pt-1">
+                  <Link
+                    href={
+                      grupoId
+                        ? `/gestao/sorteio?grupoId=${grupoId}`
+                        : "/gestao/sorteio"
+                    }
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                  >
+                    Ir para Gestão → Sorteio
+                  </Link>
+                </div>
+              )}
+            </section>
           ) : (
             /* Iniciar próxima partida (fluxo contínuo após encerramento) */
             dados.permissoes.podeControlar && (
@@ -1673,7 +1711,7 @@ export function PartidasClient() {
 
                   <button
                     type="button"
-                    disabled={processando}
+                    disabled={processando || !dados.temTimesConfirmados}
                     onClick={iniciarPartida}
                     className="h-11 w-full shrink-0 rounded-xl bg-[#0066e6] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60 sm:w-auto sm:text-xs"
                   >

@@ -295,8 +295,16 @@ export async function POST(
     );
   }
 
-  const [membro, partidasExistentesRes] = await Promise.all([
+  const [membro, sorteioRes, partidasExistentesRes] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    db
+      .from("sorteios")
+      .select("id, status")
+      .eq("jogo_id", jogoId)
+      .in("status", ["confirmado", "desatualizado"])
+      .order("versao", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
     db
       .from("partidas")
       .select("*")
@@ -306,6 +314,14 @@ export async function POST(
 
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
+
+  if (!sorteioRes.data) {
+    return jsonErro(
+      "Confirme o sorteio dos times em Gestão → Sorteio antes de iniciar as partidas.",
+      409,
+      "sorteio_nao_confirmado",
+    );
+  }
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const partidasExistentes = partidasExistentesRes.data ?? [];
