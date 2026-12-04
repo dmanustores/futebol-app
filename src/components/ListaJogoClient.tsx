@@ -152,6 +152,7 @@ export function ListaJogoClient() {
   >("pix");
   const [removendoId, setRemovendoId] = useState<string | null>(null);
   const [mostrarMapa, setMostrarMapa] = useState(false);
+  const [mostrarDetalhes, setMostrarDetalhes] = useState(false);
   const [mostrarFormConvidado, setMostrarFormConvidado] = useState(false);
   const [convidadoNome, setConvidadoNome] = useState("");
   const [convidadoPosicao, setConvidadoPosicao] = useState<"linha" | "goleiro">(
@@ -440,6 +441,60 @@ export function ListaJogoClient() {
 
   const jogo = dadosJogo?.jogo ?? null;
   const fuso = dadosJogo?.grupo.fuso || "America/Sao_Paulo";
+
+  const infoDataJogo = (() => {
+    if (!jogo?.data_hora) return null;
+    const d = new Date(jogo.data_hora);
+    const diaSemanaBruto = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: fuso,
+      weekday: "long",
+    }).format(d);
+    const diaSemana = diaSemanaBruto
+      .replace(/-feira$/i, "")
+      .replace(/^./, (c) => c.toUpperCase());
+    const diaMes = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: fuso,
+      day: "2-digit",
+      month: "2-digit",
+    }).format(d);
+    const hora = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: fuso,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(d);
+
+    const paraDiaUtc = (data: Date) => {
+      const partes = new Intl.DateTimeFormat("en-CA", {
+        timeZone: fuso,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      })
+        .format(data)
+        .split("-")
+        .map(Number);
+      return Date.UTC(partes[0], partes[1] - 1, partes[2]);
+    };
+    const diffDias = Math.round(
+      (paraDiaUtc(d) - paraDiaUtc(new Date())) / 86_400_000,
+    );
+    const contador =
+      diffDias === 0
+        ? "hoje"
+        : diffDias === 1
+          ? "amanhã"
+          : diffDias > 1
+            ? `em ${diffDias} dias`
+            : null;
+
+    return {
+      diaData: `${diaSemana}, ${diaMes}`,
+      hora,
+      contador,
+    };
+  })();
+
   const localNome = dadosJogo?.grupo.local_nome?.trim() || "";
   const localLat =
     typeof dadosJogo?.grupo.local_lat === "number"
@@ -616,65 +671,87 @@ export function ListaJogoClient() {
         </div>
       ) : (
         <>
-          {/* Card Hero do jogo */}
+          {/* Card Hero minimalista do jogo */}
           <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
-                  Próxima rodada
+            {/* Cabeçalho: Grupo em destaque + Status + Compartilhar WhatsApp discreto */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold uppercase tracking-wider text-[#38c6ff]">
+                  {dadosJogo?.grupo.nome || "Próxima rodada"}
                 </p>
-                <p className="mt-1 text-xl font-extrabold capitalize tracking-tight text-white">
-                  {formatarDataHoraFuso(jogo.data_hora, fuso)}
-                </p>
+                {infoDataJogo ? (
+                  <>
+                    <p className="mt-1 text-2xl font-extrabold tracking-tight text-white">
+                      {infoDataJogo.diaData}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="text-lg font-extrabold text-[#38c6ff]">
+                        {infoDataJogo.hora}
+                      </span>
+                      {infoDataJogo.contador && (
+                        <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#dbeafe]">
+                          {infoDataJogo.contador}
+                        </span>
+                      )}
+                      {statusInfo && (
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusInfo.classe}`}
+                        >
+                          {statusInfo.texto}
+                        </span>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-1 text-xl font-extrabold capitalize tracking-tight text-white">
+                    {formatarDataHoraFuso(jogo.data_hora, fuso)}
+                  </p>
+                )}
               </div>
-              {statusInfo && (
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${statusInfo.classe}`}
+
+              <button
+                type="button"
+                onClick={copiarListaWhatsApp}
+                title="Copiar lista para WhatsApp"
+                aria-label="Copiar lista para WhatsApp"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4"
+                  aria-hidden="true"
                 >
-                  {statusInfo.texto}
-                </span>
-              )}
+                  <circle cx="18" cy="5" r="3" />
+                  <circle cx="6" cy="12" r="3" />
+                  <circle cx="18" cy="19" r="3" />
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                </svg>
+              </button>
             </div>
 
-            {/* Detalhes completos da partida */}
-            <div className="mt-4 grid gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3.5 text-xs sm:grid-cols-2">
-              <div>
-                <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#93c5fd]">
-                  Valor e vagas
-                </p>
-                <p className="mt-0.5 text-sm font-semibold text-white">
+            {/* Linha compacta de informações: Valor + Local (com ícone de mapa) + Detalhes */}
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-[#c5d5e9]">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="font-bold text-white">
                   R$ {jogo.valor.toFixed(2).replace(".", ",")}
-                  <span className="font-normal text-[#c5d5e9]">
-                    {" "}
-                    · 15 titulares + 5 suplentes
-                  </span>
-                </p>
-              </div>
-
-              <div>
-                <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#93c5fd]">
-                  {jogo.status === "agendado"
-                    ? "Abertura prevista"
-                    : "Prazo de pagamento Pix"}
-                </p>
-                <p className="mt-0.5 text-sm font-semibold capitalize text-white">
-                  {formatarDataHoraFuso(
-                    jogo.status === "agendado"
-                      ? jogo.abertura_prevista
-                      : jogo.prazo_pagamento_padrao,
-                    fuso,
-                  )}
-                </p>
-              </div>
-
-              {temLocal && (
-                <div className="border-t border-white/10 pt-3 sm:col-span-2">
-                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#93c5fd]">
-                        Local da partida
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-white">
+                </span>
+                {temLocal && (
+                  <>
+                    <span className="text-white/30">·</span>
+                    {mapaUrl ? (
+                      <a
+                        href={mapaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Abrir localização no mapa"
+                        className="inline-flex min-w-0 items-center gap-1 font-semibold text-[#dbeafe] transition hover:text-white hover:underline"
+                      >
                         <svg
                           viewBox="0 0 24 24"
                           fill="none"
@@ -682,67 +759,137 @@ export function ListaJogoClient() {
                           strokeWidth="2"
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          className="h-4 w-4 shrink-0 text-[#38c6ff]"
+                          className="h-3.5 w-3.5 shrink-0 text-[#38c6ff]"
                           aria-hidden="true"
                         >
                           <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
                           <circle cx="12" cy="10" r="3" />
                         </svg>
-                        <span className="break-words">
-                          {localNome || "Localização cadastrada"}
+                        <span className="truncate">
+                          {localNome || "Ver localização"}
                         </span>
-                      </p>
-                    </div>
-
-                    {mapaUrl && (
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        {osmEmbedUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setMostrarMapa((v) => !v)}
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20 sm:flex-none"
-                          >
-                            {mostrarMapa ? "Ocultar mapa" : "Ver mapa"}
-                          </button>
-                        )}
-                        <a
-                          href={mapaUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#38c6ff]/50 bg-[#0066e6]/30 px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0066e6]/55 sm:flex-none"
+                        <span className="text-[10px] text-[#38c6ff]" aria-hidden="true">
+                          ↗
+                        </span>
+                      </a>
+                    ) : (
+                      <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-[#dbeafe]">
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-3.5 w-3.5 shrink-0 text-[#38c6ff]"
+                          aria-hidden="true"
                         >
-                          Abrir no mapa ↗
-                        </a>
-                      </div>
+                          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                          <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        <span className="truncate">{localNome}</span>
+                      </span>
                     )}
-                  </div>
+                  </>
+                )}
+              </div>
 
-                  {mostrarMapa && osmEmbedUrl && (
-                    <div className="mt-3 overflow-hidden rounded-xl border border-white/15 bg-white">
-                      <iframe
-                        title={`Mapa de ${localNome || dadosJogo?.grupo.nome || "local da partida"}`}
-                        src={osmEmbedUrl}
-                        className="h-48 w-full border-0"
-                        loading="lazy"
-                        referrerPolicy="no-referrer-when-downgrade"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => setMostrarDetalhes((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#93c5fd] transition hover:text-white"
+              >
+                {mostrarDetalhes ? "Ocultar detalhes" : "Mais detalhes"}
+                <span aria-hidden="true">{mostrarDetalhes ? "▴" : "▾"}</span>
+              </button>
             </div>
 
-            {/* Resposta rápida 1-toque: ✓ Vou / ✕ Não vou */}
-            {dadosJogo?.permissoes.podeInscrever &&
-              (jogo.status === "aberto" ||
-                (dadosJogo.minhaInscricao &&
-                  ["aberto", "fechado"].includes(jogo.status))) && (
-                <div className="mt-4 rounded-xl border border-white/15 bg-white/[0.07] p-3">
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#93c5fd]">
-                      Sua resposta para o jogo
+            {/* Painel expansível sob demanda: prazo Pix, vagas e mapa */}
+            {mostrarDetalhes && (
+              <div className="mt-3 space-y-2.5 rounded-xl border border-white/10 bg-white/[0.06] p-3 text-xs">
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                      {jogo.status === "agendado"
+                        ? "Abertura prevista"
+                        : "Prazo de pagamento Pix"}
                     </p>
-                    {!dadosJogo.minhaInscricao && (
+                    <p className="mt-0.5 font-semibold capitalize text-white">
+                      {formatarDataHoraFuso(
+                        jogo.status === "agendado"
+                          ? jogo.abertura_prevista
+                          : jogo.prazo_pagamento_padrao,
+                        fuso,
+                      )}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                      Formato das vagas
+                    </p>
+                    <p className="mt-0.5 font-semibold text-white">
+                      {vagasTitulares} titulares + {vagasSuplentes} suplentes
+                    </p>
+                  </div>
+                </div>
+
+                {temLocal && mapaUrl && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2.5">
+                    {osmEmbedUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setMostrarMapa((v) => !v)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
+                      >
+                        {mostrarMapa ? "Ocultar mapa" : "Ver mapa aqui"}
+                      </button>
+                    )}
+                    <a
+                      href={mapaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#38c6ff]/50 bg-[#0066e6]/30 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#0066e6]/55"
+                    >
+                      Abrir no Google Maps ↗
+                    </a>
+                  </div>
+                )}
+
+                {mostrarMapa && osmEmbedUrl && (
+                  <div className="overflow-hidden rounded-xl border border-white/15 bg-white">
+                    <iframe
+                      title={`Mapa de ${localNome || dadosJogo?.grupo.nome || "local da partida"}`}
+                      src={osmEmbedUrl}
+                      className="h-44 w-full border-0"
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Ação principal com hierarquia clara por estado do jogador */}
+            <div className="mt-4">
+              {jogo.status === "agendado" && dadosJogo?.permissoes.podeLiberar && (
+                <button
+                  type="button"
+                  disabled={liberando}
+                  onClick={liberarLista}
+                  className="inline-flex w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
+                >
+                  {liberando ? "Liberando..." : "Liberar lista agora"}
+                </button>
+              )}
+
+              {dadosJogo?.permissoes.podeInscrever &&
+                !dadosJogo.minhaInscricao &&
+                jogo.status === "aberto" && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#c5d5e9]">
+                        Forma de pagamento
+                      </span>
                       <div className="inline-flex rounded-lg bg-[#021849]/70 p-0.5 text-xs">
                         {(
                           [
@@ -765,79 +912,97 @@ export function ListaJogoClient() {
                           </button>
                         ))}
                       </div>
-                    )}
-                  </div>
+                    </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {dadosJogo.minhaInscricao ? (
-                      <>
-                        <Link
-                          href={`/minha-inscricao?grupoId=${grupoId}`}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-white shadow-sm ring-2 ring-emerald-300/50 transition hover:bg-emerald-600 active:scale-[0.98]"
-                        >
-                          <span>✓ Vou</span>
-                          <span className="rounded-md bg-black/15 px-1.5 py-0.5 text-[0.6875rem]">
-                            {dadosJogo.minhaInscricao.tipo === "titular"
-                              ? `#${dadosJogo.minhaInscricao.ordem}`
-                              : `Sup #${dadosJogo.minhaInscricao.ordem}`}
-                          </span>
-                        </Link>
+                    <button
+                      type="button"
+                      disabled={processandoPresenca}
+                      onClick={confirmarVouDireto}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.99] disabled:opacity-60"
+                    >
+                      {processandoPresenca ? "Confirmando..." : "✓ Vou jogar"}
+                    </button>
+                  </div>
+                )}
+
+              {dadosJogo?.minhaInscricao &&
+                (dadosJogo.minhaInscricao.status_pagamento === "pendente" ||
+                  dadosJogo.minhaInscricao.status_pagamento === "contestado") && (
+                  <div className="space-y-2">
+                    <Link
+                      href={`/minha-inscricao?grupoId=${grupoId}`}
+                      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99] ${
+                        dadosJogo.minhaInscricao.status_pagamento === "contestado"
+                          ? "bg-red-600 hover:bg-red-700"
+                          : "bg-[#0066e6] hover:bg-[#0052bd]"
+                      }`}
+                    >
+                      {dadosJogo.minhaInscricao.status_pagamento === "contestado"
+                        ? "Regularizar comprovante Pix →"
+                        : "Enviar comprovante Pix →"}
+                    </Link>
+
+                    {["aberto", "fechado"].includes(jogo.status) && (
+                      <div className="flex justify-center">
                         <button
                           type="button"
                           disabled={processandoPresenca}
                           onClick={cancelarNaoVouDireto}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/15 px-3 py-2.5 text-xs font-extrabold text-red-200 transition hover:bg-red-500/25 active:scale-[0.98] disabled:opacity-60"
+                          className="text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
                         >
-                          {processandoPresenca ? "Cancelando..." : "✕ Não vou"}
+                          {processandoPresenca
+                            ? "Cancelando..."
+                            : "Não vou mais (liberar vaga)"}
                         </button>
-                      </>
-                    ) : (
-                      <>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {dadosJogo?.minhaInscricao &&
+                dadosJogo.minhaInscricao.status_pagamento === "pago" && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-300">
+                      <span>Pago ✓</span>
+                      <span className="text-xs font-medium text-emerald-100/80">
+                        · Presença confirmada
+                      </span>
+                    </span>
+                    <Link
+                      href={`/minha-inscricao?grupoId=${grupoId}`}
+                      className="text-xs font-semibold text-[#dbeafe] transition hover:text-white hover:underline"
+                    >
+                      Ver comprovante
+                    </Link>
+                  </div>
+                )}
+
+              {dadosJogo?.minhaInscricao &&
+                dadosJogo.minhaInscricao.status_pagamento === "local" && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5">
+                    <span className="text-xs font-bold text-[#dbeafe]">
+                      ✓ Presença confirmada · Pagamento no local
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <Link
+                        href={`/minha-inscricao?grupoId=${grupoId}`}
+                        className="text-xs font-semibold text-[#38c6ff] hover:underline"
+                      >
+                        Pagar via Pix
+                      </Link>
+                      {["aberto", "fechado"].includes(jogo.status) && (
                         <button
                           type="button"
                           disabled={processandoPresenca}
-                          onClick={confirmarVouDireto}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.98] disabled:opacity-60"
+                          onClick={cancelarNaoVouDireto}
+                          className="text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
                         >
-                          {processandoPresenca ? "Confirmando..." : "✓ Vou"}
+                          {processandoPresenca ? "Cancelando..." : "Não vou"}
                         </button>
-                        <div className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-bold text-[#c5d5e9]">
-                          ✕ Fora da lista
-                        </div>
-                      </>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
-
-            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
-              {jogo.status === "agendado" && dadosJogo?.permissoes.podeLiberar && (
-                <button
-                  type="button"
-                  disabled={liberando}
-                  onClick={liberarLista}
-                  className="inline-flex items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-center text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
-                >
-                  {liberando ? "Liberando..." : "Liberar lista agora"}
-                </button>
-              )}
-
-              {dadosJogo?.minhaInscricao && (
-                <Link
-                  href={`/minha-inscricao?grupoId=${grupoId}`}
-                  className="inline-flex items-center justify-center rounded-xl border border-[#38c6ff]/60 bg-[#0066e6]/35 px-4 py-2.5 text-center text-xs font-bold text-white transition hover:bg-[#0066e6]/55"
-                >
-                  Ver Pix e comprovante →
-                </Link>
-              )}
-
-              <button
-                type="button"
-                onClick={copiarListaWhatsApp}
-                className="inline-flex items-center justify-center rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2.5 text-center text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
-              >
-                Copiar p/ WhatsApp
-              </button>
+                )}
             </div>
           </section>
 
