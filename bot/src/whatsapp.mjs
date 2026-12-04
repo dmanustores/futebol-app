@@ -8,7 +8,7 @@ import QRCode from "qrcode";
 import { useSupabaseAuthState } from "./auth-supabase.mjs";
 import { tratarComandoGrupo } from "./comandos.mjs";
 
-const INTERVALO_FILA_MS = 650;
+const INTERVALO_FILA_MS = 1_500;
 
 export function criarGerenciadorWhatsapp({
   supabase,

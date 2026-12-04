@@ -8,9 +8,15 @@ const DIAS_SEMANA = [
   "Sábado",
 ];
 
-const COOLDOWN_MS = 10_000;
+const COOLDOWN_COMANDO_MS = 60_000; // 60s para o mesmo comando no grupo
+const COOLDOWN_GLOBAL_GRUPO_MS = 10_000; // 10s entre quaisquer respostas no grupo
+const JANELA_LIMITE_MS = 5 * 60_000; // janela de 5 minutos
+const MAX_RESPOSTAS_POR_JANELA = 6; // máx. 6 respostas a cada 5 min por grupo
 const MAX_TITULARES = 15;
+
 const ultimoUsoComando = new Map();
+const ultimoUsoGrupo = new Map();
+const historicoRespostasGrupo = new Map();
 
 function normalizarComando(texto) {
   const limpo = String(texto || "").trim();
@@ -325,11 +331,27 @@ export async function tratarComandoGrupo({
   const comando = normalizarComando(textoMensagem);
   if (!comando) return null;
 
-  // Cooldown anti-spam por (instancia, comando)
-  const chaveCooldown = `${instancia}:${comando}`;
   const agora = Date.now();
-  const ultimo = ultimoUsoComando.get(chaveCooldown) ?? 0;
-  if (agora - ultimo < COOLDOWN_MS) {
+
+  // 1. Cooldown anti-spam por (instancia, comando): 60s para o mesmo comando
+  const chaveCooldown = `${instancia}:${comando}`;
+  const ultimoComando = ultimoUsoComando.get(chaveCooldown) ?? 0;
+  if (agora - ultimoComando < COOLDOWN_COMANDO_MS) {
+    return null;
+  }
+
+  // 2. Cooldown global no grupo: 10s entre quaisquer comandos diferentes
+  const ultimoGrupo = ultimoUsoGrupo.get(instancia) ?? 0;
+  if (agora - ultimoGrupo < COOLDOWN_GLOBAL_GRUPO_MS) {
+    return null;
+  }
+
+  // 3. Limite de rajada: no máximo 6 respostas a cada 5 minutos por grupo
+  const historicoAtual = (historicoRespostasGrupo.get(instancia) ?? []).filter(
+    (ts) => agora - ts < JANELA_LIMITE_MS,
+  );
+  if (historicoAtual.length >= MAX_RESPOSTAS_POR_JANELA) {
+    historicoRespostasGrupo.set(instancia, historicoAtual);
     return null;
   }
 
@@ -354,6 +376,8 @@ export async function tratarComandoGrupo({
   if (String(cfg.whatsapp_grupo_jid || "").trim() !== grupoJid) return null;
 
   ultimoUsoComando.set(chaveCooldown, agora);
+  ultimoUsoGrupo.set(instancia, agora);
+  historicoRespostasGrupo.set(instancia, [...historicoAtual, agora]);
 
   const urlLimpa = String(appUrl || "").replace(/\/+$/, "");
 
