@@ -42,7 +42,7 @@ export default function TermosPage() {
             <p>
               Os arquivos de comprovante Pix (imagens/PDF) ficam em
               armazenamento privado e são apagados automaticamente toda
-              quinta-feira às 00:00, mantendo apenas o código da transação,
+              quarta-feira às 23:59, mantendo apenas o código da transação,
               data/hora e valor para conferência. Jogos e registros com mais de
               90 dias são excluídos automaticamente.
             </p>

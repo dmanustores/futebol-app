@@ -50,8 +50,7 @@ export async function removerComprovanteStorage(path: string): Promise<void> {
 }
 
 /**
- * PRD 12.3:
- * Quinta às 00:00 (no fuso do grupo): apaga os arquivos de comprovante do jogo
+ * Quarta-feira às 23:59 (no fuso do grupo): apaga os arquivos de comprovante do jogo
  * no Supabase Storage, limpa `comprovante_path` (mantendo código, data/hora e valor)
  * e registra no log.
  */
@@ -107,7 +106,7 @@ export async function executarLimpezaComprovantesGrupo(
   for (const item of paraLimpar) {
     await registrarLog({
       grupoId,
-      acao: "comprovante_limpo_quinta",
+      acao: "comprovante_limpo_quarta",
       entidade: "pagamentos",
       entidadeId: item.id,
       antes: { comprovante_path: item.path },

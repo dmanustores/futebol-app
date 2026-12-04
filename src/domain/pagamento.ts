@@ -33,8 +33,7 @@ export function podeTrocarFormaPagamento(
 }
 
 /**
- * PRD 12.3:
- * Quinta-feira às 00:00 (no fuso do grupo) imediatamente após o jogo:
+ * Quarta-feira às 23:59 (no fuso do grupo) após o jogo:
  * os arquivos de comprovante do jogo são apagados, mantendo os dados em texto.
  */
 export function calcularHorarioLimpezaComprovantes(
@@ -42,18 +41,15 @@ export function calcularHorarioLimpezaComprovantes(
   fuso = "America/Sao_Paulo",
 ): Date {
   const p = obterPartesNoFuso(dataHoraJogo, fuso);
-  // Próxima quinta-feira (diaSemana === 4) estritamente depois do dia do jogo
-  let diasAteQuinta = (4 - p.diaSemana + 7) % 7;
-  if (diasAteQuinta === 0) {
-    diasAteQuinta = 7;
-  }
-  const civilQuinta = somarDiasCivis(p.ano, p.mes, p.dia, diasAteQuinta);
+  // Próxima quarta-feira (diaSemana === 3) >= dia do jogo
+  const diasAteQuarta = (3 - p.diaSemana + 7) % 7;
+  const civilQuarta = somarDiasCivis(p.ano, p.mes, p.dia, diasAteQuarta);
   return criarDataNoFuso(
-    civilQuinta.ano,
-    civilQuinta.mes,
-    civilQuinta.dia,
-    0,
-    0,
+    civilQuarta.ano,
+    civilQuarta.mes,
+    civilQuarta.dia,
+    23,
+    59,
     fuso,
   );
 }

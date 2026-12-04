@@ -8,20 +8,20 @@ import {
 } from "../../src/domain/pagamento.ts";
 
 describe("Regras de pagamento e limpeza de comprovantes", () => {
-  it("limpeza de comprovantes ocorre na quinta-feira às 00:00 (America/Sao_Paulo) após jogo de segunda", () => {
+  it("limpeza de comprovantes ocorre na quarta-feira às 23:59 (America/Sao_Paulo) após jogo de segunda", () => {
     // Jogo: segunda 07/12/2026 às 19:00 BRT (22:00 UTC)
     const jogoSegunda = new Date("2026-12-07T22:00:00.000Z");
     const limpeza = calcularHorarioLimpezaComprovantes(
       jogoSegunda,
       "America/Sao_Paulo",
     );
-    // Quinta 10/12/2026 às 00:00 BRT = 03:00 UTC
-    assert.equal(limpeza.toISOString(), "2026-12-10T03:00:00.000Z");
+    // Quarta 09/12/2026 às 23:59 BRT = 10/12 02:59 UTC
+    assert.equal(limpeza.toISOString(), "2026-12-10T02:59:00.000Z");
 
     assert.equal(
       comprovanteDeveSerLimpo(
         jogoSegunda,
-        new Date("2026-12-10T02:59:59.000Z"),
+        new Date("2026-12-10T02:58:59.000Z"),
         "America/Sao_Paulo",
       ),
       false,
@@ -29,7 +29,7 @@ describe("Regras de pagamento e limpeza de comprovantes", () => {
     assert.equal(
       comprovanteDeveSerLimpo(
         jogoSegunda,
-        new Date("2026-12-10T03:00:00.000Z"),
+        new Date("2026-12-10T02:59:00.000Z"),
         "America/Sao_Paulo",
       ),
       true,

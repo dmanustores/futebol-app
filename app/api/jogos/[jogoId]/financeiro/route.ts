@@ -15,7 +15,7 @@ import { executarTickGrupo } from "@/src/server/tick";
  * GET /api/jogos/[jogoId]/financeiro
  * Somente Fiscal, ADM ou superadmin.
  * Retorna resumo financeiro e lista de pagamentos com URL assinada (5 min)
- * quando o comprovante ainda não foi limpo na quinta-feira.
+ * quando o comprovante ainda não foi limpo na quarta-feira às 23:59.
  */
 export async function GET(
   _request: Request,

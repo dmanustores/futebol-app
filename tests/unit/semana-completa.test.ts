@@ -25,20 +25,20 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
       dia_jogo: 1,
       hora_jogo: "19:00",
       dia_abertura: 5,
-      hora_abertura: "10:00",
+      hora_abertura: "11:00",
       hora_prazo_pagamento: "16:00",
       hora_limite_promocao: "16:20",
       valor: 13,
     };
 
-    // 1. Sexta 04/12/2026 às 09:59 BRT (12:59 UTC): ainda fechada
-    const sexta0959 = new Date("2026-12-04T12:59:00.000Z");
-    const rodadaAntes = calcularRodadaAtual(sexta0959, configPadrao, fuso);
+    // 1. Sexta 04/12/2026 às 10:59 BRT (13:59 UTC): ainda fechada
+    const sexta1059 = new Date("2026-12-04T13:59:00.000Z");
+    const rodadaAntes = calcularRodadaAtual(sexta1059, configPadrao, fuso);
     assert.equal(rodadaAntes.deveEstarAberto, false);
 
-    // 2. Sexta 04/12/2026 às 10:00 BRT (13:00 UTC): abre automaticamente
-    const sexta1000 = new Date("2026-12-04T13:00:00.000Z");
-    const rodada = calcularRodadaAtual(sexta1000, configPadrao, fuso);
+    // 2. Sexta 04/12/2026 às 11:00 BRT (14:00 UTC): abre automaticamente
+    const sexta1100 = new Date("2026-12-04T14:00:00.000Z");
+    const rodada = calcularRodadaAtual(sexta1100, configPadrao, fuso);
     assert.equal(rodada.deveEstarAberto, true);
     // Jogo será segunda 07/12/2026 às 19:00 BRT (22:00 UTC)
     assert.equal(rodada.dataHoraJogo.toISOString(), "2026-12-07T22:00:00.000Z");
@@ -132,10 +132,10 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
     assert.equal(faltaGeraAdvertenciaAutomatica("local"), true);
     assert.equal(faltaGeraAdvertenciaAutomatica("pago"), false);
 
-    // 8. Quinta 10/12 às 00:00 BRT: comprovantes devem ser limpos; troca de pagamento já bloqueada
-    const qui0000 = new Date("2026-12-10T03:00:00.000Z");
+    // 8. Quarta 09/12 às 23:59 BRT: comprovantes devem ser limpos; troca de pagamento já bloqueada
+    const qua2359 = new Date("2026-12-10T02:59:00.000Z");
     assert.equal(
-      comprovanteDeveSerLimpo(rodada.dataHoraJogo, qui0000, fuso),
+      comprovanteDeveSerLimpo(rodada.dataHoraJogo, qua2359, fuso),
       true,
     );
     assert.equal(
@@ -146,10 +146,22 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
           status_pagamento: "pendente",
           prazo_pagamento: rodada.dataHoraPrazoPagamento.toISOString(),
         },
-        qui0000,
+        qua2359,
         rodada.dataHoraPrazoPagamento,
       ),
       false,
+    );
+
+    // 9. Segunda 07/12 às 21:00 BRT (2h após 19:00): mantém jogo atual até 21:00 e vira após 21:00
+    const seg2100 = new Date("2026-12-08T00:00:00.000Z");
+    assert.equal(
+      calcularRodadaAtual(seg2100, configPadrao, fuso).dataHoraJogo.toISOString(),
+      "2026-12-07T22:00:00.000Z",
+    );
+    const seg2101 = new Date("2026-12-08T00:01:00.000Z");
+    assert.equal(
+      calcularRodadaAtual(seg2101, configPadrao, fuso).dataHoraJogo.toISOString(),
+      "2026-12-14T22:00:00.000Z",
     );
   });
 });

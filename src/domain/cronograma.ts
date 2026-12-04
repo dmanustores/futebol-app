@@ -5,11 +5,13 @@ import {
   somarDiasCivis,
 } from "./tempo.ts";
 
+export const TOLERANCIA_ENCERRAMENTO_JOGO_MS = 2 * 60 * 60 * 1000;
+
 export interface ConfigCronograma {
   dia_jogo: number; // 0..6 (padrão 1 = segunda)
   hora_jogo: string; // HH:MM (padrão 19:00)
   dia_abertura: number; // 0..6 (padrão 5 = sexta)
-  hora_abertura: string; // HH:MM (padrão 10:00)
+  hora_abertura: string; // HH:MM (padrão 11:00)
   hora_prazo_pagamento: string; // HH:MM no dia do jogo (padrão 16:00)
   hora_limite_promocao: string; // HH:MM no dia do jogo (padrão 16:20)
   janela_suplente_minutos: number; // padrão 10
@@ -45,7 +47,7 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
       ? obj.hora_jogo.trim()
       : "19:00";
 
-  // Padrão: abertura 3 dias antes do jogo (ex.: segunda -> sexta) às 10:00
+  // Padrão: abertura 3 dias antes do jogo (ex.: segunda -> sexta) às 11:00
   const diaAberturaPadrao = (diaJogo + 4) % 7;
   const diaAbertura =
     typeof obj.dia_abertura === "number" &&
@@ -59,7 +61,7 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
     typeof obj.hora_abertura === "string" &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_abertura.trim())
       ? obj.hora_abertura.trim()
-      : "10:00";
+      : "11:00";
 
   const horaPrazoPagamento =
     typeof obj.hora_prazo_pagamento === "string" &&
@@ -100,7 +102,7 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
 
 /**
  * Calcula a rodada atual/próxima do grupo no fuso configurado.
- * Mantém o jogo do dia como "atual" até 3 horas após o horário de início.
+ * Mantém o jogo do dia como "atual" até 2 horas após o horário de início.
  */
 export function calcularRodadaAtual(
   agora: Date,
@@ -112,7 +114,7 @@ export function calcularRodadaAtual(
   const { hora: hJogo, minuto: mJogo } = parseHoraMinuto(cfg.hora_jogo, 19, 0);
   const { hora: hAbertura, minuto: mAbertura } = parseHoraMinuto(
     cfg.hora_abertura,
-    10,
+    11,
     0,
   );
   const { hora: hPrazo, minuto: mPrazo } = parseHoraMinuto(
@@ -138,9 +140,8 @@ export function calcularRodadaAtual(
     fuso,
   );
 
-  // Se o jogo de hoje já passou há mais de 3 horas, avança para a próxima semana
-  const toleranciaEncerramentoMs = 3 * 60 * 60 * 1000;
-  if (agora.getTime() > dataHoraJogo.getTime() + toleranciaEncerramentoMs) {
+  // Se o jogo de hoje já passou há mais de 2 horas, avança para a próxima semana
+  if (agora.getTime() > dataHoraJogo.getTime() + TOLERANCIA_ENCERRAMENTO_JOGO_MS) {
     diasAteJogo += 7;
     dataCivilJogo = somarDiasCivis(
       pAgora.ano,
