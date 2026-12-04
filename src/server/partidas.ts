@@ -1,5 +1,9 @@
 import "server-only";
-import { extrairNomesTimesJogo, obterNomeTime } from "@/src/domain/coletes";
+import {
+  extrairNomesTimesJogo,
+  obterNomeTime,
+  type NomesTimesJogo,
+} from "@/src/domain/coletes";
 import {
   decidirProximaPartida,
   extrairConfigPartidas,
@@ -24,6 +28,20 @@ export interface ResumoEncerramentoAutomatico {
   } | null;
 }
 
+export interface PartidaExpiracaoRow {
+  id: string;
+  numero: number;
+  status: string;
+  retomada_em: string | null;
+  duracao_segundos: number | string | null;
+  segundos_acumulados: number | string | null;
+  gols_casa: number | string;
+  gols_visitante: number | string;
+  time_casa: string;
+  time_visitante: string;
+  time_defensor: string | null;
+}
+
 /**
  * Verifica partidas com status 'em_andamento' cujo tempo limite já foi atingido.
  * - Se empatada e regra_empate === 'manual': pausa exatamente no tempo limite aguardando ADM/FISCAL escolher quem sai.
@@ -34,40 +52,65 @@ export async function encerrarPartidasExpiradasDoJogo(
   grupoId: string,
   grupoConfig: unknown,
   agora = new Date(),
+  opcoes?: {
+    partidasPreCarregadas?: PartidaExpiracaoRow[];
+    nomesTimes?: NomesTimesJogo;
+  },
 ): Promise<ResumoEncerramentoAutomatico> {
   const db = getDb();
-  const { data: ativas, error } = await db
-    .from("partidas")
-    .select("*")
-    .eq("jogo_id", jogoId)
-    .eq("status", "em_andamento");
-
-  if (error || !ativas || ativas.length === 0) {
-    return { encerradas: 0, pausadasNoLimite: 0, ultimaEncerrada: null };
-  }
-
-  const { data: jogoRow } = await db
-    .from("jogos")
-    .select("nomes_times")
-    .eq("id", jogoId)
-    .maybeSingle();
-  const nomesTimes = extrairNomesTimesJogo(jogoRow?.nomes_times);
-
   const cfg = extrairConfigPartidas(grupoConfig);
   const agoraMs = agora.getTime();
-  let encerradas = 0;
-  let pausadasNoLimite = 0;
-  let ultimaEncerrada: ResumoEncerramentoAutomatico["ultimaEncerrada"] = null;
 
-  for (const p of ativas) {
-    if (!p.retomada_em) continue;
+  let ativas: PartidaExpiracaoRow[];
+  if (opcoes?.partidasPreCarregadas) {
+    ativas = opcoes.partidasPreCarregadas.filter(
+      (p) => p.status === "em_andamento",
+    );
+  } else {
+    const { data, error } = await db
+      .from("partidas")
+      .select("*")
+      .eq("jogo_id", jogoId)
+      .eq("status", "em_andamento");
+    if (error || !data || data.length === 0) {
+      return { encerradas: 0, pausadasNoLimite: 0, ultimaEncerrada: null };
+    }
+    ativas = data as PartidaExpiracaoRow[];
+  }
+
+  const expiradas = ativas.filter((p) => {
+    if (!p.retomada_em) return false;
     const duracao = Number(p.duracao_segundos) || cfg.tempo_partida_minutos * 60;
     const base = Number(p.segundos_acumulados) || 0;
     const retomadaMs = new Date(p.retomada_em).getTime();
     const delta = Math.max(0, Math.floor((agoraMs - retomadaMs) / 1000));
-    const totalCorrido = base + delta;
+    return base + delta >= duracao;
+  });
 
-    if (totalCorrido < duracao) continue;
+  if (expiradas.length === 0) {
+    return { encerradas: 0, pausadasNoLimite: 0, ultimaEncerrada: null };
+  }
+
+  let nomesTimes = opcoes?.nomesTimes;
+  if (!nomesTimes) {
+    const { data: jogoRow } = await db
+      .from("jogos")
+      .select("nomes_times")
+      .eq("id", jogoId)
+      .maybeSingle();
+    nomesTimes = extrairNomesTimesJogo(jogoRow?.nomes_times);
+  }
+
+  let encerradas = 0;
+  let pausadasNoLimite = 0;
+  let ultimaEncerrada: ResumoEncerramentoAutomatico["ultimaEncerrada"] = null;
+
+  for (const p of expiradas) {
+    const duracao = Number(p.duracao_segundos) || cfg.tempo_partida_minutos * 60;
+    const base = Number(p.segundos_acumulados) || 0;
+    const retomadaMs = p.retomada_em
+      ? new Date(p.retomada_em).getTime()
+      : agoraMs;
 
     const golsCasa = Number(p.gols_casa) || 0;
     const golsVis = Number(p.gols_visitante) || 0;

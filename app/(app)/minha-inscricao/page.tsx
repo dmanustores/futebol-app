@@ -1,11 +1,10 @@
 import { Suspense } from "react";
+import { AppLoader } from "@/src/components/AppLoader";
 import { MinhaInscricaoClient } from "@/src/components/MinhaInscricaoClient";
 
 export default function MinhaInscricaoPage() {
   return (
-    <Suspense
-      fallback={<p className="text-sm text-zinc-500">Carregando...</p>}
-    >
+    <Suspense fallback={<AppLoader mensagem="Carregando inscrição..." />}>
       <MinhaInscricaoClient />
     </Suspense>
   );

@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 import { ABAS_GESTAO, GestaoIcon } from "@/src/components/GestaoTabs";
+import { PageContainer } from "@/src/components/PageContainer";
 
 export default function GestaoHubPage() {
   const { total: totalPendentes } = usePendentesNotificacao();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <PageContainer variante="padrao" className="space-y-5">
       <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#38c6ff]">
+        <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#38c6ff]">
           Administração
         </p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
@@ -46,11 +47,11 @@ export default function GestaoHubPage() {
                   <GestaoIcon name={aba.icon} className="h-5 w-5" />
                 </span>
                 {mostrarBadge ? (
-                  <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-extrabold text-white">
+                  <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-extrabold text-white">
                     {totalPendentes}
                   </span>
                 ) : (
-                  <span className="text-xs font-bold text-[#94a3b8] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                  <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
                     →
                   </span>
                 )}
@@ -60,7 +61,7 @@ export default function GestaoHubPage() {
                 <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
                   {aba.label}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-[#5a6270]">
+                <p className="mt-0.5 truncate text-xs text-[#5a6270]">
                   {mostrarBadge
                     ? `${totalPendentes} aguardando`
                     : aba.descricao}
@@ -70,6 +71,6 @@ export default function GestaoHubPage() {
           );
         })}
       </section>
-    </div>
+    </PageContainer>
   );
 }

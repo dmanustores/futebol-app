@@ -1,11 +1,10 @@
 import { Suspense } from "react";
+import { AppLoader } from "@/src/components/AppLoader";
 import { MembrosGestaoClient } from "@/src/components/MembrosGestaoClient";
 
 export default function MembrosGestaoPage() {
   return (
-    <Suspense
-      fallback={<p className="text-sm text-zinc-500">Carregando...</p>}
-    >
+    <Suspense fallback={<AppLoader mensagem="Carregando membros..." />}>
       <MembrosGestaoClient />
     </Suspense>
   );

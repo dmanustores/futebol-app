@@ -21,7 +21,7 @@ export function SuperadminNav() {
           <Link
             key={aba.href}
             href={aba.href}
-            className={`inline-flex items-center justify-center rounded-xl px-3 py-2 text-center text-sm font-semibold transition md:px-4 ${
+            className={`inline-flex min-h-11 items-center justify-center rounded-xl px-3 py-2 text-center text-sm font-semibold transition md:px-4 ${
               ativo
                 ? "bg-[#021849] text-white shadow-sm"
                 : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#021849]"

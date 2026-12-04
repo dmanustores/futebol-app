@@ -3,8 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  Flag,
+  Goal,
+  Mic,
+  Play,
+  Shirt,
+  Sun,
+  Timer,
+  Unlock,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
   obterEstiloCorTime,
   obterNomeCurtoTime,
@@ -27,6 +41,8 @@ import {
 import { Toast } from "@/src/components/Toast";
 import { BrasaoTime } from "@/src/components/BrasaoTime";
 import { HistoricoClient } from "@/src/components/HistoricoClient";
+import { PageContainer } from "@/src/components/PageContainer";
+import { useDialogA11y } from "@/src/components/useDialogA11y";
 
 interface GrupoItem {
   id: string;
@@ -185,23 +201,35 @@ export function PartidasClient() {
   const [modalEncerrarDiaAberto, setModalEncerrarDiaAberto] = useState(false);
   const [confirmouEncerrarDia, setConfirmouEncerrarDia] = useState(false);
   const [modalReabrirDiaAberto, setModalReabrirDiaAberto] = useState(false);
+  const modalEncerrarRef = useRef<HTMLDivElement>(null);
+  const cancelarEncerrarRef = useRef<HTMLButtonElement>(null);
+  const modalReabrirRef = useRef<HTMLDivElement>(null);
+  const cancelarReabrirRef = useRef<HTMLButtonElement>(null);
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
   const fecharToast = useCallback(() => setToastMsg(null), []);
 
-  const carregar = useCallback(async (idGrupo: string) => {
-    try {
-      const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`);
-      const jsonJogo = await resJogo.json();
-      if (!resJogo.ok || !jsonJogo.jogo?.id) {
-        setJogoId(null);
-        setDados(null);
-        return;
-      }
-      setJogoId(jsonJogo.jogo.id);
+  useDialogA11y({
+    aberto: modalEncerrarDiaAberto,
+    onFechar: () => {
+      setModalEncerrarDiaAberto(false);
+      setConfirmouEncerrarDia(false);
+    },
+    containerRef: modalEncerrarRef,
+    initialFocusRef: cancelarEncerrarRef,
+  });
 
-      const resPart = await fetch(`/api/jogos/${jsonJogo.jogo.id}/partidas`);
+  useDialogA11y({
+    aberto: modalReabrirDiaAberto,
+    onFechar: () => setModalReabrirDiaAberto(false),
+    containerRef: modalReabrirRef,
+    initialFocusRef: cancelarReabrirRef,
+  });
+
+  const recarregarPartidas = useCallback(async (idJogo: string) => {
+    try {
+      const resPart = await fetch(`/api/jogos/${idJogo}/partidas`);
       const jsonPart = (await resPart.json()) as PartidasResponse & {
         erro?: string;
       };
@@ -216,10 +244,30 @@ export function PartidasClient() {
     } catch {
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
-    } finally {
-      setCarregando(false);
     }
   }, []);
+
+  const carregar = useCallback(
+    async (idGrupo: string) => {
+      try {
+        const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`);
+        const jsonJogo = await resJogo.json();
+        if (!resJogo.ok || !jsonJogo.jogo?.id) {
+          setJogoId(null);
+          setDados(null);
+          return;
+        }
+        setJogoId(jsonJogo.jogo.id);
+        await recarregarPartidas(jsonJogo.jogo.id);
+      } catch {
+        setToastTipo("erro");
+        setToastMsg("Erro de conexão.");
+      } finally {
+        setCarregando(false);
+      }
+    },
+    [recarregarPartidas],
+  );
 
   useEffect(() => {
     let ativo = true;
@@ -371,7 +419,7 @@ export function PartidasClient() {
             const msg = "Tempo esgotado! Empate — escolha qual time sai.";
             setAlertaFimVisual(msg);
             setToastTipo("sucesso");
-            setToastMsg(`⏱️ ${msg}`);
+            setToastMsg(msg);
           } else if (jsonPart.encerradaAutomaticamente) {
             const enc = jsonPart.encerradaAutomaticamente;
             const msg =
@@ -380,12 +428,12 @@ export function PartidasClient() {
                 : `Vitória do ${obterNomeTime(enc.vencedor, nomesAtuais)}!`;
             setAlertaFimVisual(msg);
             setToastTipo("sucesso");
-            setToastMsg(`⏱️ Fim de jogo! ${msg}`);
+            setToastMsg(`Fim de jogo! ${msg}`);
           } else {
             const msg = "Tempo esgotado! Partida finalizada.";
             setAlertaFimVisual(msg);
             setToastTipo("sucesso");
-            setToastMsg(`⏱️ ${msg}`);
+            setToastMsg(msg);
           }
           return;
         }
@@ -447,7 +495,7 @@ export function PartidasClient() {
           ? `Time ${letra} definido como Time ${selecionado.nome}.`
           : `Time ${letra} voltou ao padrão.`,
       );
-      await carregar(grupoId);
+      await recarregarPartidas(jogoId);
     } catch {
       setToastTipo("erro");
       setToastMsg("Erro de conexão ao salvar cor.");
@@ -486,7 +534,7 @@ export function PartidasClient() {
       setColetesAberto(false);
       setToastTipo("sucesso");
       setToastMsg(`Partida #${json.partida.numero} iniciada!`);
-      await carregar(grupoId);
+      await recarregarPartidas(jogoId);
     } finally {
       setProcessando(false);
     }
@@ -530,7 +578,11 @@ export function PartidasClient() {
         setToastMsg(acao === "pausar" ? "Partida pausada." : "Partida retomada!");
       }
       setTimeGolAberto(null);
-      await carregar(grupoId);
+      if (jogoId) {
+        await recarregarPartidas(jogoId);
+      } else {
+        await carregar(grupoId);
+      }
     } finally {
       setProcessando(false);
     }
@@ -554,7 +606,7 @@ export function PartidasClient() {
       setAlertaFimVisual(null);
       setToastTipo("sucesso");
       setToastMsg("Partidas do dia encerradas!");
-      await carregar(grupoId);
+      await recarregarPartidas(jogoId);
     } finally {
       setProcessando(false);
     }
@@ -576,7 +628,7 @@ export function PartidasClient() {
       setModalReabrirDiaAberto(false);
       setToastTipo("sucesso");
       setToastMsg("Partidas do dia reabertas! Já é possível iniciar novas partidas.");
-      await carregar(grupoId);
+      await recarregarPartidas(jogoId);
     } finally {
       setProcessando(false);
     }
@@ -589,6 +641,7 @@ export function PartidasClient() {
     assistId: string | null;
   }) {
     if (!dados?.partidaAtiva) return;
+    desbloquearAudio();
     setProcessando(true);
     try {
       const segs = calcularSegundosCorridos(dados.partidaAtiva, Date.now());
@@ -617,12 +670,41 @@ export function PartidasClient() {
       setAssistGolId("");
       setGolContra(false);
       setToastTipo("sucesso");
-      setToastMsg(
-        json.atingiuLimiteGols
-          ? "Gol registrado! Limite de gols atingido — pode encerrar a partida."
-          : "Gol registrado!",
-      );
-      await carregar(grupoId);
+      if (json.encerradaPorLimiteGols) {
+        if (somAtivo) {
+          tocarApitoFinal();
+        }
+        const vencedor = json.decisao?.vencedor as
+          | TimeLetra
+          | "empate"
+          | undefined;
+        const msg =
+          vencedor && vencedor !== "empate"
+            ? `Limite de gols atingido! Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
+            : "Limite de gols atingido! Partida encerrada.";
+        setAlertaFimVisual(msg);
+        setToastMsg(`⚽ ${msg}`);
+      } else {
+        setDados((prev) =>
+          prev?.partidaAtiva
+            ? {
+                ...prev,
+                partidaAtiva: {
+                  ...prev.partidaAtiva,
+                  gols_casa: json.gols_casa ?? prev.partidaAtiva.gols_casa,
+                  gols_visitante:
+                    json.gols_visitante ?? prev.partidaAtiva.gols_visitante,
+                },
+              }
+            : prev,
+        );
+        setToastMsg("Gol registrado!");
+      }
+      if (jogoId) {
+        await recarregarPartidas(jogoId);
+      } else {
+        await carregar(grupoId);
+      }
     } finally {
       setProcessando(false);
     }
@@ -639,7 +721,11 @@ export function PartidasClient() {
       if (res.ok) {
         setToastTipo("sucesso");
         setToastMsg("Gol removido.");
-        await carregar(grupoId);
+        if (jogoId) {
+          await recarregarPartidas(jogoId);
+        } else {
+          await carregar(grupoId);
+        }
       }
     } finally {
       setProcessando(false);
@@ -754,7 +840,7 @@ export function PartidasClient() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+    <PageContainer variante="padrao" className="space-y-4 sm:space-y-5">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
       {/* Cabeçalho padronizado */}
@@ -797,11 +883,11 @@ export function PartidasClient() {
       </div>
 
       {/* Abas Hoje / Histórico */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-sm sm:inline-grid sm:w-auto sm:min-w-[280px]">
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-sm sm:inline-grid sm:w-auto sm:min-w-[17.5rem]">
         <button
           type="button"
           onClick={() => setAbaAtiva("hoje")}
-          className={`h-9 rounded-xl px-4 text-xs font-bold transition ${
+          className={`min-h-11 rounded-xl px-4 text-xs font-bold transition ${
             abaAtiva === "hoje"
               ? "bg-[#021849] text-white shadow-sm"
               : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
@@ -812,7 +898,7 @@ export function PartidasClient() {
         <button
           type="button"
           onClick={() => setAbaAtiva("historico")}
-          className={`h-9 rounded-xl px-4 text-xs font-bold transition ${
+          className={`min-h-11 rounded-xl px-4 text-xs font-bold transition ${
             abaAtiva === "historico"
               ? "bg-[#021849] text-white shadow-sm"
               : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
@@ -838,8 +924,9 @@ export function PartidasClient() {
               role="alert"
               className="flex flex-col items-center gap-2.5 rounded-2xl border-2 border-red-500 bg-red-600 p-4 text-center text-white shadow-lg"
             >
-              <span className="inline-flex animate-pulse items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider">
-                ⏱️ Tempo encerrado
+              <span className="inline-flex animate-pulse items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-xs font-extrabold uppercase tracking-wider">
+                <Timer size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <span>Tempo encerrado</span>
               </span>
               <p className="text-base font-extrabold leading-snug">
                 {alertaFimVisual}
@@ -874,7 +961,7 @@ export function PartidasClient() {
                   <div className="flex flex-col items-center justify-center self-center px-1">
                     <div className="flex items-center gap-2 text-4xl font-black tracking-tight text-[#1a1a2e] tabular-nums sm:gap-3 sm:text-5xl">
                       <span>{partidaAtiva.gols_casa}</span>
-                      <span className="text-xs font-bold uppercase text-[#94a3b8]">
+                      <span className="text-xs font-bold uppercase text-[#475569]">
                         vs
                       </span>
                       <span>{partidaAtiva.gols_visitante}</span>
@@ -893,7 +980,7 @@ export function PartidasClient() {
                   </div>
                 </div>
 
-                <p className="text-center text-[11px] font-medium text-[#64748b]">
+                <p className="text-center text-xs font-medium text-[#64748b]">
                   Tempo de partida:{" "}
                   {Math.max(1, Math.round(partidaAtiva.duracao_segundos / 60))}{" "}
                   {Math.max(
@@ -933,7 +1020,7 @@ export function PartidasClient() {
                       {/* Apenas o badge de status no topo, bem limpo */}
                       <div className="flex justify-center">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider ${
                             tempoEsgotado
                               ? "bg-red-600 text-white"
                               : partidaAtiva.status === "em_andamento"
@@ -1021,7 +1108,7 @@ export function PartidasClient() {
                             <p className="text-xs font-bold leading-snug text-[#0066e6]">
                               <span className="block">{linhaPrincipal}</span>
                               {linhaDetalhe && (
-                                <span className="mt-0.5 block text-[11px] font-semibold text-[#021849]/80">
+                                <span className="mt-0.5 block text-xs font-semibold text-[#021849]/80">
                                   {linhaDetalhe}
                                 </span>
                               )}
@@ -1032,7 +1119,7 @@ export function PartidasClient() {
                     </div>
 
                     {/* Botão de som discreto abaixo da janela de tempo */}
-                    <div className="flex items-center justify-center gap-3 text-[11px] text-[#64748b]">
+                    <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[#475569]">
                       <button
                         type="button"
                         onClick={() => {
@@ -1048,18 +1135,22 @@ export function PartidasClient() {
                             ? "Sinal sonoro ativo (clique para silenciar)"
                             : "Som silenciado (clique para ativar)"
                         }
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-medium text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
                       >
-                        <span aria-hidden="true">{somAtivo ? "🔊" : "🔇"}</span>
+                        {somAtivo ? (
+                          <Volume2 size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                        ) : (
+                          <VolumeX size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                        )}
                         <span>{somAtivo ? "Som ativo" : "Som silenciado"}</span>
                       </button>
                       {telaAtiva && partidaAtiva.status === "em_andamento" && (
                         <span
                           title="A tela permanecerá acesa enquanto a partida estiver ao vivo"
-                          className="inline-flex items-center gap-1 font-medium text-[#64748b]"
+                          className="inline-flex items-center gap-1.5 font-medium text-[#475569]"
                         >
                           <span>·</span>
-                          <span aria-hidden="true">☀️</span>
+                          <Sun size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="text-amber-500" aria-hidden="true" />
                           <span>Tela ativa</span>
                         </span>
                       )}
@@ -1081,7 +1172,7 @@ export function PartidasClient() {
                         setAutorGolId("");
                         setAssistGolId("");
                       }}
-                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60"
+                      className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60"
                     >
                       <BolinhaCor
                         letra={partidaAtiva.time_casa}
@@ -1102,7 +1193,7 @@ export function PartidasClient() {
                         setAutorGolId("");
                         setAssistGolId("");
                       }}
-                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60"
+                      className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60"
                     >
                       <BolinhaCor
                         letra={partidaAtiva.time_visitante}
@@ -1123,14 +1214,14 @@ export function PartidasClient() {
                   {timeGolAberto && (
                     <div className="space-y-2.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/70 p-3.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 font-bold text-[#005928]">
+                        <span className="flex items-center gap-1.5 font-bold text-[#021849] dark:text-[#7cc4ff]">
                           <BolinhaCor
                             letra={timeGolAberto}
                             nomesTimes={nomesTimes}
                           />
                           Gol para {obterNomeTime(timeGolAberto, nomesTimes)}
                         </span>
-                        <label className="flex items-center gap-1.5 text-[11px] font-medium text-[#1a1a2e]">
+                        <label className="flex items-center gap-1.5 text-xs font-medium text-[#1a1a2e]">
                           <input
                             type="checkbox"
                             checked={golContra}
@@ -1213,13 +1304,14 @@ export function PartidasClient() {
                       type="button"
                       disabled={processando || ouvindoVoz}
                       onClick={ativarVoz}
-                      className={`h-10 rounded-xl border px-3 text-xs font-semibold transition ${
+                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
                         ouvindoVoz
                           ? "border-red-400 bg-red-50 text-red-700"
                           : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f8fafc]"
                       }`}
                     >
-                      {ouvindoVoz ? "🎤 Ouvindo..." : "🎤 Gol por voz"}
+                      <Mic size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      <span>{ouvindoVoz ? "Ouvindo..." : "Gol por voz"}</span>
                     </button>
 
                     <button
@@ -1232,7 +1324,7 @@ export function PartidasClient() {
                             : "retomar",
                         )
                       }
-                      className="h-10 rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f8fafc]"
+                      className="min-h-11 rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f8fafc]"
                     >
                       {partidaAtiva.status === "em_andamento"
                         ? "Pausar"
@@ -1248,7 +1340,7 @@ export function PartidasClient() {
                           onClick={() =>
                             acaoPartida("encerrar", partidaAtiva.time_casa)
                           }
-                          className="h-10 truncate rounded-xl bg-[#021849] px-3 text-xs font-bold text-white hover:bg-[#0a2a6b] sm:ml-auto"
+                          className="min-h-11 truncate rounded-xl bg-[#021849] px-3 text-xs font-bold text-white hover:bg-[#0a2a6b] sm:ml-auto"
                         >
                           Sai{" "}
                           {obterNomeCurtoTime(
@@ -1262,7 +1354,7 @@ export function PartidasClient() {
                           onClick={() =>
                             acaoPartida("encerrar", partidaAtiva.time_visitante)
                           }
-                          className="h-10 truncate rounded-xl bg-[#021849] px-3 text-xs font-bold text-white hover:bg-[#0a2a6b]"
+                          className="min-h-11 truncate rounded-xl bg-[#021849] px-3 text-xs font-bold text-white hover:bg-[#0a2a6b]"
                         >
                           Sai{" "}
                           {obterNomeCurtoTime(
@@ -1276,7 +1368,7 @@ export function PartidasClient() {
                         type="button"
                         disabled={processando}
                         onClick={() => acaoPartida("encerrar")}
-                        className="col-span-2 h-10 rounded-xl bg-[#021849] px-4 text-xs font-bold text-white transition hover:bg-[#0a2a6b] dark:border dark:border-[#38c6ff]/35 dark:bg-[#143066] dark:hover:bg-[#1c4085] sm:ml-auto"
+                        className="col-span-2 min-h-11 rounded-xl bg-[#021849] px-4 text-xs font-bold text-white transition hover:bg-[#0a2a6b] dark:border dark:border-[#38c6ff]/35 dark:bg-[#143066] dark:hover:bg-[#1c4085] sm:ml-auto"
                       >
                         Encerrar partida
                       </button>
@@ -1287,11 +1379,11 @@ export function PartidasClient() {
 
               {/* Linha do tempo de eventos da partida */}
               <div className="border-t border-[#f1f5f9] pt-3.5">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#5a6270]">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#5a6270]">
                   Linha do tempo — Partida #{partidaAtiva.numero}
                 </p>
                 {eventosPartidaAtiva.length === 0 ? (
-                  <p className="text-xs text-[#94a3b8]">
+                  <p className="text-xs text-[#475569]">
                     Nenhum gol marcado ainda.
                   </p>
                 ) : (
@@ -1303,11 +1395,13 @@ export function PartidasClient() {
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                            <span className="font-bold text-[#1a1a2e]">
-                              ⚽{" "}
-                              {ev.autor_apelido ??
-                                obterNomeTime(ev.time_beneficiado, nomesTimes)}
-                              {ev.tipo === "gol_contra" ? " (contra)" : ""}
+                            <span className="inline-flex items-center gap-1.5 font-bold text-[#1a1a2e]">
+                              <Goal size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0 text-[#0066e6]" aria-hidden="true" />
+                              <span>
+                                {ev.autor_apelido ??
+                                  obterNomeTime(ev.time_beneficiado, nomesTimes)}
+                                {ev.tipo === "gol_contra" ? " (contra)" : ""}
+                              </span>
                             </span>
                             {ev.assistencia_apelido && (
                               <span className="text-[#5a6270]">
@@ -1315,7 +1409,7 @@ export function PartidasClient() {
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#5a6270]">
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[#5a6270]">
                             <span className="font-mono">
                               {formatarMinSeg(ev.segundo_partida)}
                             </span>
@@ -1334,7 +1428,7 @@ export function PartidasClient() {
                           <button
                             type="button"
                             onClick={() => desfazerGol(ev.id)}
-                            className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                            className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
                           >
                             Desfazer
                           </button>
@@ -1348,8 +1442,8 @@ export function PartidasClient() {
           ) : dados.partidasDiaEncerradas ? (
             /* Card de Partidas do dia encerradas + opção de Reabrir apenas para ADM */
             <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-center shadow-sm sm:p-5">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e8f4ff] text-2xl">
-                🏁
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e8f4ff] text-[#0066e6]">
+                <Flag size={ICON_SIZE.lg} strokeWidth={ICON_STROKE} aria-hidden="true" />
               </div>
               <div>
                 <p className="text-base font-extrabold text-[#1a1a2e]">
@@ -1370,7 +1464,7 @@ export function PartidasClient() {
                     href={dados.whatsappResumoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-10 items-center justify-center rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                   >
                     Enviar resultado no WhatsApp ↗
                   </a>
@@ -1381,9 +1475,9 @@ export function PartidasClient() {
                     type="button"
                     disabled={processando}
                     onClick={() => setModalReabrirDiaAberto(true)}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-white px-4 text-xs font-bold text-[#021849] transition hover:bg-[#f8fafc] disabled:opacity-60"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-white px-4 text-xs font-bold text-[#021849] transition hover:bg-[#f8fafc] disabled:opacity-60"
                   >
-                    <span>🔓</span>
+                    <Unlock size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                     <span>Reabrir partidas do dia</span>
                   </button>
                 )}
@@ -1398,7 +1492,7 @@ export function PartidasClient() {
                   const ultima = encerradas[encerradas.length - 1];
                   return (
                     <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/60 px-3.5 py-2.5 text-center">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0066e6]">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#0066e6]">
                         Última partida encerrada (#{ultima.numero})
                       </p>
                       <p className="mt-0.5 text-xs font-extrabold text-[#1a1a2e]">
@@ -1436,9 +1530,9 @@ export function PartidasClient() {
                   <button
                     type="button"
                     onClick={() => setColetesAberto((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs font-bold text-[#021849] transition hover:bg-[#f1f5f9]"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-bold text-[#021849] transition hover:bg-[#f1f5f9]"
                   >
-                    <span>👕</span>
+                    <Shirt size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                     <span>
                       {coletesAberto ? "Ocultar cores" : "Cores dos times"}
                     </span>
@@ -1457,7 +1551,7 @@ export function PartidasClient() {
                       {obterNomeTime(casaNova, nomesTimes)}
                     </span>
                   </div>
-                  <span className="text-xs font-black uppercase text-[#94a3b8]">
+                  <span className="text-xs font-black uppercase text-[#475569]">
                     vs
                   </span>
                   <div className="flex min-w-0 flex-col items-center gap-1">
@@ -1472,25 +1566,6 @@ export function PartidasClient() {
                   </div>
                 </div>
 
-                {/* Resumo visual das cores dos 3 times */}
-                {!coletesAberto && (
-                  <div className="grid grid-cols-3 gap-2">
-                    {LETRAS_TIMES.map((letra) => (
-                      <button
-                        key={letra}
-                        type="button"
-                        onClick={() => setColetesAberto(true)}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-2 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:border-[#cbd5e1]"
-                      >
-                        <BolinhaCor letra={letra} nomesTimes={nomesTimes} />
-                        <span className="truncate">
-                          {obterNomeTime(letra, nomesTimes)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
                 {/* Seletor de coletes coloridos antes de iniciar a partida */}
                 {coletesAberto && (
                   <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
@@ -1504,7 +1579,7 @@ export function PartidasClient() {
                             ? `/gestao/configuracoes?grupoId=${grupoId}`
                             : "/gestao/configuracoes"
                         }
-                        className="text-[11px] font-bold text-[#0066e6] hover:underline"
+                        className="text-xs font-bold text-[#0066e6] hover:underline"
                       >
                         Cadastrar cores ↗
                       </Link>
@@ -1523,7 +1598,7 @@ export function PartidasClient() {
                           <div key={letra} className="space-y-1">
                             <label
                               htmlFor={`colete-time-${letra}`}
-                              className="flex items-center gap-1.5 text-[11px] font-bold text-[#5a6270]"
+                              className="flex items-center gap-1.5 text-xs font-bold text-[#5a6270]"
                             >
                               <BolinhaCor
                                 letra={letra}
@@ -1564,12 +1639,12 @@ export function PartidasClient() {
 
                 {/* Confronto alinhado em largura total no celular e inline no desktop */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <div className="grid flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                     <select
                       aria-label="Time da casa"
                       value={casaNova}
                       onChange={(e) => setCasaNova(e.target.value as TimeLetra)}
-                      className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      className="h-11 min-w-0 w-full rounded-xl border border-[#cbd5e1] bg-white px-2.5 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                     >
                       {LETRAS_TIMES.map((letra) => (
                         <option key={letra} value={letra}>
@@ -1577,7 +1652,7 @@ export function PartidasClient() {
                         </option>
                       ))}
                     </select>
-                    <span className="px-1 text-xs font-extrabold uppercase text-[#94a3b8]">
+                    <span className="px-1 text-center text-xs font-extrabold uppercase text-[#475569]">
                       vs
                     </span>
                     <select
@@ -1586,7 +1661,7 @@ export function PartidasClient() {
                       onChange={(e) =>
                         setVisitanteNova(e.target.value as TimeLetra)
                       }
-                      className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      className="h-11 min-w-0 w-full rounded-xl border border-[#cbd5e1] bg-white px-2.5 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                     >
                       {LETRAS_TIMES.map((letra) => (
                         <option key={letra} value={letra}>
@@ -1602,12 +1677,19 @@ export function PartidasClient() {
                     onClick={iniciarPartida}
                     className="h-11 w-full shrink-0 rounded-xl bg-[#0066e6] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60 sm:w-auto sm:text-xs"
                   >
-                    {processando ? "Iniciando..." : "▶ Iniciar partida"}
+                    {processando ? (
+                      "Iniciando..."
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Play size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                        <span>Iniciar partida</span>
+                      </span>
+                    )}
                   </button>
                 </div>
 
                 {!dados.temTimesConfirmados && (
-                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
                     Dica: confirme o sorteio em Gestão → Sorteio para selecionar
                     os nomes dos jogadores nos gols e usar o comando de voz.
                   </p>
@@ -1622,9 +1704,9 @@ export function PartidasClient() {
                         setConfirmouEncerrarDia(false);
                         setModalEncerrarDiaAberto(true);
                       }}
-                      className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 px-4 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+                      className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50/70 px-4 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-400/50 dark:bg-red-500/20 dark:text-red-200 dark:hover:bg-red-500/30"
                     >
-                      <span>🏁</span>
+                      <Flag size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                       <span>Encerrar partidas do dia</span>
                     </button>
                   </div>
@@ -1653,7 +1735,7 @@ export function PartidasClient() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#e2e8f0] text-[11px] uppercase text-[#5a6270]">
+                <thead className="border-b border-[#e2e8f0] text-xs uppercase text-[#5a6270]">
                   <tr>
                     <th className="py-2 pr-2">Time</th>
                     <th className="w-10 py-2 text-center">J</th>
@@ -1688,7 +1770,7 @@ export function PartidasClient() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-2.5 text-[11px] text-[#94a3b8]">
+            <p className="mt-2.5 text-xs text-[#475569]">
               Empate não contabiliza vitória. Critério: Vitórias.
             </p>
           </section>
@@ -1738,7 +1820,7 @@ export function PartidasClient() {
                     className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                   >
                     <span className="flex flex-wrap items-center gap-1.5 font-semibold text-[#1a1a2e]">
-                      <span className="text-[#94a3b8]">#{p.numero}</span>
+                      <span className="text-[#475569]">#{p.numero}</span>
                       <BolinhaCor
                         letra={p.time_casa}
                         nomesTimes={nomesTimes}
@@ -1757,7 +1839,7 @@ export function PartidasClient() {
                         {obterNomeCurtoTime(p.time_visitante, nomesTimes)}
                       </span>
                     </span>
-                    <span className="rounded-full bg-[#f8fafc] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]">
+                    <span className="rounded-full bg-[#f8fafc] px-2.5 py-0.5 text-xs font-semibold text-[#5a6270]">
                       {p.vencedor === "empate"
                         ? `Empate (saiu ${
                             p.proximo_fora
@@ -1778,13 +1860,26 @@ export function PartidasClient() {
 
       {/* Modal de dupla confirmação para encerrar todas as partidas do dia */}
       {modalEncerrarDiaAberto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#021849]/60 p-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-2xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-modal-encerrar-dia"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#021849]/60 p-4 backdrop-blur-[2px]"
+        >
+          <div
+            ref={modalEncerrarRef}
+            tabIndex={-1}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-2xl"
+          >
             <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-red-700">
-                ⚠️ Atenção
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wider text-red-700">
+                <AlertTriangle size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <span>Atenção</span>
               </span>
-              <h3 className="text-lg font-extrabold text-[#1a1a2e]">
+              <h3
+                id="titulo-modal-encerrar-dia"
+                className="text-lg font-extrabold text-[#1a1a2e]"
+              >
                 Encerrar todas as partidas do dia?
               </h3>
               <p className="text-xs leading-relaxed text-[#5a6270]">
@@ -1811,13 +1906,14 @@ export function PartidasClient() {
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
+                ref={cancelarEncerrarRef}
                 type="button"
                 disabled={processando}
                 onClick={() => {
                   setModalEncerrarDiaAberto(false);
                   setConfirmouEncerrarDia(false);
                 }}
-                className="h-10 rounded-xl border border-[#cbd5e1] bg-white px-4 text-xs font-bold text-[#5a6270] hover:bg-[#f8fafc]"
+                className="min-h-11 rounded-xl border border-[#cbd5e1] bg-white px-4 text-xs font-bold text-[#5a6270] hover:bg-[#f8fafc]"
               >
                 Cancelar
               </button>
@@ -1825,7 +1921,7 @@ export function PartidasClient() {
                 type="button"
                 disabled={processando || !confirmouEncerrarDia}
                 onClick={encerrarPartidasDoDia}
-                className="h-10 rounded-xl bg-red-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-45"
+                className="min-h-11 rounded-xl bg-red-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {processando ? "Encerrando..." : "Sim, encerrar dia"}
               </button>
@@ -1836,13 +1932,26 @@ export function PartidasClient() {
 
       {/* Modal de confirmação para ADM reabrir partidas do dia */}
       {modalReabrirDiaAberto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#021849]/60 p-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-2xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-modal-reabrir-dia"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#021849]/60 p-4 backdrop-blur-[2px]"
+        >
+          <div
+            ref={modalReabrirRef}
+            tabIndex={-1}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-2xl"
+          >
             <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0066e6]">
-                🔓 Ação de ADM
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wider text-[#0066e6]">
+                <Unlock size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <span>Ação de ADM</span>
               </span>
-              <h3 className="text-lg font-extrabold text-[#1a1a2e]">
+              <h3
+                id="titulo-modal-reabrir-dia"
+                className="text-lg font-extrabold text-[#1a1a2e]"
+              >
                 Reabrir partidas do dia?
               </h3>
               <p className="text-xs leading-relaxed text-[#5a6270]">
@@ -1854,10 +1963,11 @@ export function PartidasClient() {
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
+                ref={cancelarReabrirRef}
                 type="button"
                 disabled={processando}
                 onClick={() => setModalReabrirDiaAberto(false)}
-                className="h-10 rounded-xl border border-[#cbd5e1] bg-white px-4 text-xs font-bold text-[#5a6270] hover:bg-[#f8fafc]"
+                className="min-h-11 rounded-xl border border-[#cbd5e1] bg-white px-4 text-xs font-bold text-[#5a6270] hover:bg-[#f8fafc]"
               >
                 Cancelar
               </button>
@@ -1865,7 +1975,7 @@ export function PartidasClient() {
                 type="button"
                 disabled={processando}
                 onClick={reabrirPartidasDoDia}
-                className="h-10 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                className="min-h-11 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
               >
                 {processando ? "Reabrindo..." : "Confirmar reabertura"}
               </button>
@@ -1873,6 +1983,6 @@ export function PartidasClient() {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

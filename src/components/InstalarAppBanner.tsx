@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Smartphone, X } from "lucide-react";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { useDialogA11y } from "@/src/components/useDialogA11y";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -172,6 +175,27 @@ export function InstalarAppBanner({
   const [instalando, setInstalando] = useState(false);
   const [modalManualAberto, setModalManualAberto] = useState(false);
   const [dispensadoLocal, setDispensadoLocal] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  const modalVisivelNoHook =
+    ambiente.hidratado &&
+    !ambiente.isStandalone &&
+    !instaladoAgora &&
+    (modo === "app"
+      ? modalManualAberto || (!dispensadoSessao && !dispensadoLocal)
+      : modalManualAberto);
+
+  useDialogA11y({
+    aberto: modalVisivelNoHook,
+    onFechar: () => {
+      if (modo === "app") {
+        dispensarModal();
+      } else {
+        setModalManualAberto(false);
+      }
+    },
+    containerRef: modalRef,
+  });
 
   useEffect(() => {
     // Se abriu pelo atalho/janela PWA, persiste que já está instalado para não pedir de novo
@@ -268,7 +292,7 @@ export function InstalarAppBanner({
   const passos = isIos ? (
     <ol className="space-y-2 text-xs text-[#1a1a2e]">
       <li className="flex items-start gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-[11px] font-bold text-white">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-xs font-bold text-white">
           1
         </span>
         <span>
@@ -277,7 +301,7 @@ export function InstalarAppBanner({
         </span>
       </li>
       <li className="flex items-start gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-[11px] font-bold text-white">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-xs font-bold text-white">
           2
         </span>
         <span>
@@ -286,7 +310,7 @@ export function InstalarAppBanner({
         </span>
       </li>
       <li className="flex items-start gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-[11px] font-bold text-white">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-xs font-bold text-white">
           3
         </span>
         <span>
@@ -295,7 +319,7 @@ export function InstalarAppBanner({
         </span>
       </li>
       <li className="flex items-start gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-[11px] font-bold text-white">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-xs font-bold text-white">
           4
         </span>
         <span>
@@ -307,7 +331,7 @@ export function InstalarAppBanner({
   ) : isDesktop ? (
     <ol className="space-y-2 text-xs text-[#1a1a2e]">
       <li className="flex items-start gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-[11px] font-bold text-white">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-xs font-bold text-white">
           1
         </span>
         <span>
@@ -326,7 +350,7 @@ export function InstalarAppBanner({
         </span>
       </li>
       <li className="flex items-start gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-[11px] font-bold text-white">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-xs font-bold text-white">
           2
         </span>
         <span>
@@ -338,7 +362,7 @@ export function InstalarAppBanner({
   ) : (
     <ol className="space-y-2 text-xs text-[#1a1a2e]">
       <li className="flex items-start gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-[11px] font-bold text-white">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-xs font-bold text-white">
           1
         </span>
         <span>
@@ -358,7 +382,7 @@ export function InstalarAppBanner({
       </li>
       {!deferredPrompt && (
         <li className="flex items-start gap-2">
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-[11px] font-bold text-white">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#021849] text-xs font-bold text-white">
             2
           </span>
           <span>
@@ -368,7 +392,7 @@ export function InstalarAppBanner({
         </li>
       )}
       <li className="flex items-start gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-[11px] font-bold text-white">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-xs font-bold text-white">
           {deferredPrompt ? "2" : "3"}
         </span>
         <span>
@@ -384,8 +408,8 @@ export function InstalarAppBanner({
     return (
       <section className="rounded-2xl border border-[#38c6ff]/40 bg-[#0a2a6b] p-4 text-white shadow-lg">
         <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0066e6] text-base text-white">
-            📲
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0066e6] text-white">
+            <Smartphone size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#38c6ff]">
@@ -408,7 +432,7 @@ export function InstalarAppBanner({
                   type="button"
                   disabled={instalando}
                   onClick={instalarDireto}
-                  className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                 >
                   {instalando ? "Instalando..." : "Instalar aplicativo agora"}
                 </button>
@@ -416,7 +440,7 @@ export function InstalarAppBanner({
                 <button
                   type="button"
                   onClick={() => setModalManualAberto(true)}
-                  className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                 >
                   Ver passo a passo ({nomeAparelho})
                 </button>
@@ -432,10 +456,14 @@ export function InstalarAppBanner({
             aria-modal="true"
             aria-label="Como instalar o aplicativo"
           >
-            <div className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-5 text-[#1a1a2e] shadow-2xl">
+            <div
+              ref={modalRef}
+              tabIndex={-1}
+              className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-5 text-[#1a1a2e] shadow-2xl"
+            >
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
-                  <span className="inline-block rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0066e6]">
+                  <span className="inline-block rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-[#0066e6]">
                     {nomeAparelho}
                   </span>
                   <h2 className="mt-1 text-lg font-extrabold tracking-tight text-[#1a1a2e]">
@@ -444,10 +472,11 @@ export function InstalarAppBanner({
                 </div>
                 <button
                   type="button"
+                  aria-label="Fechar instruções de instalação"
                   onClick={() => setModalManualAberto(false)}
-                  className="rounded-lg px-2 py-1 text-sm text-[#5a6270] hover:bg-[#f4f7fc]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#5a6270] hover:bg-[#f4f7fc]"
                 >
-                  ✕
+                  <X size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 </button>
               </div>
               <p className="mb-4 text-xs text-[#5a6270]">
@@ -475,10 +504,11 @@ export function InstalarAppBanner({
       <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-              📲 Crie o atalho Peneira FC ({nomeAparelho}) para receber avisos
+            <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+              <Smartphone size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
+              <span>Crie o atalho Peneira FC ({nomeAparelho}) para receber avisos</span>
             </p>
-            <p className="mt-0.5 text-xs text-amber-950/85">
+            <p className="mt-0.5 text-xs text-amber-950/85 dark:text-amber-100">
               {isIos
                 ? "Toque em Compartilhar (↑) no Safari → Adicionar à Tela de Início e abra pelo ícone."
                 : deferredPrompt
@@ -493,7 +523,7 @@ export function InstalarAppBanner({
               type="button"
               disabled={instalando}
               onClick={instalarDireto}
-              className="shrink-0 rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
             >
               {instalando ? "Instalando..." : "Instalar agora"}
             </button>
@@ -501,7 +531,7 @@ export function InstalarAppBanner({
             <button
               type="button"
               onClick={() => setModalManualAberto(true)}
-              className="shrink-0 rounded-xl bg-[#021849] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b]"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-[#021849] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b]"
             >
               Como instalar
             </button>
@@ -516,9 +546,13 @@ export function InstalarAppBanner({
           aria-modal="true"
           aria-label="Instale o Peneira FC no seu aparelho"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-5 text-[#1a1a2e] shadow-2xl">
+          <div
+            ref={modalRef}
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-5 text-[#1a1a2e] shadow-2xl"
+          >
             <div className="mb-3">
-              <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
+              <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider text-amber-900">
                 Ação recomendada · {nomeAparelho}
               </span>
               <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-[#1a1a2e]">
@@ -551,9 +585,12 @@ export function InstalarAppBanner({
                   type="button"
                   disabled={instalando}
                   onClick={instalarDireto}
-                  className="h-12 w-full rounded-xl bg-[#0066e6] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0066e6] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                 >
-                  {instalando ? "Instalando..." : "📲 Instalar aplicativo agora"}
+                  {!instalando && (
+                    <Smartphone size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  )}
+                  <span>{instalando ? "Instalando..." : "Instalar aplicativo agora"}</span>
                 </button>
               )}
 

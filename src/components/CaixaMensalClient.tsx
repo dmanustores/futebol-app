@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import {
   CATEGORIAS_ENTRADA,
   CATEGORIAS_SAIDA,
@@ -9,6 +10,7 @@ import {
   obterLabelCategoriaCaixa,
   type ResumoCaixaMes,
 } from "@/src/domain/caixa";
+import { formatarMoedaReal as real } from "@/src/domain/moeda";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface CaixaMesDados {
@@ -55,11 +57,6 @@ interface CaixaResponse {
   pixPrevistoNoMes: { total: number; quantidade: number };
   mesesDisponiveis: MesDisponivel[];
   permissoes: { podeGerenciarAdm: boolean };
-}
-
-function real(v: number): string {
-  const sinal = v < 0 ? "-" : "";
-  return `${sinal}R$ ${Math.abs(v).toFixed(2).replace(".", ",")}`;
 }
 
 function formatarDataCurta(yyyyMmDd: string): string {
@@ -112,6 +109,11 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   // Confirmação de fechamento inline
   const [confirmandoFechamento, setConfirmandoFechamento] = useState(false);
   const [obsFechamento, setObsFechamento] = useState("");
+  const [confirmacaoCaixa, setConfirmacaoCaixa] = useState<
+    | { tipo: "excluir_mov"; mov: MovimentacaoItem }
+    | { tipo: "reabrir_mes" }
+    | null
+  >(null);
 
   const carregar = useCallback(
     async (idGrupo: string, anoAlvo: number, mesAlvo: number) => {
@@ -256,12 +258,13 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
     }
   }
 
-  async function excluirMovimentacao(mov: MovimentacaoItem) {
+  function excluirMovimentacao(mov: MovimentacaoItem) {
     if (!dados?.caixaMes) return;
-    if (!window.confirm(`Excluir lançamento "${mov.descricao}" (${real(mov.valor)})?`)) {
-      return;
-    }
+    setConfirmacaoCaixa({ tipo: "excluir_mov", mov });
+  }
 
+  async function executarExcluirMovimentacao(mov: MovimentacaoItem) {
+    if (!dados?.caixaMes) return;
     setEnviando(true);
     try {
       const res = await fetch(
@@ -273,6 +276,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         onNotificar(json.erro || "Não foi possível excluir.", "erro");
         return;
       }
+      setConfirmacaoCaixa(null);
       onNotificar("Lançamento excluído.", "sucesso");
       await carregar(grupoId, ano, mes);
     } catch {
@@ -313,16 +317,13 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
     }
   }
 
-  async function reabrirMes() {
+  function reabrirMes() {
     if (!dados?.caixaMes) return;
-    if (
-      !window.confirm(
-        `Reabrir o caixa de ${formatarMesReferencia(ano, mes)} para ajustes?`,
-      )
-    ) {
-      return;
-    }
+    setConfirmacaoCaixa({ tipo: "reabrir_mes" });
+  }
 
+  async function executarReabrirMes() {
+    if (!dados?.caixaMes) return;
     setEnviando(true);
     try {
       const res = await fetch(
@@ -334,6 +335,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         onNotificar(json.erro || "Não foi possível reabrir o mês.", "erro");
         return;
       }
+      setConfirmacaoCaixa(null);
       onNotificar("Mês reaberto para lançamentos.", "sucesso");
       await carregar(grupoId, ano, mes);
     } catch {
@@ -350,18 +352,48 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
 
   return (
     <div className="space-y-5">
+      <ConfirmDialog
+        aberto={confirmacaoCaixa !== null}
+        titulo={
+          confirmacaoCaixa?.tipo === "excluir_mov"
+            ? `Excluir lançamento "${confirmacaoCaixa.mov.descricao}"?`
+            : `Reabrir caixa de ${formatarMesReferencia(ano, mes)}?`
+        }
+        descricao={
+          confirmacaoCaixa?.tipo === "excluir_mov"
+            ? `O lançamento de ${real(confirmacaoCaixa.mov.valor)} será removido permanentemente deste mês.`
+            : "O mês voltará a aceitar novos lançamentos e ajustes até ser fechado novamente."
+        }
+        labelConfirmar={
+          confirmacaoCaixa?.tipo === "excluir_mov"
+            ? "Sim, excluir lançamento"
+            : "Reabrir caixa"
+        }
+        variante={
+          confirmacaoCaixa?.tipo === "excluir_mov" ? "destrutivo" : "primario"
+        }
+        processando={enviando}
+        onCancelar={() => setConfirmacaoCaixa(null)}
+        onConfirmar={() => {
+          if (!confirmacaoCaixa) return;
+          if (confirmacaoCaixa.tipo === "excluir_mov") {
+            return executarExcluirMovimentacao(confirmacaoCaixa.mov);
+          }
+          return executarReabrirMes();
+        }}
+      />
       {/* Navegação de período */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => mudarPeriodo(anterior.ano, anterior.mes)}
-            className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
             aria-label="Mês anterior"
           >
             ←
           </button>
-          <div className="min-w-[150px] text-center">
+          <div className="min-w-[9.5rem] text-center">
             <p className="text-base font-extrabold text-[#1a1a2e]">
               {formatarMesReferencia(ano, mes)}
             </p>
@@ -369,7 +401,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
           <button
             type="button"
             onClick={() => mudarPeriodo(proximo.ano, proximo.mes)}
-            className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
             aria-label="Próximo mês"
           >
             →
@@ -401,7 +433,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 type="button"
                 disabled={enviando}
                 onClick={() => setConfirmandoFechamento((v) => !v)}
-                className="rounded-xl border border-[#021849] bg-[#021849] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
+                className="inline-flex min-h-11 items-center rounded-xl border border-[#021849] bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
               >
                 Fechar mês
               </button>
@@ -424,7 +456,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
       {/* Histórico rápido de meses existentes */}
       {dados && dados.mesesDisponiveis.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+          <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
             Histórico:
           </span>
           {dados.mesesDisponiveis.slice(0, 8).map((m) => {
@@ -479,10 +511,14 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
             <form onSubmit={abrirMes} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                  <label
+                    htmlFor="caixa-saldo-inicial"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
+                  >
                     Saldo inicial em caixa (R$)
                   </label>
                   <input
+                    id="caixa-saldo-inicial"
                     type="text"
                     inputMode="decimal"
                     value={saldoInicialInput}
@@ -491,7 +527,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                     required
                   />
-                  <p className="mt-1 text-[11px] text-[#5a6270]">
+                  <p className="mt-1 text-xs text-[#5a6270]">
                     {dados.mesAnteriorFechado
                       ? `Sugerido do fechamento de ${formatarMesReferencia(
                           dados.mesAnteriorFechado.ano,
@@ -502,10 +538,14 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                  <label
+                    htmlFor="caixa-obs-abertura"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
+                  >
                     Observação de abertura (opcional)
                   </label>
                   <input
+                    id="caixa-obs-abertura"
                     type="text"
                     value={obsAbertura}
                     onChange={(e) => setObsAbertura(e.target.value)}
@@ -607,25 +647,25 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
           {dados.resumo && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                   Saldo inicial
                 </p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#1a1a2e]">
                   {real(dados.resumo.saldoInicial)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                <p className="mt-0.5 text-xs text-[#5a6270]">
                   abertura do mês
                 </p>
               </div>
 
               <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                   Entradas
                 </p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#0066e6]">
                   {real(dados.resumo.totalEntradas)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                <p className="mt-0.5 text-xs text-[#5a6270]">
                   Pix {real(dados.resumo.totalPixMes)} ({dados.resumo.quantidadePixMes})
                   {dados.resumo.totalEntradasManuais > 0
                     ? ` + Man. ${real(dados.resumo.totalEntradasManuais)}`
@@ -634,19 +674,19 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
               </div>
 
               <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                   Saídas
                 </p>
                 <p className="mt-1.5 text-xl font-extrabold text-red-700">
                   {real(dados.resumo.totalSaidas)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                <p className="mt-0.5 text-xs text-[#5a6270]">
                   campo / retiradas
                 </p>
               </div>
 
               <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                   Saldo em caixa
                 </p>
                 <p
@@ -658,7 +698,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 >
                   {real(dados.resumo.saldoAtual)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                <p className="mt-0.5 text-xs text-[#5a6270]">
                   {dados.caixaMes.status === "fechado"
                     ? "fechamento final"
                     : "saldo atual"}
@@ -704,10 +744,14 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 <form onSubmit={registrarMovimentacao} className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                      <label
+                        htmlFor="caixa-mov-categoria"
+                        className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
+                      >
                         Categoria
                       </label>
                       <select
+                        id="caixa-mov-categoria"
                         value={categoriaMov}
                         onChange={(e) => setCategoriaMov(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
@@ -721,10 +765,14 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                      <label
+                        htmlFor="caixa-mov-valor"
+                        className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
+                      >
                         Valor (R$)
                       </label>
                       <input
+                        id="caixa-mov-valor"
                         type="text"
                         inputMode="decimal"
                         value={valorMov}
@@ -736,10 +784,14 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                      <label
+                        htmlFor="caixa-mov-data"
+                        className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
+                      >
                         Data
                       </label>
                       <input
+                        id="caixa-mov-data"
                         type="date"
                         value={dataMov}
                         onChange={(e) => setDataMov(e.target.value)}
@@ -796,7 +848,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                   <div>
                     <p className="text-sm font-bold text-[#1a1a2e]">
                       Recebimentos Pix do mês
-                      <span className="ml-2 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold uppercase text-[#0066e6]">
+                      <span className="ml-2 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[0.6875rem] font-bold uppercase text-[#0066e6]">
                         Automático
                       </span>
                     </p>
@@ -850,7 +902,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                             type="button"
                             disabled={enviando}
                             onClick={() => excluirMovimentacao(m)}
-                            className="rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
                           >
                             Excluir
                           </button>

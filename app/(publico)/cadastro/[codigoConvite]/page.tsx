@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AppLoader } from "@/src/components/AppLoader";
 import { CadastroForm } from "@/src/components/CadastroForm";
 
 async function CadastroConteudo({
@@ -18,11 +19,7 @@ export default function CadastroPage({
   return (
     <main className="flex flex-1 items-center justify-center bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xl sm:p-7">
-        <Suspense
-          fallback={
-            <p className="text-center text-sm text-[#5a6270]">Carregando...</p>
-          }
-        >
+        <Suspense fallback={<AppLoader mensagem="Carregando convite..." />}>
           <CadastroConteudo params={params} />
         </Suspense>
       </div>

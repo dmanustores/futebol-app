@@ -60,10 +60,14 @@ export function TrocarSenhaForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-semibold text-[#1a1a2e]">
+        <label
+          htmlFor="senha-atual"
+          className="block text-sm font-semibold text-[#1a1a2e]"
+        >
           {obrigatoria ? "Senha temporária recebida" : "Senha atual"}
         </label>
         <PasswordInput
+          id="senha-atual"
           required
           autoComplete="current-password"
           value={senhaAtual}
@@ -72,10 +76,14 @@ export function TrocarSenhaForm({
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-[#1a1a2e]">
+        <label
+          htmlFor="nova-senha"
+          className="block text-sm font-semibold text-[#1a1a2e]"
+        >
           Nova senha (mínimo 6 caracteres)
         </label>
         <PasswordInput
+          id="nova-senha"
           required
           minLength={6}
           autoComplete="new-password"
@@ -85,10 +93,14 @@ export function TrocarSenhaForm({
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-[#1a1a2e]">
+        <label
+          htmlFor="confirmar-nova-senha"
+          className="block text-sm font-semibold text-[#1a1a2e]"
+        >
           Confirmar nova senha
         </label>
         <PasswordInput
+          id="confirmar-nova-senha"
           required
           minLength={6}
           autoComplete="new-password"

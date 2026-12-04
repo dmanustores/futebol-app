@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   decidirProximaPartida,
   extrairConfigPartidas,
@@ -5,7 +6,13 @@ import {
 } from "@/src/domain/partidas";
 import { atualizarPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 function calcularSegundosAtuais(partida: {
@@ -33,11 +40,17 @@ export async function PATCH(
   const { partidaId } = await context.params;
   const db = getDb();
 
-  const { data: partida, error } = await db
-    .from("partidas")
-    .select("*, jogos!inner(grupo_id, grupos!inner(config))")
-    .eq("id", partidaId)
-    .maybeSingle();
+  const [partidaRes, sessaoRes] = await Promise.all([
+    db
+      .from("partidas")
+      .select("*, jogos!inner(grupo_id, grupos!inner(config))")
+      .eq("id", partidaId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
+
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  const { data: partida, error } = partidaRes;
 
   if (error) return jsonErro("falha_banco", 500);
   if (!partida) return jsonErro("partida_nao_encontrada", 404);
@@ -45,7 +58,8 @@ export async function PATCH(
   const jogo = Array.isArray(partida.jogos) ? partida.jogos[0] : partida.jogos;
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const membro = await obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id);
+  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;
@@ -119,17 +133,19 @@ export async function PATCH(
 
   if (erroEnc) return jsonErro("falha_banco", 500);
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "partida_encerrada",
-    entidade: "partidas",
-    entidadeId: partidaId,
-    depois: {
-      placar: `${partida.time_casa} ${partida.gols_casa} x ${partida.gols_visitante} ${partida.time_visitante}`,
-      vencedor: decisao.vencedor,
-      quem_sai: decisao.quemSai,
-    },
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "partida_encerrada",
+      entidade: "partidas",
+      entidadeId: partidaId,
+      depois: {
+        placar: `${partida.time_casa} ${partida.gols_casa} x ${partida.gols_visitante} ${partida.time_visitante}`,
+        vencedor: decisao.vencedor,
+        quem_sai: decisao.quemSai,
+      },
+    });
   });
 
   return jsonOk({ ok: true, status: "encerrada", decisao });

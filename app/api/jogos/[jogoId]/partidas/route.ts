@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import {
   extrairCoresColetes,
   extrairNomesTimesJogo,
@@ -13,7 +13,13 @@ import {
 } from "@/src/domain/partidas";
 import { iniciarPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { encerrarPartidasExpiradasDoJogo } from "@/src/server/partidas";
 import {
@@ -30,18 +36,40 @@ export async function GET(
   const { jogoId } = await context.params;
   const db = getDb();
 
-  const { data: jogo, error } = await db
-    .from("jogos")
-    .select(
-      "id, grupo_id, data_hora, status, nomes_times, partidas_encerradas_em, grupos!inner(nome, fuso, config)",
-    )
-    .eq("id", jogoId)
-    .maybeSingle();
+  const [jogoRes, sessaoRes] = await Promise.all([
+    db
+      .from("jogos")
+      .select(
+        "id, grupo_id, data_hora, status, nomes_times, partidas_encerradas_em, grupos!inner(nome, fuso, config)",
+      )
+      .eq("id", jogoId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
 
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  const { data: jogo, error } = jogoRes;
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
+  const [membro, sorteioRes, partidasInitRes] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    db
+      .from("sorteios")
+      .select("id, status")
+      .eq("jogo_id", jogoId)
+      .in("status", ["confirmado", "desatualizado"])
+      .order("versao", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from("partidas")
+      .select("*")
+      .eq("jogo_id", jogoId)
+      .order("numero", { ascending: true }),
+  ]);
+
+  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "membro");
   if (!auth.ok) return auth.resposta;
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
@@ -56,15 +84,46 @@ export async function GET(
   const podeReabrirDia =
     auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
 
-  // Busca último sorteio confirmado (ou desatualizado) para saber os jogadores de cada time
-  const { data: sorteio } = await db
-    .from("sorteios")
-    .select("id, status")
-    .eq("jogo_id", jogoId)
-    .in("status", ["confirmado", "desatualizado"])
-    .order("versao", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const sorteio = sorteioRes.data;
+  let partidas = partidasInitRes.data ?? [];
+
+  // Encerra automaticamente apenas se houver partida em_andamento com tempo limite já atingido
+  const autoEncerramento = await encerrarPartidasExpiradasDoJogo(
+    jogoId,
+    jogo.grupo_id,
+    grupo?.config,
+    new Date(),
+    { partidasPreCarregadas: partidas, nomesTimes },
+  );
+
+  if (autoEncerramento.encerradas > 0 || autoEncerramento.pausadasNoLimite > 0) {
+    const { data: partidasAtualizadas } = await db
+      .from("partidas")
+      .select("*")
+      .eq("jogo_id", jogoId)
+      .order("numero", { ascending: true });
+    partidas = partidasAtualizadas ?? partidas;
+  }
+
+  const partidaIds = partidas.map((p) => p.id as string);
+
+  const [alocsRes, eventosRes] = await Promise.all([
+    sorteio
+      ? db
+          .from("sorteio_alocacoes")
+          .select(
+            "inscricao_id, time, papel, inscricoes!inner(eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido))",
+          )
+          .eq("sorteio_id", sorteio.id)
+      : Promise.resolve({ data: null }),
+    partidaIds.length > 0
+      ? db
+          .from("partida_eventos")
+          .select("*")
+          .in("partida_id", partidaIds)
+          .order("criado_em", { ascending: true })
+      : Promise.resolve({ data: [] }),
+  ]);
 
   let jogadoresTimes: Array<{
     inscricaoId: string;
@@ -73,15 +132,8 @@ export async function GET(
     papel: "goleiro" | "linha";
   }> = [];
 
-  if (sorteio) {
-    const { data: alocs } = await db
-      .from("sorteio_alocacoes")
-      .select(
-        "inscricao_id, time, papel, inscricoes!inner(eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido))",
-      )
-      .eq("sorteio_id", sorteio.id);
-
-    jogadoresTimes = (alocs ?? []).map((a) => {
+  if (alocsRes.data) {
+    jogadoresTimes = alocsRes.data.map((a) => {
       const insc = Array.isArray(a.inscricoes) ? a.inscricoes[0] : a.inscricoes;
       const m = insc?.membro
         ? Array.isArray(insc.membro)
@@ -99,30 +151,7 @@ export async function GET(
     });
   }
 
-  // Encerra automaticamente qualquer partida cujo tempo limite já foi atingido
-  const autoEncerramento = await encerrarPartidasExpiradasDoJogo(
-    jogoId,
-    jogo.grupo_id,
-    grupo?.config,
-  );
-
-  const { data: partidasRows } = await db
-    .from("partidas")
-    .select("*")
-    .eq("jogo_id", jogoId)
-    .order("numero", { ascending: true });
-
-  const partidas = partidasRows ?? [];
-  const partidaIds = partidas.map((p) => p.id as string);
-
-  const { data: eventosRows } =
-    partidaIds.length > 0
-      ? await db
-          .from("partida_eventos")
-          .select("*")
-          .in("partida_id", partidaIds)
-          .order("criado_em", { ascending: true })
-      : { data: [] };
+  const eventosRows = eventosRes.data;
 
   const mapaJog = new Map(jogadoresTimes.map((j) => [j.inscricaoId, j]));
   const eventos = (eventosRows ?? []).map((e) => ({
@@ -228,26 +257,6 @@ export async function POST(
   const { jogoId } = await context.params;
   const db = getDb();
 
-  const { data: jogo, error } = await db
-    .from("jogos")
-    .select("id, grupo_id, partidas_encerradas_em, grupos!inner(config)")
-    .eq("id", jogoId)
-    .maybeSingle();
-
-  if (error) return jsonErro("falha_banco", 500);
-  if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
-
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
-  if (!auth.ok) return auth.resposta;
-
-  if (jogo.partidas_encerradas_em) {
-    return jsonErro(
-      "As partidas do dia foram encerradas. Apenas um ADM pode reabrir.",
-      409,
-      "partidas_dia_encerradas",
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -264,21 +273,71 @@ export async function POST(
     );
   }
 
+  const [jogoRes, sessaoRes] = await Promise.all([
+    db
+      .from("jogos")
+      .select("id, grupo_id, nomes_times, partidas_encerradas_em, grupos!inner(config)")
+      .eq("id", jogoId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
+
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  const { data: jogo, error } = jogoRes;
+  if (error) return jsonErro("falha_banco", 500);
+  if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
+
+  if (jogo.partidas_encerradas_em) {
+    return jsonErro(
+      "As partidas do dia foram encerradas. Apenas um ADM pode reabrir.",
+      409,
+      "partidas_dia_encerradas",
+    );
+  }
+
+  const [membro, partidasExistentesRes] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    db
+      .from("partidas")
+      .select("*")
+      .eq("jogo_id", jogoId)
+      .order("numero", { ascending: false }),
+  ]);
+
+  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
+  if (!auth.ok) return auth.resposta;
+
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const partidasExistentes = partidasExistentesRes.data ?? [];
 
-  // Garante que uma partida anterior cujo tempo já acabou seja encerrada antes de iniciar a próxima
-  await encerrarPartidasExpiradasDoJogo(jogoId, jogo.grupo_id, grupo?.config);
+  // Encerra automaticamente apenas se houver partida anterior expirada
+  const autoEnc = await encerrarPartidasExpiradasDoJogo(
+    jogoId,
+    jogo.grupo_id,
+    grupo?.config,
+    new Date(),
+    {
+      partidasPreCarregadas: partidasExistentes,
+      nomesTimes: extrairNomesTimesJogo(jogo.nomes_times),
+    },
+  );
 
-  // Verifica se já há partida em andamento
-  const { data: ativa } = await db
-    .from("partidas")
-    .select("id")
-    .eq("jogo_id", jogoId)
-    .in("status", ["em_andamento", "pausada"])
-    .limit(1)
-    .maybeSingle();
+  const aindaAtiva =
+    autoEnc.encerradas > 0 || autoEnc.pausadasNoLimite > 0
+      ? (
+          await db
+            .from("partidas")
+            .select("id")
+            .eq("jogo_id", jogoId)
+            .in("status", ["em_andamento", "pausada"])
+            .limit(1)
+            .maybeSingle()
+        ).data
+      : partidasExistentes.find(
+          (p) => p.status === "em_andamento" || p.status === "pausada",
+        );
 
-  if (ativa) {
+  if (aindaAtiva) {
     return jsonErro(
       "Encerre a partida atual antes de iniciar outra.",
       409,
@@ -286,15 +345,7 @@ export async function POST(
     );
   }
 
-  const { data: ultima } = await db
-    .from("partidas")
-    .select("numero")
-    .eq("jogo_id", jogoId)
-    .order("numero", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const numero = (ultima?.numero ?? 0) + 1;
+  const numero = ((partidasExistentes[0]?.numero as number | undefined) ?? 0) + 1;
   const cfg = extrairConfigPartidas(grupo?.config);
   const agora = new Date().toISOString();
 
@@ -321,16 +372,18 @@ export async function POST(
     return jsonErro("Não foi possível iniciar a partida.", 500, "falha_banco");
   }
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "partida_iniciada",
-    entidade: "partidas",
-    entidadeId: partida.id,
-    depois: {
-      numero,
-      confronto: `${parsed.data.time_casa} x ${parsed.data.time_visitante}`,
-    },
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "partida_iniciada",
+      entidade: "partidas",
+      entidadeId: partida.id,
+      depois: {
+        numero,
+        confronto: `${parsed.data.time_casa} x ${parsed.data.time_visitante}`,
+      },
+    });
   });
 
   return jsonOk({ ok: true, partida }, 201);

@@ -6,6 +6,8 @@ const PORT = Number(process.env.PORT || 3001);
 const SUPABASE_URL = process.env.SUPABASE_URL?.trim();
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const BOT_SECRET = process.env.BOT_SECRET?.trim();
+const APP_URL =
+  process.env.APP_URL?.trim() || "https://futebol-app-kappa.vercel.app";
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error(
@@ -41,7 +43,11 @@ function normalizarInstancia(valor) {
 function obterOuCriarInstancia(instanciaId) {
   let ger = instancias.get(instanciaId);
   if (!ger) {
-    ger = criarGerenciadorWhatsapp({ supabase, instancia: instanciaId });
+    ger = criarGerenciadorWhatsapp({
+      supabase,
+      instancia: instanciaId,
+      appUrl: APP_URL,
+    });
     instancias.set(instanciaId, ger);
   }
   return ger;

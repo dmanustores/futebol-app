@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { X } from "lucide-react";
+import { formatarMoedaReal as real } from "@/src/domain/moeda";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { AppLoader } from "@/src/components/AppLoader";
 import { CaixaMensalClient } from "@/src/components/CaixaMensalClient";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { Toast } from "@/src/components/Toast";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { useDialogA11y } from "@/src/components/useDialogA11y";
 
 interface GrupoItem {
   id: string;
@@ -43,10 +49,6 @@ interface FinanceiroResponse {
   permissoes: { podeGerenciarAdm: boolean };
 }
 
-function real(v: number): string {
-  return `R$ ${v.toFixed(2).replace(".", ",")}`;
-}
-
 function urlEhPdf(url: string): boolean {
   try {
     return new URL(url).pathname.toLowerCase().endsWith(".pdf");
@@ -68,6 +70,12 @@ export function FinanceiroGestaoClient() {
   const [acaoId, setAcaoId] = useState<string | null>(null);
   const [comprovanteAberto, setComprovanteAberto] =
     useState<PagamentoItem | null>(null);
+  const [erroImagemComprovante, setErroImagemComprovante] = useState(false);
+  const modalComprovanteRef = useRef<HTMLDivElement>(null);
+  const [acaoMotivoPendente, setAcaoMotivoPendente] = useState<{
+    tipo: "contestar" | "estornar";
+    pagamento: PagamentoItem;
+  } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
 
@@ -141,66 +149,59 @@ export function FinanceiroGestaoClient() {
     };
   }, [grupoId, carregar]);
 
-  useEffect(() => {
-    if (!comprovanteAberto) return;
-    function aoTeclar(e: KeyboardEvent) {
-      if (e.key === "Escape") setComprovanteAberto(null);
-    }
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, [comprovanteAberto]);
+  useDialogA11y({
+    aberto: Boolean(comprovanteAberto?.comprovante_url),
+    onFechar: () => setComprovanteAberto(null),
+    containerRef: modalComprovanteRef,
+  });
 
-  async function contestar(p: PagamentoItem) {
-    const motivo = window.prompt(
-      `Motivo da contestação do Pix de ${p.apelido}:`,
-    );
-    if (!motivo || motivo.trim().length < 3) return;
-
-    setAcaoId(p.id);
-    try {
-      const res = await fetch(`/api/pagamentos/${p.id}/contestar`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ motivo: motivo.trim() }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(json.erro || "Não foi possível contestar.");
-        return;
-      }
-      setToastTipo("sucesso");
-      setToastMsg("Comprovante contestado.");
-      await carregar(grupoId);
-    } catch {
-      setToastTipo("erro");
-      setToastMsg("Erro de conexão.");
-    } finally {
-      setAcaoId(null);
-    }
+  function contestar(p: PagamentoItem) {
+    setAcaoMotivoPendente({ tipo: "contestar", pagamento: p });
   }
 
-  async function estornar(p: PagamentoItem) {
-    const motivo = window.prompt(
-      `Motivo do estorno para ${p.apelido} (apenas registro no histórico):`,
-    );
-    if (!motivo || motivo.trim().length < 3) return;
+  function estornar(p: PagamentoItem) {
+    setAcaoMotivoPendente({ tipo: "estornar", pagamento: p });
+  }
 
+  async function executarAcaoComMotivo(motivoInformado?: string) {
+    if (!acaoMotivoPendente) return;
+    const motivo = (motivoInformado ?? "").trim();
+    if (motivo.length < 3) {
+      setToastTipo("erro");
+      setToastMsg("Informe um motivo com pelo menos 3 caracteres.");
+      return;
+    }
+
+    const { tipo, pagamento: p } = acaoMotivoPendente;
     setAcaoId(p.id);
     try {
-      const res = await fetch(`/api/pagamentos/${p.id}/estornar`, {
+      const endpoint =
+        tipo === "contestar"
+          ? `/api/pagamentos/${p.id}/contestar`
+          : `/api/pagamentos/${p.id}/estornar`;
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ motivo: motivo.trim() }),
+        body: JSON.stringify({ motivo }),
       });
       const json = await res.json();
       if (!res.ok) {
         setToastTipo("erro");
-        setToastMsg(json.erro || "Não foi possível registrar estorno.");
+        setToastMsg(
+          json.erro ||
+            (tipo === "contestar"
+              ? "Não foi possível contestar."
+              : "Não foi possível registrar estorno."),
+        );
         return;
       }
+      setAcaoMotivoPendente(null);
       setToastTipo("sucesso");
-      setToastMsg("Estorno registrado no histórico.");
+      setToastMsg(
+        tipo === "contestar"
+          ? "Comprovante contestado."
+          : "Estorno registrado no histórico.",
+      );
       await carregar(grupoId);
     } catch {
       setToastTipo("erro");
@@ -213,6 +214,36 @@ export function FinanceiroGestaoClient() {
   return (
     <div className="space-y-6">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
+      <ConfirmDialog
+        aberto={acaoMotivoPendente !== null}
+        titulo={
+          acaoMotivoPendente?.tipo === "contestar"
+            ? `Contestar Pix de ${acaoMotivoPendente.pagamento.apelido}?`
+            : `Registrar estorno para ${acaoMotivoPendente?.pagamento.apelido ?? ""}?`
+        }
+        descricao={
+          acaoMotivoPendente?.tipo === "contestar"
+            ? "O comprovante será marcado como contestado e o jogador precisará enviar um novo comprovante."
+            : "O estorno ficará registrado no histórico financeiro desta partida."
+        }
+        labelConfirmar={
+          acaoMotivoPendente?.tipo === "contestar"
+            ? "Confirmar contestação"
+            : "Confirmar estorno"
+        }
+        variante="destrutivo"
+        comCampoMotivo
+        motivoObrigatorio
+        labelCampoMotivo={
+          acaoMotivoPendente?.tipo === "contestar"
+            ? "Motivo da contestação *"
+            : "Motivo do estorno *"
+        }
+        placeholderCampoMotivo="Mínimo de 3 caracteres..."
+        processando={acaoId !== null}
+        onCancelar={() => setAcaoMotivoPendente(null)}
+        onConfirmar={executarAcaoComMotivo}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -248,7 +279,7 @@ export function FinanceiroGestaoClient() {
         <button
           type="button"
           onClick={() => setAbaAtiva("caixa")}
-          className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+          className={`min-h-11 rounded-lg px-4 py-2 text-xs font-bold transition ${
             abaAtiva === "caixa"
               ? "bg-[#021849] text-white shadow-sm"
               : "text-[#5a6270] hover:text-[#1a1a2e]"
@@ -259,7 +290,7 @@ export function FinanceiroGestaoClient() {
         <button
           type="button"
           onClick={() => setAbaAtiva("jogo")}
-          className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+          className={`min-h-11 rounded-lg px-4 py-2 text-xs font-bold transition ${
             abaAtiva === "jogo"
               ? "bg-[#021849] text-white shadow-sm"
               : "text-[#5a6270] hover:text-[#1a1a2e]"
@@ -273,18 +304,14 @@ export function FinanceiroGestaoClient() {
         grupoId ? (
           <CaixaMensalClient grupoId={grupoId} onNotificar={notificar} />
         ) : carregando ? (
-          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
-            Carregando...
-          </div>
+          <AppLoader mensagem="Carregando caixa mensal..." />
         ) : (
           <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
             Nenhum grupo encontrado.
           </div>
         )
       ) : carregando ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
-          Carregando...
-        </div>
+        <AppLoader mensagem="Carregando pagamentos do jogo..." />
       ) : !dados ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
           Nenhum jogo encontrado.
@@ -293,45 +320,45 @@ export function FinanceiroGestaoClient() {
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Pix arrecadado
               </p>
               <p className="mt-1.5 text-xl font-extrabold text-[#0066e6]">
                 {real(dados.resumo.totalPixArrecadado)}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#5a6270]">
+              <p className="mt-0.5 text-xs text-[#5a6270]">
                 {dados.resumo.quantidadePagosPix} pago(s)
               </p>
             </div>
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 No local
               </p>
               <p className="mt-1.5 text-xl font-extrabold text-[#021849]">
                 {real(dados.resumo.totalLocalPrevisto)}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#5a6270]">
+              <p className="mt-0.5 text-xs text-[#5a6270]">
                 {dados.resumo.quantidadeLocal} titular(es)
               </p>
             </div>
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Pendentes / Contest.
               </p>
               <p className="mt-1.5 text-xl font-extrabold text-amber-600">
                 {dados.resumo.quantidadePendentes} /{" "}
                 {dados.resumo.quantidadeContestados}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#5a6270]">titulares</p>
+              <p className="mt-0.5 text-xs text-[#5a6270]">titulares</p>
             </div>
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Estornados
               </p>
               <p className="mt-1.5 text-xl font-extrabold text-[#1a1a2e]">
                 {real(dados.resumo.totalEstornado)}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#5a6270]">histórico</p>
+              <p className="mt-0.5 text-xs text-[#5a6270]">histórico</p>
             </div>
           </div>
 
@@ -381,13 +408,16 @@ export function FinanceiroGestaoClient() {
                       {p.comprovante_url ? (
                         <button
                           type="button"
-                          onClick={() => setComprovanteAberto(p)}
-                          className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#021849] transition hover:bg-[#f1f5f9]"
+                          onClick={() => {
+                            setErroImagemComprovante(false);
+                            setComprovanteAberto(p);
+                          }}
+                          className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2 text-xs font-semibold text-[#021849] transition hover:bg-[#f1f5f9]"
                         >
                           Ver comprovante
                         </button>
                       ) : (
-                        <span className="rounded-lg bg-[#f4f7fc] px-2.5 py-1 text-[11px] font-medium text-[#5a6270]">
+                        <span className="rounded-lg bg-[#f4f7fc] px-2.5 py-1 text-xs font-medium text-[#5a6270]">
                           Arquivo limpo
                         </span>
                       )}
@@ -397,7 +427,7 @@ export function FinanceiroGestaoClient() {
                           type="button"
                           disabled={acaoId === p.id}
                           onClick={() => contestar(p)}
-                          className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                          className="inline-flex min-h-11 items-center rounded-xl border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
                         >
                           Contestar
                         </button>
@@ -408,7 +438,7 @@ export function FinanceiroGestaoClient() {
                           type="button"
                           disabled={acaoId === p.id}
                           onClick={() => estornar(p)}
-                          className="rounded-xl border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
+                          className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
                         >
                           Estornar
                         </button>
@@ -432,6 +462,8 @@ export function FinanceiroGestaoClient() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
         >
           <div
+            ref={modalComprovanteRef}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
           >
@@ -440,10 +472,10 @@ export function FinanceiroGestaoClient() {
                 <p className="truncate text-sm font-bold text-[#1a1a2e]">
                   {comprovanteAberto.apelido} · {real(comprovanteAberto.valor)}
                 </p>
-                <p className="truncate text-[11px] text-[#5a6270]">
+                <p className="truncate text-xs text-[#5a6270]">
                   {formatarDataHoraFuso(comprovanteAberto.data_hora_pix, fuso)}
                 </p>
-                <p className="mt-0.5 truncate font-mono text-[11px] text-[#5a6270]">
+                <p className="mt-0.5 truncate font-mono text-xs text-[#5a6270]">
                   {comprovanteAberto.codigo_transacao}
                 </p>
               </div>
@@ -451,9 +483,9 @@ export function FinanceiroGestaoClient() {
                 type="button"
                 onClick={() => setComprovanteAberto(null)}
                 aria-label="Fechar comprovante"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
               >
-                ✕
+                <X size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
               </button>
             </div>
 
@@ -464,11 +496,21 @@ export function FinanceiroGestaoClient() {
                   title={`Comprovante PDF de ${comprovanteAberto.apelido}`}
                   className="h-[68vh] w-full rounded-xl border border-[#e2e8f0] bg-white"
                 />
+              ) : erroImagemComprovante ? (
+                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-xs text-amber-900">
+                  <p className="font-bold">
+                    Não foi possível pré-visualizar este arquivo aqui.
+                  </p>
+                  <p>
+                    Use o link &ldquo;Abrir original ↗&rdquo; abaixo para visualizar.
+                  </p>
+                </div>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={comprovanteAberto.comprovante_url}
                   alt={`Comprovante Pix de ${comprovanteAberto.apelido}`}
+                  onError={() => setErroImagemComprovante(true)}
                   className="max-h-[68vh] w-auto max-w-full rounded-xl object-contain shadow-xs"
                 />
               )}
@@ -479,14 +521,14 @@ export function FinanceiroGestaoClient() {
                 href={comprovanteAberto.comprovante_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs font-semibold text-[#0066e6] hover:underline"
+                className="tap-target text-xs font-semibold text-[#0066e6] hover:underline"
               >
                 Abrir original ↗
               </a>
               <button
                 type="button"
                 onClick={() => setComprovanteAberto(null)}
-                className="rounded-xl bg-[#021849] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#0a2a6b]"
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0a2a6b]"
               >
                 Fechar
               </button>

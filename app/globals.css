@@ -48,12 +48,65 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Impede o zoom automático do Safari/iOS ao focar inputs/selects menores que 16px */
-@media (max-width: 767px) {
+/* Impede o zoom automático do Safari/iOS ao focar inputs/selects sem bloquear ampliação da fonte do sistema */
+@media (max-width: 1023px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   select,
   textarea {
-    font-size: 16px !important;
+    font-size: max(1rem, 16px);
+  }
+}
+
+/* Cursor e acessibilidade global para desktop/teclado */
+@layer base {
+  a[href],
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  label[for],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="switch"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+:is(a, button, input, select, textarea, summary, [role="button"], [role="switch"], [tabindex]):focus-visible {
+  outline: 2px solid var(--brand-primary) !important;
+  outline-offset: 2px !important;
+}
+
+.dark
+  :is(a, button, input, select, textarea, summary, [role="button"], [role="switch"], [tabindex]):focus-visible {
+  outline-color: var(--brand-mint) !important;
+}
+
+/* Expande a área de toque/clique de links inline para >=44px sem alterar o visual */
+.tap-target {
+  position: relative;
+}
+.tap-target::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem -0.5rem;
+}
+
+/* Respeita usuários que preferem movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -144,7 +197,7 @@ body {
   color: #9fb3d1;
 }
 .dark .text-\[\#0066e6\] {
-  color: #5eb5ff;
+  color: #7cc4ff;
 }
 .dark .hover\:text-\[\#1a1a2e\]:hover,
 .dark .hover\:text-\[\#021849\]:hover {
@@ -154,27 +207,29 @@ body {
 /* Badges e alertas semânticos no modo escuro */
 .dark .bg-amber-50,
 .dark .bg-amber-50\/40,
-.dark .bg-amber-50\/70 {
-  background-color: rgba(245, 158, 11, 0.14);
+.dark .bg-amber-50\/70,
+.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16);
 }
 .dark .border-amber-200,
 .dark .border-amber-300 {
-  border-color: rgba(251, 191, 36, 0.38);
+  border-color: rgba(251, 191, 36, 0.42);
 }
 .dark .text-amber-950,
 .dark .text-amber-900,
 .dark .text-amber-800,
 .dark .text-amber-700,
 .dark .text-amber-600 {
-  color: #fcd34d;
+  color: #fde68a;
 }
 
-.dark .bg-emerald-50 {
-  background-color: rgba(16, 185, 129, 0.14);
+.dark .bg-emerald-50,
+.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16);
 }
 .dark .border-emerald-200,
 .dark .border-emerald-300 {
-  border-color: rgba(16, 185, 129, 0.35);
+  border-color: rgba(16, 185, 129, 0.4);
 }
 .dark .text-emerald-800,
 .dark .text-emerald-700 {
@@ -183,17 +238,23 @@ body {
 
 .dark .bg-red-50,
 .dark .bg-red-50\/40,
-.dark .bg-red-50\/70 {
-  background-color: rgba(239, 68, 68, 0.15);
+.dark .bg-red-50\/60,
+.dark .bg-red-50\/70,
+.dark .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.2);
+}
+.dark .hover\:bg-red-100:hover,
+.dark .active\:bg-red-100:active {
+  background-color: rgba(239, 68, 68, 0.32);
 }
 .dark .border-red-200,
 .dark .border-red-300 {
-  border-color: rgba(248, 113, 113, 0.4);
+  border-color: rgba(248, 113, 113, 0.48);
 }
 .dark .text-red-600,
 .dark .text-red-700,
 .dark .text-red-800 {
-  color: #f87171;
+  color: #fecaca;
 }
 
 /* Inputs e selects no modo escuro */

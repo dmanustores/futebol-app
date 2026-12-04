@@ -126,6 +126,7 @@ export async function POST(
       ia_ativa: true,
       provedor: analise.provedor,
       token_validacao: tokenValidacao,
+      aviso: avaliacao.aviso ?? null,
       analise: {
         codigo_transacao: analise.codigo_transacao,
         codigo_valido_e2e: analise.codigo_valido_e2e,

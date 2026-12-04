@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 interface ToastProps {
   mensagem: string | null;
@@ -15,7 +17,7 @@ interface ToastProps {
 export function Toast({ mensagem, tipo = "sucesso", onFechar }: ToastProps) {
   useEffect(() => {
     if (!mensagem) return;
-    const timer = setTimeout(onFechar, 2500);
+    const timer = setTimeout(onFechar, 2800);
     return () => clearTimeout(timer);
   }, [mensagem, onFechar]);
 
@@ -30,9 +32,14 @@ export function Toast({ mensagem, tipo = "sucesso", onFechar }: ToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className={`pointer-events-none fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit max-w-sm rounded-full px-4 py-2.5 text-center text-xs font-semibold shadow-lg md:inset-x-auto md:right-6 md:bottom-6 ${estilos}`}
+      className={`pointer-events-none fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto inline-flex w-fit max-w-sm items-center gap-2 rounded-full px-4 py-2.5 text-center text-xs font-semibold shadow-lg lg:inset-x-auto lg:right-6 lg:bottom-6 ${estilos}`}
     >
-      {mensagem}
+      {tipo === "erro" ? (
+        <AlertCircle size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
+      ) : (
+        <CheckCircle2 size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0 text-[#38c6ff]" aria-hidden="true" />
+      )}
+      <span>{mensagem}</span>
     </div>
   );
 }

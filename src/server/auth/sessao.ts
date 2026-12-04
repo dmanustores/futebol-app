@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -97,16 +98,8 @@ export async function revogarSessoesUsuario(usuarioId: string): Promise<void> {
   await getDb().from("sessoes").delete().eq("usuario_id", usuarioId);
 }
 
-/** Lê o cookie e retorna a sessão ativa com os dados do usuário, ou null. */
-export async function obterSessao(): Promise<SessaoAtiva | null> {
-  await connection();
-  const cookieStore = await cookies();
-  const token = cookieStore.get(NOME_COOKIE_SESSAO)?.value;
-  if (!token) return null;
-
-  const tokenHash = hashToken(token);
+const buscarSessaoPorTokenHash = cache(async (tokenHash: string) => {
   const agora = new Date().toISOString();
-
   const { data: sessao, error } = await getDb()
     .from("sessoes")
     .select(
@@ -117,6 +110,19 @@ export async function obterSessao(): Promise<SessaoAtiva | null> {
     .maybeSingle();
 
   if (error || !sessao) return null;
+  return sessao;
+});
+
+/** Lê o cookie e retorna a sessão ativa com os dados do usuário, ou null. */
+export async function obterSessao(): Promise<SessaoAtiva | null> {
+  await connection();
+  const cookieStore = await cookies();
+  const token = cookieStore.get(NOME_COOKIE_SESSAO)?.value;
+  if (!token) return null;
+
+  const tokenHash = hashToken(token);
+  const sessao = await buscarSessaoPorTokenHash(tokenHash);
+  if (!sessao) return null;
 
   const usuarioBruto = Array.isArray(sessao.usuarios)
     ? sessao.usuarios[0]

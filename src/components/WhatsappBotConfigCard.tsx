@@ -28,6 +28,8 @@ interface Props {
   servidorConfigurado: boolean;
   botAtivo: boolean;
   onBotAtivoChange: (v: boolean) => void;
+  comandosAtivos: boolean;
+  onComandosAtivosChange: (v: boolean) => void;
   grupoJid: string;
   onGrupoJidChange: (v: string) => void;
   mensagens: WhatsappMensagensConfig;
@@ -76,6 +78,8 @@ export function WhatsappBotConfigCard({
   servidorConfigurado,
   botAtivo,
   onBotAtivoChange,
+  comandosAtivos,
+  onComandosAtivosChange,
   grupoJid,
   onGrupoJidChange,
   mensagens,
@@ -91,6 +95,7 @@ export function WhatsappBotConfigCard({
   const [carregandoGrupos, setCarregandoGrupos] = useState(false);
   const [executandoAcao, setExecutandoAcao] = useState(false);
   const [mostrarMensagens, setMostrarMensagens] = useState(false);
+  const [erroQrImagem, setErroQrImagem] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -214,7 +219,7 @@ export function WhatsappBotConfigCard({
     : statusBot?.conectado
       ? {
           texto: `Conectado${statusBot.numeroConectado ? ` · ${statusBot.numeroConectado}` : ""}`,
-          classe: "bg-[#e8f4ee] text-[#007a38]",
+          classe: "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200",
         }
       : statusBot?.status === "aguardando_qr"
         ? { texto: "Aguardando QR Code", classe: "bg-blue-100 text-blue-900" }
@@ -235,7 +240,7 @@ export function WhatsappBotConfigCard({
           </p>
         </div>
         <span
-          className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${badgeStatus.classe}`}
+          className={`rounded-full px-2.5 py-1 text-xs font-bold ${badgeStatus.classe}`}
         >
           {badgeStatus.texto}
         </span>
@@ -246,15 +251,15 @@ export function WhatsappBotConfigCard({
           <p className="font-bold">Servidor do bot ainda não configurado na Vercel</p>
           <p className="mt-1">
             Suba o micro-serviço da pasta{" "}
-            <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
+            <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-xs">
               bot/
             </code>{" "}
             e cadastre{" "}
-            <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
+            <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-xs">
               WHATSAPP_BOT_URL
             </code>{" "}
             e{" "}
-            <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
+            <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-xs">
               WHATSAPP_BOT_SECRET
             </code>{" "}
             na Vercel para conectar via QR Code direto aqui.
@@ -263,7 +268,7 @@ export function WhatsappBotConfigCard({
       )}
 
       {msg && (
-        <div className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-3.5 py-2 text-xs font-semibold text-[#007a38]">
+        <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-semibold text-[#0066e6]">
           {msg}
         </div>
       )}
@@ -281,7 +286,7 @@ export function WhatsappBotConfigCard({
               <p className="text-xs font-bold text-[#1a1a2e]">
                 Conexão do WhatsApp do bot
               </p>
-              <p className="text-[11px] text-[#5a6270]">
+              <p className="text-xs text-[#5a6270]">
                 {statusBot?.conectado
                   ? `Conectado como ${statusBot.nomeConectado || statusBot.numeroConectado || "WhatsApp"}.`
                   : statusBot?.ultimoErro ||
@@ -293,7 +298,7 @@ export function WhatsappBotConfigCard({
                 type="button"
                 disabled={carregandoStatus || executandoAcao}
                 onClick={() => void consultarStatus(false, false)}
-                className="rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] disabled:opacity-50"
+                className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] disabled:opacity-50"
               >
                 {carregandoStatus ? "Atualizando..." : "Atualizar status"}
               </button>
@@ -302,7 +307,7 @@ export function WhatsappBotConfigCard({
                   type="button"
                   disabled={executandoAcao}
                   onClick={() => void executarAcaoBot("desconectar")}
-                  className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-red-200 bg-white px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
                 >
                   Desconectar
                 </button>
@@ -311,7 +316,7 @@ export function WhatsappBotConfigCard({
                   type="button"
                   disabled={executandoAcao}
                   onClick={() => void executarAcaoBot("reconectar")}
-                  className="rounded-lg bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
                 >
                   Gerar QR Code
                 </button>
@@ -321,16 +326,23 @@ export function WhatsappBotConfigCard({
 
           {!statusBot?.conectado && statusBot?.qrDataUrl && (
             <div className="flex flex-col items-center gap-2 rounded-xl border border-[#e2e8f0] bg-white p-4 text-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={statusBot.qrDataUrl}
-                alt="QR Code para conectar o bot do WhatsApp"
-                className="h-56 w-56 rounded-lg border border-[#e2e8f0]"
-              />
+              {erroQrImagem ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-900">
+                  Não foi possível renderizar o QR Code. Clique em &ldquo;Gerar QR Code&rdquo; para tentar novamente.
+                </div>
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={statusBot.qrDataUrl}
+                  alt="QR Code para conectar o bot do WhatsApp"
+                  onError={() => setErroQrImagem(true)}
+                  className="h-56 w-56 rounded-lg border border-[#e2e8f0]"
+                />
+              )}
               <p className="text-xs font-semibold text-[#1a1a2e]">
                 Abra o WhatsApp do bot → Aparelhos conectados → Conectar aparelho
               </p>
-              <p className="text-[11px] text-[#5a6270]">
+              <p className="text-xs text-[#5a6270]">
                 Esta tela atualiza automaticamente assim que você escanear.
               </p>
             </div>
@@ -346,9 +358,25 @@ export function WhatsappBotConfigCard({
             checked={botAtivo}
             onChange={(e) => onBotAtivoChange(e.target.checked)}
             disabled={salvando}
-            className="h-4 w-4 accent-[#007a38]"
+            className="h-4 w-4 accent-[#0066e6]"
           />
           <span>Enviar avisos automáticos no grupo do WhatsApp</span>
+        </label>
+
+        <label className="flex cursor-pointer items-start gap-2.5 text-xs font-semibold text-[#334155]">
+          <input
+            type="checkbox"
+            checked={comandosAtivos}
+            onChange={(e) => onComandosAtivosChange(e.target.checked)}
+            disabled={salvando || !botAtivo}
+            className="mt-0.5 h-4 w-4 accent-[#0066e6]"
+          />
+          <span>
+            Responder comandos dos jogadores no grupo{" "}
+            <span className="font-normal text-[#5a6270]">
+              (!lista, !times, !pix, !local, !horario, !ajuda — com proteção anti-spam)
+            </span>
+          </span>
         </label>
 
         <div className="space-y-2">
@@ -368,27 +396,27 @@ export function WhatsappBotConfigCard({
               disabled={salvando}
               className="h-10 min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
             />
-            <button
-              type="button"
-              disabled={
-                carregandoGrupos ||
-                !servidorConfigurado ||
-                !statusBot?.conectado ||
-                salvando
-              }
-              onClick={() => void consultarStatus(true, false)}
-              className="h-10 shrink-0 rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] disabled:opacity-50"
-            >
-              {carregandoGrupos ? "Buscando..." : "Carregar grupos do WhatsApp"}
-            </button>
-          </div>
+              <button
+                type="button"
+                disabled={
+                  carregandoGrupos ||
+                  !servidorConfigurado ||
+                  !statusBot?.conectado ||
+                  salvando
+                }
+                onClick={() => void consultarStatus(true, false)}
+                className="min-h-11 shrink-0 rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] disabled:opacity-50"
+              >
+                {carregandoGrupos ? "Buscando..." : "Carregar grupos do WhatsApp"}
+              </button>
+            </div>
 
-          {gruposWa.length > 0 && (
-            <select
-              value={grupoJid}
-              onChange={(e) => onGrupoJidChange(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-            >
+            {gruposWa.length > 0 && (
+              <select
+                value={grupoJid}
+                onChange={(e) => onGrupoJidChange(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+              >
               <option value="">Selecione o grupo do WhatsApp...</option>
               {gruposWa.map((gw) => (
                 <option key={gw.id} value={gw.id}>
@@ -407,7 +435,7 @@ export function WhatsappBotConfigCard({
               <p className="text-xs font-bold text-[#1a1a2e]">
                 Mensagens automáticas do bot
               </p>
-              <p className="text-[11px] text-[#5a6270]">
+              <p className="text-xs text-[#5a6270]">
                 Veja, edite as frases e escolha quais avisos enviar no grupo (o
                 link do app é incluído automaticamente).
               </p>
@@ -415,7 +443,7 @@ export function WhatsappBotConfigCard({
             <button
               type="button"
               onClick={() => setMostrarMensagens((v) => !v)}
-              className="rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-3 py-1.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+              className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
             >
               {mostrarMensagens ? "Ocultar frases" : "Ver e editar frases"}
             </button>
@@ -438,7 +466,7 @@ export function WhatsappBotConfigCard({
                         {item.titulo}
                       </label>
                       {item.temToggle && (
-                        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[#475569]">
+                        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#475569]">
                           <input
                             type="checkbox"
                             checked={ativoEvento}
@@ -449,7 +477,7 @@ export function WhatsappBotConfigCard({
                               })
                             }
                             disabled={salvando}
-                            className="h-3.5 w-3.5 accent-[#007a38]"
+                            className="h-3.5 w-3.5 accent-[#0066e6]"
                           />
                           <span>Enviar no grupo</span>
                         </label>
@@ -469,7 +497,7 @@ export function WhatsappBotConfigCard({
                       }
                       className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] disabled:opacity-50"
                     />
-                    <p className="text-[10px] text-[#5a6270]">{item.dica}</p>
+                    <p className="text-[0.6875rem] text-[#5a6270]">{item.dica}</p>
                   </div>
                 );
               })}
@@ -485,7 +513,7 @@ export function WhatsappBotConfigCard({
                       "Textos padrão restaurados. Clique em Salvar bot para confirmar.",
                     );
                   }}
-                  className="text-xs font-semibold text-[#5a6270] hover:text-[#1a1a2e] hover:underline"
+                  className="tap-target text-xs font-semibold text-[#5a6270] hover:text-[#1a1a2e] hover:underline"
                 >
                   Restaurar textos padrão
                 </button>
@@ -504,7 +532,7 @@ export function WhatsappBotConfigCard({
               !grupoJid.trim()
             }
             onClick={() => void executarAcaoBot("testar")}
-            className="rounded-xl border border-[#cfe6dc] bg-[#e8f4ee] px-4 py-2 text-xs font-bold text-[#007a38] transition hover:bg-[#d8eee2] disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
           >
             {executandoAcao ? "Enviando..." : "Enviar mensagem de teste"}
           </button>
@@ -512,7 +540,7 @@ export function WhatsappBotConfigCard({
             type="button"
             disabled={salvando}
             onClick={() => void onSalvarBot()}
-            className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
           >
             {salvando ? "Salvando..." : "Salvar bot"}
           </button>

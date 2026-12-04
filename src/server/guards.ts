@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { getDb } from "@/src/server/db";
 import { obterSessao, type UsuarioSessao } from "@/src/server/auth/sessao";
 
@@ -58,26 +59,26 @@ export async function exigirSuperadmin(): Promise<ResultadoGuard<UsuarioSessao>>
   return res;
 }
 
-export async function exigirPermissaoGrupo(
-  grupoId: string,
+export const obterMembroDoGrupo = cache(
+  async (grupoId: string, usuarioId: string): Promise<MembroGrupo | null> => {
+    const { data: membro } = await getDb()
+      .from("membros")
+      .select(
+        "id, usuario_id, grupo_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, status",
+      )
+      .eq("grupo_id", grupoId)
+      .eq("usuario_id", usuarioId)
+      .maybeSingle();
+
+    return (membro as MembroGrupo | null) ?? null;
+  },
+);
+
+export function verificarPermissaoMembro(
+  usuario: UsuarioSessao,
+  membroTipado: MembroGrupo | null,
   papel: "membro" | "fiscal" | "adm",
-): Promise<ResultadoGuard<{ usuario: UsuarioSessao; membro: MembroGrupo | null }>> {
-  const res = await exigirSessao();
-  if (!res.ok) return res;
-
-  const usuario = res.dados;
-
-  const { data: membro } = await getDb()
-    .from("membros")
-    .select(
-      "id, usuario_id, grupo_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, status",
-    )
-    .eq("grupo_id", grupoId)
-    .eq("usuario_id", usuario.id)
-    .maybeSingle();
-
-  const membroTipado = (membro as MembroGrupo | null) ?? null;
-
+): ResultadoGuard<{ usuario: UsuarioSessao; membro: MembroGrupo | null }> {
   if (usuario.is_superadmin) {
     return { ok: true, dados: { usuario, membro: membroTipado } };
   }
@@ -90,9 +91,25 @@ export async function exigirPermissaoGrupo(
     return { ok: false, resposta: jsonErro("sem_permissao", 403) };
   }
 
-  if (papel === "fiscal" && !membroTipado.papel_fiscal && !membroTipado.papel_adm) {
+  if (
+    papel === "fiscal" &&
+    !membroTipado.papel_fiscal &&
+    !membroTipado.papel_adm
+  ) {
     return { ok: false, resposta: jsonErro("sem_permissao", 403) };
   }
 
   return { ok: true, dados: { usuario, membro: membroTipado } };
+}
+
+export async function exigirPermissaoGrupo(
+  grupoId: string,
+  papel: "membro" | "fiscal" | "adm",
+): Promise<ResultadoGuard<{ usuario: UsuarioSessao; membro: MembroGrupo | null }>> {
+  const res = await exigirSessao();
+  if (!res.ok) return res;
+
+  const usuario = res.dados;
+  const membroTipado = await obterMembroDoGrupo(grupoId, usuario.id);
+  return verificarPermissaoMembro(usuario, membroTipado, papel);
 }

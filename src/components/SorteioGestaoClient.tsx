@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Toast } from "@/src/components/Toast";
+import {
+  obterEstiloCorTime,
+  obterNomeCurtoTime,
+  obterNomeTime,
+  type NomesTimesJogo,
+} from "@/src/domain/coletes";
 
 interface GrupoItem {
   id: string;
@@ -41,6 +47,7 @@ interface AlocacaoItem {
 
 interface SorteioGestaoResponse {
   jogo: { id: string; data_hora: string; status: string };
+  nomesTimes?: NomesTimesJogo;
   limites?: {
     jogadoresLinhaPorTime: number;
     jogadoresPorTime: number;
@@ -313,12 +320,6 @@ export function SorteioGestaoClient() {
     (dados?.alocacoes ?? []).map((a) => [a.inscricaoId, a]),
   );
 
-  const HEADER_TIME: Record<"A" | "B" | "C", string> = {
-    A: "bg-[#021849] text-white",
-    B: "bg-[#0066e6] text-white",
-    C: "bg-amber-600 text-white",
-  };
-
   return (
     <div className="space-y-6">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
@@ -425,7 +426,7 @@ export function SorteioGestaoClient() {
                   </p>
                 </div>
                 {convidadosTitularesSemEstrelas > 0 && (
-                  <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                  <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-900">
                     {convidadosTitularesSemEstrelas} titular(es) sem ★
                   </span>
                 )}
@@ -450,17 +451,17 @@ export function SorteioGestaoClient() {
                       <span className="font-bold text-[#1a1a2e]">
                         {conv.apelido}
                       </span>
-                      <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                      <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-xs font-bold text-indigo-800">
                         Convidado · {conv.etiqueta}
                       </span>
                       {conv.estrelas === null && (
-                        <span className="rounded-md bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                        <span className="rounded-md bg-red-100 px-1.5 py-0.5 text-xs font-bold text-red-700">
                           Sem ★
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {[1, 2, 3, 4, 5].map((nota) => (
                         <button
                           key={nota}
@@ -469,7 +470,7 @@ export function SorteioGestaoClient() {
                           onClick={() =>
                             atualizarEstrelasConvidado(conv.inscricaoId, nota)
                           }
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
                             conv.estrelas === nota
                               ? "border-[#0066e6] bg-[#0066e6] text-white"
                               : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
@@ -495,7 +496,7 @@ export function SorteioGestaoClient() {
                       Versão #{dados.sorteio.versao} ({dados.sorteio.tipo})
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
                         dados.sorteio.status === "confirmado"
                           ? "bg-[#e8f4ff] text-[#0066e6]"
                           : dados.sorteio.status === "desatualizado"
@@ -580,7 +581,7 @@ export function SorteioGestaoClient() {
                       dados.sorteio.status === "confirmado"
                     }
                     onClick={confirmarSorteio}
-                    className="rounded-xl bg-[#0066e6] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
                   >
                     {dados.sorteio.status === "confirmado"
                       ? "✓ Sorteio confirmado"
@@ -598,6 +599,14 @@ export function SorteioGestaoClient() {
                       a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
                     );
                   const soma = dados.penalidades?.somaPorTime[letra] ?? 0;
+                  const estiloCabecalho = obterEstiloCorTime(
+                    letra,
+                    dados.nomesTimes,
+                  );
+                  const pillSomaClasse =
+                    estiloCabecalho.color === "#1a1a2e"
+                      ? "bg-black/10"
+                      : "bg-white/15";
 
                   return (
                     <section
@@ -605,12 +614,15 @@ export function SorteioGestaoClient() {
                       className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm"
                     >
                       <div
-                        className={`flex items-center justify-between px-4 py-3 ${HEADER_TIME[letra]}`}
+                        className="flex items-center justify-between border-b px-4 py-3"
+                        style={estiloCabecalho}
                       >
                         <h2 className="text-sm font-extrabold tracking-tight">
-                          Time {letra} ({membrosTime.length}/{jogadoresPorTime})
+                          {obterNomeTime(letra, dados.nomesTimes)} ({membrosTime.length}/{jogadoresPorTime})
                         </h2>
-                        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${pillSomaClasse}`}
+                        >
                           {soma} ★
                         </span>
                       </div>
@@ -646,7 +658,7 @@ export function SorteioGestaoClient() {
                                           : "goleiro",
                                       )
                                     }
-                                    className={`rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    className={`inline-flex min-h-11 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
                                       j.papel === "goleiro"
                                         ? "bg-amber-200 text-amber-900"
                                         : "bg-[#e2e8f0] text-[#1a1a2e]"
@@ -655,18 +667,19 @@ export function SorteioGestaoClient() {
                                     {j.papel}
                                   </button>
                                 </div>
-                                <div className="mt-2 flex gap-1.5">
+                                <div className="mt-2 flex flex-wrap gap-1.5">
                                   {TIMES.filter((t) => t !== letra).map((dest) => (
                                     <button
                                       key={dest}
                                       type="button"
                                       disabled={processando}
+                                      aria-label={`Mover para ${obterNomeTime(dest, dados.nomesTimes)}`}
                                       onClick={() =>
                                         moverJogador(j.inscricaoId, dest, j.papel)
                                       }
-                                      className="rounded-lg border border-[#cbd5e1] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+                                      className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] bg-white px-3 py-1 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
                                     >
-                                      → {dest}
+                                      → {obterNomeCurtoTime(dest, dados.nomesTimes)}
                                     </button>
                                   ))}
                                   <button
@@ -675,7 +688,7 @@ export function SorteioGestaoClient() {
                                     onClick={() =>
                                       moverJogador(j.inscricaoId, null)
                                     }
-                                    className="ml-auto rounded-lg border border-red-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-red-600 transition hover:bg-red-50"
+                                    className="ml-auto inline-flex min-h-11 items-center rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-600 transition hover:bg-red-50"
                                   >
                                     Tirar
                                   </button>
@@ -707,7 +720,7 @@ export function SorteioGestaoClient() {
                           <span
                             className={`font-bold ${
                               aloc
-                                ? "text-[#94a3b8] line-through"
+                                ? "text-[#475569] line-through"
                                 : "text-[#1a1a2e]"
                             }`}
                           >
@@ -732,7 +745,7 @@ export function SorteioGestaoClient() {
                               type="button"
                               disabled={processando}
                               onClick={() => moverJogador(t.inscricaoId, letra)}
-                              className={`rounded-lg border px-3 py-1 text-xs font-bold transition ${
+                              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
                                 aloc?.time === letra
                                   ? "border-[#0066e6] bg-[#0066e6] text-white"
                                   : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"

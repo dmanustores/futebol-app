@@ -110,7 +110,7 @@ export function PullToRefresh() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-[calc(3.8rem+env(safe-area-inset-top))] z-30 flex justify-center md:hidden"
+      className="pointer-events-none fixed inset-x-0 top-[calc(3.8rem+env(safe-area-inset-top))] z-30 flex justify-center lg:hidden"
       style={{
         transform: `translateY(${Math.min(distancia * 0.45, 42)}px)`,
         transition: atualizando ? "transform 180ms ease-out" : "none",

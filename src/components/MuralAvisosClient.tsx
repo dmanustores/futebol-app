@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AppLoader } from "@/src/components/AppLoader";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface AvisoItem {
@@ -65,7 +66,7 @@ export function MuralAvisosClient({
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+            className="min-h-11 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -77,7 +78,7 @@ export function MuralAvisosClient({
       </div>
 
       {carregando ? (
-        <p className="text-xs text-[#5a6270]">Carregando avisos...</p>
+        <AppLoader mensagem="Carregando avisos..." compacto />
       ) : avisos.length === 0 ? (
         <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-xs text-[#5a6270]">
           Nenhum aviso publicado neste grupo ainda.
@@ -93,7 +94,7 @@ export function MuralAvisosClient({
                 <p className="whitespace-pre-line text-sm text-[#1a1a2e]">
                   {a.texto}
                 </p>
-                <p className="mt-1 text-[11px] capitalize text-[#5a6270]">
+                <p className="mt-1 text-xs capitalize text-[#5a6270]">
                   {formatarDataHoraFuso(a.criado_em)}
                 </p>
               </div>
@@ -101,7 +102,7 @@ export function MuralAvisosClient({
                 href={montarWhatsappNoCliente(a)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 self-start rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+                className="inline-flex min-h-11 shrink-0 items-center self-start rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
               >
                 WhatsApp ↗
               </a>

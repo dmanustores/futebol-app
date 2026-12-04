@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { AppLoader } from "@/src/components/AppLoader";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { Toast } from "@/src/components/Toast";
 
@@ -283,9 +284,7 @@ export function PresencaGestaoClient() {
       </div>
 
       {carregando ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
-          Carregando...
-        </div>
+        <AppLoader mensagem="Carregando presença e advertências..." />
       ) : !dados ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
           Nenhum dado encontrado.
@@ -342,7 +341,7 @@ export function PresencaGestaoClient() {
                               !dados.jogo?.dentro_prazo || salvandoId === t.id
                             }
                             onClick={() => marcarPresenca(t, "presente")}
-                            className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
+                            className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                               t.presenca === "presente"
                                 ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
                                 : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
@@ -356,7 +355,7 @@ export function PresencaGestaoClient() {
                               !dados.jogo?.dentro_prazo || salvandoId === t.id
                             }
                             onClick={() => marcarPresenca(t, "falta")}
-                            className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
+                            className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                               t.presenca === "falta"
                                 ? "border-red-600 bg-red-600 text-white shadow-sm"
                                 : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
@@ -403,7 +402,7 @@ export function PresencaGestaoClient() {
                         type="button"
                         disabled={salvandoId === adv.id}
                         onClick={() => revogarAdvertencia(adv)}
-                        className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
                       >
                         Revogar
                       </button>
@@ -427,7 +426,7 @@ export function PresencaGestaoClient() {
                       required
                       value={membroAdvId}
                       onChange={(e) => setMembroAdvId(e.target.value)}
-                      className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
+                      className="min-h-11 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
                     >
                       <option value="">Escolha o membro...</option>
                       {dados.membrosAtivos.map((m) => (
@@ -443,12 +442,12 @@ export function PresencaGestaoClient() {
                       placeholder="Motivo da advertência"
                       value={motivoAdv}
                       onChange={(e) => setMotivoAdv(e.target.value)}
-                      className="min-w-[200px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
+                      className="min-h-11 min-w-48 flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
                     />
                     <button
                       type="submit"
                       disabled={aplicandoAdv}
-                      className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:opacity-60"
+                      className="inline-flex min-h-11 items-center rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:opacity-60"
                     >
                       {aplicandoAdv ? "Aplicando..." : "Aplicar"}
                     </button>

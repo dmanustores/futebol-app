@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { MapPin } from "lucide-react";
 import { DIAS_SEMANA, type GrupoConfigDados } from "@/src/schemas/grupos";
 import {
   MapaLocalizadorModal,
   type LocalizacaoSelecionada,
 } from "@/src/components/MapaLocalizadorModal";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 export interface GrupoFormValores extends GrupoConfigDados {
   nome: string;
@@ -189,7 +191,7 @@ export function GrupoDadosFields({
                   href={valores.local_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-bold text-[#0066e6] hover:underline"
+                  className="tap-target font-bold text-[#0066e6] hover:underline"
                 >
                   Abrir no Google Maps ↗
                 </a>
@@ -197,7 +199,7 @@ export function GrupoDadosFields({
                   <button
                     type="button"
                     onClick={limparLocalizacao}
-                    className="text-[#5a6270] hover:text-red-600 hover:underline"
+                    className="tap-target text-[#5a6270] hover:text-red-600 hover:underline"
                   >
                     Remover
                   </button>
@@ -211,9 +213,9 @@ export function GrupoDadosFields({
               type="button"
               disabled={disabled}
               onClick={() => setMapaAberto(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
             >
-              <span aria-hidden="true">📍</span>
+              <MapPin size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
               {valores.local_url ? "Alterar no mapa" : "Apontar no mapa"}
             </button>
 
@@ -232,24 +234,24 @@ export function GrupoDadosFields({
                   local_lng: null,
                 })
               }
-              className="min-w-[220px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+              className="min-w-[13.75rem] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
             />
           </div>
 
           {valores.local_lat !== null && valores.local_lng !== null && (
-            <p className="mt-1 text-[11px] font-medium text-[#0066e6]">
+            <p className="mt-1 text-xs font-medium text-[#0066e6]">
               Ponto salvo no mapa ({valores.local_lat.toFixed(5)},{" "}
               {valores.local_lng.toFixed(5)}) — abre direto no Google Maps.
             </p>
           )}
         </div>
 
-        <div>
+        <div className="flex flex-col justify-end">
           <label
             htmlFor={`${idPrefixo}-jogadores-linha`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
           >
-            Formação de cada time (3 times: A, B e C)
+            Formação por time (3 times: A, B e C)
           </label>
           <select
             id={`${idPrefixo}-jogadores-linha`}
@@ -261,21 +263,21 @@ export function GrupoDadosFields({
                 Math.max(3, Math.min(10, Number(e.target.value) || 4)),
               )
             }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           >
             {[3, 4, 5, 6, 7, 8, 9, 10].map((linha) => {
               const porTime = linha + 1;
               const titulares = porTime * 3;
               return (
                 <option key={linha} value={linha}>
-                  1 goleiro + {linha} na linha ({porTime}/time · {titulares} titulares)
+                  1 gol + {linha} linha ({porTime}/time · {titulares} tit.)
                 </option>
               );
             })}
           </select>
         </div>
 
-        <div>
+        <div className="flex flex-col justify-end">
           <label
             htmlFor={`${idPrefixo}-vagas-suplentes`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
@@ -295,9 +297,9 @@ export function GrupoDadosFields({
                 Math.max(0, Math.min(15, Number(e.target.value) || 0)),
               )
             }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
-          <p className="mt-1 text-[11px] text-[#5a6270]">
+          <p className="mt-1 text-xs text-[#5a6270]">
             Total da lista:{" "}
             <strong>
               {((valores.jogadores_linha_por_time ?? 4) + 1) * 3} titulares +{" "}
@@ -309,12 +311,12 @@ export function GrupoDadosFields({
           </p>
         </div>
 
-        <div>
+        <div className="flex flex-col justify-end">
           <label
             htmlFor={`${idPrefixo}-tempo-partida`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
           >
-            Tempo de cada partida (min)
+            Tempo de partida (min)
           </label>
           <input
             id={`${idPrefixo}-tempo-partida`}
@@ -329,16 +331,16 @@ export function GrupoDadosFields({
                 Math.max(1, Math.min(60, Number(e.target.value) || 10)),
               )
             }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 
-        <div>
+        <div className="flex flex-col justify-end">
           <label
             htmlFor={`${idPrefixo}-limite-gols`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
           >
-            Limite de gols (vazio = só por tempo)
+            Limite de gols (vazio = só tempo)
           </label>
           <input
             id={`${idPrefixo}-limite-gols`}
@@ -356,7 +358,7 @@ export function GrupoDadosFields({
                   : Math.min(20, Number(e.target.value)),
               )
             }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 

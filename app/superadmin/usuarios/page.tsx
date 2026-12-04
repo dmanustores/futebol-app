@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { AppLoader } from "@/src/components/AppLoader";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { formatarTelefone } from "@/src/lib/telefone";
 
 interface UsuarioItem {
@@ -32,6 +34,8 @@ export default function SuperadminUsuariosPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [resetandoId, setResetandoId] = useState<string | null>(null);
+  const [usuarioAnonimizar, setUsuarioAnonimizar] =
+    useState<UsuarioItem | null>(null);
   const [editandoNomeId, setEditandoNomeId] = useState<string | null>(null);
   const [nomeRascunho, setNomeRascunho] = useState("");
 
@@ -98,14 +102,11 @@ export default function SuperadminUsuariosPage() {
     }
   }
 
-  async function anonimizarConta(u: UsuarioItem) {
-    if (
-      !window.confirm(
-        `Anonimizar a conta de ${u.nome} (LGPD)? Nome e telefone serão substituídos e o acesso bloqueado permanentemente.`,
-      )
-    ) {
-      return;
-    }
+  function anonimizarConta(u: UsuarioItem) {
+    setUsuarioAnonimizar(u);
+  }
+
+  async function executarAnonimizarConta(u: UsuarioItem) {
     setResetandoId(u.id);
     setErro(null);
     try {
@@ -117,6 +118,8 @@ export default function SuperadminUsuariosPage() {
         setErro(data.erro || "Não foi possível anonimizar a conta.");
         return;
       }
+      setUsuarioAnonimizar(null);
+      setMensagem(`Conta de ${u.nome} anonimizada.`);
       await carregar(busca);
     } catch {
       setErro("Erro de conexão.");
@@ -227,7 +230,7 @@ export default function SuperadminUsuariosPage() {
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(senhaGerada.senha)}
-              className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold hover:bg-amber-100"
+              className="inline-flex min-h-11 items-center rounded-xl border border-amber-400 bg-white px-3.5 py-2 text-xs font-bold hover:bg-amber-100"
             >
               Copiar
             </button>
@@ -252,7 +255,7 @@ export default function SuperadminUsuariosPage() {
 
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregando ? (
-          <p className="text-sm text-[#5a6270]">Carregando...</p>
+          <AppLoader mensagem="Carregando usuários..." />
         ) : usuarios.length === 0 ? (
           <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
             Nenhum usuário encontrado.
@@ -269,7 +272,7 @@ export default function SuperadminUsuariosPage() {
                     <p className="font-bold text-[#1a1a2e] break-words">
                       {u.nome}{" "}
                       {u.is_superadmin && (
-                        <span className="ml-1 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6]">
+                        <span className="ml-1 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-xs font-bold text-[#0066e6]">
                           SUPERADMIN
                         </span>
                       )}
@@ -279,7 +282,7 @@ export default function SuperadminUsuariosPage() {
                         type="button"
                         disabled={resetandoId === u.id}
                         onClick={() => iniciarEdicaoNome(u)}
-                        className="shrink-0 text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
+                        className="tap-target shrink-0 text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
                       >
                         Editar nome
                       </button>
@@ -304,13 +307,13 @@ export default function SuperadminUsuariosPage() {
                         autoFocus
                         disabled={resetandoId === u.id}
                         aria-label={`Nome de cadastro de ${u.nome}`}
-                        className="w-full min-w-0 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60 sm:max-w-xs sm:py-1.5 sm:text-xs"
+                        className="min-h-11 w-full min-w-0 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60 sm:max-w-xs"
                       />
                       <div className="flex shrink-0 items-center gap-2">
                         <button
                           type="submit"
                           disabled={resetandoId === u.id}
-                          className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60 sm:py-1.5"
+                          className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                         >
                           {resetandoId === u.id ? "Salvando..." : "Salvar"}
                         </button>
@@ -318,7 +321,7 @@ export default function SuperadminUsuariosPage() {
                           type="button"
                           disabled={resetandoId === u.id}
                           onClick={cancelarEdicaoNome}
-                          className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60 sm:py-1.5"
+                          className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                         >
                           Cancelar
                         </button>
@@ -349,7 +352,7 @@ export default function SuperadminUsuariosPage() {
                     type="button"
                     disabled={resetandoId === u.id}
                     onClick={() => resetarSenha(u)}
-                    className="flex-1 whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-center text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-60 md:flex-none md:py-1.5"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-center text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-60 md:flex-none"
                   >
                     {resetandoId === u.id
                       ? "Aguarde..."
@@ -360,7 +363,7 @@ export default function SuperadminUsuariosPage() {
                       type="button"
                       disabled={resetandoId === u.id}
                       onClick={() => anonimizarConta(u)}
-                      className="flex-1 whitespace-nowrap rounded-xl border border-red-200 px-3 py-2 text-center text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60 md:flex-none md:py-1.5"
+                      className="inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-red-200 px-3.5 py-2 text-center text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60 md:flex-none"
                     >
                       Anonimizar (LGPD)
                     </button>
@@ -371,6 +374,20 @@ export default function SuperadminUsuariosPage() {
           </ul>
         )}
       </section>
+      <ConfirmDialog
+        aberto={usuarioAnonimizar !== null}
+        titulo={`Anonimizar a conta de ${usuarioAnonimizar?.nome ?? ""}?`}
+        descricao="Pela LGPD, nome e telefone serão substituídos e o acesso desta conta será bloqueado permanentemente."
+        labelConfirmar="Sim, anonimizar conta"
+        variante="destrutivo"
+        processando={resetandoId !== null}
+        onCancelar={() => setUsuarioAnonimizar(null)}
+        onConfirmar={() => {
+          if (usuarioAnonimizar) {
+            return executarAnonimizarConta(usuarioAnonimizar);
+          }
+        }}
+      />
     </div>
   );
 }

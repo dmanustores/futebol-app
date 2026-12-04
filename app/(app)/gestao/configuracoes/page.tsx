@@ -1,11 +1,10 @@
 import { Suspense } from "react";
+import { AppLoader } from "@/src/components/AppLoader";
 import { ConfiguracoesGrupoClient } from "@/src/components/ConfiguracoesGrupoClient";
 
 export default function ConfiguracoesGrupoPage() {
   return (
-    <Suspense
-      fallback={<p className="text-sm text-zinc-500">Carregando...</p>}
-    >
+    <Suspense fallback={<AppLoader mensagem="Carregando configurações..." />}>
       <ConfiguracoesGrupoClient />
     </Suspense>
   );

@@ -38,6 +38,7 @@ export interface AnaliseComprovanteIA {
 export interface ResultadoAvaliacaoComprovante {
   valido: boolean;
   erro?: string;
+  aviso?: string;
   analise: AnaliseComprovanteIA;
 }
 
@@ -518,17 +519,23 @@ export function avaliarAnaliseComprovante(params: {
     };
   }
 
-  if (
-    analise.valor !== null &&
-    Math.abs(analise.valor - valorEsperado) > 0.01
-  ) {
+  let aviso: string | undefined;
+
+  if (analise.valor !== null) {
     const recebido = analise.valor.toFixed(2).replace(".", ",");
     const esperado = valorEsperado.toFixed(2).replace(".", ",");
-    return {
-      valido: false,
-      erro: `O valor no comprovante (R$ ${recebido}) não bate com o valor do jogo (R$ ${esperado}).`,
-      analise,
-    };
+
+    if (analise.valor < valorEsperado - 0.01) {
+      return {
+        valido: false,
+        erro: `O valor no comprovante (R$ ${recebido}) é menor que o valor do jogo (R$ ${esperado}).`,
+        analise,
+      };
+    }
+
+    if (analise.valor > valorEsperado + 0.01) {
+      aviso = `Atenção: o valor no comprovante (R$ ${recebido}) está acima do valor do jogo (R$ ${esperado}). Você pode confirmar normalmente.`;
+    }
   }
 
   if (!chavePixCompativel(chavePixGrupo, analise.destinatario_chave)) {
@@ -551,5 +558,5 @@ export function avaliarAnaliseComprovante(params: {
     }
   }
 
-  return { valido: true, analise };
+  return { valido: true, aviso, analise };
 }

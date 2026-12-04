@@ -6,10 +6,15 @@ import makeWASocket, {
 import pino from "pino";
 import QRCode from "qrcode";
 import { useSupabaseAuthState } from "./auth-supabase.mjs";
+import { tratarComandoGrupo } from "./comandos.mjs";
 
 const INTERVALO_FILA_MS = 650;
 
-export function criarGerenciadorWhatsapp({ supabase, instancia = "principal" }) {
+export function criarGerenciadorWhatsapp({
+  supabase,
+  instancia = "principal",
+  appUrl = "",
+}) {
   const logger = pino({ level: process.env.LOG_LEVEL || "warn" });
 
   let sock = null;
@@ -86,6 +91,39 @@ export function criarGerenciadorWhatsapp({ supabase, instancia = "principal" }) 
       });
 
       sock.ev.on("creds.update", auth.saveCreds);
+
+      sock.ev.on("messages.upsert", async ({ messages, type }) => {
+        // Ignora sincronização de mensagens antigas; processa apenas novas mensagens em tempo real
+        if (type !== "notify" || !Array.isArray(messages)) return;
+
+        for (const msg of messages) {
+          try {
+            if (!msg?.message || msg.key?.fromMe) continue;
+            const remoteJid = msg.key?.remoteJid || "";
+            if (!remoteJid.endsWith("@g.us")) continue;
+
+            const texto =
+              msg.message.conversation ||
+              msg.message.extendedTextMessage?.text ||
+              "";
+            if (!texto.trim()) continue;
+
+            const resposta = await tratarComandoGrupo({
+              supabase,
+              instancia,
+              grupoJid: remoteJid,
+              textoMensagem: texto,
+              appUrl,
+            });
+
+            if (resposta) {
+              await enviarParaGrupo(remoteJid, resposta);
+            }
+          } catch (err) {
+            console.error("[bot] Erro ao processar comando no grupo:", err);
+          }
+        }
+      });
 
       sock.ev.on("connection.update", async (update) => {
         const { connection, lastDisconnect, qr } = update;

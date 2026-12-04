@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PasswordInput } from "@/src/components/PasswordInput";
+import {
+  mascararTelefoneDigitacao,
+  normalizarTelefone,
+} from "@/src/lib/telefone";
 
 export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
   const [nomeGrupo, setNomeGrupo] = useState<string | null>(null);
@@ -17,6 +21,12 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
   const [senha, setSenha] = useState("");
 
   const [enviando, setEnviando] = useState(false);
+  const [errosCampo, setErrosCampo] = useState<{
+    nome?: string;
+    apelido?: string;
+    telefone?: string;
+    senha?: string;
+  }>({});
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
 
@@ -46,6 +56,25 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
+    const novosErros: typeof errosCampo = {};
+    if (nome.trim().length < 2) {
+      novosErros.nome = "Informe seu nome completo (mínimo 2 letras).";
+    }
+    if (apelido.trim().length < 2) {
+      novosErros.apelido = "Informe seu apelido (mínimo 2 caracteres).";
+    }
+    const digitos = normalizarTelefone(telefone);
+    if (digitos.length < 10) {
+      novosErros.telefone = "Informe um WhatsApp válido com DDD.";
+    }
+    if (senha.length < 6) {
+      novosErros.senha = "A senha deve ter pelo menos 6 caracteres.";
+    }
+    if (Object.keys(novosErros).length > 0) {
+      setErrosCampo(novosErros);
+      return;
+    }
+    setErrosCampo({});
     setEnviando(true);
 
     try {
@@ -55,7 +84,7 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
         body: JSON.stringify({
           codigoConvite,
           nome,
-          telefone,
+          telefone: digitos,
           apelido,
           posicao,
           email: email || undefined,
@@ -135,57 +164,91 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
 
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
-          <label className="block text-sm font-semibold text-[#1a1a2e]">
+          <label
+            htmlFor="cadastro-nome"
+            className="block text-sm font-semibold text-[#1a1a2e]"
+          >
             Nome completo
           </label>
           <input
+            id="cadastro-nome"
             type="text"
             required
+            aria-invalid={Boolean(errosCampo.nome)}
             value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
+            onChange={(e) => {
+              setNome(e.target.value);
+              if (errosCampo.nome) setErrosCampo((p) => ({ ...p, nome: undefined }));
+            }}
+            className="mt-1 block min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
           />
+          {errosCampo.nome && (
+            <p className="mt-1 text-xs font-medium text-red-700">{errosCampo.nome}</p>
+          )}
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#1a1a2e]">
+          <label
+            htmlFor="cadastro-apelido"
+            className="block text-sm font-semibold text-[#1a1a2e]"
+          >
             Apelido (como aparece na lista)
           </label>
           <input
+            id="cadastro-apelido"
             type="text"
             required
+            aria-invalid={Boolean(errosCampo.apelido)}
             value={apelido}
-            onChange={(e) => setApelido(e.target.value)}
-            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
+            onChange={(e) => {
+              setApelido(e.target.value);
+              if (errosCampo.apelido) setErrosCampo((p) => ({ ...p, apelido: undefined }));
+            }}
+            className="mt-1 block min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
           />
+          {errosCampo.apelido && (
+            <p className="mt-1 text-xs font-medium text-red-700">{errosCampo.apelido}</p>
+          )}
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#1a1a2e]">
+          <label
+            htmlFor="cadastro-telefone"
+            className="block text-sm font-semibold text-[#1a1a2e]"
+          >
             Telefone (WhatsApp com DDD)
           </label>
           <input
+            id="cadastro-telefone"
             type="tel"
             inputMode="numeric"
+            autoComplete="tel"
             required
+            aria-invalid={Boolean(errosCampo.telefone)}
             placeholder="(11) 99999-8888"
             value={telefone}
-            onChange={(e) => setTelefone(e.target.value)}
-            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
+            onChange={(e) => {
+              setTelefone(mascararTelefoneDigitacao(e.target.value));
+              if (errosCampo.telefone) setErrosCampo((p) => ({ ...p, telefone: undefined }));
+            }}
+            className="mt-1 block min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
           />
+          {errosCampo.telefone && (
+            <p className="mt-1 text-xs font-medium text-red-700">{errosCampo.telefone}</p>
+          )}
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#1a1a2e]">
+          <p className="block text-sm font-semibold text-[#1a1a2e]">
             Posição
-          </label>
+          </p>
           <div className="mt-1 grid grid-cols-2 gap-2">
             {(["linha", "goleiro"] as const).map((op) => (
               <button
                 key={op}
                 type="button"
                 onClick={() => setPosicao(op)}
-                className={`rounded-xl border px-3 py-2.5 text-sm font-bold capitalize transition ${
+                className={`min-h-11 rounded-xl border px-3 py-2.5 text-sm font-bold capitalize transition ${
                   posicao === op
                     ? "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
                     : "border-[#cbd5e1] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"
@@ -198,28 +261,44 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#1a1a2e]">
+          <label
+            htmlFor="cadastro-email"
+            className="block text-sm font-semibold text-[#1a1a2e]"
+          >
             E-mail <span className="font-normal text-[#5a6270]">(opcional)</span>
           </label>
           <input
+            id="cadastro-email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
+            className="mt-1 block min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-[#1a1a2e]">
+          <label
+            htmlFor="cadastro-senha"
+            className="block text-sm font-semibold text-[#1a1a2e]"
+          >
             Senha (mínimo 6 caracteres)
           </label>
           <PasswordInput
+            id="cadastro-senha"
             required
             minLength={6}
+            aria-invalid={Boolean(errosCampo.senha)}
             autoComplete="new-password"
             value={senha}
-            onChange={(e) => setSenha(e.target.value)}
+            onChange={(e) => {
+              setSenha(e.target.value);
+              if (errosCampo.senha) setErrosCampo((p) => ({ ...p, senha: undefined }));
+            }}
           />
+          {errosCampo.senha && (
+            <p className="mt-1 text-xs font-medium text-red-700">{errosCampo.senha}</p>
+          )}
         </div>
 
         {erro && (

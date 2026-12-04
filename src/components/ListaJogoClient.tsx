@@ -6,7 +6,13 @@ import { useSearchParams } from "next/navigation";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { PageContainer } from "@/src/components/PageContainer";
+import {
+  IconeStatusPagamento,
+  StatusPagamentoBadge,
+} from "@/src/components/StatusPagamentoBadge";
 import { Toast } from "@/src/components/Toast";
 
 interface GrupoItem {
@@ -134,6 +140,11 @@ export function ListaJogoClient() {
   const [carregando, setCarregando] = useState(true);
   const [liberando, setLiberando] = useState(false);
   const [processandoPresenca, setProcessandoPresenca] = useState(false);
+  const [confirmacaoPendente, setConfirmacaoPendente] = useState<
+    | { tipo: "cancelar_minha" }
+    | { tipo: "remover_adm"; item: LinhaInscricao }
+    | null
+  >(null);
   const [formaPagamentoRapida, setFormaPagamentoRapida] = useState<
     "pix" | "dinheiro" | "cartao"
   >("pix");
@@ -266,15 +277,13 @@ export function ListaJogoClient() {
     }
   }
 
-  async function cancelarNaoVouDireto() {
+  function cancelarNaoVouDireto() {
     if (!dadosJogo?.jogo?.id || processandoPresenca) return;
-    if (
-      !window.confirm(
-        "Confirmar que você não vai? Sua vaga será liberada para o próximo da fila.",
-      )
-    ) {
-      return;
-    }
+    setConfirmacaoPendente({ tipo: "cancelar_minha" });
+  }
+
+  async function executarCancelarMinha() {
+    if (!dadosJogo?.jogo?.id || processandoPresenca) return;
     setProcessandoPresenca(true);
     try {
       const res = await fetch(
@@ -287,6 +296,7 @@ export function ListaJogoClient() {
         setToastMsg(data.erro || "Não foi possível cancelar sua inscrição.");
         return;
       }
+      setConfirmacaoPendente(null);
       setToastTipo("sucesso");
       setToastMsg("Inscrição cancelada. Sua vaga foi liberada.");
       await carregarTudo(grupoId);
@@ -322,15 +332,13 @@ export function ListaJogoClient() {
     }
   }
 
-  async function removerInscricaoAdm(item: LinhaInscricao) {
+  function removerInscricaoAdm(item: LinhaInscricao) {
     if (!dadosJogo?.jogo?.id) return;
-    if (
-      !window.confirm(
-        `Remover ${item.apelido} da lista? Se for titular, o primeiro suplente sobe automaticamente.`,
-      )
-    ) {
-      return;
-    }
+    setConfirmacaoPendente({ tipo: "remover_adm", item });
+  }
+
+  async function executarRemoverInscricaoAdm(item: LinhaInscricao) {
+    if (!dadosJogo?.jogo?.id) return;
     setRemovendoId(item.id);
     try {
       const res = await fetch(
@@ -343,6 +351,7 @@ export function ListaJogoClient() {
         setToastMsg(data.erro || "Não foi possível remover a inscrição.");
         return;
       }
+      setConfirmacaoPendente(null);
       setToastTipo("sucesso");
       setToastMsg(
         data.promovidos > 0
@@ -524,8 +533,36 @@ export function ListaJogoClient() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <PageContainer variante="padrao" className="space-y-5">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
+      <ConfirmDialog
+        aberto={confirmacaoPendente !== null}
+        titulo={
+          confirmacaoPendente?.tipo === "remover_adm"
+            ? `Remover ${confirmacaoPendente.item.apelido} da lista?`
+            : "Confirmar que você não vai?"
+        }
+        descricao={
+          confirmacaoPendente?.tipo === "remover_adm"
+            ? "Se este jogador for titular, o primeiro suplente da fila sobe automaticamente."
+            : "Sua vaga será liberada imediatamente para o próximo da fila."
+        }
+        labelConfirmar={
+          confirmacaoPendente?.tipo === "remover_adm"
+            ? "Sim, remover"
+            : "Sim, liberar vaga"
+        }
+        variante="destrutivo"
+        processando={processandoPresenca || removendoId !== null}
+        onCancelar={() => setConfirmacaoPendente(null)}
+        onConfirmar={() => {
+          if (!confirmacaoPendente) return;
+          if (confirmacaoPendente.tipo === "cancelar_minha") {
+            return executarCancelarMinha();
+          }
+          return executarRemoverInscricaoAdm(confirmacaoPendente.item);
+        }}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -544,7 +581,7 @@ export function ListaJogoClient() {
                 ? `/partidas?aba=historico&grupoId=${grupoId}`
                 : "/partidas?aba=historico"
             }
-            className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
           >
             Rodadas anteriores
           </Link>
@@ -600,7 +637,7 @@ export function ListaJogoClient() {
             {/* Detalhes completos da partida */}
             <div className="mt-4 grid gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3.5 text-xs sm:grid-cols-2">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#93c5fd]">
                   Valor e vagas
                 </p>
                 <p className="mt-0.5 text-sm font-semibold text-white">
@@ -613,7 +650,7 @@ export function ListaJogoClient() {
               </div>
 
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#93c5fd]">
                   {jogo.status === "agendado"
                     ? "Abertura prevista"
                     : "Prazo de pagamento Pix"}
@@ -632,7 +669,7 @@ export function ListaJogoClient() {
                 <div className="border-t border-white/10 pt-3 sm:col-span-2">
                   <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                      <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#93c5fd]">
                         Local da partida
                       </p>
                       <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-white">
@@ -700,11 +737,11 @@ export function ListaJogoClient() {
                   ["aberto", "fechado"].includes(jogo.status))) && (
                 <div className="mt-4 rounded-xl border border-white/15 bg-white/[0.07] p-3">
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#93c5fd]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#93c5fd]">
                       Sua resposta para o jogo
                     </p>
                     {!dadosJogo.minhaInscricao && (
-                      <div className="inline-flex rounded-lg bg-[#021849]/70 p-0.5 text-[11px]">
+                      <div className="inline-flex rounded-lg bg-[#021849]/70 p-0.5 text-xs">
                         {(
                           [
                             { id: "pix", label: "Pix" },
@@ -737,7 +774,7 @@ export function ListaJogoClient() {
                           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-white shadow-sm ring-2 ring-emerald-300/50 transition hover:bg-emerald-600 active:scale-[0.98]"
                         >
                           <span>✓ Vou</span>
-                          <span className="rounded-md bg-black/15 px-1.5 py-0.5 text-[10px]">
+                          <span className="rounded-md bg-black/15 px-1.5 py-0.5 text-[0.6875rem]">
                             {dadosJogo.minhaInscricao.tipo === "titular"
                               ? `#${dadosJogo.minhaInscricao.ordem}`
                               : `Sup #${dadosJogo.minhaInscricao.ordem}`}
@@ -805,7 +842,7 @@ export function ListaJogoClient() {
           {/* Bento Grid 2x2 de KPIs */}
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Seu status
               </p>
               <p className="mt-1.5 text-base font-extrabold text-[#1a1a2e]">
@@ -815,7 +852,7 @@ export function ListaJogoClient() {
                     : `Suplente #${dadosJogo.minhaInscricao.ordem}`
                   : "Fora da lista"}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#5a6270]">
+              <p className="mt-0.5 text-xs text-[#5a6270]">
                 {dadosJogo?.minhaInscricao
                   ? dadosJogo.minhaInscricao.posicao === "goleiro"
                     ? "Goleiro"
@@ -827,11 +864,11 @@ export function ListaJogoClient() {
             </div>
 
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                   Titulares
                 </p>
-                <span className="text-[11px] font-bold text-[#0066e6]">
+                <span className="shrink-0 text-xs font-bold text-[#0066e6]">
                   {percentualTitulares}%
                 </span>
               </div>
@@ -850,7 +887,7 @@ export function ListaJogoClient() {
             </div>
 
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Em espera
               </p>
               <p className="mt-1.5 text-base font-extrabold text-[#1a1a2e]">
@@ -859,7 +896,7 @@ export function ListaJogoClient() {
                   /{vagasSuplentes}
                 </span>
               </p>
-              <p className="mt-0.5 text-[11px] text-[#5a6270]">
+              <p className="mt-0.5 text-xs text-[#5a6270]">
                 {vagasTitularesLivres > 0
                   ? `${vagasTitularesLivres} vaga(s) titular(es)`
                   : "Fila automática ativa"}
@@ -867,7 +904,7 @@ export function ListaJogoClient() {
             </div>
 
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5a6270]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Pix pendente
               </p>
               {jogo.status === "agendado" || titulares.length === 0 ? (
@@ -875,7 +912,7 @@ export function ListaJogoClient() {
                   <p className="mt-1.5 text-base font-extrabold text-[#5a6270]">
                     —
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                  <p className="mt-0.5 text-xs text-[#5a6270]">
                     {jogo.status === "agendado"
                       ? "Aguardando abertura"
                       : "Sem inscritos ainda"}
@@ -892,7 +929,7 @@ export function ListaJogoClient() {
                   >
                     {pixPendentes.length > 0 ? pixPendentes.length : "Em dia ✓"}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                  <p className="mt-0.5 text-xs text-[#5a6270]">
                     {pixPendentes.length > 0
                       ? "Aguardando comprovante"
                       : "Todos confirmados"}
@@ -908,7 +945,7 @@ export function ListaJogoClient() {
               <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
                 Titulares ({titulares.length}/{vagasTitulares})
               </h2>
-              <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#0066e6]">
+              <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
                 {titulares.filter((t) => t.posicao === "goleiro").length} goleiro(s)
               </span>
             </div>
@@ -951,14 +988,14 @@ export function ListaJogoClient() {
                               {item.apelido}
                             </p>
                             {item.eh_convidado && (
-                              <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                              <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-indigo-800">
                                 Convidado
                               </span>
                             )}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
                                 isGoleiro
                                   ? "bg-amber-100 text-amber-800"
                                   : "bg-[#e8f4ff] text-[#0066e6]"
@@ -972,7 +1009,7 @@ export function ListaJogoClient() {
                               {isGoleiro ? "Goleiro" : "Linha"}
                             </span>
                             {item.eh_convidado && item.convidado_por_apelido && (
-                              <span className="text-[11px] text-[#5a6270]">
+                              <span className="text-xs text-[#5a6270]">
                                 por {item.convidado_por_apelido}
                               </span>
                             )}
@@ -984,28 +1021,28 @@ export function ListaJogoClient() {
                           <Link
                             href={`/minha-inscricao?grupoId=${grupoId}`}
                             title="Clique para enviar seu comprovante de pagamento"
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 transition ${
+                            className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ring-1 transition ${
                               item.status_pagamento === "contestado"
                                 ? "bg-red-100 text-red-800 ring-red-300 hover:bg-red-200"
                                 : "bg-amber-100 text-amber-900 ring-amber-300 hover:bg-amber-200"
                             }`}
                           >
-                            {badge.texto}
+                            <IconeStatusPagamento status={item.status_pagamento} />
+                            <span>{badge.texto}</span>
                             <span aria-hidden="true">→</span>
                           </Link>
                         ) : (
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.classe}`}
-                          >
-                            {badge.texto}
-                          </span>
+                          <StatusPagamentoBadge
+                            status={item.status_pagamento}
+                            textoCustom={badge.texto}
+                          />
                         )}
                         {podeRemoverAdm && (
                           <button
                             type="button"
                             disabled={removendoId === item.id}
                             onClick={() => removerInscricaoAdm(item)}
-                            className="rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                           >
                             Remover
                           </button>
@@ -1038,7 +1075,7 @@ export function ListaJogoClient() {
                       );
                       setMostrarRegraConvidados((v) => !v);
                     }}
-                    className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+                    className="inline-flex min-h-11 items-center rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
                   >
                     Regra de convidados
                   </button>
@@ -1056,7 +1093,7 @@ export function ListaJogoClient() {
                     <button
                       type="button"
                       onClick={() => setMostrarFormConvidado((v) => !v)}
-                      className="rounded-lg bg-[#0066e6] px-3 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                      className="inline-flex min-h-11 items-center rounded-lg bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                     >
                       {mostrarFormConvidado
                         ? "Fechar"
@@ -1145,10 +1182,14 @@ export function ListaJogoClient() {
               >
                 <div className="grid gap-2.5 sm:grid-cols-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-bold text-[#1a1a2e]">
+                    <label
+                      htmlFor="convidado-nome"
+                      className="block text-xs font-bold text-[#1a1a2e]"
+                    >
                       Nome / apelido do convidado
                     </label>
                     <input
+                      id="convidado-nome"
                       type="text"
                       required
                       minLength={2}
@@ -1161,10 +1202,14 @@ export function ListaJogoClient() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-[#1a1a2e]">
+                    <label
+                      htmlFor="convidado-posicao"
+                      className="block text-xs font-bold text-[#1a1a2e]"
+                    >
                       Posição
                     </label>
                     <select
+                      id="convidado-posicao"
                       value={convidadoPosicao}
                       onChange={(e) =>
                         setConvidadoPosicao(
@@ -1180,7 +1225,7 @@ export function ListaJogoClient() {
                   </div>
                 </div>
 
-                <p className="text-[11px] text-[#5a6270]">
+                <p className="text-xs text-[#5a6270]">
                   O convidado entra na fila de suplentes{" "}
                   <strong>atrás dos membros do grupo</strong>. Caso suba para
                   titular, o pagamento é obrigatório via <strong>Pix</strong>{" "}
@@ -1235,14 +1280,14 @@ export function ListaJogoClient() {
                               {item.apelido}
                             </p>
                             {item.eh_convidado && (
-                              <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                              <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-indigo-800">
                                 Convidado
                               </span>
                             )}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
                                 item.posicao === "goleiro"
                                   ? "bg-amber-100 text-amber-800"
                                   : "bg-[#e8f4ff] text-[#0066e6]"
@@ -1258,7 +1303,7 @@ export function ListaJogoClient() {
                               {item.posicao === "goleiro" ? "Goleiro" : "Linha"}
                             </span>
                             {item.eh_convidado && item.convidado_por_apelido && (
-                              <span className="text-[11px] text-[#5a6270]">
+                              <span className="text-xs text-[#5a6270]">
                                 por {item.convidado_por_apelido}
                               </span>
                             )}
@@ -1267,17 +1312,17 @@ export function ListaJogoClient() {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {item.com_advertencia && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.6875rem] font-semibold text-amber-800">
                             Advertência
                           </span>
                         )}
                         {Boolean(item.prazo_pagamento) &&
                           item.status_pagamento === "pendente" && (
-                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[0.6875rem] font-semibold text-red-700">
                               Não pago
                             </span>
                           )}
-                        <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]">
+                        <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-semibold text-[#5a6270]">
                           Suplente #{idx + 1}
                         </span>
                         {(podeRemoverAdm || podeCancelarMeuConvidado) && (
@@ -1285,7 +1330,7 @@ export function ListaJogoClient() {
                             type="button"
                             disabled={removendoId === item.id}
                             onClick={() => removerInscricaoAdm(item)}
-                            className="rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                            className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                           >
                             Remover
                           </button>
@@ -1311,9 +1356,7 @@ export function ListaJogoClient() {
                     className="flex items-center justify-between py-2 text-sm text-[#1a1a2e] first:pt-0 last:pb-0"
                   >
                     <span className="font-medium">{item.apelido}</span>
-                    <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">
-                      Não pago
-                    </span>
+                    <StatusPagamentoBadge status="nao_pago" />
                   </li>
                 ))}
               </ul>
@@ -1321,6 +1364,6 @@ export function ListaJogoClient() {
           )}
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

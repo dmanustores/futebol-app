@@ -1,6 +1,18 @@
+import { after } from "next/server";
+import {
+  decidirProximaPartida,
+  extrairConfigPartidas,
+  type TimeLetra,
+} from "@/src/domain/partidas";
 import { criarEventoPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 export async function POST(
@@ -10,11 +22,17 @@ export async function POST(
   const { partidaId } = await context.params;
   const db = getDb();
 
-  const { data: partida, error } = await db
-    .from("partidas")
-    .select("*, jogos!inner(grupo_id)")
-    .eq("id", partidaId)
-    .maybeSingle();
+  const [partidaRes, sessaoRes] = await Promise.all([
+    db
+      .from("partidas")
+      .select("*, jogos!inner(grupo_id, grupos!inner(config))")
+      .eq("id", partidaId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
+
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  const { data: partida, error } = partidaRes;
 
   if (error) return jsonErro("falha_banco", 500);
   if (!partida) return jsonErro("partida_nao_encontrada", 404);
@@ -23,7 +41,9 @@ export async function POST(
   }
 
   const jogo = Array.isArray(partida.jogos) ? partida.jogos[0] : partida.jogos;
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const membro = await obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id);
+  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;
@@ -57,6 +77,7 @@ export async function POST(
     return jsonErro("Time não está nesta partida.", 400, "time_invalido");
   }
 
+  const limiteDuracao = Number(partida.duracao_segundos) || Infinity;
   let segundos = segundo_partida;
   if (segundos === undefined) {
     const base = Number(partida.segundos_acumulados) || 0;
@@ -69,7 +90,9 @@ export async function POST(
             ),
           )
         : 0;
-    segundos = base + delta;
+    segundos = Math.min(base + delta, limiteDuracao);
+  } else {
+    segundos = Math.min(segundos, limiteDuracao);
   }
 
   const { data: evento, error: erroEv } = await db
@@ -96,31 +119,72 @@ export async function POST(
     Number(partida.gols_visitante) +
     (time_beneficiado === partida.time_visitante ? 1 : 0);
 
-  await db
-    .from("partidas")
-    .update({
-      gols_casa: novosGolsCasa,
-      gols_visitante: novosGolsVis,
-    })
-    .eq("id", partidaId);
-
   const limiteGols = partida.limite_gols ? Number(partida.limite_gols) : null;
   const atingiuLimiteGols =
     limiteGols !== null &&
     (novosGolsCasa >= limiteGols || novosGolsVis >= limiteGols);
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "partida_gol_registrado",
-    entidade: "partida_eventos",
-    entidadeId: evento.id,
-    depois: {
-      partida_id: partidaId,
-      tipo,
-      time_beneficiado,
-      placar: `${novosGolsCasa}x${novosGolsVis}`,
-    },
+  let decisaoEncerramento: ReturnType<typeof decidirProximaPartida> | null =
+    null;
+
+  if (atingiuLimiteGols) {
+    const cfg = extrairConfigPartidas(grupo?.config);
+    decisaoEncerramento = decidirProximaPartida({
+      timeCasa: partida.time_casa as TimeLetra,
+      timeVisitante: partida.time_visitante as TimeLetra,
+      golsCasa: novosGolsCasa,
+      golsVisitante: novosGolsVis,
+      timeDefensor: (partida.time_defensor as TimeLetra | null) ?? null,
+      regraEmpate: cfg.regra_empate,
+    });
+
+    const agoraIso = new Date().toISOString();
+    await db
+      .from("partidas")
+      .update({
+        gols_casa: novosGolsCasa,
+        gols_visitante: novosGolsVis,
+        status: "encerrada",
+        segundos_acumulados: segundos,
+        retomada_em: null,
+        encerrada_em: agoraIso,
+        vencedor: decisaoEncerramento.vencedor,
+        proximo_fora: decisaoEncerramento.quemSai,
+      })
+      .eq("id", partidaId);
+  } else {
+    await db
+      .from("partidas")
+      .update({
+        gols_casa: novosGolsCasa,
+        gols_visitante: novosGolsVis,
+      })
+      .eq("id", partidaId);
+  }
+
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: atingiuLimiteGols
+        ? "partida_encerrada_limite_gols"
+        : "partida_gol_registrado",
+      entidade: "partida_eventos",
+      entidadeId: evento.id,
+      depois: {
+        partida_id: partidaId,
+        tipo,
+        time_beneficiado,
+        placar: `${novosGolsCasa}x${novosGolsVis}`,
+        ...(decisaoEncerramento
+          ? {
+              vencedor: decisaoEncerramento.vencedor,
+              quem_sai: decisaoEncerramento.quemSai,
+              limite_gols: limiteGols,
+            }
+          : {}),
+      },
+    });
   });
 
   return jsonOk(
@@ -130,6 +194,8 @@ export async function POST(
       gols_casa: novosGolsCasa,
       gols_visitante: novosGolsVis,
       atingiuLimiteGols,
+      encerradaPorLimiteGols: atingiuLimiteGols,
+      decisao: decisaoEncerramento,
     },
     201,
   );

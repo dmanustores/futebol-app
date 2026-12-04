@@ -6,12 +6,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
+import { useDialogA11y } from "@/src/components/useDialogA11y";
 import type { PendenteResumo } from "@/src/server/pendentes";
 
 const STORAGE_ADIADOS_KEY = "futebol_app_pendentes_adiados_v1";
@@ -105,6 +107,7 @@ export function PendentesNotificacaoProvider({
     podeGestao ? pendentesIniciais : [],
   );
   const [modalManualAberto, setModalManualAberto] = useState(false);
+  const modalPendentesRef = useRef<HTMLDivElement>(null);
   const [acaoId, setAcaoId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     tipo: "sucesso" | "erro";
@@ -145,6 +148,12 @@ export function PendentesNotificacaoProvider({
     salvarIdsAdiados(proximos);
     setModalManualAberto(false);
   }, [idsAdiados, pendentes]);
+
+  useDialogA11y({
+    aberto: podeGestao && modalAberto,
+    onFechar: fecharModal,
+    containerRef: modalPendentesRef,
+  });
 
   const removerLocal = useCallback((membroId: string) => {
     setPendentes((prev) => prev.filter((p) => p.id !== membroId));
@@ -289,7 +298,11 @@ export function PendentesNotificacaoProvider({
             className="absolute inset-0 bg-[#021849]/60 backdrop-blur-[2px]"
           />
 
-          <div className="relative z-10 flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#e2e8f0] bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
+          <div
+            ref={modalPendentesRef}
+            tabIndex={-1}
+            className="relative z-10 flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#e2e8f0] bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl"
+          >
             {/* Cabeçalho chamativo */}
             <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 py-4 text-white">
               <div className="flex items-start gap-3">
@@ -307,13 +320,13 @@ export function PendentesNotificacaoProvider({
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
                   {pendentes.length > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white ring-2 ring-[#021849]">
+                    <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-[#021849]">
                       {pendentes.length}
                     </span>
                   )}
                 </span>
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
                     Ação necessária
                   </p>
                   <h2
@@ -388,7 +401,7 @@ export function PendentesNotificacaoProvider({
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             {gruposDistintos > 1 && (
-                              <span className="mb-1 inline-block rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6]">
+                              <span className="mb-1 inline-block rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[0.6875rem] font-bold text-[#0066e6]">
                                 {p.grupo_nome}
                               </span>
                             )}

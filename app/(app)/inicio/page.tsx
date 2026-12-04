@@ -1,5 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ClipboardList,
+  Clock3,
+  Shield,
+} from "lucide-react";
 import { formatarMesReferencia } from "@/src/domain/caixa";
 import {
   extrairConfigGrupo,
@@ -13,11 +20,9 @@ import { obterEstatisticasTemporadaUsuario } from "@/src/server/temporada";
 import { AppLoader } from "@/src/components/AppLoader";
 import { MuralAvisosClient } from "@/src/components/MuralAvisosClient";
 import { NotificacoesPushCard } from "@/src/components/NotificacoesPushCard";
-
-function formatarReal(v: number): string {
-  const sinal = v < 0 ? "-" : "";
-  return `${sinal}R$ ${Math.abs(v).toFixed(2).replace(".", ",")}`;
-}
+import { PageContainer } from "@/src/components/PageContainer";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { formatarMoedaReal as formatarReal } from "@/src/domain/moeda";
 
 async function InicioConteudo() {
   const sessao = await obterSessao();
@@ -83,8 +88,10 @@ async function InicioConteudo() {
   const grupoPrincipal = grupos[0] ?? null;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {/* Hero Card de boas-vindas */}
+    <PageContainer variante="padrao" className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 min-[1440px]:grid-cols-12 min-[1440px]:items-start">
+        <div className="space-y-6 min-[1440px]:col-span-6">
+          {/* Hero Card de boas-vindas */}
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
@@ -122,24 +129,24 @@ async function InicioConteudo() {
           <div className="grid grid-cols-2 gap-3">
             <Link
               href={`/lista?grupoId=${grupoPrincipal.id}`}
-              className="group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0066e6] via-[#0055cc] to-[#023c94] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
+              className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0066e6] via-[#0055cc] to-[#023c94] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
             >
               <div className="flex items-center justify-between">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="4" y="4" width="16" height="16" rx="3" />
-                    <path d="M8 9h8M8 13h8M8 17h5" />
-                  </svg>
+                  <ClipboardList size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 </span>
-                <span className="text-sm font-bold text-white/80 transition group-hover:translate-x-0.5">
-                  →
-                </span>
+                <ArrowRight
+                  size={ICON_SIZE.sm}
+                  strokeWidth={ICON_STROKE}
+                  className="text-white/80 transition group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </div>
               <div className="mt-3">
                 <p className="text-sm font-extrabold tracking-tight text-white">
                   Lista do jogo
                 </p>
-                <p className="mt-0.5 text-[11px] text-white/80">
+                <p className="mt-0.5 text-xs text-white/85">
                   Vagas e presença
                 </p>
               </div>
@@ -147,24 +154,24 @@ async function InicioConteudo() {
 
             <Link
               href={`/minha-inscricao?grupoId=${grupoPrincipal.id}`}
-              className="group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#053b73] via-[#075094] to-[#0b6ec2] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
+              className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#053b73] via-[#075094] to-[#0b6ec2] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
             >
               <div className="flex items-center justify-between">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 12l2 2 4-4" />
-                    <circle cx="12" cy="12" r="9" />
-                  </svg>
+                  <CheckCircle2 size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 </span>
-                <span className="text-sm font-bold text-white/80 transition group-hover:translate-x-0.5">
-                  →
-                </span>
+                <ArrowRight
+                  size={ICON_SIZE.sm}
+                  strokeWidth={ICON_STROKE}
+                  className="text-white/80 transition group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </div>
               <div className="mt-3">
                 <p className="text-sm font-extrabold tracking-tight text-white">
                   Minha inscrição
                 </p>
-                <p className="mt-0.5 text-[11px] text-white/80">
+                <p className="mt-0.5 text-xs text-white/85">
                   Confirmar e Pix
                 </p>
               </div>
@@ -172,24 +179,24 @@ async function InicioConteudo() {
 
             <Link
               href={`/times?grupoId=${grupoPrincipal.id}`}
-              className="group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#0a2a6b] to-[#113d8f] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
+              className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#0a2a6b] to-[#113d8f] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
             >
               <div className="flex items-center justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-[#38c6ff]/35 text-[#38c6ff]">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 3 4 7v6c0 5 3.4 7.8 8 9 4.6-1.2 8-4 8-9V7l-8-4Z" />
-                    <path d="M12 3v19" />
-                  </svg>
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-[#38c6ff] ring-1 ring-[#38c6ff]/35">
+                  <Shield size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 </span>
-                <span className="text-sm font-bold text-[#38c6ff] transition group-hover:translate-x-0.5">
-                  →
-                </span>
+                <ArrowRight
+                  size={ICON_SIZE.sm}
+                  strokeWidth={ICON_STROKE}
+                  className="text-[#38c6ff] transition group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </div>
               <div className="mt-3">
                 <p className="text-sm font-extrabold tracking-tight text-white">
                   Times sorteados
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#c5d5e9]">
+                <p className="mt-0.5 text-xs text-[#c5d5e9]">
                   Escalação da rodada
                 </p>
               </div>
@@ -197,26 +204,24 @@ async function InicioConteudo() {
 
             <Link
               href={`/partidas?grupoId=${grupoPrincipal.id}`}
-              className="group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d3b66] via-[#0f5288] to-[#1474b8] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
+              className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d3b66] via-[#0f5288] to-[#1474b8] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
             >
               <div className="flex items-center justify-between">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="13" r="8" />
-                    <path d="M12 9v4l2.5 1.5" />
-                    <path d="M9 2h6" />
-                    <path d="M12 2v3" />
-                  </svg>
+                  <Clock3 size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 </span>
-                <span className="text-sm font-bold text-white/80 transition group-hover:translate-x-0.5">
-                  →
-                </span>
+                <ArrowRight
+                  size={ICON_SIZE.sm}
+                  strokeWidth={ICON_STROKE}
+                  className="text-white/80 transition group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </div>
               <div className="mt-3">
                 <p className="text-sm font-extrabold tracking-tight text-white">
                   Partidas ao vivo
                 </p>
-                <p className="mt-0.5 text-[11px] text-white/80">
+                <p className="mt-0.5 text-xs text-white/85">
                   Placar e histórico
                 </p>
               </div>
@@ -232,7 +237,7 @@ async function InicioConteudo() {
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#0066e6]">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#0066e6]">
               Temporada {statsTemporada.ano}
             </p>
             <h2 className="text-base font-extrabold tracking-tight text-[#1a1a2e]">
@@ -241,7 +246,7 @@ async function InicioConteudo() {
           </div>
           <Link
             href="/perfil"
-            className="inline-flex items-center gap-1 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
           >
             Ver carta →
           </Link>
@@ -252,7 +257,7 @@ async function InicioConteudo() {
             <p className="text-lg font-black text-[#1a1a2e]">
               {statsTemporada.rodadas}
             </p>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5a6270]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270]">
               Rodadas
             </p>
           </div>
@@ -260,7 +265,7 @@ async function InicioConteudo() {
             <p className="text-lg font-black text-[#0066e6]">
               {statsTemporada.gols}
             </p>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5a6270]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270]">
               Gols
             </p>
           </div>
@@ -268,7 +273,7 @@ async function InicioConteudo() {
             <p className="text-lg font-black text-[#1a1a2e]">
               {statsTemporada.assistencias}
             </p>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5a6270]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270]">
               Assist.
             </p>
           </div>
@@ -276,7 +281,7 @@ async function InicioConteudo() {
             <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">
               {statsTemporada.vitorias}
             </p>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5a6270]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270]">
               Vitórias
             </p>
           </div>
@@ -284,7 +289,7 @@ async function InicioConteudo() {
 
         {statsTemporada.partidas > 0 ? (
           <div className="mt-3.5">
-            <div className="mb-1 flex items-center justify-between text-[11px]">
+            <div className="mb-1 flex items-center justify-between text-xs">
               <span className="font-semibold text-[#5a6270]">
                 Aproveitamento em {statsTemporada.partidas}{" "}
                 {statsTemporada.partidas === 1 ? "partida" : "partidas"}
@@ -307,8 +312,10 @@ async function InicioConteudo() {
           </p>
         )}
       </section>
+        </div>
 
-      {/* Seus grupos */}
+        <div className="space-y-6 min-[1440px]:col-span-6">
+          {/* Seus grupos */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
@@ -317,7 +324,7 @@ async function InicioConteudo() {
           {usuario.is_superadmin && (
             <Link
               href="/superadmin/grupos"
-              className="text-xs font-semibold text-[#0066e6] hover:underline"
+              className="tap-target text-xs font-semibold text-[#0066e6] hover:underline"
             >
               Gerenciar grupos →
             </Link>
@@ -361,7 +368,7 @@ async function InicioConteudo() {
                         <h3 className="text-lg font-bold tracking-tight text-[#1a1a2e]">
                           {g.nome}
                         </h3>
-                        <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#0066e6]">
+                        <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
                           {g.papel}
                         </span>
                       </div>
@@ -369,7 +376,7 @@ async function InicioConteudo() {
 
                     {g.saldoCaixa && (
                       <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-right">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5a6270]">
+                        <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#5a6270]">
                           Caixa ·{" "}
                           {formatarMesReferencia(
                             g.saldoCaixa.ano,
@@ -396,7 +403,7 @@ async function InicioConteudo() {
                     <div className="mt-4 grid gap-2.5 rounded-xl bg-[#f4f7fc] p-3.5 text-xs text-[#5a6270] sm:grid-cols-2">
                       {horarioTexto && (
                         <div>
-                          <p className="font-semibold uppercase tracking-wider text-[10px] text-[#5a6270]">
+                          <p className="font-semibold uppercase tracking-wider text-[0.6875rem] text-[#5a6270]">
                             Horário do jogo
                           </p>
                           <p className="mt-0.5 text-sm font-semibold text-[#1a1a2e]">
@@ -406,7 +413,7 @@ async function InicioConteudo() {
                       )}
                       {(g.config.local_nome || g.config.local_url) && (
                         <div>
-                          <p className="font-semibold uppercase tracking-wider text-[10px] text-[#5a6270]">
+                          <p className="font-semibold uppercase tracking-wider text-[0.6875rem] text-[#5a6270]">
                             Local
                           </p>
                           <p className="mt-0.5 text-sm font-semibold text-[#1a1a2e]">
@@ -429,7 +436,7 @@ async function InicioConteudo() {
                       )}
                       {g.config.chave_pix && (
                         <div className="sm:col-span-2">
-                          <p className="font-semibold uppercase tracking-wider text-[10px] text-[#5a6270]">
+                          <p className="font-semibold uppercase tracking-wider text-[0.6875rem] text-[#5a6270]">
                             Chave Pix
                           </p>
                           <code className="mt-1 inline-block rounded-lg border border-[#e2e8f0] bg-white px-2.5 py-1 text-xs font-semibold text-[#1a1a2e]">
@@ -443,26 +450,26 @@ async function InicioConteudo() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link
                       href={`/lista?grupoId=${g.id}`}
-                      className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd]"
+                      className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd]"
                     >
                       Lista
                     </Link>
                     <Link
                       href={`/minha-inscricao?grupoId=${g.id}`}
-                      className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+                      className="inline-flex min-h-11 items-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
                     >
                       Inscrição
                     </Link>
                     <Link
                       href={`/times?grupoId=${g.id}`}
-                      className="rounded-xl border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
+                      className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
                     >
                       Times
                     </Link>
                     {(usuario.is_superadmin || g.papel.includes("ADM")) && (
                       <Link
                         href={`/gestao/configuracoes?grupoId=${g.id}`}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
                       >
                         Configurações
                       </Link>
@@ -472,7 +479,7 @@ async function InicioConteudo() {
                       g.papel.includes("Fiscal")) && (
                       <Link
                         href={`/gestao/pendentes?grupoId=${g.id}`}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
                       >
                         Pendentes
                       </Link>
@@ -488,7 +495,9 @@ async function InicioConteudo() {
       <MuralAvisosClient
         grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
       />
-    </div>
+        </div>
+      </div>
+    </PageContainer>
   );
 }
 

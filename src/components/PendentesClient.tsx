@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
+import { AppLoader } from "@/src/components/AppLoader";
+import { PageContainer } from "@/src/components/PageContainer";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 
 interface GrupoItem {
@@ -158,7 +160,7 @@ export function PendentesClient() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <PageContainer variante="padrao" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
@@ -197,14 +199,14 @@ export function PendentesClient() {
               <button
                 type="button"
                 onClick={copiarLinkConvite}
-                className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                className="min-h-11 rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
               >
                 Copiar link
               </button>
               <button
                 type="button"
                 onClick={renovarConvite}
-                className="rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
+                className="min-h-11 rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
               >
                 Renovar código
               </button>
@@ -226,7 +228,7 @@ export function PendentesClient() {
 
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregando ? (
-          <p className="text-sm text-[#5a6270]">Carregando...</p>
+          <AppLoader mensagem="Carregando cadastros pendentes..." />
         ) : grupos.length === 0 ? (
           <p className="text-sm text-[#5a6270]">
             Você não é ADM nem fiscal de nenhum grupo.
@@ -262,7 +264,7 @@ export function PendentesClient() {
                     type="button"
                     disabled={acaoId === p.id}
                     onClick={() => decidir(p.id, "aprovar")}
-                    className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:py-1.5"
+                    className="min-h-11 rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                   >
                     Aprovar
                   </button>
@@ -270,7 +272,7 @@ export function PendentesClient() {
                     type="button"
                     disabled={acaoId === p.id}
                     onClick={() => decidir(p.id, "recusar")}
-                    className="rounded-xl border border-red-200 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60 sm:py-1.5"
+                    className="min-h-11 rounded-xl border border-red-200 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
                   >
                     Recusar
                   </button>
@@ -280,6 +282,6 @@ export function PendentesClient() {
           </ul>
         )}
       </section>
-    </div>
+    </PageContainer>
   );
 }

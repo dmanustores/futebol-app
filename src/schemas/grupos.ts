@@ -78,6 +78,7 @@ export interface GrupoConfigDados {
   convidados_ativo?: boolean;
   convidados_limite_por_membro?: number | null;
   whatsapp_bot_ativo?: boolean;
+  whatsapp_comandos_ativos?: boolean;
   whatsapp_grupo_jid?: string;
   whatsapp_mensagens?: WhatsappMensagensConfig;
   whatsapp_eventos?: WhatsappEventosAtivosConfig;
@@ -180,6 +181,7 @@ export const camposConfigGrupoSchema = z.object({
     .optional()
     .default(null),
   whatsapp_bot_ativo: z.boolean().optional().default(false),
+  whatsapp_comandos_ativos: z.boolean().optional().default(true),
   whatsapp_grupo_jid: z
     .string()
     .trim()
@@ -358,6 +360,10 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     convidados_ativo: convidadosAtivo,
     convidados_limite_por_membro: convidadosLimite,
     whatsapp_bot_ativo: Boolean(obj.whatsapp_bot_ativo),
+    whatsapp_comandos_ativos:
+      typeof obj.whatsapp_comandos_ativos === "boolean"
+        ? obj.whatsapp_comandos_ativos
+        : true,
     whatsapp_grupo_jid:
       typeof obj.whatsapp_grupo_jid === "string" ? obj.whatsapp_grupo_jid : "",
     whatsapp_mensagens: {

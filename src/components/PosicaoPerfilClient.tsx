@@ -184,13 +184,13 @@ export function PosicaoPerfilClient({
                       autoFocus
                       disabled={salvandoApelido}
                       aria-label={`Apelido em ${v.grupoNome}`}
-                      className="w-full min-w-0 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60 sm:w-48 sm:py-1.5 sm:text-xs"
+                      className="min-h-11 w-full min-w-0 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60 sm:w-48"
                     />
                     <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="submit"
                         disabled={salvandoApelido}
-                        className="rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60 sm:py-1.5"
+                        className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                       >
                         {salvandoApelido ? "Salvando..." : "Salvar"}
                       </button>
@@ -198,7 +198,7 @@ export function PosicaoPerfilClient({
                         type="button"
                         disabled={salvandoApelido}
                         onClick={cancelarEdicaoApelido}
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60 sm:py-1.5"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                       >
                         Cancelar
                       </button>
@@ -215,7 +215,7 @@ export function PosicaoPerfilClient({
                     <button
                       type="button"
                       onClick={() => iniciarEdicaoApelido(v)}
-                      className="text-xs font-bold text-[#0066e6] hover:underline"
+                      className="tap-target text-xs font-bold text-[#0066e6] hover:underline"
                     >
                       Editar
                     </button>
@@ -232,7 +232,7 @@ export function PosicaoPerfilClient({
                       type="button"
                       disabled={salvandoPosicaoGrupo === v.grupoId}
                       onClick={() => trocarPosicao(v.grupoId, pos)}
-                      className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold capitalize transition ${
+                      className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 py-2 text-xs font-bold capitalize transition ${
                         ativo
                           ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
                           : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"

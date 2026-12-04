@@ -4,6 +4,7 @@ import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
 import { AppLoader } from "@/src/components/AppLoader";
 import { GestaoTabs, GestaoVoltarRodape } from "@/src/components/GestaoTabs";
+import { PageContainer } from "@/src/components/PageContainer";
 
 async function GestaoGuard({ children }: { children: React.ReactNode }) {
   const sessao = await obterSessao();
@@ -25,11 +26,11 @@ async function GestaoGuard({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <PageContainer variante="largo">
       <GestaoTabs />
       {children}
       <GestaoVoltarRodape />
-    </div>
+    </PageContainer>
   );
 }
 

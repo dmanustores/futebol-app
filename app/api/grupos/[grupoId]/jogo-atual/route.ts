@@ -19,11 +19,12 @@ export async function GET(
   const incluirLista =
     new URL(request.url).searchParams.get("incluirLista") === "1";
 
-  const auth = await exigirPermissaoGrupo(grupoId, "membro");
-  if (!auth.ok) return auth.resposta;
-
   const agora = new Date();
-  const tick = await executarTickGrupo(grupoId, agora);
+  const [auth, tick] = await Promise.all([
+    exigirPermissaoGrupo(grupoId, "membro"),
+    executarTickGrupo(grupoId, agora),
+  ]);
+  if (!auth.ok) return auth.resposta;
 
   const grupo = tick.grupo;
   if (!grupo) return jsonErro("grupo_nao_encontrado", 404);

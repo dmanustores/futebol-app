@@ -4,24 +4,44 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
+import {
+  mascararTelefoneDigitacao,
+  normalizarTelefone,
+} from "@/src/lib/telefone";
 
 export default function LoginPage() {
   const router = useRouter();
   const [telefone, setTelefone] = useState("");
   const [senha, setSenha] = useState("");
+  const [erroTelefone, setErroTelefone] = useState<string | null>(null);
+  const [erroSenha, setErroSenha] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroLogo, setErroLogo] = useState(false);
   const [carregando, setCarregando] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
+    setErroTelefone(null);
+    setErroSenha(null);
+
+    const digitos = normalizarTelefone(telefone);
+    if (digitos.length < 10) {
+      setErroTelefone("Informe o WhatsApp completo com DDD (ex.: (11) 99999-8888).");
+      return;
+    }
+    if (!senha) {
+      setErroSenha("Informe sua senha.");
+      return;
+    }
+
     setCarregando(true);
 
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ telefone, senha }),
+        body: JSON.stringify({ telefone: digitos, senha }),
       });
 
       const data = await res.json();
@@ -47,12 +67,15 @@ export default function LoginPage() {
     <main className="flex flex-1 flex-col items-center justify-center bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-4 py-10">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logo-peneira.png"
-            alt="Peneira FC"
-            className="mx-auto mb-3 h-28 w-28 object-contain drop-shadow-[0_10px_24px_rgba(0,102,230,0.45)]"
-          />
+          {!erroLogo && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src="/logo-peneira.png"
+              alt="Peneira FC"
+              onError={() => setErroLogo(true)}
+              className="mx-auto mb-3 h-28 w-28 object-contain drop-shadow-[0_10px_24px_rgba(0,102,230,0.45)]"
+            />
+          )}
           <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
             Seu grupo. Seu futebol.
           </p>
@@ -82,10 +105,24 @@ export default function LoginPage() {
                 autoComplete="tel"
                 required
                 placeholder="(11) 99999-8888"
+                aria-invalid={Boolean(erroTelefone)}
+                aria-describedby={erroTelefone ? "login-erro-telefone" : undefined}
                 value={telefone}
-                onChange={(e) => setTelefone(e.target.value)}
-                className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
+                onChange={(e) => {
+                  setTelefone(mascararTelefoneDigitacao(e.target.value));
+                  if (erroTelefone) setErroTelefone(null);
+                }}
+                className={`mt-1.5 block w-full rounded-xl border bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 ${
+                  erroTelefone
+                    ? "border-red-400 focus:border-red-500 focus:ring-red-200"
+                    : "border-[#cbd5e1] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+                }`}
               />
+              {erroTelefone && (
+                <p id="login-erro-telefone" className="mt-1.5 text-xs font-medium text-red-700">
+                  {erroTelefone}
+                </p>
+              )}
             </div>
 
             <div>
@@ -99,10 +136,20 @@ export default function LoginPage() {
                 id="senha"
                 autoComplete="current-password"
                 required
+                aria-invalid={Boolean(erroSenha)}
+                aria-describedby={erroSenha ? "login-erro-senha" : undefined}
                 value={senha}
-                onChange={(e) => setSenha(e.target.value)}
+                onChange={(e) => {
+                  setSenha(e.target.value);
+                  if (erroSenha) setErroSenha(null);
+                }}
                 className="py-3"
               />
+              {erroSenha && (
+                <p id="login-erro-senha" className="mt-1.5 text-xs font-medium text-red-700">
+                  {erroSenha}
+                </p>
+              )}
             </div>
 
             {erro && (

@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Flame, Goal, Target, Trophy } from "lucide-react";
 import type { LinhaRankingTemporada } from "@/src/domain/temporada";
 import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { PageContainer } from "@/src/components/PageContainer";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 interface GrupoItem {
   id: string;
@@ -32,6 +35,19 @@ const FILTROS: Array<{
   { id: "vitorias", label: "Vitórias", unidade: "vit.", emoji: "🏆" },
   { id: "participacoesGol", label: "G + A", unidade: "part.", emoji: "🔥" },
 ];
+
+function RankingFiltroIcone({ id }: { id: FiltroRanking }) {
+  switch (id) {
+    case "gols":
+      return <Goal size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+    case "assistencias":
+      return <Target size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+    case "vitorias":
+      return <Trophy size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+    case "participacoesGol":
+      return <Flame size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+  }
+}
 
 export function RankingClient() {
   const searchParams = useSearchParams();
@@ -136,7 +152,7 @@ export function RankingClient() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <PageContainer variante="padrao" className="space-y-5">
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -178,13 +194,13 @@ export function RankingClient() {
               key={f.id}
               type="button"
               onClick={() => setFiltro(f.id)}
-              className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
                 ativo
                   ? "bg-[#0066e6] text-white shadow-sm"
                   : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
               }`}
             >
-              <span>{f.emoji}</span>
+              <RankingFiltroIcone id={f.id} />
               <span>{f.label}</span>
             </button>
           );
@@ -213,7 +229,7 @@ export function RankingClient() {
           <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#38c6ff]">
+                <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#38c6ff]">
                   Top 3 · {filtroInfo.label}
                 </p>
                 <p className="text-xs text-[#c5d5e9]">
@@ -252,7 +268,7 @@ export function RankingClient() {
                     <p className="mt-1 text-2xl leading-none font-black text-[#38c6ff]">
                       {item[filtro]}
                     </p>
-                    <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#c5d5e9]">
+                    <p className="mt-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-[#c5d5e9]">
                       {filtroInfo.unidade}
                     </p>
                   </div>
@@ -267,7 +283,7 @@ export function RankingClient() {
               <h2 className="text-sm font-extrabold text-[#1a1a2e]">
                 Classificação geral ({listaOrdenada.length})
               </h2>
-              <span className="text-[11px] font-semibold text-[#5a6270]">
+              <span className="text-xs font-semibold text-[#5a6270]">
                 G · A · V · Aprov.
               </span>
             </div>
@@ -296,7 +312,7 @@ export function RankingClient() {
                       <p className="truncate text-sm font-bold text-[#1a1a2e]">
                         {item.apelido}
                       </p>
-                      <p className="text-[11px] text-[#5a6270]">
+                      <p className="text-xs text-[#5a6270]">
                         {item.posicao === "goleiro" ? "Goleiro" : "Linha"} ·{" "}
                         {item.rodadas}{" "}
                         {item.rodadas === 1 ? "rodada" : "rodadas"}
@@ -305,13 +321,22 @@ export function RankingClient() {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2 text-right">
-                    <div className="hidden items-center gap-2 text-xs text-[#5a6270] sm:flex">
-                      <span title="Gols">⚽ {item.gols}</span>
-                      <span title="Assistências">🎯 {item.assistencias}</span>
-                      <span title="Vitórias">🏆 {item.vitorias}</span>
+                    <div className="hidden items-center gap-2.5 text-xs text-[#5a6270] sm:flex">
+                      <span title="Gols" className="inline-flex items-center gap-1">
+                        <Goal size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="text-[#0066e6]" aria-hidden="true" />
+                        <span>{item.gols}</span>
+                      </span>
+                      <span title="Assistências" className="inline-flex items-center gap-1">
+                        <Target size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="text-[#475569]" aria-hidden="true" />
+                        <span>{item.assistencias}</span>
+                      </span>
+                      <span title="Vitórias" className="inline-flex items-center gap-1">
+                        <Trophy size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                        <span>{item.vitorias}</span>
+                      </span>
                       <span
                         title="Aproveitamento"
-                        className="rounded-md bg-[#f4f7fc] px-1.5 py-0.5 text-[11px] font-bold text-[#0066e6]"
+                        className="rounded-md bg-[#f4f7fc] px-1.5 py-0.5 text-xs font-bold text-[#0066e6]"
                       >
                         {item.aproveitamento}%
                       </span>
@@ -320,7 +345,7 @@ export function RankingClient() {
                       <span className="text-base leading-none font-black text-[#0066e6]">
                         {item[filtro]}
                       </span>
-                      <span className="mt-0.5 text-[10px] font-semibold text-[#5a6270]">
+                      <span className="mt-0.5 text-xs font-semibold text-[#5a6270]">
                         {item.gols}G · {item.assistencias}A · {item.vitorias}V
                       </span>
                     </div>
@@ -331,6 +356,6 @@ export function RankingClient() {
           </section>
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

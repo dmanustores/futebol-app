@@ -1,0 +1,374 @@
+const DIAS_SEMANA = [
+  "Domingo",
+  "Segunda-feira",
+  "Terça-feira",
+  "Quarta-feira",
+  "Quinta-feira",
+  "Sexta-feira",
+  "Sábado",
+];
+
+const COOLDOWN_MS = 10_000;
+const MAX_TITULARES = 15;
+const ultimoUsoComando = new Map();
+
+function normalizarComando(texto) {
+  const limpo = String(texto || "").trim();
+  if (!limpo.startsWith("!") && !limpo.startsWith("/")) return null;
+  const primeiraPalavra = limpo.slice(1).split(/\s+/)[0] || "";
+  const semAcento = primeiraPalavra
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  switch (semAcento) {
+    case "lista":
+      return "lista";
+    case "times":
+    case "time":
+    case "sorteio":
+      return "times";
+    case "pix":
+    case "pagamento":
+      return "pix";
+    case "local":
+    case "horario":
+    case "onde":
+    case "mapa":
+      return "local";
+    case "ajuda":
+    case "comandos":
+    case "menu":
+    case "help":
+      return "ajuda";
+    default:
+      return null;
+  }
+}
+
+function formatarReal(valor) {
+  const num = Number(valor);
+  if (!Number.isFinite(num)) return "R$ 0,00";
+  return `R$ ${num.toFixed(2).replace(".", ",")}`;
+}
+
+function formatarDataHora(iso, fuso = "America/Sao_Paulo") {
+  try {
+    return new Intl.DateTimeFormat("pt-BR", {
+      timeZone: fuso,
+      weekday: "long",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function iconePagamento(statusPagamento) {
+  if (statusPagamento === "pago") return "✅";
+  if (statusPagamento === "local") return "💵";
+  if (statusPagamento === "contestado") return "⚠️";
+  return "⏳";
+}
+
+async function buscarJogoAtual(supabase, grupoId) {
+  const { data } = await supabase
+    .from("jogos")
+    .select("id, data_hora, valor, status")
+    .eq("grupo_id", grupoId)
+    .in("status", ["agendado", "aberto", "fechado", "sorteado"])
+    .order("data_hora", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  return data ?? null;
+}
+
+async function responderLista(supabase, grupo, appUrl) {
+  const jogo = await buscarJogoAtual(supabase, grupo.id);
+  const linkLista = appUrl
+    ? `${appUrl}/lista?grupoId=${encodeURIComponent(grupo.id)}`
+    : null;
+
+  if (!jogo) {
+    return [
+      `⚽ *${grupo.nome}*`,
+      "Nenhuma partida agendada no momento.",
+      ...(linkLista ? ["", `🔗 ${linkLista}`] : []),
+    ].join("\n");
+  }
+
+  const { data: inscricoes } = await supabase
+    .from("inscricoes")
+    .select("tipo, ordem, posicao, status_pagamento, membros!inner(apelido)")
+    .eq("jogo_id", jogo.id)
+    .eq("situacao", "ativa")
+    .order("ordem", { ascending: true });
+
+  const todas = inscricoes ?? [];
+  const titulares = todas.filter((i) => i.tipo === "titular");
+  const suplentes = todas.filter((i) => i.tipo === "suplente");
+
+  const linhas = [
+    `⚽ *Lista da partida — ${grupo.nome}*`,
+    `📅 ${formatarDataHora(jogo.data_hora, grupo.fuso || "America/Sao_Paulo")}`,
+    `💰 Valor: ${formatarReal(jogo.valor)}`,
+    "",
+  ];
+
+  if (jogo.status === "agendado") {
+    linhas.push("🔒 A lista ainda não foi liberada.");
+  } else {
+    const vagasRestantes = Math.max(0, MAX_TITULARES - titulares.length);
+    linhas.push(
+      `*Titulares (${titulares.length}/${MAX_TITULARES})*${vagasRestantes > 0 ? ` — ${vagasRestantes} vaga(s)` : " — Lotada"}`,
+    );
+
+    if (titulares.length === 0) {
+      linhas.push("_Nenhum jogador inscrito ainda._");
+    } else {
+      titulares.forEach((item, idx) => {
+        const m = Array.isArray(item.membros) ? item.membros[0] : item.membros;
+        const nome = m?.apelido || "Jogador";
+        const goleiro = item.posicao === "goleiro" ? " (G)" : "";
+        linhas.push(`${idx + 1}. ${nome}${goleiro} ${iconePagamento(item.status_pagamento)}`);
+      });
+    }
+
+    if (suplentes.length > 0) {
+      linhas.push("", `*Suplentes (${suplentes.length})*`);
+      suplentes.forEach((item, idx) => {
+        const m = Array.isArray(item.membros) ? item.membros[0] : item.membros;
+        const nome = m?.apelido || "Jogador";
+        const goleiro = item.posicao === "goleiro" ? " (G)" : "";
+        linhas.push(`${idx + 1}. ${nome}${goleiro}`);
+      });
+    }
+
+    linhas.push("", "_Legenda: ✅ Pix pago · 💵 No local · ⏳ Pendente_");
+  }
+
+  if (linkLista) {
+    linhas.push("", `🔗 ${linkLista}`);
+  }
+
+  return linhas.join("\n");
+}
+
+async function responderTimes(supabase, grupo, appUrl) {
+  const jogo = await buscarJogoAtual(supabase, grupo.id);
+  const linkTimes = appUrl
+    ? `${appUrl}/times?grupoId=${encodeURIComponent(grupo.id)}`
+    : null;
+
+  if (!jogo) {
+    return [
+      `🏆 *Times — ${grupo.nome}*`,
+      "Nenhuma partida ativa encontrada.",
+      ...(linkTimes ? ["", `🔗 ${linkTimes}`] : []),
+    ].join("\n");
+  }
+
+  const { data: sorteio } = await supabase
+    .from("sorteios")
+    .select("id")
+    .eq("jogo_id", jogo.id)
+    .eq("status", "confirmado")
+    .order("versao", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!sorteio) {
+    return [
+      `🏆 *Times — ${grupo.nome}*`,
+      "Os times desta partida ainda não foram sorteados/confirmados.",
+      ...(linkTimes ? ["", `🔗 ${linkTimes}`] : []),
+    ].join("\n");
+  }
+
+  const { data: alocacoes } = await supabase
+    .from("sorteio_alocacoes")
+    .select("time, papel, inscricoes!inner(membros!inner(apelido))")
+    .eq("sorteio_id", sorteio.id);
+
+  const lista = alocacoes ?? [];
+  const linhas = [
+    `🏆 *Times confirmados — ${grupo.nome}*`,
+    `📅 ${formatarDataHora(jogo.data_hora, grupo.fuso || "America/Sao_Paulo")}`,
+  ];
+
+  for (const letra of ["A", "B", "C"]) {
+    const jogadores = lista
+      .filter((a) => a.time === letra)
+      .sort((a, b) =>
+        a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
+      );
+
+    if (jogadores.length === 0) continue;
+
+    linhas.push("", `*Time ${letra}*`);
+    for (const j of jogadores) {
+      const insc = Array.isArray(j.inscricoes) ? j.inscricoes[0] : j.inscricoes;
+      const m = Array.isArray(insc?.membros) ? insc.membros[0] : insc?.membros;
+      const apelido = m?.apelido || "Jogador";
+      linhas.push(
+        j.papel === "goleiro" ? `🧤 ${apelido} (Goleiro)` : `• ${apelido}`,
+      );
+    }
+  }
+
+  if (linkTimes) {
+    linhas.push("", `🔗 ${linkTimes}`);
+  }
+
+  return linhas.join("\n");
+}
+
+async function responderPix(supabase, grupo, cfg, appUrl) {
+  const jogo = await buscarJogoAtual(supabase, grupo.id);
+  const linkInscricao = appUrl
+    ? `${appUrl}/minha-inscricao?grupoId=${encodeURIComponent(grupo.id)}`
+    : null;
+
+  const chavePix = typeof cfg.chave_pix === "string" ? cfg.chave_pix.trim() : "";
+  const linhas = [`💳 *Pix da partida — ${grupo.nome}*`];
+
+  if (jogo) {
+    linhas.push(`💰 Valor: *${formatarReal(jogo.valor)}*`);
+  }
+
+  if (chavePix) {
+    linhas.push(`🔑 Chave Pix:\n${chavePix}`);
+  } else {
+    linhas.push("Nenhuma chave Pix cadastrada nas configurações do grupo ainda.");
+  }
+
+  if (linkInscricao) {
+    linhas.push("", `Envie seu comprovante no app:\n🔗 ${linkInscricao}`);
+  }
+
+  return linhas.join("\n");
+}
+
+function responderLocal(grupo, cfg) {
+  const diaNum =
+    typeof cfg.dia_jogo === "number" && cfg.dia_jogo >= 0 && cfg.dia_jogo <= 6
+      ? cfg.dia_jogo
+      : null;
+  const diaTexto = diaNum !== null ? DIAS_SEMANA[diaNum] : null;
+  const horaTexto =
+    typeof cfg.hora_jogo === "string" && cfg.hora_jogo.trim()
+      ? cfg.hora_jogo.trim()
+      : null;
+  const localNome =
+    typeof cfg.local_nome === "string" && cfg.local_nome.trim()
+      ? cfg.local_nome.trim()
+      : null;
+  const localUrl =
+    typeof cfg.local_url === "string" && cfg.local_url.trim()
+      ? cfg.local_url.trim()
+      : null;
+
+  const linhas = [`📍 *Local e horário — ${grupo.nome}*`];
+
+  if (diaTexto || horaTexto) {
+    const horario = [diaTexto, horaTexto ? `às ${horaTexto}` : null]
+      .filter(Boolean)
+      .join(" ");
+    linhas.push(`🗓️ Horário: *${horario}*`);
+  }
+
+  if (localNome) {
+    linhas.push(`🏟️ Local: *${localNome}*`);
+  }
+
+  if (localUrl) {
+    linhas.push(`🗺️ Mapa: ${localUrl}`);
+  }
+
+  if (linhas.length === 1) {
+    linhas.push("Local e horário ainda não foram cadastrados nas configurações.");
+  }
+
+  return linhas.join("\n");
+}
+
+function responderAjuda(grupo) {
+  return [
+    `🤖 *Comandos do bot — ${grupo.nome}*`,
+    "",
+    "• *!lista* — ver titulares, suplentes e vagas",
+    "• *!times* — ver times sorteados da partida",
+    "• *!pix* — ver chave Pix e valor",
+    "• *!local* ou *!horario* — ver local, mapa e horário",
+    "• *!ajuda* — mostrar esta lista de comandos",
+  ].join("\n");
+}
+
+/**
+ * Processa um comando recebido em um grupo do WhatsApp.
+ * Só responde se o comando vier do grupo oficial configurado, com bot e comandos ativos,
+ * respeitando cooldown anti-spam de 10s por comando.
+ */
+export async function tratarComandoGrupo({
+  supabase,
+  instancia,
+  grupoJid,
+  textoMensagem,
+  appUrl,
+}) {
+  if (!grupoJid || !grupoJid.endsWith("@g.us")) return null;
+
+  const comando = normalizarComando(textoMensagem);
+  if (!comando) return null;
+
+  // Cooldown anti-spam por (instancia, comando)
+  const chaveCooldown = `${instancia}:${comando}`;
+  const agora = Date.now();
+  const ultimo = ultimoUsoComando.get(chaveCooldown) ?? 0;
+  if (agora - ultimo < COOLDOWN_MS) {
+    return null;
+  }
+
+  const { data: grupo, error } = await supabase
+    .from("grupos")
+    .select("id, nome, fuso, config")
+    .eq("id", instancia)
+    .maybeSingle();
+
+  if (error || !grupo) return null;
+
+  const cfg =
+    grupo.config &&
+    typeof grupo.config === "object" &&
+    !Array.isArray(grupo.config)
+      ? grupo.config
+      : {};
+
+  // Só responde se o bot estiver ativo, comandos ligados e a mensagem for do grupo configurado
+  if (!cfg.whatsapp_bot_ativo) return null;
+  if (cfg.whatsapp_comandos_ativos === false) return null;
+  if (String(cfg.whatsapp_grupo_jid || "").trim() !== grupoJid) return null;
+
+  ultimoUsoComando.set(chaveCooldown, agora);
+
+  const urlLimpa = String(appUrl || "").replace(/\/+$/, "");
+
+  switch (comando) {
+    case "lista":
+      return responderLista(supabase, grupo, urlLimpa);
+    case "times":
+      return responderTimes(supabase, grupo, urlLimpa);
+    case "pix":
+      return responderPix(supabase, grupo, cfg, urlLimpa);
+    case "local":
+      return responderLocal(grupo, cfg);
+    case "ajuda":
+      return responderAjuda(grupo);
+    default:
+      return null;
+  }
+}

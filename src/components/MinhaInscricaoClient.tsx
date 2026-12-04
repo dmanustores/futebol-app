@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { PageContainer } from "@/src/components/PageContainer";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { normalizarCodigoPix, validarCodigoPixE2E } from "@/src/domain/pix";
 import {
@@ -109,6 +111,7 @@ export function MinhaInscricaoClient() {
   >("pix");
   const [carregando, setCarregando] = useState(true);
   const [enviando, setEnviando] = useState(false);
+  const [confirmarCancelarAberto, setConfirmarCancelarAberto] = useState(false);
 
   // Campos de comprovante Pix
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -120,6 +123,7 @@ export function MinhaInscricaoClient() {
     valor: number | null;
     destinatario_nome: string | null;
     preencheuCodigo: boolean;
+    aviso: string | null;
   } | null>(null);
   const [tokenValidacao, setTokenValidacao] = useState<string | null>(null);
   const [codigoTransacao, setCodigoTransacao] = useState("");
@@ -243,11 +247,13 @@ export function MinhaInscricaoClient() {
     }
   }
 
-  async function cancelarInscricao() {
+  function cancelarInscricao() {
     if (!dados?.jogo?.id) return;
-    if (!window.confirm("Tem certeza que deseja cancelar sua inscrição?")) {
-      return;
-    }
+    setConfirmarCancelarAberto(true);
+  }
+
+  async function executarCancelarInscricao() {
+    if (!dados?.jogo?.id) return;
     setEnviando(true);
     try {
       const res = await fetch(`/api/jogos/${dados.jogo.id}/inscricoes/minha`, {
@@ -259,6 +265,7 @@ export function MinhaInscricaoClient() {
         setToastMsg(json.erro || "Não foi possível cancelar sua inscrição.");
         return;
       }
+      setConfirmarCancelarAberto(false);
       setToastTipo("sucesso");
       setToastMsg("Inscrição cancelada.");
       await carregar(grupoId);
@@ -372,6 +379,7 @@ export function MinhaInscricaoClient() {
               ? json.analise.destinatario_nome
               : null,
           preencheuCodigo,
+          aviso: typeof json.aviso === "string" ? json.aviso : null,
         });
       }
     } catch (err) {
@@ -499,8 +507,18 @@ export function MinhaInscricaoClient() {
       : null;
 
   return (
-    <div className="mx-auto max-w-xl space-y-5">
+    <PageContainer variante="estreito" className="space-y-5">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
+      <ConfirmDialog
+        aberto={confirmarCancelarAberto}
+        titulo="Cancelar sua inscrição?"
+        descricao="Sua vaga será liberada imediatamente para a fila de espera."
+        labelConfirmar="Sim, cancelar inscrição"
+        variante="destrutivo"
+        processando={enviando}
+        onCancelar={() => setConfirmarCancelarAberto(false)}
+        onConfirmar={executarCancelarInscricao}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -677,7 +695,7 @@ export function MinhaInscricaoClient() {
                             type="button"
                             disabled={enviando}
                             onClick={() => trocarFormaPagamento(forma)}
-                            className={`rounded-xl border px-2 py-2.5 text-xs font-bold capitalize transition ${
+                            className={`min-h-11 rounded-xl border px-2 py-2.5 text-xs font-bold capitalize transition ${
                               ativo
                                 ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
                                 : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
@@ -704,8 +722,8 @@ export function MinhaInscricaoClient() {
                       </p>
 
                       {dados.grupo.chave_pix && (
-                        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2.5 text-xs">
-                          <span className="truncate text-[#5a6270]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2.5 text-xs">
+                          <span className="min-w-0 break-all text-[#5a6270]">
                             Chave Pix:{" "}
                             <strong className="text-[#1a1a2e]">
                               {dados.grupo.chave_pix}
@@ -714,7 +732,7 @@ export function MinhaInscricaoClient() {
                           <button
                             type="button"
                             onClick={copiarChavePix}
-                            className="shrink-0 rounded-lg bg-[#e8f4ff] px-2.5 py-1 font-bold text-[#0066e6] hover:bg-[#d6ebff]"
+                            className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-[#e8f4ff] px-3.5 py-2 font-bold text-[#0066e6] hover:bg-[#d6ebff]"
                           >
                             Copiar
                           </button>
@@ -722,10 +740,14 @@ export function MinhaInscricaoClient() {
                       )}
 
                       <div>
-                        <label className="block text-xs font-semibold text-[#1a1a2e]">
+                        <label
+                          htmlFor="comprovante-pix-arquivo"
+                          className="block text-xs font-semibold text-[#1a1a2e]"
+                        >
                           Comprovante (JPG, PNG ou PDF, até 2 MB)
                         </label>
                         <input
+                          id="comprovante-pix-arquivo"
                           type="file"
                           accept="image/jpeg,image/png,application/pdf"
                           required
@@ -756,8 +778,13 @@ export function MinhaInscricaoClient() {
                               </p>
                             )}
                             {!resumoAnalise.preencheuCodigo && (
-                              <p className="mt-0.5 text-[11px] text-emerald-700">
+                              <p className="mt-0.5 text-xs text-emerald-700">
                                 Cole o ID da transação (32 caracteres, começa com E) abaixo.
+                              </p>
+                            )}
+                            {resumoAnalise.aviso && (
+                              <p className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800">
+                                {resumoAnalise.aviso}
                               </p>
                             )}
                           </div>
@@ -766,11 +793,14 @@ export function MinhaInscricaoClient() {
 
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <label className="block text-xs font-semibold text-[#1a1a2e]">
+                          <label
+                            htmlFor="pix-codigo-transacao"
+                            className="block text-xs font-semibold text-[#1a1a2e]"
+                          >
                             Código / ID da transação Pix (32 caracteres)
                           </label>
                           <span
-                            className={`text-[11px] font-semibold ${
+                            className={`text-xs font-semibold ${
                               statusCodigoPix?.valido
                                 ? "text-emerald-700"
                                 : codigoNormalizado.length > 0
@@ -782,6 +812,7 @@ export function MinhaInscricaoClient() {
                           </span>
                         </div>
                         <input
+                          id="pix-codigo-transacao"
                           type="text"
                           required
                           minLength={32}
@@ -804,11 +835,11 @@ export function MinhaInscricaoClient() {
                           }`}
                         />
                         {statusCodigoPix && !statusCodigoPix.valido ? (
-                          <p className="mt-1 text-[11px] text-red-600">
+                          <p className="mt-1 text-xs text-red-600">
                             {statusCodigoPix.erro}
                           </p>
                         ) : (
-                          <p className="mt-1 text-[11px] text-[#5a6270]">
+                          <p className="mt-1 text-xs text-[#5a6270]">
                             Padrão Banco Central: começa com &quot;E&quot; e tem
                             32 caracteres (consta no comprovante do banco).
                           </p>
@@ -816,10 +847,14 @@ export function MinhaInscricaoClient() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-[#1a1a2e]">
+                        <label
+                          htmlFor="pix-data-hora"
+                          className="block text-xs font-semibold text-[#1a1a2e]"
+                        >
                           Data e hora do Pix
                         </label>
                         <input
+                          id="pix-data-hora"
                           type="datetime-local"
                           required
                           value={dataHoraPix}
@@ -956,6 +991,6 @@ export function MinhaInscricaoClient() {
           </section>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

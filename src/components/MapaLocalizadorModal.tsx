@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 import type L from "leaflet";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { useDialogA11y } from "@/src/components/useDialogA11y";
 
 interface ResultadoBusca {
   lat: number;
@@ -46,7 +49,14 @@ export function MapaLocalizadorModal({
   onConfirmar,
 }: MapaLocalizadorModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const mapaRef = useRef<L.Map | null>(null);
+
+  useDialogA11y({
+    aberto,
+    onFechar,
+    containerRef: dialogRef,
+  });
   const marcadorRef = useRef<L.Marker | null>(null);
   const leafletRef = useRef<typeof L | null>(null);
   const camadaMapaRef = useRef<L.LayerGroup | null>(null);
@@ -357,7 +367,11 @@ export function MapaLocalizadorModal({
       aria-modal="true"
       aria-label="Selecionar localização no mapa"
     >
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xl"
+      >
         <div className="flex items-center justify-between bg-gradient-to-r from-[#021849] to-[#0a2a6b] px-5 py-4 text-white">
           <div>
             <h3 className="text-base font-extrabold tracking-tight text-white">
@@ -370,10 +384,11 @@ export function MapaLocalizadorModal({
           </div>
           <button
             type="button"
+            aria-label="Fechar seletor de localização"
             onClick={onFechar}
-            className="rounded-lg px-2.5 py-1 text-sm text-[#c5d5e9] transition hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#c5d5e9] transition hover:bg-white/10 hover:text-white"
           >
-            ✕
+            <X size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
           </button>
         </div>
 
@@ -390,7 +405,7 @@ export function MapaLocalizadorModal({
                 }
               }}
               placeholder="Buscar rua, arena, bairro ou cidade (ex.: R. Benedito Eleutério, Bauru)..."
-              className="min-w-[200px] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
+              className="min-w-48 flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
             />
             <button
               type="button"
@@ -483,7 +498,7 @@ export function MapaLocalizadorModal({
                     </a>
                   )}
                 </div>
-                <p className="text-[11px] text-[#5a6270]">
+                <p className="text-xs text-[#5a6270]">
                   Coordenadas: {ponto.lat.toFixed(6)}, {ponto.lng.toFixed(6)}
                 </p>
                 {enderecoDetectado && (

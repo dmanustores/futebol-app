@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
+import { PageContainer } from "@/src/components/PageContainer";
+import { StatusPagamentoBadge } from "@/src/components/StatusPagamentoBadge";
 import {
   corHexEhClara,
   obterEstiloCorTime,
@@ -253,8 +255,8 @@ export function HistoricoClient({
   const partidasRodada = detalhe?.partidas ?? [];
   const classificacaoRodada = detalhe?.classificacao ?? [];
 
-  return (
-    <div className={embutido ? "space-y-4 sm:space-y-5" : "mx-auto max-w-4xl space-y-5"}>
+  const conteudo = (
+    <>
       {!embutido && (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -333,7 +335,7 @@ export function HistoricoClient({
                     <p className="text-xs font-bold capitalize">
                       {formatarDataHoraFuso(r.data_hora, fuso)}
                     </p>
-                    <div className="mt-1 flex items-center gap-1.5 text-[11px]">
+                    <div className="mt-1 flex items-center gap-1.5 text-xs">
                       <span
                         className={
                           selecionada ? "text-[#c5d5e9]" : "text-[#5a6270]"
@@ -345,7 +347,7 @@ export function HistoricoClient({
                       </span>
                       {r.temSorteio && (
                         <span
-                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                          className={`rounded-full px-1.5 py-0.5 text-[0.6875rem] font-semibold ${
                             selecionada
                               ? "bg-[#0066e6] text-white"
                               : "bg-emerald-100 text-emerald-800"
@@ -370,7 +372,7 @@ export function HistoricoClient({
               {/* Resumo da rodada selecionada */}
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5a6270]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
                     Rodada selecionada
                   </p>
                   <p className="mt-0.5 text-base font-extrabold capitalize text-[#1a1a2e]">
@@ -401,7 +403,7 @@ export function HistoricoClient({
                     </h2>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="border-b border-[#e2e8f0] text-[11px] uppercase text-[#5a6270]">
+                        <thead className="border-b border-[#e2e8f0] text-xs uppercase text-[#5a6270]">
                           <tr>
                             <th className="py-2 pr-2">Time</th>
                             <th className="w-10 py-2 text-center">J</th>
@@ -452,7 +454,7 @@ export function HistoricoClient({
                           className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                         >
                           <span className="flex flex-wrap items-center gap-1.5 font-semibold text-[#1a1a2e]">
-                            <span className="text-[#94a3b8]">#{p.numero}</span>
+                            <span className="text-[#475569]">#{p.numero}</span>
                             <BolinhaCor
                               letra={p.time_casa}
                               nomesTimes={nomesTimes}
@@ -473,7 +475,7 @@ export function HistoricoClient({
                               {obterNomeCurtoTime(p.time_visitante, nomesTimes)}
                             </span>
                           </span>
-                          <span className="rounded-full bg-[#f8fafc] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]">
+                          <span className="rounded-full bg-[#f8fafc] px-2.5 py-0.5 text-xs font-semibold text-[#5a6270]">
                             {p.vencedor === "empate"
                               ? `Empate (saiu ${
                                   p.proximo_fora
@@ -553,7 +555,7 @@ export function HistoricoClient({
                               {obterNomeTime(time, nomesTimes)}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                                 corHeader
                                   ? ehClara
                                     ? "bg-black/10 text-[#1a1a2e]"
@@ -574,7 +576,7 @@ export function HistoricoClient({
                                   {j.apelido}
                                 </span>
                                 {j.papel === "goleiro" && (
-                                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-amber-800">
                                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                                     Goleiro
                                   </span>
@@ -595,7 +597,7 @@ export function HistoricoClient({
                   <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
                     Lista final · Titulares ({detalhe.titulares.length}/15)
                   </h2>
-                  <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#0066e6]">
+                  <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
                     {
                       detalhe.titulares.filter((t) => t.posicao === "goleiro")
                         .length
@@ -633,7 +635,7 @@ export function HistoricoClient({
                                 {item.apelido}
                               </p>
                               <span
-                                className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                                className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
                                   isGoleiro
                                     ? "bg-amber-100 text-amber-800"
                                     : "bg-[#e8f4ff] text-[#0066e6]"
@@ -648,11 +650,11 @@ export function HistoricoClient({
                               </span>
                             </div>
                           </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.classe}`}
-                          >
-                            {badge.texto}
-                          </span>
+                          <StatusPagamentoBadge
+                            status={item.status_pagamento}
+                            textoCustom={badge.texto}
+                            className="shrink-0"
+                          />
                         </li>
                       );
                     })}
@@ -681,7 +683,7 @@ export function HistoricoClient({
                           </span>
                         </div>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
                             item.posicao === "goleiro"
                               ? "bg-amber-100 text-amber-800"
                               : "bg-[#e8f4ff] text-[#0066e6]"
@@ -715,9 +717,7 @@ export function HistoricoClient({
                         className="flex items-center justify-between py-2 text-sm text-[#1a1a2e] first:pt-0 last:pb-0"
                       >
                         <span className="font-medium">{item.apelido}</span>
-                        <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">
-                          Não pago
-                        </span>
+                        <StatusPagamentoBadge status="nao_pago" />
                       </li>
                     ))}
                   </ul>
@@ -727,6 +727,14 @@ export function HistoricoClient({
           )}
         </>
       )}
-    </div>
+    </>
+  );
+
+  return embutido ? (
+    <div className="space-y-4 sm:space-y-5">{conteudo}</div>
+  ) : (
+    <PageContainer variante="padrao" className="space-y-5">
+      {conteudo}
+    </PageContainer>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { AppLoader } from "@/src/components/AppLoader";
 import {
   formatarDiaSemana,
   type GrupoConfigDados,
@@ -246,7 +247,7 @@ export default function SuperadminGruposPage() {
 
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
         {carregando ? (
-          <p className="text-sm text-[#5a6270]">Carregando...</p>
+          <AppLoader mensagem="Carregando grupos..." />
         ) : grupos.length === 0 ? (
           <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
             Nenhum grupo cadastrado.
@@ -324,7 +325,7 @@ export default function SuperadminGruposPage() {
                                   href={g.config.local_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="shrink-0 font-bold text-[#0066e6] hover:underline"
+                                  className="tap-target shrink-0 font-bold text-[#0066e6] hover:underline"
                                 >
                                   Ver no mapa ↗
                                 </a>
@@ -341,7 +342,7 @@ export default function SuperadminGruposPage() {
                         onClick={() =>
                           emEdicao ? cancelarEdicao() : iniciarEdicao(g)
                         }
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
                       >
                         {emEdicao ? "Fechar edição" : "Editar dados"}
                       </button>
@@ -353,13 +354,13 @@ export default function SuperadminGruposPage() {
                             "Link de convite copiado!",
                           )
                         }
-                        className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
                       >
                         Copiar link
                       </button>
                       <Link
                         href={`/gestao/pendentes?grupoId=${g.id}`}
-                        className="rounded-xl bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                        className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                       >
                         Pendentes ({g.pendentes})
                       </Link>

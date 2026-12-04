@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AppLoader } from "@/src/components/AppLoader";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { Toast } from "@/src/components/Toast";
 
@@ -130,10 +131,14 @@ export default function SuperadminNovidadesPage() {
         <form onSubmit={publicar} className="mt-4 space-y-3.5">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-[#1a1a2e]">
+              <label
+                htmlFor="novidade-titulo"
+                className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+              >
                 Título da novidade
               </label>
               <input
+                id="novidade-titulo"
                 type="text"
                 required
                 minLength={3}
@@ -141,29 +146,37 @@ export default function SuperadminNovidadesPage() {
                 placeholder="Ex.: Novo menu Partidas ao vivo e placar!"
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
-                className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm outline-none focus:border-[#007a38] focus:bg-white"
+                className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm outline-none focus:border-[#0066e6] focus:bg-white"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#1a1a2e]">
+              <label
+                htmlFor="novidade-versao"
+                className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+              >
                 Versão (opcional)
               </label>
               <input
+                id="novidade-versao"
                 type="text"
                 maxLength={30}
                 placeholder="Ex.: v1.2"
                 value={versao}
                 onChange={(e) => setVersao(e.target.value)}
-                className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm outline-none focus:border-[#007a38] focus:bg-white"
+                className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm outline-none focus:border-[#0066e6] focus:bg-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#1a1a2e]">
+            <label
+              htmlFor="novidade-mensagem"
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
               O que mudou (mensagem curta para os jogadores)
             </label>
             <textarea
+              id="novidade-mensagem"
               required
               minLength={10}
               maxLength={1000}
@@ -171,14 +184,14 @@ export default function SuperadminNovidadesPage() {
               placeholder="Explique em 1 ou 2 frases o que há de novo e onde encontrar no menu..."
               value={mensagem}
               onChange={(e) => setMensagem(e.target.value)}
-              className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm outline-none focus:border-[#007a38] focus:bg-white"
+              className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm outline-none focus:border-[#0066e6] focus:bg-white"
             />
           </div>
 
           <button
             type="submit"
             disabled={publicando}
-            className="rounded-xl bg-[#007a38] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#00612d] disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
           >
             {publicando ? "Publicando..." : "Publicar novidade para todos"}
           </button>
@@ -191,7 +204,7 @@ export default function SuperadminNovidadesPage() {
         </h2>
 
         {carregando ? (
-          <p className="text-sm text-[#5a6270]">Carregando...</p>
+          <AppLoader mensagem="Carregando comunicados..." />
         ) : comunicados.length === 0 ? (
           <p className="text-sm text-[#5a6270]">
             Nenhuma novidade publicada ainda.
@@ -209,12 +222,12 @@ export default function SuperadminNovidadesPage() {
                       {c.titulo}
                     </p>
                     {c.versao && (
-                      <span className="rounded bg-[#eef2f6] px-1.5 py-0.5 text-[10px] font-semibold text-[#5a6270]">
+                      <span className="rounded bg-[#eef2f6] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5a6270]">
                         {c.versao}
                       </span>
                     )}
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                      className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold uppercase ${
                         c.ativo
                           ? "bg-emerald-100 text-emerald-800"
                           : "bg-zinc-100 text-zinc-500"
@@ -226,7 +239,7 @@ export default function SuperadminNovidadesPage() {
                   <p className="whitespace-pre-line text-xs text-[#5a6270]">
                     {c.mensagem}
                   </p>
-                  <p className="text-[11px] capitalize text-zinc-400">
+                  <p className="text-xs capitalize text-[#475569]">
                     {formatarDataHoraFuso(c.criado_em)} · Visualizado por{" "}
                     <strong>{c.lidos}</strong> usuário(s)
                   </p>
@@ -237,7 +250,7 @@ export default function SuperadminNovidadesPage() {
                     href={c.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    className="inline-flex min-h-11 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
                   >
                     WhatsApp ↗
                   </a>
@@ -245,7 +258,7 @@ export default function SuperadminNovidadesPage() {
                     type="button"
                     disabled={acaoId === c.id}
                     onClick={() => alternarAtivo(c)}
-                    className="rounded-lg border border-[#cbd5e1] px-2.5 py-1.5 text-xs font-medium text-[#5a6270] hover:bg-[#f8fafc] disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] px-3 py-2 text-xs font-medium text-[#5a6270] hover:bg-[#f8fafc] disabled:opacity-50"
                   >
                     {c.ativo ? "Encerrar" : "Reativar"}
                   </button>

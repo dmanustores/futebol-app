@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { PageContainer } from "@/src/components/PageContainer";
 import {
   corHexEhClara,
   obterEstiloCorTime,
@@ -176,7 +177,7 @@ export function TimesClient() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <PageContainer variante="padrao" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
@@ -197,7 +198,7 @@ export function TimesClient() {
                 ? `/partidas?aba=historico&grupoId=${grupoId}`
                 : "/partidas?aba=historico"
             }
-            className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
           >
             Rodadas anteriores
           </Link>
@@ -270,7 +271,7 @@ export function TimesClient() {
               return (
                 <section
                   key={letra}
-                  className="min-w-[250px] flex-1 overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm"
+                  className="min-w-[15.625rem] flex-1 overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm"
                 >
                   <div
                     style={
@@ -289,7 +290,7 @@ export function TimesClient() {
                       {obterNomeTime(letra, dados.nomesTimes)}
                     </h2>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                         corHeader
                           ? ehClara
                             ? "bg-black/10 text-[#1a1a2e]"
@@ -310,7 +311,7 @@ export function TimesClient() {
                           {j.apelido}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`rounded-full px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase ${
                             j.papel === "goleiro"
                               ? "bg-amber-100 text-amber-800"
                               : "bg-[#f1f5f9] text-[#5a6270]"
@@ -327,6 +328,6 @@ export function TimesClient() {
           </div>
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

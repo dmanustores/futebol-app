@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { AppLoader } from "@/src/components/AppLoader";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { corHexEhClara, type CorColete } from "@/src/domain/coletes";
 import {
   WHATSAPP_EVENTOS_PADRAO,
@@ -68,6 +70,7 @@ export function ConfiguracoesGrupoClient() {
   const [editCorHex, setEditCorHex] = useState("#2563eb");
   const [editAtivo, setEditAtivo] = useState(true);
   const [salvandoColete, setSalvandoColete] = useState(false);
+  const [coleteExcluir, setColeteExcluir] = useState<CorColete | null>(null);
   const [msgColete, setMsgColete] = useState<string | null>(null);
   const [erroColete, setErroColete] = useState<string | null>(null);
 
@@ -75,6 +78,7 @@ export function ConfiguracoesGrupoClient() {
   const [whatsappServidorConfigurado, setWhatsappServidorConfigurado] =
     useState(false);
   const [whatsappBotAtivo, setWhatsappBotAtivo] = useState(false);
+  const [whatsappComandosAtivos, setWhatsappComandosAtivos] = useState(true);
   const [whatsappGrupoJid, setWhatsappGrupoJid] = useState("");
   const [whatsappMensagens, setWhatsappMensagens] =
     useState<WhatsappMensagensConfig>({ ...WHATSAPP_MENSAGENS_PADRAO });
@@ -167,6 +171,9 @@ export function ConfiguracoesGrupoClient() {
           Boolean(data.whatsappBot?.servidorConfigurado),
         );
         setWhatsappBotAtivo(Boolean(g.config?.whatsapp_bot_ativo));
+        setWhatsappComandosAtivos(
+          g.config?.whatsapp_comandos_ativos !== false,
+        );
         setWhatsappGrupoJid(g.config?.whatsapp_grupo_jid ?? "");
         setWhatsappMensagens({
           ...WHATSAPP_MENSAGENS_PADRAO,
@@ -208,6 +215,7 @@ export function ConfiguracoesGrupoClient() {
           convidados_ativo: convidadosAtivo,
           convidados_limite_por_membro: convidadosLimite,
           whatsapp_bot_ativo: whatsappBotAtivo,
+          whatsapp_comandos_ativos: whatsappComandosAtivos,
           whatsapp_grupo_jid: whatsappGrupoJid,
           whatsapp_mensagens: whatsappMensagens,
           whatsapp_eventos: whatsappEventos,
@@ -314,11 +322,13 @@ export function ConfiguracoesGrupoClient() {
     }
   }
 
-  async function excluirColete(c: CorColete) {
+  function excluirColete(c: CorColete) {
     if (!grupoId || !podeExcluirColetes) return;
-    if (!window.confirm(`Excluir a cor "${c.nome}" do cadastro de coletes?`)) {
-      return;
-    }
+    setColeteExcluir(c);
+  }
+
+  async function executarExcluirColete(c: CorColete) {
+    if (!grupoId || !podeExcluirColetes) return;
 
     setErroColete(null);
     setMsgColete(null);
@@ -337,6 +347,7 @@ export function ConfiguracoesGrupoClient() {
       }
       setColetes(data.coletes ?? []);
       if (editandoId === c.id) setEditandoId(null);
+      setColeteExcluir(null);
       setMsgColete(`Cor "${c.nome}" excluída.`);
     } catch {
       setErroColete("Erro de conexão.");
@@ -376,6 +387,18 @@ export function ConfiguracoesGrupoClient() {
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        aberto={coleteExcluir !== null}
+        titulo={`Excluir a cor "${coleteExcluir?.nome ?? ""}"?`}
+        descricao="Esta cor será removida do cadastro de coletes do grupo."
+        labelConfirmar="Sim, excluir cor"
+        variante="destrutivo"
+        processando={salvandoColete}
+        onCancelar={() => setColeteExcluir(null)}
+        onConfirmar={() => {
+          if (coleteExcluir) return executarExcluirColete(coleteExcluir);
+        }}
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
@@ -419,7 +442,7 @@ export function ConfiguracoesGrupoClient() {
 
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
         {carregandoGrupos || carregandoConfig ? (
-          <p className="text-sm text-[#5a6270]">Carregando...</p>
+          <AppLoader mensagem="Carregando configurações..." />
         ) : !grupoId ? (
           <p className="text-sm text-[#5a6270]">Nenhum grupo disponível.</p>
         ) : (
@@ -456,7 +479,7 @@ export function ConfiguracoesGrupoClient() {
                 <button
                   type="submit"
                   disabled={salvando}
-                  className="w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
+                  className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
                 >
                   {salvando ? "Salvando..." : "Salvar configurações"}
                 </button>
@@ -473,6 +496,8 @@ export function ConfiguracoesGrupoClient() {
           servidorConfigurado={whatsappServidorConfigurado}
           botAtivo={whatsappBotAtivo}
           onBotAtivoChange={setWhatsappBotAtivo}
+          comandosAtivos={whatsappComandosAtivos}
+          onComandosAtivosChange={setWhatsappComandosAtivos}
           grupoJid={whatsappGrupoJid}
           onGrupoJidChange={setWhatsappGrupoJid}
           mensagens={whatsappMensagens}
@@ -533,10 +558,14 @@ export function ConfiguracoesGrupoClient() {
 
             {convidadosAtivo && (
               <div className="border-t border-[#e2e8f0] pt-3">
-                <label className="block text-xs font-bold text-[#1a1a2e]">
+                <label
+                  htmlFor="config-limite-convidados"
+                  className="block text-xs font-bold text-[#1a1a2e]"
+                >
                   Limite de convidados por membro (por jogo)
                 </label>
                 <select
+                  id="config-limite-convidados"
                   value={convidadosLimite === null ? "" : String(convidadosLimite)}
                   disabled={!podeConfigurarConvidados || salvandoConvidados}
                   onChange={(e) =>
@@ -562,7 +591,7 @@ export function ConfiguracoesGrupoClient() {
                   type="button"
                   disabled={salvandoConvidados}
                   onClick={salvarRegraConvidados}
-                  className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                 >
                   {salvandoConvidados ? "Salvando..." : "Salvar regra de convidados"}
                 </button>
@@ -631,13 +660,13 @@ export function ConfiguracoesGrupoClient() {
                 <button
                   type="submit"
                   disabled={salvandoColete || novoNome.trim().length < 2}
-                  className="h-10 w-full shrink-0 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50 sm:w-auto"
+                  className="min-h-11 w-full shrink-0 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50 sm:w-auto"
                 >
                   + Adicionar cor
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-medium text-[#5a6270]">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-xs font-medium text-[#5a6270]">
                   Atalhos:
                 </span>
                 {CORES_SUGERIDAS.map((hex) => (
@@ -646,13 +675,17 @@ export function ConfiguracoesGrupoClient() {
                     type="button"
                     aria-label={`Usar cor ${hex}`}
                     onClick={() => setNovaCorHex(hex)}
-                    style={{ backgroundColor: hex }}
-                    className={`h-6 w-6 rounded-full border transition ${
-                      novaCorHex.toLowerCase() === hex
-                        ? "scale-110 border-[#021849] ring-2 ring-[#0066e6]/40"
-                        : "border-[#cbd5e1]"
-                    }`}
-                  />
+                    className="flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-[#e2e8f0]/60"
+                  >
+                    <span
+                      style={{ backgroundColor: hex }}
+                      className={`h-6 w-6 rounded-full border transition ${
+                        novaCorHex.toLowerCase() === hex
+                          ? "scale-110 border-[#021849] ring-2 ring-[#0066e6]/40"
+                          : "border-[#cbd5e1]"
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
             </form>
@@ -709,7 +742,7 @@ export function ConfiguracoesGrupoClient() {
                           type="button"
                           onClick={() => setEditandoId(null)}
                           disabled={salvandoColete}
-                          className="h-9 rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-semibold text-[#5a6270] hover:bg-[#f1f5f9]"
+                          className="min-h-11 rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-semibold text-[#5a6270] hover:bg-[#f1f5f9]"
                         >
                           Cancelar
                         </button>
@@ -723,7 +756,7 @@ export function ConfiguracoesGrupoClient() {
                               ativo: editAtivo,
                             })
                           }
-                          className="h-9 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white hover:bg-[#0052bd] disabled:opacity-50"
+                          className="min-h-11 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white hover:bg-[#0052bd] disabled:opacity-50"
                         >
                           Salvar
                         </button>
@@ -755,7 +788,7 @@ export function ConfiguracoesGrupoClient() {
                           Time {c.nome}
                         </p>
                         <span
-                          className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold uppercase ${
                             c.ativo
                               ? "bg-[#e8f4ff] text-[#0066e6]"
                               : "bg-[#f1f5f9] text-[#5a6270]"
@@ -778,7 +811,7 @@ export function ConfiguracoesGrupoClient() {
                               ativo: !c.ativo,
                             })
                           }
-                          className="flex-1 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f8fafc] sm:flex-none"
+                          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f8fafc] sm:flex-none"
                         >
                           {c.ativo ? "Desativar" : "Ativar"}
                         </button>
@@ -786,7 +819,7 @@ export function ConfiguracoesGrupoClient() {
                           type="button"
                           disabled={salvandoColete}
                           onClick={() => iniciarEdicaoColete(c)}
-                          className="flex-1 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f8fafc] sm:flex-none"
+                          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f8fafc] sm:flex-none"
                         >
                           Editar
                         </button>
@@ -795,7 +828,7 @@ export function ConfiguracoesGrupoClient() {
                             type="button"
                             disabled={salvandoColete}
                             onClick={() => excluirColete(c)}
-                            className="flex-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 sm:flex-none"
+                            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 sm:flex-none"
                           >
                             Excluir
                           </button>
