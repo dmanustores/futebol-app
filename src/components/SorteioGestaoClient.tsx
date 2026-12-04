@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ChevronDown, ChevronUp, Shirt } from "lucide-react";
+import { CoresColetesCard } from "@/src/components/CoresColetesCard";
 import { Toast } from "@/src/components/Toast";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
   obterEstiloCorTime,
   obterNomeCurtoTime,
@@ -105,6 +107,7 @@ export function SorteioGestaoClient() {
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
+  const [coletesAberto, setColetesAberto] = useState(false);
   const fecharToast = useCallback(() => setToastMsg(null), []);
 
   const carregar = useCallback(async (idGrupo: string) => {
@@ -406,13 +409,33 @@ export function SorteioGestaoClient() {
               </span>
             )}
 
-            <Link
-              href={`/gestao/configuracoes?aba=coletes${grupoId ? `&grupoId=${grupoId}` : ""}`}
-              className="ml-auto inline-flex items-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#0066e6] transition hover:border-[#cbd5e1] hover:bg-[#e8f4ff]"
+            <button
+              type="button"
+              aria-expanded={coletesAberto}
+              onClick={() => setColetesAberto((v) => !v)}
+              className={`ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                coletesAberto
+                  ? "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
+                  : "border-[#e2e8f0] bg-[#f8fafc] text-[#0066e6] hover:border-[#cbd5e1] hover:bg-[#e8f4ff]"
+              }`}
             >
-              Cores de coletes →
-            </Link>
+              <Shirt size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              <span>Cores de coletes</span>
+              {coletesAberto ? (
+                <ChevronUp size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              )}
+            </button>
           </section>
+
+          {coletesAberto && grupoId && (
+            <CoresColetesCard
+              grupoId={grupoId}
+              podeGerenciar={dados.permissoes.podeGestao}
+              podeExcluir={dados.permissoes.podeLiberarIncompleto}
+            />
+          )}
 
           {/* Estrelas de convidados (ADM ou Fiscal) */}
           {(convidadosLinhaTitulares.length > 0 ||

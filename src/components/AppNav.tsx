@@ -152,7 +152,7 @@ export function AppNav({
       ? [{ href: "/gestao", label: "Gestão do grupo", icon: "gestao" as const }]
       : []),
     ...(isSuperadmin
-      ? [{ href: "/superadmin/grupos", label: "Superadmin", icon: "admin" as const }]
+      ? [{ href: "/superadmin", label: "Superadmin", icon: "admin" as const }]
       : []),
   ];
 
@@ -202,7 +202,7 @@ export function AppNav({
     ...(isSuperadmin
       ? [
           {
-            href: "/superadmin/grupos",
+            href: "/superadmin",
             label: "Superadmin",
             descricao: "Grupos e usuários",
             icon: "admin" as const,
