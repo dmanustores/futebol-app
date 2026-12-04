@@ -391,7 +391,7 @@ export function GrupoDadosFields({
               Quem entrou por último sai — defensor fica
             </option>
             <option value="manual">
-              Fiscal / ADM escolhe manualmente quem sai
+              FISCAL / ADM escolhe manualmente quem sai
             </option>
           </select>
         </div>

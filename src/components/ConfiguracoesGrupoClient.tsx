@@ -450,7 +450,7 @@ export function ConfiguracoesGrupoClient() {
             {!podeEditar && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
                 Apenas administradores do grupo podem alterar os dados gerais.
-                Como fiscal, você pode incluir e editar cores de coletes abaixo.
+                Como FISCAL, você pode incluir e editar cores de coletes abaixo.
               </p>
             )}
 
@@ -520,7 +520,7 @@ export function ConfiguracoesGrupoClient() {
               Defina se membros ativos podem adicionar convidados na fila de
               suplentes e o limite por membro. Convidados ficam atrás dos
               membros do grupo e têm pagamento obrigatório via Pix caso subam
-              para titular. ADM e Fiscal podem ajustar a qualquer momento.
+              para titular. ADM e FISCAL podem ajustar a qualquer momento.
             </p>
           </div>
 
@@ -613,7 +613,7 @@ export function ConfiguracoesGrupoClient() {
               partida.{" "}
               {podeExcluirColetes
                 ? "ADM pode incluir, alterar e excluir."
-                : "ADM e Fiscal podem incluir e alterar; exclusão apenas por ADM."}
+                : "ADM e FISCAL podem incluir e alterar; exclusão apenas por ADM."}
             </p>
           </div>
 

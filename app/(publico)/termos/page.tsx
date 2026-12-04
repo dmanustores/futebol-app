@@ -28,7 +28,7 @@ export default function TermosPage() {
               2. Visibilidade e segurança
             </h2>
             <p>
-              Seu telefone é visível apenas para ADM, fiscal e superadmin do
+              Seu telefone é visível apenas para ADM, FISCAL e superadmin do
               grupo. Senhas são armazenadas exclusivamente como hash
               criptográfico. Acessos de superadmin e alterações administrativas
               ficam registrados em logs de auditoria.

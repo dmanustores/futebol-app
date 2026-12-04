@@ -21,6 +21,7 @@ export const criarEventoPartidaSchema = z.object({
   autor_inscricao_id: z.string().uuid().nullable().optional(),
   assistencia_inscricao_id: z.string().uuid().nullable().optional(),
   segundo_partida: z.number().int().min(0).max(7200).optional(),
+  idempotency_key: z.string().trim().min(1).max(120).optional(),
 });
 
 const hexSchema = z

@@ -343,10 +343,22 @@ export function ListaJogoClient() {
   async function executarRemoverInscricaoAdm(item: LinhaInscricao) {
     if (!dadosJogo?.jogo?.id) return;
     setRemovendoId(item.id);
+    const precisaEstorno = item.status_pagamento === "pago";
     try {
       const res = await fetch(
         `/api/jogos/${dadosJogo.jogo.id}/inscricoes/${item.id}`,
-        { method: "DELETE" },
+        {
+          method: "DELETE",
+          headers: precisaEstorno
+            ? { "Content-Type": "application/json" }
+            : undefined,
+          body: precisaEstorno
+            ? JSON.stringify({
+                estornarPagamento: true,
+                motivoEstorno: "Remoção da lista pelo ADM",
+              })
+            : undefined,
+        },
       );
       const data = await res.json();
       if (!res.ok) {
@@ -356,10 +368,11 @@ export function ListaJogoClient() {
       }
       setConfirmacaoPendente(null);
       setToastTipo("sucesso");
+      const sufixoEstorno = data.estornado ? " e Pix estornado no financeiro" : "";
       setToastMsg(
         data.promovidos > 0
-          ? `${item.apelido} removido. Suplente promovido!`
-          : `${item.apelido} removido da lista.`,
+          ? `${item.apelido} removido${sufixoEstorno}. Suplente promovido!`
+          : `${item.apelido} removido da lista${sufixoEstorno}.`,
       );
       await carregarTudo(grupoId);
     } catch {
@@ -596,17 +609,23 @@ export function ListaJogoClient() {
         aberto={confirmacaoPendente !== null}
         titulo={
           confirmacaoPendente?.tipo === "remover_adm"
-            ? `Remover ${confirmacaoPendente.item.apelido} da lista?`
+            ? confirmacaoPendente.item.status_pagamento === "pago"
+              ? `Estornar Pix e remover ${confirmacaoPendente.item.apelido}?`
+              : `Remover ${confirmacaoPendente.item.apelido} da lista?`
             : "Confirmar que você não vai?"
         }
         descricao={
           confirmacaoPendente?.tipo === "remover_adm"
-            ? "Se este jogador for titular, o primeiro suplente da fila sobe automaticamente."
+            ? confirmacaoPendente.item.status_pagamento === "pago"
+              ? "Este jogador já possui Pix pago. Ao confirmar, o pagamento será marcado como estornado para sair do financeiro/caixa e a vaga será liberada para o próximo da fila."
+              : "Se este jogador for titular, o primeiro suplente da fila sobe automaticamente."
             : "Sua vaga será liberada imediatamente para o próximo da fila."
         }
         labelConfirmar={
           confirmacaoPendente?.tipo === "remover_adm"
-            ? "Sim, remover"
+            ? confirmacaoPendente.item.status_pagamento === "pago"
+              ? "Confirmar estorno e remover"
+              : "Sim, remover"
             : "Sim, liberar vaga"
         }
         variante="destrutivo"

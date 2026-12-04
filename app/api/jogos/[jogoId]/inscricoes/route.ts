@@ -1,8 +1,15 @@
+import { after } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { criarInscricaoSchema } from "@/src/schemas/jogos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -51,16 +58,31 @@ export async function POST(
   }
 
   const db = getDb();
-  const { data: jogo, error: erroJogo } = await db
-    .from("jogos")
-    .select("id, grupo_id, data_hora, status")
-    .eq("id", jogoId)
-    .maybeSingle();
+  const [jogoRes, sessaoRes] = await Promise.all([
+    db
+      .from("jogos")
+      .select("id, grupo_id, data_hora, status")
+      .eq("id", jogoId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
 
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  const { data: jogo, error: erroJogo } = jogoRes;
   if (erroJogo) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
+  const agora = new Date();
+  const [membroEncontrado, tick] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    executarTickGrupo(jogo.grupo_id, agora),
+  ]);
+
+  const auth = verificarPermissaoMembro(
+    sessaoRes.dados,
+    membroEncontrado,
+    "membro",
+  );
   if (!auth.ok) return auth.resposta;
 
   const membro = auth.dados.membro;
@@ -72,14 +94,7 @@ export async function POST(
     );
   }
 
-  const agora = new Date();
-  await executarTickGrupo(jogo.grupo_id, agora);
-
-  const { data: grupo } = await db
-    .from("grupos")
-    .select("fuso, config")
-    .eq("id", jogo.grupo_id)
-    .single();
+  const grupo = tick.grupo;
 
   const rodada = calcularRodadaAtual(
     agora,
@@ -134,20 +149,22 @@ export async function POST(
     return jsonErro(mapeado.texto, mapeado.status, res.erro ?? "erro");
   }
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "inscricao_criada",
-    entidade: "inscricoes",
-    entidadeId: res.inscricao_id ?? null,
-    depois: {
-      jogo_id: jogoId,
-      tipo: res.tipo,
-      ordem: res.ordem,
-      posicao: res.posicao,
-      forma_pagamento: parsed.data.forma_pagamento,
-      status_pagamento: res.status_pagamento,
-    },
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "inscricao_criada",
+      entidade: "inscricoes",
+      entidadeId: res.inscricao_id ?? null,
+      depois: {
+        jogo_id: jogoId,
+        tipo: res.tipo,
+        ordem: res.ordem,
+        posicao: res.posicao,
+        forma_pagamento: parsed.data.forma_pagamento,
+        status_pagamento: res.status_pagamento,
+      },
+    });
   });
 
   if (res.tipo === "titular") {

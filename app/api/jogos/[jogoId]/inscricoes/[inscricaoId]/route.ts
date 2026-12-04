@@ -13,11 +13,28 @@ import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
  * Dispara promoção de suplente automaticamente se ainda estiver dentro do horário.
  */
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ jogoId: string; inscricaoId: string }> },
 ) {
   const { jogoId, inscricaoId } = await context.params;
   const db = getDb();
+
+  let estornarPagamento = false;
+  let motivoEstorno = "";
+  try {
+    const texto = await request.text();
+    if (texto.trim()) {
+      const body = JSON.parse(texto) as {
+        estornarPagamento?: unknown;
+        motivoEstorno?: unknown;
+      };
+      estornarPagamento = body.estornarPagamento === true;
+      motivoEstorno =
+        typeof body.motivoEstorno === "string" ? body.motivoEstorno.trim() : "";
+    }
+  } catch {
+    // Corpo opcional; ignora se vazio ou inválido
+  }
 
   const { data: jogo, error: erroJogo } = await db
     .from("jogos")
@@ -34,7 +51,7 @@ export async function DELETE(
   const { data: inscricao, error: erroBusca } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, situacao",
+      "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, situacao, status_pagamento",
     )
     .eq("id", inscricaoId)
     .eq("jogo_id", jogoId)
@@ -77,6 +94,67 @@ export async function DELETE(
     }
   }
 
+  // Verifica se há pagamento Pix ativo (não estornado e não contestado) para exigir estorno antes da remoção
+  const { data: pagamentosAtivos, error: erroPag } = await db
+    .from("pagamentos")
+    .select("id, valor")
+    .eq("inscricao_id", inscricaoId)
+    .eq("estornado", false)
+    .eq("contestado", false);
+
+  if (erroPag) return jsonErro("falha_banco", 500);
+
+  const temPixPago =
+    (pagamentosAtivos && pagamentosAtivos.length > 0) ||
+    inscricao.status_pagamento === "pago";
+
+  if (temPixPago) {
+    if (!ehAdm) {
+      return jsonErro(
+        "Esta inscrição já possui Pix pago. Solicite ao ADM para estornar e remover.",
+        409,
+        "estorno_obrigatorio",
+      );
+    }
+    if (!estornarPagamento) {
+      return jsonErro(
+        "Este jogador já possui Pix pago. Confirme o estorno no financeiro antes de remover da lista.",
+        409,
+        "estorno_obrigatorio",
+      );
+    }
+
+    const motivoFinal = motivoEstorno || "Remoção da lista pelo ADM";
+    if (pagamentosAtivos && pagamentosAtivos.length > 0) {
+      const idsPag = pagamentosAtivos.map((p) => p.id);
+      const { error: erroEstorno } = await db
+        .from("pagamentos")
+        .update({
+          estornado: true,
+          motivo_estorno: motivoFinal,
+        })
+        .in("id", idsPag);
+
+      if (erroEstorno) return jsonErro("falha_banco", 500);
+
+      for (const pag of pagamentosAtivos) {
+        await registrarLog({
+          grupoId: jogo.grupo_id,
+          usuarioId: auth.dados.usuario.id,
+          acao: "pagamento_estornado",
+          entidade: "pagamentos",
+          entidadeId: pag.id,
+          antes: { estornado: false },
+          depois: {
+            estornado: true,
+            valor: Number(pag.valor),
+            motivo_estorno: motivoFinal,
+          },
+        });
+      }
+    }
+  }
+
   const novaSituacao = ehAdm ? "removida_adm" : "cancelada";
   const { error: erroUpdate } = await db
     .from("inscricoes")
@@ -99,7 +177,10 @@ export async function DELETE(
       eh_convidado: inscricao.eh_convidado,
       convidado_nome: inscricao.convidado_nome,
     },
-    depois: { situacao: novaSituacao },
+    depois: {
+      situacao: novaSituacao,
+      estornado: temPixPago,
+    },
   });
 
   let promovidos = 0;
@@ -113,5 +194,5 @@ export async function DELETE(
     );
   }
 
-  return jsonOk({ ok: true, promovidos });
+  return jsonOk({ ok: true, promovidos, estornado: temPixPago });
 }

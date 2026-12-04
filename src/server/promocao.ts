@@ -91,9 +91,12 @@ export async function executarPromocoesERemocoesJogo(
     maxTitulares: limites.vagasTitulares,
   });
 
+  let removidosEfetivos = 0;
+  let promovidosEfetivos = 0;
+
   // 1. Move titulares não pagos para o fim da lista de suplentes (sem gerar advertência/punição)
   for (const rebaixado of resultado.rebaixadosNaoPagos) {
-    await db
+    const { data: rebaixadoAtualizado } = await db
       .from("inscricoes")
       .update({
         tipo: "suplente",
@@ -103,7 +106,12 @@ export async function executarPromocoesERemocoesJogo(
       })
       .eq("id", rebaixado.inscricaoId)
       .eq("situacao", "ativa")
-      .eq("tipo", "titular");
+      .eq("tipo", "titular")
+      .select("id")
+      .maybeSingle();
+
+    if (!rebaixadoAtualizado) continue;
+    removidosEfetivos += 1;
 
     await registrarLog({
       grupoId: jogo.grupo_id,
@@ -122,7 +130,7 @@ export async function executarPromocoesERemocoesJogo(
 
   // 2. Aplica promoções de suplentes no banco
   for (const promo of resultado.promovidos) {
-    await db
+    const { data: promoAtualizado } = await db
       .from("inscricoes")
       .update({
         tipo: "titular",
@@ -132,7 +140,12 @@ export async function executarPromocoesERemocoesJogo(
       })
       .eq("id", promo.inscricaoId)
       .eq("situacao", "ativa")
-      .eq("tipo", "suplente");
+      .eq("tipo", "suplente")
+      .select("id")
+      .maybeSingle();
+
+    if (!promoAtualizado) continue;
+    promovidosEfetivos += 1;
 
     await registrarLog({
       grupoId: jogo.grupo_id,
@@ -179,7 +192,7 @@ export async function executarPromocoesERemocoesJogo(
   }
 
   return {
-    removidos: resultado.removidosNaoPagosIds.length,
-    promovidos: resultado.promovidos.length,
+    removidos: removidosEfetivos,
+    promovidos: promovidosEfetivos,
   };
 }

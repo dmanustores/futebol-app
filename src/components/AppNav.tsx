@@ -126,6 +126,7 @@ export function AppNav({
   const router = useRouter();
   const [menuMaisAberto, setMenuMaisAberto] = useState(false);
   const [alternandoModo, setAlternandoModo] = useState(false);
+  const [erroIconePartidas, setErroIconePartidas] = useState(false);
   const drawerMaisRef = useRef<HTMLDivElement>(null);
   const { total: totalPendentes, abrirModal: abrirModalPendentes } =
     usePendentesNotificacao();
@@ -165,6 +166,12 @@ export function AppNav({
 
   const itensMaisMobile: NavItem[] = [
     {
+      href: "/perfil",
+      label: "Meu perfil",
+      descricao: "Apelido, posição e senha",
+      icon: "perfil",
+    },
+    {
       href: "/minha-inscricao",
       label: "Minha inscrição",
       descricao: "Confirmar vaga e Pix",
@@ -187,7 +194,7 @@ export function AppNav({
           {
             href: "/gestao",
             label: "Gestão",
-            descricao: "ADM e fiscal",
+            descricao: "ADM e FISCAL",
             icon: "gestao" as const,
           },
         ]
@@ -202,12 +209,6 @@ export function AppNav({
           },
         ]
       : []),
-    {
-      href: "/perfil",
-      label: "Meu perfil",
-      descricao: "Apelido, posição e senha",
-      icon: "perfil",
-    },
   ];
 
   const inicialUsuario = (nomeUsuario?.trim()?.[0] || "J").toUpperCase();
@@ -645,33 +646,44 @@ export function AppNav({
                 className="relative flex flex-col items-center justify-end gap-0.5 text-xs"
               >
                 <span
-                  className={`-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#0066e6] via-[#1a7cf0] to-[#38c6ff] text-white ring-4 ring-white transition-all duration-200 active:scale-95 dark:ring-[#071633] ${
+                  className={`-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0066e6] via-[#1a7cf0] to-[#38c6ff] text-white ring-4 ring-white transition-all duration-200 active:scale-95 dark:ring-[#071633] ${
                     ativo
                       ? "scale-105 shadow-[0_6px_20px_rgba(56,198,255,0.55)]"
                       : "shadow-[0_4px_14px_rgba(0,102,230,0.35)]"
                   }`}
                 >
-                  <svg
-                    className="h-7 w-7"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="12" r="9.5" />
-                    <polygon
-                      points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3"
-                      fill="currentColor"
+                  {!erroIconePartidas ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src="/icone-peneira-partidas.png"
+                      alt=""
+                      aria-hidden="true"
+                      onError={() => setErroIconePartidas(true)}
+                      className="h-full w-full object-cover"
                     />
-                    <path d="M12 2.5v5" />
-                    <path d="M21.2 9.2 15.8 10.3" />
-                    <path d="M17.8 19.6 14.3 14.8" />
-                    <path d="M6.2 19.6 9.7 14.8" />
-                    <path d="M2.8 9.2 8.2 10.3" />
-                  </svg>
+                  ) : (
+                    <svg
+                      className="h-7 w-7"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9.5" />
+                      <polygon
+                        points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3"
+                        fill="currentColor"
+                      />
+                      <path d="M12 2.5v5" />
+                      <path d="M21.2 9.2 15.8 10.3" />
+                      <path d="M17.8 19.6 14.3 14.8" />
+                      <path d="M6.2 19.6 9.7 14.8" />
+                      <path d="M2.8 9.2 8.2 10.3" />
+                    </svg>
+                  )}
                 </span>
                 <span
                   className={`truncate ${

@@ -240,7 +240,7 @@ export function TimesClient() {
             Sorteio ainda não confirmado
           </p>
           <p className="mt-1 text-sm text-[#5a6270]">
-            Assim que o ADM ou fiscal confirmar o sorteio da rodada, os 3 times
+            Assim que o ADM ou FISCAL confirmar o sorteio da rodada, os 3 times
             aparecerão aqui.
           </p>
         </div>
@@ -249,7 +249,7 @@ export function TimesClient() {
           {dados.sorteio.status === "desatualizado" && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
               Sorteio desatualizado: houve alteração na lista de titulares após a
-              confirmação. Aguarde o ajuste do fiscal ou ADM.
+              confirmação. Aguarde o ajuste do FISCAL ou ADM.
             </div>
           )}
 

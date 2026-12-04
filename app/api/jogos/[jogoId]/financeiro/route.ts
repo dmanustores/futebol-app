@@ -1,7 +1,13 @@
 import { connection } from "next/server";
 import { calcularResumoFinanceiro } from "@/src/domain/pagamento";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { criarUrlVisualizacaoComprovante } from "@/src/server/storage";
 import { executarTickGrupo } from "@/src/server/tick";
 
@@ -19,19 +25,27 @@ export async function GET(
   const { jogoId } = await context.params;
   const db = getDb();
 
-  const { data: jogo, error } = await db
-    .from("jogos")
-    .select("id, grupo_id, data_hora, valor, status")
-    .eq("id", jogoId)
-    .maybeSingle();
+  const [jogoRes, sessaoRes] = await Promise.all([
+    db
+      .from("jogos")
+      .select("id, grupo_id, data_hora, valor, status")
+      .eq("id", jogoId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
 
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  const { data: jogo, error } = jogoRes;
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
-  if (!auth.ok) return auth.resposta;
+  const [membro] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    executarTickGrupo(jogo.grupo_id),
+  ]);
 
-  await executarTickGrupo(jogo.grupo_id);
+  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
+  if (!auth.ok) return auth.resposta;
 
   const { data: inscricoes } = await db
     .from("inscricoes")

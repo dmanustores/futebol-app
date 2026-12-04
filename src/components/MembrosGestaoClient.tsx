@@ -322,7 +322,7 @@ export function MembrosGestaoClient() {
           </h1>
           <p className="text-sm text-[#5a6270]">
             {podeEditar
-              ? "Gerencie nome de cadastro, estrelas, papéis (Fiscal/ADM) e senha temporária."
+              ? "Gerencie nome de cadastro, estrelas, papéis (FISCAL/ADM) e senha temporária."
               : "Visualização de membros e estrelas para montagem dos times."}
           </p>
         </div>
@@ -394,7 +394,7 @@ export function MembrosGestaoClient() {
                     )}
                     {!m.papel_adm && m.papel_fiscal && (
                       <span className="shrink-0 rounded-full bg-[#e0ecff] px-2.5 py-0.5 text-xs font-bold text-[#021849] dark:bg-[#1a3363] dark:text-[#93c5fd]">
-                        Fiscal
+                        FISCAL
                       </span>
                     )}
                   </div>
@@ -518,7 +518,7 @@ export function MembrosGestaoClient() {
                               : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
                           }`}
                         >
-                          {m.papel_fiscal ? "Remover Fiscal" : "Tornar Fiscal"}
+                          {m.papel_fiscal ? "Remover FISCAL" : "Tornar FISCAL"}
                         </button>
                       )}
 

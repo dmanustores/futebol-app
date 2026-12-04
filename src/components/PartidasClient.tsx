@@ -1087,7 +1087,7 @@ export function PartidasClient() {
 
                           if (regra === "manual") {
                             linhaPrincipal = "Em caso de empate";
-                            linhaDetalhe = "(ADM/Fiscal define quem sai)";
+                            linhaDetalhe = "(ADM/FISCAL define quem sai)";
                           } else if (regra === "sai_quem_entrou_por_ultimo") {
                             linhaPrincipal = defensor
                               ? `Em caso de empate, fica ${obterNomeTime(defensor, nomesTimes)}`

@@ -95,6 +95,17 @@ export async function POST(
     );
   }
 
+  if (insc.status_pagamento === "pago") {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    return jsonErro(
+      "Esta inscrição já possui um pagamento confirmado.",
+      409,
+      "ja_pago",
+    );
+  }
+
   const prefixoEsperado = `${membro.grupo_id}/${insc.jogo_id}/${inscricaoId}/`;
   if (!parsed.data.comprovante_path.startsWith(prefixoEsperado)) {
     return jsonErro("Caminho do comprovante inválido.", 400, "path_invalido");
@@ -262,6 +273,13 @@ export async function POST(
       () => undefined,
     );
     if (erroInsert?.code === "23505") {
+      if (erroInsert.message?.includes("idx_pagamentos_inscricao_ativa_unica")) {
+        return jsonErro(
+          "Esta inscrição já possui um pagamento confirmado.",
+          409,
+          "ja_pago",
+        );
+      }
       return jsonErro(
         "Este código de transação Pix já foi utilizado em outro pagamento.",
         409,

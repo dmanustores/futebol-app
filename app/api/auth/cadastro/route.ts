@@ -146,6 +146,13 @@ export async function POST(request: Request) {
       .single();
 
     if (erroInsertUsuario || !novoUsuario) {
+      if (erroInsertUsuario?.code === "23505") {
+        return jsonErro(
+          "Este telefone já possui conta. Informe sua senha atual para pedir entrada neste grupo.",
+          409,
+          "telefone_ja_cadastrado",
+        );
+      }
       return jsonErro("Não foi possível concluir o cadastro.", 500, "falha_banco");
     }
 
@@ -168,6 +175,13 @@ export async function POST(request: Request) {
     .single();
 
   if (erroMembro || !novoMembro) {
+    if (erroMembro?.code === "23505") {
+      return jsonErro(
+        "Sua solicitação para este grupo já foi registrada.",
+        409,
+        "cadastro_ja_pendente",
+      );
+    }
     return jsonErro("Não foi possível registrar a solicitação no grupo.", 500, "falha_banco");
   }
 

@@ -49,7 +49,19 @@ export async function POST(
     );
   }
 
-  const { tipo, categoria, descricao, valor, data_movimentacao } = parsed.data;
+  const {
+    tipo,
+    categoria,
+    descricao,
+    valor,
+    data_movimentacao,
+    idempotency_key,
+  } = parsed.data;
+
+  const chaveIdempotencia =
+    idempotency_key ??
+    request.headers.get("x-idempotency-key")?.trim() ??
+    null;
 
   const { data: criada, error } = await db
     .from("caixa_movimentacoes")
@@ -62,9 +74,23 @@ export async function POST(
       valor: Number(valor.toFixed(2)),
       data_movimentacao,
       criado_por: auth.dados.usuario.id,
+      ...(chaveIdempotencia ? { idempotency_key: chaveIdempotencia } : {}),
     })
     .select("id, tipo, categoria, descricao, valor, data_movimentacao, criado_em")
     .single();
+
+  if (error?.code === "23505" && chaveIdempotencia) {
+    const { data: existente } = await db
+      .from("caixa_movimentacoes")
+      .select("id, tipo, categoria, descricao, valor, data_movimentacao, criado_em")
+      .eq("caixa_mes_id", caixaMesId)
+      .eq("idempotency_key", chaveIdempotencia)
+      .maybeSingle();
+
+    if (existente) {
+      return jsonOk({ movimentacao: existente, duplicado: true }, 200);
+    }
+  }
 
   if (error || !criada) {
     return jsonErro("Não foi possível registrar a movimentação.", 500);

@@ -62,7 +62,7 @@ async function InicioConteudo() {
         const g = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
         const papeis = [
           m.papel_adm ? "ADM" : null,
-          !m.papel_adm && m.papel_fiscal ? "Fiscal" : null,
+          !m.papel_adm && m.papel_fiscal ? "FISCAL" : null,
           "Jogador",
         ].filter(Boolean);
         return {
@@ -476,7 +476,7 @@ async function InicioConteudo() {
                     )}
                     {(usuario.is_superadmin ||
                       g.papel.includes("ADM") ||
-                      g.papel.includes("Fiscal")) && (
+                      g.papel.includes("FISCAL")) && (
                       <Link
                         href={`/gestao/pendentes?grupoId=${g.id}`}
                         className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"

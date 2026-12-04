@@ -284,7 +284,8 @@ export async function executarTickGrupo(
 }
 
 export async function executarTickTodosGrupos(agora = new Date()) {
-  const { data: grupos, error } = await getDb()
+  const db = getDb();
+  const { data: grupos, error } = await db
     .from("grupos")
     .select("id");
 
@@ -292,11 +293,30 @@ export async function executarTickTodosGrupos(agora = new Date()) {
     throw new Error("Falha ao listar grupos no tick");
   }
 
+  // Limpa tentativas de login antigas (> 7 dias) para evitar crescimento indefinido da tabela
+  const limiteTentativas = new Date(
+    agora.getTime() - 7 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  await db
+    .from("login_tentativas")
+    .delete()
+    .lt("criado_em", limiteTentativas);
+
+  const TAMANHO_LOTE = 5;
   const resultados: ResultadoTickGrupo[] = [];
-  for (const g of grupos) {
-    resultados.push(
-      await executarTickGrupo(g.id, agora, { forcarManutencao: true }),
+
+  for (let i = 0; i < grupos.length; i += TAMANHO_LOTE) {
+    const lote = grupos.slice(i, i + TAMANHO_LOTE);
+    const respostas = await Promise.allSettled(
+      lote.map((g) => executarTickGrupo(g.id, agora, { forcarManutencao: true })),
     );
+
+    for (const res of respostas) {
+      if (res.status === "fulfilled") {
+        resultados.push(res.value);
+      }
+    }
   }
+
   return resultados;
 }

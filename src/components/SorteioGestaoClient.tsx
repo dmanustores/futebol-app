@@ -419,7 +419,7 @@ export function SorteioGestaoClient() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider text-[#1a1a2e]">
-                    Estrelas de convidados (ADM ou Fiscal)
+                    Estrelas de convidados (ADM ou FISCAL)
                   </h2>
                   <p className="text-xs text-[#5a6270]">
                     Convidados de linha entram sem estrelas e precisam ter nota (1★ a 5★) definida antes do sorteio.

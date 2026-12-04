@@ -231,7 +231,7 @@ export function PendentesClient() {
           <AppLoader mensagem="Carregando cadastros pendentes..." />
         ) : grupos.length === 0 ? (
           <p className="text-sm text-[#5a6270]">
-            Você não é ADM nem fiscal de nenhum grupo.
+            Você não é ADM nem FISCAL de nenhum grupo.
           </p>
         ) : pendentes.length === 0 ? (
           <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">

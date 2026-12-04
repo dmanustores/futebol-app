@@ -118,7 +118,7 @@ export function validarRegrasDuras(
     violacoes.push({
       codigo: "ESTRELAS",
       mensagem: temConvidadoSemEstrelas
-        ? `${semEstrelasNaLinha.length} jogador(es) de linha ainda não possuem estrelas definidas (membros pelo ADM; convidados pelo ADM ou Fiscal).`
+        ? `${semEstrelasNaLinha.length} jogador(es) de linha ainda não possuem estrelas definidas (membros pelo ADM; convidados pelo ADM ou FISCAL).`
         : `${semEstrelasNaLinha.length} jogador(es) de linha ainda não possuem estrelas cadastradas pelo ADM.`,
     });
   }

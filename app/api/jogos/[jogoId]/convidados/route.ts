@@ -1,7 +1,14 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { executarTickGrupo } from "@/src/server/tick";
 
@@ -26,27 +33,6 @@ export async function POST(
   const { jogoId } = await context.params;
   const db = getDb();
 
-  const { data: jogo, error: erroJogo } = await db
-    .from("jogos")
-    .select("id, grupo_id, data_hora, status")
-    .eq("id", jogoId)
-    .maybeSingle();
-
-  if (erroJogo) return jsonErro("falha_banco", 500);
-  if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
-
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
-  if (!auth.ok) return auth.resposta;
-
-  const membro = auth.dados.membro;
-  if (!membro || membro.status !== "ativo") {
-    return jsonErro(
-      "Apenas membros ativos do grupo podem adicionar convidados.",
-      403,
-      "membro_nao_ativo",
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -63,7 +49,41 @@ export async function POST(
     );
   }
 
-  const tick = await executarTickGrupo(jogo.grupo_id);
+  const [jogoRes, sessaoRes] = await Promise.all([
+    db
+      .from("jogos")
+      .select("id, grupo_id, data_hora, status")
+      .eq("id", jogoId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
+
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  const { data: jogo, error: erroJogo } = jogoRes;
+  if (erroJogo) return jsonErro("falha_banco", 500);
+  if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
+
+  const [membroEncontrado, tick] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    executarTickGrupo(jogo.grupo_id),
+  ]);
+
+  const auth = verificarPermissaoMembro(
+    sessaoRes.dados,
+    membroEncontrado,
+    "membro",
+  );
+  if (!auth.ok) return auth.resposta;
+
+  const membro = auth.dados.membro;
+  if (!membro || membro.status !== "ativo") {
+    return jsonErro(
+      "Apenas membros ativos do grupo podem adicionar convidados.",
+      403,
+      "membro_nao_ativo",
+    );
+  }
+
   const config = extrairConfigGrupo(tick.grupo?.config);
 
   if (!config.convidados_ativo) {
@@ -127,20 +147,22 @@ export async function POST(
     );
   }
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "convidado_inscrito",
-    entidade: "inscricoes",
-    entidadeId: resultado.inscricao_id,
-    depois: {
-      tipo: "suplente",
-      ordem: resultado.ordem,
-      posicao: resultado.posicao,
-      convidado_nome: resultado.convidado_nome,
-      convidado_por_membro_id: membro.id,
-      forma_pagamento: "pix",
-    },
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "convidado_inscrito",
+      entidade: "inscricoes",
+      entidadeId: resultado.inscricao_id,
+      depois: {
+        tipo: "suplente",
+        ordem: resultado.ordem,
+        posicao: resultado.posicao,
+        convidado_nome: resultado.convidado_nome,
+        convidado_por_membro_id: membro.id,
+        forma_pagamento: "pix",
+      },
+    });
   });
 
   return jsonOk(

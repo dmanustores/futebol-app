@@ -1,7 +1,14 @@
+import { after } from "next/server";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { criarRascunhoSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
   avaliarSorteioCompleto,
@@ -29,19 +36,28 @@ export async function POST(
   }
 
   const db = getDb();
-  const { data: jogo, error } = await db
-    .from("jogos")
-    .select("id, grupo_id, status, grupos!inner(config)")
-    .eq("id", jogoId)
-    .maybeSingle();
+  const [jogoRes, sessaoRes] = await Promise.all([
+    db
+      .from("jogos")
+      .select("id, grupo_id, status, grupos!inner(config)")
+      .eq("id", jogoId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
 
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  const { data: jogo, error } = jogoRes;
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const [membro] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    executarTickGrupo(jogo.grupo_id),
+  ]);
+
+  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
 
-  await executarTickGrupo(jogo.grupo_id);
   const titulares = await obterTitularesParaSorteio(jogoId);
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
@@ -100,13 +116,15 @@ export async function POST(
     return jsonErro("Não foi possível criar o rascunho.", 500, "falha_banco");
   }
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "sorteio_rascunho_criado",
-    entidade: "sorteios",
-    entidadeId: sorteio.id,
-    depois: { versao, permitir_incompleto: incompleto },
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "sorteio_rascunho_criado",
+      entidade: "sorteios",
+      entidadeId: sorteio.id,
+      depois: { versao, permitir_incompleto: incompleto },
+    });
   });
 
   const avaliacao = await avaliarSorteioCompleto(sorteio.id);
