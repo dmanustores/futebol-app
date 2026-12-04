@@ -673,19 +673,19 @@ export function ListaJogoClient() {
         <>
           {/* Card Hero minimalista do jogo */}
           <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-            {/* Cabeçalho: Grupo em destaque + Status + Compartilhar WhatsApp discreto */}
+            {/* Cabeçalho: Grupo em destaque + Data/Hora + Status + Compartilhar discreto */}
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-extrabold uppercase tracking-wider text-[#38c6ff]">
+                <p className="truncate text-2xl font-extrabold tracking-tight text-white">
                   {dadosJogo?.grupo.nome || "Próxima rodada"}
                 </p>
                 {infoDataJogo ? (
                   <>
-                    <p className="mt-1 text-2xl font-extrabold tracking-tight text-white">
+                    <p className="mt-0.5 text-sm font-bold text-[#c5d5e9]">
                       {infoDataJogo.diaData}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <span className="text-lg font-extrabold text-[#38c6ff]">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full border border-[#38c6ff]/35 bg-[#38c6ff]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#38c6ff]">
                         {infoDataJogo.hora}
                       </span>
                       {infoDataJogo.contador && (
@@ -703,7 +703,7 @@ export function ListaJogoClient() {
                     </div>
                   </>
                 ) : (
-                  <p className="mt-1 text-xl font-extrabold capitalize tracking-tight text-white">
+                  <p className="mt-0.5 text-sm font-bold capitalize text-[#c5d5e9]">
                     {formatarDataHoraFuso(jogo.data_hora, fuso)}
                   </p>
                 )}
@@ -833,25 +833,15 @@ export function ListaJogoClient() {
                   </div>
                 </div>
 
-                {temLocal && mapaUrl && (
+                {temLocal && osmEmbedUrl && (
                   <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2.5">
-                    {osmEmbedUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setMostrarMapa((v) => !v)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
-                      >
-                        {mostrarMapa ? "Ocultar mapa" : "Ver mapa aqui"}
-                      </button>
-                    )}
-                    <a
-                      href={mapaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#38c6ff]/50 bg-[#0066e6]/30 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#0066e6]/55"
+                    <button
+                      type="button"
+                      onClick={() => setMostrarMapa((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
                     >
-                      Abrir no Google Maps ↗
-                    </a>
+                      {mostrarMapa ? "Ocultar mapa" : "Ver mapa aqui"}
+                    </button>
                   </div>
                 )}
 
