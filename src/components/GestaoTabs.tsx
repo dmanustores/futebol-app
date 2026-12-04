@@ -46,7 +46,7 @@ export const ABAS_GESTAO: Array<{
   {
     href: "/gestao/configuracoes",
     label: "Configurações do Grupo",
-    descricao: "Dados, regras, coletes e bot",
+    descricao: "Dados, regras e bot",
     icon: "configuracoes",
   },
   {

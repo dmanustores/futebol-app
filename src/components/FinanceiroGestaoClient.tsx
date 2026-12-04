@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
+import { ChevronLeft, CreditCard, Wallet, X } from "lucide-react";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -63,7 +63,10 @@ export function FinanceiroGestaoClient() {
 
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState("");
-  const [abaAtiva, setAbaAtiva] = useState<"caixa" | "jogo">("caixa");
+  const [secaoAtiva, setSecaoAtiva] = useState<"caixa" | "jogo" | null>(() => {
+    const aba = searchParams.get("aba");
+    return aba === "caixa" || aba === "jogo" ? aba : null;
+  });
   const [fuso, setFuso] = useState("America/Sao_Paulo");
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -274,33 +277,100 @@ export function FinanceiroGestaoClient() {
         )}
       </div>
 
-      {/* Sub-abas do Financeiro */}
-      <div className="inline-flex rounded-xl border border-[#e2e8f0] bg-white p-1">
-        <button
-          type="button"
-          onClick={() => setAbaAtiva("caixa")}
-          className={`min-h-11 rounded-lg px-4 py-2 text-xs font-bold transition ${
-            abaAtiva === "caixa"
-              ? "bg-[#021849] text-white shadow-sm"
-              : "text-[#5a6270] hover:text-[#1a1a2e]"
-          }`}
-        >
-          Caixa do Mês
-        </button>
-        <button
-          type="button"
-          onClick={() => setAbaAtiva("jogo")}
-          className={`min-h-11 rounded-lg px-4 py-2 text-xs font-bold transition ${
-            abaAtiva === "jogo"
-              ? "bg-[#021849] text-white shadow-sm"
-              : "text-[#5a6270] hover:text-[#1a1a2e]"
-          }`}
-        >
-          Pagamentos do Jogo
-        </button>
-      </div>
+      {/* Seções do Financeiro no padrão de cards do Painel de Gestão */}
+      {secaoAtiva !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setSecaoAtiva(null)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-bold text-[#021849] shadow-xs transition hover:border-[#cbd5e1] hover:bg-[#f8fafc] active:scale-[0.98]"
+          >
+            <ChevronLeft
+              size={ICON_SIZE.sm}
+              strokeWidth={ICON_STROKE}
+              aria-hidden="true"
+            />
+            <span>Voltar para Financeiro</span>
+          </button>
 
-      {abaAtiva === "caixa" ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6]">
+            {secaoAtiva === "caixa" ? (
+              <Wallet
+                size={ICON_SIZE.sm}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
+            ) : (
+              <CreditCard
+                size={ICON_SIZE.sm}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
+            )}
+            <span>
+              {secaoAtiva === "caixa" ? "Caixa do Mês" : "Pagamentos do Jogo"}
+            </span>
+          </span>
+        </div>
+      )}
+
+      {secaoAtiva === null ? (
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setSecaoAtiva("caixa")}
+            className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+                <Wallet
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                →
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+                Caixa do Mês
+              </p>
+              <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+                Abertura, entradas, saídas e fechamento
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSecaoAtiva("jogo")}
+            className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+                <CreditCard
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                →
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+                Pagamentos do Jogo
+              </p>
+              <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+                Comprovantes Pix, local e estornos
+              </p>
+            </div>
+          </button>
+        </section>
+      ) : secaoAtiva === "caixa" ? (
         grupoId ? (
           <CaixaMensalClient grupoId={grupoId} onNotificar={notificar} />
         ) : carregando ? (
@@ -363,9 +433,14 @@ export function FinanceiroGestaoClient() {
           </div>
 
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-              Comprovantes Pix enviados ({dados.pagamentos.length})
-            </h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                Comprovantes Pix enviados ({dados.pagamentos.length})
+              </h2>
+              <span className="rounded-full bg-[#f4f7fc] px-2.5 py-1 text-xs font-semibold text-[#5a6270]">
+                Jogo: {formatarDataHoraFuso(dados.jogo.data_hora, fuso)}
+              </span>
+            </div>
 
             {dados.pagamentos.length === 0 ? (
               <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
