@@ -18,23 +18,23 @@ interface ConfigBadge {
 const CONFIG_BADGES: Record<StatusPagamentoVisual, ConfigBadge> = {
   pago: {
     texto: "Pago (Pix)",
-    classe: "bg-emerald-100 text-emerald-800",
+    classe: "border-emerald-200 bg-emerald-100 text-emerald-800",
   },
   local: {
     texto: "No local",
-    classe: "bg-blue-100 text-blue-800",
+    classe: "border-blue-200 bg-blue-100 text-blue-800",
   },
   pendente: {
     texto: "Pix pendente",
-    classe: "bg-amber-100 text-amber-800",
+    classe: "border-amber-200 bg-amber-100 text-amber-900",
   },
   contestado: {
     texto: "Contestado",
-    classe: "bg-red-100 text-red-700",
+    classe: "border-red-200 bg-red-100 text-red-700",
   },
   nao_pago: {
     texto: "Não pago",
-    classe: "bg-red-100 text-red-700",
+    classe: "border-red-200 bg-red-100 text-red-700",
   },
 };
 
@@ -74,7 +74,7 @@ export function StatusPagamentoBadge({
   const cfg = CONFIG_BADGES[status];
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${cfg.classe} ${className}`.trim()}
+      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${cfg.classe} ${className}`.trim()}
     >
       <IconeStatusPagamento status={status} />
       <span>{textoCustom ?? cfg.texto}</span>

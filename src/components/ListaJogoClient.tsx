@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -14,6 +15,7 @@ import {
   StatusPagamentoBadge,
 } from "@/src/components/StatusPagamentoBadge";
 import { Toast } from "@/src/components/Toast";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 interface GrupoItem {
   id: string;
@@ -972,11 +974,11 @@ export function ListaJogoClient() {
                       key={item.id}
                       className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                         <span
                           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                             isGoleiro
-                              ? "bg-amber-100 text-amber-800"
+                              ? "bg-[#021849] text-white"
                               : "bg-[#f1f5f9] text-[#021849]"
                           }`}
                         >
@@ -988,43 +990,36 @@ export function ListaJogoClient() {
                               {item.apelido}
                             </p>
                             {item.eh_convidado && (
-                              <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-indigo-800">
+                              <span className="rounded-md border border-[#cbd5e1] bg-[#f8fafc] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#475569]">
                                 Convidado
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#5a6270]">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
+                              className={
                                 isGoleiro
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-[#e8f4ff] text-[#0066e6]"
-                              }`}
+                                  ? "inline-flex items-center gap-1 rounded border border-[#cbd5e1] bg-[#f1f5f9] px-1.5 py-0.5 text-[0.6875rem] font-bold text-[#021849]"
+                                  : "font-medium text-[#5a6270]"
+                              }
                             >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  isGoleiro ? "bg-amber-500" : "bg-[#0066e6]"
-                                }`}
-                              />
                               {isGoleiro ? "Goleiro" : "Linha"}
                             </span>
                             {item.eh_convidado && item.convidado_por_apelido && (
-                              <span className="text-xs text-[#5a6270]">
-                                por {item.convidado_por_apelido}
-                              </span>
+                              <span>· por {item.convidado_por_apelido}</span>
                             )}
                           </div>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                         {podePagarAgora ? (
                           <Link
                             href={`/minha-inscricao?grupoId=${grupoId}`}
                             title="Clique para enviar seu comprovante de pagamento"
-                            className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ring-1 transition ${
+                            className={`tap-target inline-flex min-w-[7.5rem] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
                               item.status_pagamento === "contestado"
-                                ? "bg-red-100 text-red-800 ring-red-300 hover:bg-red-200"
-                                : "bg-amber-100 text-amber-900 ring-amber-300 hover:bg-amber-200"
+                                ? "border-red-200 bg-red-100 text-red-700 hover:bg-red-200"
+                                : "border-amber-200 bg-amber-100 text-amber-900 hover:bg-amber-200"
                             }`}
                           >
                             <IconeStatusPagamento status={item.status_pagamento} />
@@ -1035,16 +1030,25 @@ export function ListaJogoClient() {
                           <StatusPagamentoBadge
                             status={item.status_pagamento}
                             textoCustom={badge.texto}
+                            className="min-w-[7.5rem]"
                           />
                         )}
                         {podeRemoverAdm && (
                           <button
                             type="button"
                             disabled={removendoId === item.id}
+                            aria-label={`Remover ${item.apelido}`}
+                            title={`Remover ${item.apelido}`}
                             onClick={() => removerInscricaoAdm(item)}
-                            className="inline-flex min-h-11 items-center rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-red-200 text-red-600 transition hover:bg-red-50 disabled:opacity-50 sm:w-auto sm:px-3 sm:text-xs sm:font-semibold"
                           >
-                            Remover
+                            <Trash2
+                              size={ICON_SIZE.sm}
+                              strokeWidth={ICON_STROKE}
+                              className="sm:hidden"
+                              aria-hidden="true"
+                            />
+                            <span className="hidden sm:inline">Remover</span>
                           </button>
                         )}
                       </div>
@@ -1270,7 +1274,7 @@ export function ListaJogoClient() {
                       key={item.id}
                       className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f1f5f9] text-xs font-bold text-[#5a6270]">
                           {16 + idx}
                         </span>
@@ -1280,32 +1284,23 @@ export function ListaJogoClient() {
                               {item.apelido}
                             </p>
                             {item.eh_convidado && (
-                              <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-indigo-800">
+                              <span className="rounded-md border border-[#cbd5e1] bg-[#f8fafc] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#475569]">
                                 Convidado
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#5a6270]">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
+                              className={
                                 item.posicao === "goleiro"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-[#e8f4ff] text-[#0066e6]"
-                              }`}
+                                  ? "inline-flex items-center gap-1 rounded border border-[#cbd5e1] bg-[#f1f5f9] px-1.5 py-0.5 text-[0.6875rem] font-bold text-[#021849]"
+                                  : "font-medium text-[#5a6270]"
+                              }
                             >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  item.posicao === "goleiro"
-                                    ? "bg-amber-500"
-                                    : "bg-[#0066e6]"
-                                }`}
-                              />
                               {item.posicao === "goleiro" ? "Goleiro" : "Linha"}
                             </span>
                             {item.eh_convidado && item.convidado_por_apelido && (
-                              <span className="text-xs text-[#5a6270]">
-                                por {item.convidado_por_apelido}
-                              </span>
+                              <span>· por {item.convidado_por_apelido}</span>
                             )}
                           </div>
                         </div>
@@ -1322,17 +1317,25 @@ export function ListaJogoClient() {
                               Não pago
                             </span>
                           )}
-                        <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-semibold text-[#5a6270]">
+                        <span className="inline-flex min-w-[6.5rem] items-center justify-center rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 text-xs font-semibold text-[#5a6270]">
                           Suplente #{idx + 1}
                         </span>
                         {(podeRemoverAdm || podeCancelarMeuConvidado) && (
                           <button
                             type="button"
                             disabled={removendoId === item.id}
+                            aria-label={`Remover ${item.apelido}`}
+                            title={`Remover ${item.apelido}`}
                             onClick={() => removerInscricaoAdm(item)}
-                            className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-red-200 text-red-600 transition hover:bg-red-50 disabled:opacity-50 sm:w-auto sm:px-3 sm:text-xs sm:font-semibold"
                           >
-                            Remover
+                            <Trash2
+                              size={ICON_SIZE.sm}
+                              strokeWidth={ICON_STROKE}
+                              className="sm:hidden"
+                              aria-hidden="true"
+                            />
+                            <span className="hidden sm:inline">Remover</span>
                           </button>
                         )}
                       </div>
