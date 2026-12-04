@@ -2,6 +2,10 @@ import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import {
+  PIX_MENSAGENS,
+  type TomMensagens,
+} from "@/src/domain/mensagens-catalogo";
+import {
   chavePixCompativel,
   normalizarCodigoPix,
   validarCodigoPixE2E,
@@ -64,6 +68,15 @@ Regras obrigatórias:
 6. "destinatario_nome": nome de quem recebeu o Pix, se visível.
 7. "destinatario_chave": chave Pix do recebedor exatamente como exibida (se visível), senão null.
 8. Nunca invente dados que não estejam visíveis no arquivo.`;
+
+const PROMPT_BOLEIRO_EXTRA = `
+9. Estilo especial para "motivo_rejeicao" quando "eh_comprovante_pix" for false: em 1 frase curta, em português, com humor de resenha de pelada (pode zoar, sem palavrão e sem ofender ninguém), explique o que você viu na imagem e por que não é um comprovante Pix.`;
+
+function montarPromptAnalisePix(tom: TomMensagens): string {
+  return tom === "boleiro"
+    ? `${PROMPT_ANALISE_PIX}\n${PROMPT_BOLEIRO_EXTRA}`
+    : PROMPT_ANALISE_PIX;
+}
 
 let indiceRoundRobinGemini = 0;
 let indiceRoundRobinGroq = 0;
@@ -176,6 +189,7 @@ async function analisarViaGemini(
   contentType: string,
   apiKey: string,
   modelo: string,
+  prompt: string,
 ): Promise<AnaliseComprovanteIA> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
@@ -188,7 +202,7 @@ async function analisarViaGemini(
         {
           role: "user",
           parts: [
-            { text: PROMPT_ANALISE_PIX },
+            { text: prompt },
             {
               inline_data: {
                 mime_type: contentType,
@@ -230,6 +244,7 @@ async function analisarViaOpenAiCompat(params: {
   base64: string;
   contentType: string;
   provedor: string;
+  prompt: string;
 }): Promise<AnaliseComprovanteIA> {
   const res = await fetch(params.endpoint, {
     method: "POST",
@@ -245,7 +260,7 @@ async function analisarViaOpenAiCompat(params: {
         {
           role: "user",
           content: [
-            { type: "text", text: PROMPT_ANALISE_PIX },
+            { type: "text", text: params.prompt },
             {
               type: "image_url",
               image_url: {
@@ -283,9 +298,11 @@ async function analisarViaOpenAiCompat(params: {
 export async function analisarComprovanteComIA(
   bytes: Uint8Array,
   contentType: "image/jpeg" | "image/png" | "application/pdf",
+  tom: TomMensagens = "padrao",
 ): Promise<AnaliseComprovanteIA> {
   const env = getEnv();
   const base64 = Buffer.from(bytes).toString("base64");
+  const prompt = montarPromptAnalisePix(tom);
   const erros: string[] = [];
 
   // 1. Gemini (aceita JPG, PNG e PDF nativamente) com round-robin + failover entre chaves
@@ -302,7 +319,13 @@ export async function analisarComprovanteComIA(
   for (const chave of chavesGemini) {
     for (const modelo of modelosGemini) {
       try {
-        return await analisarViaGemini(base64, contentType, chave, modelo);
+        return await analisarViaGemini(
+          base64,
+          contentType,
+          chave,
+          modelo,
+          prompt,
+        );
       } catch (err) {
         erros.push(err instanceof Error ? err.message : String(err));
         // Se deu 429, 403 ou 400 na chave, pula imediatamente para a próxima chave
@@ -335,6 +358,7 @@ export async function analisarComprovanteComIA(
             base64,
             contentType,
             provedor: `groq:${modeloGroq}`,
+            prompt,
           });
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
@@ -357,6 +381,7 @@ export async function analisarComprovanteComIA(
         base64,
         contentType,
         provedor: "openrouter:gemini-2.0-flash",
+        prompt,
       });
     } catch (err) {
       erros.push(err instanceof Error ? err.message : String(err));
@@ -382,25 +407,26 @@ export async function analisarComprovanteAutomatico(
   bytes: Uint8Array,
   contentType: "image/jpeg" | "image/png" | "application/pdf",
   valorEsperado?: number,
+  tom: TomMensagens = "padrao",
 ): Promise<AnaliseComprovanteIA> {
   // Para PDF, se não houver Gemini configurado, vai direto para leitura nativa instantânea (`unpdf`)
   if (contentType === "application/pdf" && obterChavesGemini().length === 0) {
-    return analisarComprovantePdfLocal(bytes, valorEsperado);
+    return analisarComprovantePdfLocal(bytes, valorEsperado, tom);
   }
 
   if (iaValidacaoConfigurada()) {
     try {
-      return await analisarComprovanteComIA(bytes, contentType);
+      return await analisarComprovanteComIA(bytes, contentType, tom);
     } catch (err) {
       if (contentType === "application/pdf") {
-        return analisarComprovantePdfLocal(bytes, valorEsperado);
+        return analisarComprovantePdfLocal(bytes, valorEsperado, tom);
       }
       throw err;
     }
   }
 
   if (contentType === "application/pdf") {
-    return analisarComprovantePdfLocal(bytes, valorEsperado);
+    return analisarComprovantePdfLocal(bytes, valorEsperado, tom);
   }
 
   throw new Error(
@@ -490,15 +516,16 @@ export function avaliarAnaliseComprovante(params: {
   valorEsperado: number;
   chavePixGrupo?: string | null;
   codigoInformado?: string | null;
+  tom?: TomMensagens;
 }): ResultadoAvaliacaoComprovante {
   const { analise, valorEsperado, chavePixGrupo, codigoInformado } = params;
+  const tom: TomMensagens = params.tom ?? "padrao";
 
   if (!analise.eh_comprovante_pix) {
     return {
       valido: false,
       erro:
-        analise.motivo_rejeicao ||
-        "O arquivo enviado não é um comprovante Pix válido. Envie o comprovante gerado pelo banco.",
+        analise.motivo_rejeicao || PIX_MENSAGENS.naoEhComprovanteFallback(tom),
       analise,
     };
   }
@@ -506,7 +533,7 @@ export function avaliarAnaliseComprovante(params: {
   if (analise.status === "agendado") {
     return {
       valido: false,
-      erro: "Comprovantes de Pix agendado não são aceitos. Envie o comprovante após a conclusão do pagamento.",
+      erro: PIX_MENSAGENS.pixAgendado(tom),
       analise,
     };
   }
@@ -514,7 +541,7 @@ export function avaliarAnaliseComprovante(params: {
   if (analise.status === "cancelado" || analise.status === "pendente") {
     return {
       valido: false,
-      erro: "O comprovante indica um Pix pendente ou cancelado. Envie um comprovante concluído.",
+      erro: PIX_MENSAGENS.pixPendenteOuCancelado(tom),
       analise,
     };
   }
@@ -528,20 +555,20 @@ export function avaliarAnaliseComprovante(params: {
     if (analise.valor < valorEsperado - 0.01) {
       return {
         valido: false,
-        erro: `O valor no comprovante (R$ ${recebido}) é menor que o valor do jogo (R$ ${esperado}).`,
+        erro: PIX_MENSAGENS.valorMenor(tom, recebido, esperado),
         analise,
       };
     }
 
     if (analise.valor > valorEsperado + 0.01) {
-      aviso = `Atenção: o valor no comprovante (R$ ${recebido}) está acima do valor do jogo (R$ ${esperado}). Você pode confirmar normalmente.`;
+      aviso = PIX_MENSAGENS.valorAcimaAviso(tom, recebido, esperado);
     }
   }
 
   if (!chavePixCompativel(chavePixGrupo, analise.destinatario_chave)) {
     return {
       valido: false,
-      erro: "A chave Pix de destino no comprovante não corresponde à chave Pix configurada para este grupo.",
+      erro: PIX_MENSAGENS.chavePixDiferente(tom),
       analise,
     };
   }
@@ -552,7 +579,7 @@ export function avaliarAnaliseComprovante(params: {
     if (normInf !== normIa) {
       return {
         valido: false,
-        erro: "O código da transação informado não confere com o ID presente no comprovante.",
+        erro: PIX_MENSAGENS.codigoNaoConfere(tom),
         analise,
       };
     }

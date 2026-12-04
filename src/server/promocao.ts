@@ -187,6 +187,7 @@ export async function executarPromocoesERemocoesJogo(
       variaveisTemplate: {
         jogador: apelidoPromo,
         status_pagamento: statusPagamentoTexto,
+        pagamento_local: promo.jaConfirmadoNoLocal ? "1" : "0",
       },
     });
   }

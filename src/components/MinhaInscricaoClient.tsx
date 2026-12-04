@@ -8,6 +8,11 @@ import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import {
+  PIX_MENSAGENS,
+  tomDoPlano,
+  type PlanoGrupo,
+} from "@/src/domain/mensagens-catalogo";
 import { normalizarCodigoPix, validarCodigoPixE2E } from "@/src/domain/pix";
 import {
   type ArquivoPreparado,
@@ -21,7 +26,13 @@ interface GrupoItem {
 }
 
 interface JogoAtualResponse {
-  grupo: { id: string; nome: string; fuso: string; chave_pix?: string };
+  grupo: {
+    id: string;
+    nome: string;
+    fuso: string;
+    chave_pix?: string;
+    plano?: PlanoGrupo;
+  };
   jogo: {
     id: string;
     data_hora: string;
@@ -277,6 +288,8 @@ export function MinhaInscricaoClient() {
     }
   }
 
+  const tomMensagens = tomDoPlano(dados?.grupo?.plano ?? "pro");
+
   async function trocarFormaPagamento(novaForma: "pix" | "dinheiro" | "cartao") {
     if (!dados?.minhaInscricao?.id) return;
     if (dados.minhaInscricao.forma_pagamento === novaForma) return;
@@ -298,7 +311,7 @@ export function MinhaInscricaoClient() {
         return;
       }
       setToastTipo("sucesso");
-      setToastMsg("Forma de pagamento atualizada.");
+      setToastMsg(PIX_MENSAGENS.formaAtualizada(tomMensagens));
       await carregar(grupoId);
     } catch {
       setToastTipo("erro");
@@ -319,7 +332,10 @@ export function MinhaInscricaoClient() {
 
     setAnalisandoArquivo(true);
     try {
-      const preparado = await prepararComprovanteParaUpload(novoArquivo);
+      const preparado = await prepararComprovanteParaUpload(
+        novoArquivo,
+        tomMensagens,
+      );
       setArquivoPreparado(preparado);
 
       const ext =
@@ -347,7 +363,7 @@ export function MinhaInscricaoClient() {
 
       if (!res.ok) {
         const msg =
-          json.erro || "O arquivo selecionado não é um comprovante Pix válido.";
+          json.erro || PIX_MENSAGENS.naoEhComprovanteFallback(tomMensagens);
         setErroArquivo(msg);
         setArquivoPreparado(null);
         return;
@@ -386,7 +402,7 @@ export function MinhaInscricaoClient() {
       setErroArquivo(
         err instanceof Error
           ? err.message
-          : "Não foi possível ler o arquivo selecionado.",
+          : PIX_MENSAGENS.erroLerArquivo(tomMensagens),
       );
       setArquivoPreparado(null);
     } finally {
@@ -399,7 +415,7 @@ export function MinhaInscricaoClient() {
     if (!dados?.minhaInscricao?.id) return;
     if (!arquivo) {
       setToastTipo("erro");
-      setToastMsg("Selecione o arquivo do comprovante (JPG, PNG ou PDF).");
+      setToastMsg(PIX_MENSAGENS.selecioneComprovante(tomMensagens));
       return;
     }
     if (analisandoArquivo) {
@@ -411,7 +427,7 @@ export function MinhaInscricaoClient() {
       return;
     }
 
-    const validacaoE2e = validarCodigoPixE2E(codigoTransacao);
+    const validacaoE2e = validarCodigoPixE2E(codigoTransacao, tomMensagens);
     if (!validacaoE2e.valido) {
       setToastTipo("erro");
       setToastMsg(validacaoE2e.erro);
@@ -422,7 +438,8 @@ export function MinhaInscricaoClient() {
     try {
       // 1. Usa o arquivo já preparado ou comprime no navegador
       const preparado =
-        arquivoPreparado ?? (await prepararComprovanteParaUpload(arquivo));
+        arquivoPreparado ??
+        (await prepararComprovanteParaUpload(arquivo, tomMensagens));
 
       // 2. Pede URL assinada de upload
       const resUrl = await fetch(
@@ -438,7 +455,9 @@ export function MinhaInscricaoClient() {
       );
       const jsonUrl = await resUrl.json();
       if (!resUrl.ok) {
-        throw new Error(jsonUrl.erro || "Não foi possível iniciar o upload.");
+        throw new Error(
+          jsonUrl.erro || PIX_MENSAGENS.erroIniciarUpload(tomMensagens),
+        );
       }
 
       // 3. Envia arquivo direto ao Supabase Storage via URL assinada
@@ -448,7 +467,7 @@ export function MinhaInscricaoClient() {
         body: preparado.blob,
       });
       if (!resUpload.ok) {
-        throw new Error("Falha ao enviar o arquivo do comprovante.");
+        throw new Error(PIX_MENSAGENS.falhaEnviarArquivo(tomMensagens));
       }
 
       // 4. Registra código da transação, data/hora e caminho no banco (servidor revalida tudo)
@@ -467,7 +486,9 @@ export function MinhaInscricaoClient() {
       );
       const jsonReg = await resReg.json();
       if (!resReg.ok) {
-        throw new Error(jsonReg.erro || "Não foi possível registrar o Pix.");
+        throw new Error(
+          jsonReg.erro || PIX_MENSAGENS.erroRegistrarPix(tomMensagens),
+        );
       }
 
       setArquivo(null);
@@ -477,7 +498,7 @@ export function MinhaInscricaoClient() {
       setTokenValidacao(null);
       setCodigoTransacao("");
       setToastTipo("sucesso");
-      setToastMsg("Comprovante validado e enviado! Pagamento confirmado.");
+      setToastMsg(PIX_MENSAGENS.sucessoPagamento(tomMensagens));
       await carregar(grupoId);
     } catch (err) {
       setToastTipo("erro");
@@ -493,7 +514,7 @@ export function MinhaInscricaoClient() {
     if (!dados?.grupo.chave_pix) return;
     await navigator.clipboard.writeText(dados.grupo.chave_pix);
     setToastTipo("sucesso");
-    setToastMsg("Chave Pix copiada!");
+    setToastMsg(PIX_MENSAGENS.chaveCopiada(tomMensagens));
   }
 
   const jogo = dados?.jogo ?? null;
@@ -503,7 +524,7 @@ export function MinhaInscricaoClient() {
   const codigoNormalizado = normalizarCodigoPix(codigoTransacao);
   const statusCodigoPix =
     codigoNormalizado.length > 0
-      ? validarCodigoPixE2E(codigoNormalizado)
+      ? validarCodigoPixE2E(codigoNormalizado, tomMensagens)
       : null;
 
   return (
@@ -644,13 +665,13 @@ export function MinhaInscricaoClient() {
                 {inscricao.status_pagamento === "contestado" && ultimoPag && (
                   <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
                     <p className="font-bold">
-                      Seu comprovante Pix foi contestado pelo ADM.
+                      {PIX_MENSAGENS.contestadoTitulo(tomMensagens)}
                     </p>
                     {ultimoPag.motivo_contestacao && (
                       <p className="mt-1">Motivo: {ultimoPag.motivo_contestacao}</p>
                     )}
                     <p className="mt-1">
-                      Envie um novo comprovante abaixo para regularizar.
+                      {PIX_MENSAGENS.contestadoSubtitulo(tomMensagens)}
                     </p>
                   </div>
                 )}
@@ -767,7 +788,7 @@ export function MinhaInscricaoClient() {
                         {resumoAnalise && !erroArquivo && (
                           <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                             <p className="font-bold">
-                              ✓ Comprovante Pix validado
+                              {PIX_MENSAGENS.comprovanteValidadoTitulo(tomMensagens)}
                               {resumoAnalise.valor !== null
                                 ? ` · R$ ${resumoAnalise.valor.toFixed(2).replace(".", ",")}`
                                 : ""}

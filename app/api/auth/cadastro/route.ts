@@ -114,6 +114,10 @@ export async function POST(request: Request) {
         urlPush: `/gestao/pendentes?grupoId=${grupo.id}`,
         destinatariosUsuarioIds: destinatariosReabertura,
         gravarMural: false,
+        variaveisTemplate: {
+          nome: usuarioExistente.nome,
+          apelido,
+        },
       });
 
       return jsonOk(
@@ -203,6 +207,10 @@ export async function POST(request: Request) {
     urlPush: `/gestao/pendentes?grupoId=${grupo.id}`,
     destinatariosUsuarioIds: destinatariosNovo,
     gravarMural: false,
+    variaveisTemplate: {
+      nome,
+      apelido,
+    },
   });
 
   return jsonOk(

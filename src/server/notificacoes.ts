@@ -1,8 +1,20 @@
 import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
 import {
+  BOT_MENSAGENS_BOLEIRAS,
+  planoPermiteBotWhatsapp,
+  planoPermiteEditarMensagensBot,
+  planoUsaMensagensBoleiras,
+  PUSH_MENSAGENS_BOLEIRAS,
+  sortearVarianteSemRepetir,
+  STATUS_PAGAMENTO_PROMOCAO,
+  tomDoPlano,
+  type EventoBotWhatsapp,
+} from "@/src/domain/mensagens-catalogo";
+import {
   extrairConfigGrupo,
   renderizarMensagemWhatsapp,
+  WHATSAPP_MENSAGENS_PADRAO,
   type WhatsappEventosAtivosConfig,
   type WhatsappMensagensConfig,
 } from "@/src/schemas/grupos";
@@ -132,47 +144,98 @@ const EVENTOS_WHATSAPP_CONFIGURAVEIS = new Set<
 export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> {
   const db = getDb();
 
+  const { data: grupo } = await db
+    .from("grupos")
+    .select("nome, config")
+    .eq("id", params.grupoId)
+    .maybeSingle();
+
+  const cfg = extrairConfigGrupo(grupo?.config);
+  const plano = cfg.plano ?? "pro";
+  const tom = tomDoPlano(plano);
+  const usaBoleiro = planoUsaMensagensBoleiras(plano);
+  const tipoEvento = params.tipo as keyof WhatsappEventosAtivosConfig;
+  const ehEventoConfiguravel = EVENTOS_WHATSAPP_CONFIGURAVEIS.has(tipoEvento);
+
+  const varsBase: Record<string, string | undefined> = {
+    grupo: grupo?.nome ?? "",
+    ...params.variaveisTemplate,
+  };
+
+  if (
+    params.tipo === "suplente_promovido" &&
+    params.variaveisTemplate?.pagamento_local !== undefined
+  ) {
+    const ehLocal = params.variaveisTemplate.pagamento_local === "1";
+    varsBase.status_pagamento = ehLocal
+      ? STATUS_PAGAMENTO_PROMOCAO[tom].local
+      : STATUS_PAGAMENTO_PROMOCAO[tom].app;
+  }
+
+  let textoResolvido = params.texto;
+
+  if (ehEventoConfiguravel) {
+    const chaveMsg = tipoEvento as keyof WhatsappMensagensConfig;
+    const msgSalva = cfg.whatsapp_mensagens?.[chaveMsg]?.trim() ?? "";
+    const msgPadrao = WHATSAPP_MENSAGENS_PADRAO[chaveMsg];
+
+    if (planoPermiteEditarMensagensBot(plano) && msgSalva && msgSalva !== msgPadrao) {
+      // Ultra com frase customizada pelo ADM
+      textoResolvido = renderizarMensagemWhatsapp(msgSalva, varsBase);
+    } else if (usaBoleiro) {
+      // Pro (ou Ultra sem frase customizada): sorteia variante boleira sem repetir a última
+      const { data: ultimoAviso } = await db
+        .from("avisos")
+        .select("texto")
+        .eq("grupo_id", params.grupoId)
+        .eq("tipo", params.tipo)
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const variantes = BOT_MENSAGENS_BOLEIRAS[tipoEvento as EventoBotWhatsapp];
+      const variantesRenderizadas = variantes.map((v) =>
+        renderizarMensagemWhatsapp(v, varsBase),
+      );
+      textoResolvido = sortearVarianteSemRepetir(
+        variantesRenderizadas,
+        ultimoAviso?.texto,
+      );
+    } else {
+      // Free / Basic: frase padrão do sistema
+      textoResolvido = renderizarMensagemWhatsapp(msgPadrao, varsBase);
+    }
+  }
+
   if (params.gravarMural !== false) {
     await db.from("avisos").insert({
       grupo_id: params.grupoId,
       tipo: params.tipo,
-      texto: params.texto,
+      texto: textoResolvido,
     });
   }
 
   const deveEnviarWhatsapp =
     params.enviarWhatsappGrupo ?? params.gravarMural !== false;
 
-  if (deveEnviarWhatsapp && botWhatsappEstaConfigurado()) {
+  if (
+    deveEnviarWhatsapp &&
+    planoPermiteBotWhatsapp(plano) &&
+    botWhatsappEstaConfigurado()
+  ) {
     try {
-      const { data: grupo } = await db
-        .from("grupos")
-        .select("nome, config")
-        .eq("id", params.grupoId)
-        .maybeSingle();
-
-      const cfg = extrairConfigGrupo(grupo?.config);
-      const tipoEvento = params.tipo as keyof WhatsappEventosAtivosConfig;
-      const eventoHabilitado = EVENTOS_WHATSAPP_CONFIGURAVEIS.has(tipoEvento)
+      const eventoHabilitado = ehEventoConfiguravel
         ? (cfg.whatsapp_eventos?.[tipoEvento] ?? true)
         : true;
 
       if (cfg.whatsapp_bot_ativo && cfg.whatsapp_grupo_jid && eventoHabilitado) {
-        const templateCustom = EVENTOS_WHATSAPP_CONFIGURAVEIS.has(tipoEvento)
-          ? cfg.whatsapp_mensagens?.[tipoEvento as keyof WhatsappMensagensConfig]
-          : undefined;
-
-        const textoBase = templateCustom
-          ? renderizarMensagemWhatsapp(templateCustom, {
-              grupo: grupo?.nome ?? "",
-              ...params.variaveisTemplate,
-            })
-          : params.texto;
-
         const baseUrl = obterBaseUrlRequisicao();
         const caminho = caminhoDestinoAviso(params.tipo, params.grupoId);
         const urlDestino = baseUrl ? `${baseUrl}${caminho}` : undefined;
-        const textoGrupo = montarTextoWhatsappComLink(textoBase, urlDestino);
+        const textoGrupo = montarTextoWhatsappComLink(
+          textoResolvido,
+          urlDestino,
+        );
 
         await enviarMensagemGrupoBotWhatsapp({
           instancia: params.grupoId,
@@ -186,6 +249,18 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
   }
 
   if (!configurarVapid()) return;
+
+  let tituloPushFinal = params.tituloPush || "Lista de Futebol";
+  let corpoPushFinal = textoResolvido;
+
+  if (usaBoleiro && params.tipo in PUSH_MENSAGENS_BOLEIRAS) {
+    const tplPush =
+      PUSH_MENSAGENS_BOLEIRAS[
+        params.tipo as keyof typeof PUSH_MENSAGENS_BOLEIRAS
+      ];
+    tituloPushFinal = renderizarMensagemWhatsapp(tplPush.titulo, varsBase);
+    corpoPushFinal = renderizarMensagemWhatsapp(tplPush.corpo, varsBase);
+  }
 
   try {
     let usuarioIds = params.destinatariosUsuarioIds;
@@ -208,8 +283,8 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
     if (!subs || subs.length === 0) return;
 
     const payload = JSON.stringify({
-      title: params.tituloPush || "Lista de Futebol",
-      body: params.texto.slice(0, 180),
+      title: tituloPushFinal,
+      body: corpoPushFinal.slice(0, 180),
       url: params.urlPush || "/inicio",
     });
 

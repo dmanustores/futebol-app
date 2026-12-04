@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { ChevronLeft, MessageSquare, SlidersHorizontal } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
-import { CoresColetesCard } from "@/src/components/CoresColetesCard";
-import { type CorColete } from "@/src/domain/coletes";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import type { PlanoGrupo } from "@/src/domain/mensagens-catalogo";
 import {
   WHATSAPP_EVENTOS_PADRAO,
   WHATSAPP_MENSAGENS_PADRAO,
@@ -26,11 +27,11 @@ interface GrupoItem {
   config?: GrupoConfigDados;
 }
 
-type AbaConfig = "geral" | "coletes" | "bot";
+type SecaoConfig = "geral" | "bot";
 
-function resolverAbaInicial(param: string | null): AbaConfig {
-  if (param === "coletes" || param === "bot") return param;
-  return "geral";
+function resolverSecaoInicial(param: string | null): SecaoConfig | null {
+  if (param === "geral" || param === "bot") return param;
+  return null;
 }
 
 export function ConfiguracoesGrupoClient() {
@@ -38,19 +39,14 @@ export function ConfiguracoesGrupoClient() {
   const grupoParam = searchParams.get("grupoId");
   const abaParam = searchParams.get("aba");
 
-  const [abaAtiva, setAbaAtiva] = useState<AbaConfig>(() =>
-    resolverAbaInicial(abaParam),
+  const [secaoAtiva, setSecaoAtiva] = useState<SecaoConfig | null>(() =>
+    resolverSecaoInicial(abaParam),
   );
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState<string>(grupoParam ?? "");
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
   const [form, setForm] = useState<GrupoFormValores>(GRUPO_FORM_INICIAL);
   const [podeEditar, setPodeEditar] = useState(false);
-
-  // Coletes / cores dos times
-  const [coletes, setColetes] = useState<CorColete[]>([]);
-  const [podeGerenciarColetes, setPodeGerenciarColetes] = useState(false);
-  const [podeExcluirColetes, setPodeExcluirColetes] = useState(false);
 
   // Regra de convidados (ADM e Fiscal podem ajustar a qualquer momento)
   const [podeConfigurarConvidados, setPodeConfigurarConvidados] =
@@ -62,6 +58,7 @@ export function ConfiguracoesGrupoClient() {
   const [erroConvidados, setErroConvidados] = useState<string | null>(null);
 
   // Bot de WhatsApp (Baileys)
+  const [planoGrupo, setPlanoGrupo] = useState<PlanoGrupo>("pro");
   const [whatsappServidorConfigurado, setWhatsappServidorConfigurado] =
     useState(false);
   const [whatsappBotAtivo, setWhatsappBotAtivo] = useState(false);
@@ -134,10 +131,6 @@ export function ConfiguracoesGrupoClient() {
           vagas_suplentes: g.config?.vagas_suplentes ?? 5,
         });
         setPodeEditar(Boolean(data.permissoes?.podeEditar));
-        setPodeGerenciarColetes(
-          Boolean(data.permissoes?.podeGerenciarColetes),
-        );
-        setPodeExcluirColetes(Boolean(data.permissoes?.podeExcluirColetes));
         setPodeConfigurarConvidados(
           Boolean(data.permissoes?.podeConfigurarConvidados),
         );
@@ -153,7 +146,7 @@ export function ConfiguracoesGrupoClient() {
         );
         setMsgConvidados(null);
         setErroConvidados(null);
-        setColetes(Array.isArray(data.coletes) ? data.coletes : []);
+        setPlanoGrupo(g.config?.plano ?? "pro");
         setWhatsappServidorConfigurado(
           Boolean(data.whatsappBot?.servidorConfigurado),
         );
@@ -266,8 +259,7 @@ export function ConfiguracoesGrupoClient() {
             Configurações do Grupo
           </h1>
           <p className="mt-1 text-sm text-[#5a6270]">
-            Organize dados gerais, regras das partidas, cores de coletes e bot
-            de WhatsApp.
+            Organize dados gerais, regras das partidas e bot de WhatsApp.
           </p>
         </div>
 
@@ -290,43 +282,73 @@ export function ConfiguracoesGrupoClient() {
         )}
       </div>
 
-      {/* Sub-abas de Configurações do Grupo */}
+      {/* Seções de Configurações do Grupo no padrão de cards do Painel de Gestão */}
       {(() => {
-        const abaEfetiva: AbaConfig =
-          abaAtiva === "bot" && !podeEditar ? "geral" : abaAtiva;
-        const abas: Array<{ id: AbaConfig; label: string }> = [
-          { id: "geral", label: "Geral e Regras" },
-          { id: "coletes", label: "Cores de Coletes" },
-          ...(podeEditar ? [{ id: "bot" as const, label: "Bot WhatsApp" }] : []),
+        const secaoEfetiva: SecaoConfig | null =
+          secaoAtiva === "bot" && !podeEditar ? "geral" : secaoAtiva;
+
+        const cardsSecoes: Array<{
+          id: SecaoConfig;
+          label: string;
+          descricao: string;
+        }> = [
+          {
+            id: "geral",
+            label: "Geral e Regras",
+            descricao: "Nome, Pix, local, vagas e regras",
+          },
+          ...(podeEditar
+            ? [
+                {
+                  id: "bot" as const,
+                  label: "Bot WhatsApp",
+                  descricao: "Conexão Baileys e avisos",
+                },
+              ]
+            : []),
         ];
 
         return (
           <>
-            <div
-              role="tablist"
-              aria-label="Seções de configurações do grupo"
-              className="no-scrollbar flex gap-2 overflow-x-auto pb-1"
-            >
-              {abas.map((aba) => {
-                const selecionada = abaEfetiva === aba.id;
-                return (
-                  <button
-                    key={aba.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selecionada}
-                    onClick={() => setAbaAtiva(aba.id)}
-                    className={`min-h-11 shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-                      selecionada
-                        ? "bg-[#021849] text-white shadow-xs"
-                        : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
-                    }`}
-                  >
-                    {aba.label}
-                  </button>
-                );
-              })}
-            </div>
+            {secaoEfetiva !== null && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErro(null);
+                    setMensagem(null);
+                    setSecaoAtiva(null);
+                  }}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-bold text-[#021849] shadow-xs transition hover:border-[#cbd5e1] hover:bg-[#f8fafc] active:scale-[0.98]"
+                >
+                  <ChevronLeft
+                    size={ICON_SIZE.sm}
+                    strokeWidth={ICON_STROKE}
+                    aria-hidden="true"
+                  />
+                  <span>Voltar para Configurações</span>
+                </button>
+
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6]">
+                  {secaoEfetiva === "bot" ? (
+                    <MessageSquare
+                      size={ICON_SIZE.sm}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <SlidersHorizontal
+                      size={ICON_SIZE.sm}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {secaoEfetiva === "bot" ? "Bot WhatsApp" : "Geral e Regras"}
+                  </span>
+                </span>
+              </div>
+            )}
 
             {mensagem && (
               <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
@@ -349,9 +371,54 @@ export function ConfiguracoesGrupoClient() {
                   Nenhum grupo disponível.
                 </p>
               </section>
+            ) : secaoEfetiva === null ? (
+              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {cardsSecoes.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => {
+                      setErro(null);
+                      setMensagem(null);
+                      setSecaoAtiva(card.id);
+                    }}
+                    className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+                        {card.id === "bot" ? (
+                          <MessageSquare
+                            size={ICON_SIZE.md}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <SlidersHorizontal
+                            size={ICON_SIZE.md}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </span>
+                      <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                        →
+                      </span>
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+                        {card.label}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+                        {card.descricao}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </section>
             ) : (
               <>
-                {abaEfetiva === "geral" && (
+                {secaoEfetiva === "geral" && (
                   <>
                     <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
                       <form onSubmit={salvar} className="space-y-4">
@@ -506,19 +573,10 @@ export function ConfiguracoesGrupoClient() {
                   </>
                 )}
 
-                {abaEfetiva === "coletes" && (
-                  <CoresColetesCard
-                    grupoId={grupoId}
-                    podeGerenciar={podeGerenciarColetes}
-                    podeExcluir={podeExcluirColetes}
-                    coletesIniciais={coletes}
-                    onColetesAtualizados={setColetes}
-                  />
-                )}
-
-                {abaEfetiva === "bot" && podeEditar && (
+                {secaoEfetiva === "bot" && podeEditar && (
                   <WhatsappBotConfigCard
                     grupoId={grupoId}
+                    plano={planoGrupo}
                     servidorConfigurado={whatsappServidorConfigurado}
                     botAtivo={whatsappBotAtivo}
                     onBotAtivoChange={setWhatsappBotAtivo}

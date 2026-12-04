@@ -1,3 +1,5 @@
+import { PIX_MENSAGENS, type TomMensagens } from "./mensagens-catalogo.ts";
+
 /**
  * Regras puras de validação do Pix (padrão BACEN EndToEndId / E2EID)
  * e integridade de arquivos de comprovante.
@@ -36,13 +38,14 @@ export function normalizarCodigoPix(raw: string): string {
 
 export function validarCodigoPixE2E(
   raw: string,
+  tom: TomMensagens = "padrao",
 ): ResultadoValidacaoE2E | ErroValidacaoE2E {
   const codigo = normalizarCodigoPix(raw);
 
   if (codigo.length !== 32) {
     return {
       valido: false,
-      erro: `O ID da transação Pix (E2E) deve ter exatamente 32 caracteres (começando com "E"). Recebido: ${codigo.length}.`,
+      erro: PIX_MENSAGENS.e2eTamanhoInvalido(tom, codigo.length),
     };
   }
 
@@ -50,7 +53,7 @@ export function validarCodigoPixE2E(
   if (!match) {
     return {
       valido: false,
-      erro: 'Código Pix inválido. Use o ID da transação do comprovante no padrão do Banco Central (ex.: E18236120202612022003...).',
+      erro: PIX_MENSAGENS.e2eFormatoInvalido(tom),
     };
   }
 
@@ -64,7 +67,7 @@ export function validarCodigoPixE2E(
   if (ano < 2020 || ano > 2100) {
     return {
       valido: false,
-      erro: "Ano embutido no código da transação Pix é inválido.",
+      erro: PIX_MENSAGENS.e2eAnoInvalido(tom),
     };
   }
 
@@ -79,7 +82,7 @@ export function validarCodigoPixE2E(
   if (!dataRealValida) {
     return {
       valido: false,
-      erro: "A data/hora embutida no código da transação Pix não é válida.",
+      erro: PIX_MENSAGENS.e2eDataInvalida(tom),
     };
   }
 
@@ -107,26 +110,28 @@ export function validarJanelaTemporalPix(params: {
   dataE2EUtc: Date;
   dataHoraJogo: Date;
   agora?: Date;
+  tom?: TomMensagens;
 }): ResultadoValidacaoTemporal {
   const agora = params.agora ?? new Date();
+  const tom: TomMensagens = params.tom ?? "padrao";
   const { dataInformada, dataE2EUtc, dataHoraJogo } = params;
 
   if (Number.isNaN(dataInformada.getTime())) {
-    return { valido: false, erro: "Data e hora do Pix inválidas." };
+    return { valido: false, erro: PIX_MENSAGENS.dataHoraInvalida(tom) };
   }
 
   const toleranciaFuturoMs = 15 * 60 * 1000; // 15 min
   if (dataInformada.getTime() > agora.getTime() + toleranciaFuturoMs) {
     return {
       valido: false,
-      erro: "A data e hora do Pix não podem estar no futuro.",
+      erro: PIX_MENSAGENS.dataHoraFuturo(tom),
     };
   }
 
   if (dataE2EUtc.getTime() > agora.getTime() + toleranciaFuturoMs) {
     return {
       valido: false,
-      erro: "O código da transação Pix indica uma data no futuro.",
+      erro: PIX_MENSAGENS.e2eFuturo(tom),
     };
   }
 
@@ -138,7 +143,7 @@ export function validarJanelaTemporalPix(params: {
   if (dataE2EUtc.getTime() < limiteMinimo) {
     return {
       valido: false,
-      erro: "Este código Pix é muito antigo para esta rodada.",
+      erro: PIX_MENSAGENS.e2eAntigo(tom),
     };
   }
 
@@ -149,7 +154,7 @@ export function validarJanelaTemporalPix(params: {
   ) {
     return {
       valido: false,
-      erro: "A data/hora informada não bate com a data embutida no código da transação Pix.",
+      erro: PIX_MENSAGENS.dataNaoBateE2e(tom),
     };
   }
 
@@ -369,6 +374,7 @@ function extrairDataHoraIso(texto: string): string | null {
  */
 export function interpretarTextoComprovantePix(
   textoBruto: string,
+  tom: TomMensagens = "padrao",
 ): ResultadoInterpretacaoTextoPix {
   const texto = textoBruto.trim();
   const alfanum = texto.replace(/[^a-zA-Z0-9]/g, "");
@@ -384,8 +390,7 @@ export function interpretarTextoComprovantePix(
       data_hora_iso: null,
       destinatario_nome: null,
       destinatario_chave: null,
-      motivo_rejeicao:
-        "Não foi possível identificar texto de um comprovante Pix neste arquivo. Envie o print ou PDF legível do comprovante gerado pelo banco.",
+      motivo_rejeicao: PIX_MENSAGENS.pdfSemTexto(tom),
     };
   }
 
@@ -434,8 +439,7 @@ export function interpretarTextoComprovantePix(
       data_hora_iso: null,
       destinatario_nome: null,
       destinatario_chave: null,
-      motivo_rejeicao:
-        "O arquivo enviado não parece ser um comprovante Pix válido. Envie o comprovante oficial gerado pelo aplicativo do seu banco.",
+      motivo_rejeicao: PIX_MENSAGENS.pdfNaoParecePix(tom),
     };
   }
 

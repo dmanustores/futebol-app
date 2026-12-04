@@ -1,3 +1,4 @@
+import { PIX_MENSAGENS, tomDoPlano } from "@/src/domain/mensagens-catalogo";
 import { validarAssinaturaArquivoComprovante } from "@/src/domain/pix";
 import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import {
@@ -93,22 +94,25 @@ export async function POST(
   }
 
   const configGrupo = extrairConfigGrupo(grupoRel?.config);
+  const tom = tomDoPlano(configGrupo.plano ?? "pro");
 
   try {
     const analise = await analisarComprovanteAutomatico(
       bytes,
       contentType,
       Number(jogo.valor),
+      tom,
     );
     const avaliacao = avaliarAnaliseComprovante({
       analise,
       valorEsperado: Number(jogo.valor),
       chavePixGrupo: configGrupo.chave_pix,
+      tom,
     });
 
     if (!avaliacao.valido) {
       return jsonErro(
-        avaliacao.erro ?? "Comprovante Pix inválido.",
+        avaliacao.erro ?? PIX_MENSAGENS.naoEhComprovanteFallback(tom),
         422,
         "comprovante_invalido",
       );

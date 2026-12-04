@@ -1,3 +1,8 @@
+import {
+  PIX_MENSAGENS,
+  type TomMensagens,
+} from "@/src/domain/mensagens-catalogo";
+
 const MAX_DIMENSAO_PX = 1280;
 const QUALIDADE_JPEG = 0.7;
 const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -16,10 +21,11 @@ export interface ArquivoPreparado {
  */
 export async function prepararComprovanteParaUpload(
   arquivo: File,
+  tom: TomMensagens = "padrao",
 ): Promise<ArquivoPreparado> {
   if (arquivo.type === "application/pdf") {
     if (arquivo.size > MAX_BYTES) {
-      throw new Error("O arquivo PDF deve ter no máximo 2 MB.");
+      throw new Error(PIX_MENSAGENS.tamanhoMaximo2Mb(tom, true));
     }
     return {
       blob: arquivo,
@@ -29,7 +35,7 @@ export async function prepararComprovanteParaUpload(
   }
 
   if (arquivo.type !== "image/jpeg" && arquivo.type !== "image/png") {
-    throw new Error("Formato não suportado. Envie JPG, PNG ou PDF.");
+    throw new Error(PIX_MENSAGENS.formatoNaoAceito(tom));
   }
 
   const bitmap = await createImageBitmap(arquivo);
@@ -48,7 +54,7 @@ export async function prepararComprovanteParaUpload(
     canvas.height = altura;
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      throw new Error("Não foi possível processar a imagem no navegador.");
+      throw new Error(PIX_MENSAGENS.erroProcessarImagem(tom));
     }
     ctx.drawImage(bitmap, 0, 0, largura, altura);
 
@@ -57,12 +63,10 @@ export async function prepararComprovanteParaUpload(
     );
 
     if (!blob) {
-      throw new Error("Falha ao comprimir a imagem.");
+      throw new Error(PIX_MENSAGENS.falhaComprimirImagem(tom));
     }
     if (blob.size > MAX_BYTES) {
-      throw new Error(
-        "A imagem comprimida ainda passou de 2 MB. Tente outra foto.",
-      );
+      throw new Error(PIX_MENSAGENS.imagemComprimidaGrande(tom));
     }
 
     return {

@@ -1,0 +1,344 @@
+/**
+ * Catálogo central de mensagens (Padrão vs. Boleiro) e regras de planos
+ * Free / Basic / Pro / Ultra do Peneira FC.
+ */
+
+export type PlanoGrupo = "free" | "basic" | "pro" | "ultra";
+export type TomMensagens = "padrao" | "boleiro";
+
+export type EventoBotWhatsapp =
+  | "teste"
+  | "lista_aberta"
+  | "lembrete_vagas"
+  | "suplente_promovido"
+  | "times_confirmados"
+  | "sorteio_desatualizado";
+
+export const PLANOS_LABEL: Record<PlanoGrupo, string> = {
+  free: "Free",
+  basic: "Basic",
+  pro: "Pro",
+  ultra: "Ultra",
+};
+
+export function normalizarPlanoGrupo(raw: unknown): PlanoGrupo {
+  if (raw === "free" || raw === "basic" || raw === "pro" || raw === "ultra") {
+    return raw;
+  }
+  return "pro";
+}
+
+export function planoPermiteBotWhatsapp(plano: PlanoGrupo): boolean {
+  return plano !== "free";
+}
+
+export function planoUsaMensagensBoleiras(plano: PlanoGrupo): boolean {
+  return plano === "pro" || plano === "ultra";
+}
+
+export function planoPermiteEditarMensagensBot(plano: PlanoGrupo): boolean {
+  return plano === "ultra";
+}
+
+export function tomDoPlano(plano: PlanoGrupo): TomMensagens {
+  return planoUsaMensagensBoleiras(plano) ? "boleiro" : "padrao";
+}
+
+/**
+ * Variantes boleiras (Plano Pro / Ultra) para envios automáticos no grupo do WhatsApp.
+ */
+export const BOT_MENSAGENS_BOLEIRAS: Record<EventoBotWhatsapp, readonly string[]> =
+  {
+    lista_aberta: [
+      "⚽ Abriu a lista! Quem dormir no ponto fica de fora e depois não vem chorar no grupo. Entra no app e garante a sua!",
+      "🚨 Lista liberada, bando de enrolado! Quem vacilar vai assistir de longe, com cerveja na mão.",
+      "🔥 Lista aberta! Vai de fominha ou fica vendo os outros jogarem, a decisão é sua.",
+    ],
+    lembrete_vagas: [
+      "📢 Faltam {vagas} vaga(s) e vocês aí de migué! {titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s). Confirma logo!",
+      "📢 Vai ter pelada ou reunião de condomínio? {titulares}/{max_titulares} confirmados, {vagas} vaga(s) aberta(s) · 🧤 {goleiros} goleiro(s). Entra na lista, preguiçoso!",
+      "⏰ Tá faltando gente! {titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s). Para de fazer cera e confirma!",
+    ],
+    suplente_promovido: [
+      "🔄 {jogador} saiu da geladeira e virou titular! Agora vai ter que correr, sem desculpa de joelho. {status_pagamento}",
+      "🔄 Sorte sua, {jogador}: alguém arregou e você entrou. Não vai pipocar! {status_pagamento}",
+      "🔄 {jogador} subiu pra titular! Chega de ficar de paradão, quero ver jogar. {status_pagamento}",
+    ],
+    times_confirmados: [
+      "🏆 Times sorteados! Reclamou, paga a cerveja de todo mundo.\n{times}",
+      "🏆 Escalação na mesa! Perna de pau bem distribuído, então sem choro.\n{times}",
+      "🏆 Sorteio feito! Quem chorar vai pro gol.\n{times}",
+    ],
+    sorteio_desatualizado: [
+      "⚠️ Mexeram na lista depois do sorteio! Vai ter que refazer, ADM.",
+      "⚠️ Alguém entrou ou saiu depois do sorteio e bagunçou os times. Revisa aí!",
+      "⚠️ Vacilaram! Mudou a lista depois do sorteio, então o sorteio tá furado.",
+    ],
+    teste: [
+      "🤖 Teste do bot {grupo}!\nOs avisos estão conectados neste grupo. Agora vão ter que aguentar a zoeira.",
+      "🤖 Som, 1, 2... Bot {grupo}!\nSe você leu isso, os avisos da partida estão ligados neste grupo.",
+    ],
+  };
+
+export const STATUS_PAGAMENTO_PROMOCAO: Record<
+  TomMensagens,
+  { local: string; app: string }
+> = {
+  padrao: {
+    local: "Presença já confirmada (pagamento no local).",
+    app: "Acesse o app para confirmar o pagamento dentro do prazo.",
+  },
+  boleiro: {
+    local:
+      'Presença confirmada, paga no local. E não vem com "esqueci a carteira", que ninguém acredita! 💸',
+    app: "Entra no app e paga dentro do prazo, senão a vaga vai pro próximo da fila e já era. ⏳",
+  },
+};
+
+export const PUSH_MENSAGENS_BOLEIRAS = {
+  lista_aberta: {
+    titulo: "Abriu a lista, bora! 🚨",
+    corpo:
+      "⚽ Quem dormir no ponto fica de fora. Entra no app e garante a vaga!",
+  },
+  lembrete_vagas: {
+    titulo: "Faltam {vagas} vaga(s)! 📢",
+    corpo:
+      "📢 {titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s). Para de migué e confirma!",
+  },
+  suplente_promovido: {
+    titulo: "Saiu da geladeira! 🔄",
+    corpo: "🔄 {jogador} subiu pra titular! {status_pagamento}",
+  },
+  times_confirmados: {
+    titulo: "Escalação na mesa! 🏆",
+    corpo: "🏆 Times sorteados! Reclamou, paga a cerveja.\n{times}",
+  },
+  cadastro_pendente: {
+    titulo: "Tem um novato na porta 🚪 {grupo}",
+    corpo: "{nome} ({apelido}) quer entrar no grupo. Libera ou manda embora?",
+  },
+} as const;
+
+/**
+ * Sorteia uma variante da lista evitando repetir a última mensagem enviada.
+ */
+export function sortearVarianteSemRepetir(
+  variantes: readonly string[],
+  ultimaMensagem?: string | null,
+  randomFn: () => number = Math.random,
+): string {
+  if (variantes.length === 0) return "";
+  if (variantes.length === 1) return variantes[0];
+
+  const ultimaLimpa = (ultimaMensagem ?? "").trim();
+  const candidatas = ultimaLimpa
+    ? variantes.filter((v) => v.trim() !== ultimaLimpa)
+    : [...variantes];
+
+  const pool = candidatas.length > 0 ? candidatas : variantes;
+  const idx = Math.min(pool.length - 1, Math.floor(randomFn() * pool.length));
+  return pool[idx];
+}
+
+/**
+ * Mensagens de Pagamento Pix e Envio de Foto / Comprovante (Seção 4 do catálogo).
+ */
+export const PIX_MENSAGENS = {
+  formatoNaoAceito: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Esse formato foi expulso do campo! Só entra JPG, PNG ou PDF. 🟥"
+      : "Formato não aceito. Envie JPG, PNG ou PDF.",
+
+  tamanhoMaximo2Mb: (tom: TomMensagens, isPdf = false) =>
+    tom === "boleiro"
+      ? "Arquivo mais pesado que goleiro depois de churrasco! Máximo de 2 MB. 🍖"
+      : isPdf
+        ? "O arquivo PDF deve ter no máximo 2 MB."
+        : "O arquivo deve ter no máximo 2 MB.",
+
+  imagemComprimidaGrande: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Comprimi até onde deu e ainda tá gordo. Tenta outra foto!"
+      : "A imagem comprimida ainda passou de 2 MB. Tente outra foto.",
+
+  arquivoVazio: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? 'Arquivo vazio, igual promessa de "tô chegando". 🫥'
+      : "Arquivo vazio.",
+
+  erroProcessarImagem: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "O navegador deu um carrinho nessa imagem. Tenta outra!"
+      : "Não foi possível processar a imagem no navegador.",
+
+  falhaComprimirImagem: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Deu ruim na hora de comprimir a imagem. Tenta de novo!"
+      : "Falha ao comprimir a imagem.",
+
+  arquivoCorrompido: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Esse arquivo tá mais quebrado que joelho de veterano. Manda um JPG, PNG ou PDF que preste."
+      : "O arquivo está corrompido ou não corresponde a um JPG, PNG ou PDF válido.",
+
+  selecioneComprovante: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Cadê o comprovante? Não dá pra bater pênalti sem bola!"
+      : "Selecione o arquivo do comprovante (JPG, PNG ou PDF).",
+
+  erroLerArquivo: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Não consegui ler esse arquivo. Escolhe outro!"
+      : "Não foi possível ler o arquivo selecionado.",
+
+  comprovanteValidadoTitulo: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "✓ Golaço! Comprovante Pix validado."
+      : "✓ Comprovante Pix validado",
+
+  valorAcimaAviso: (tom: TomMensagens, recebido: string, esperado: string) =>
+    tom === "boleiro"
+      ? `Atenção: você pagou R$ ${recebido} e o jogo é R$ ${esperado}. Tá bancando a rodada, craque? Pode confirmar. 😄`
+      : `Atenção: o valor no comprovante (R$ ${recebido}) está acima do valor do jogo (R$ ${esperado}). Você pode confirmar normalmente.`,
+
+  naoEhComprovanteFallback: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Isso aí não é comprovante Pix, é pura enrolação! Manda o comprovante gerado pelo banco."
+      : "O arquivo enviado não é um comprovante Pix válido. Envie o comprovante gerado pelo banco.",
+
+  pdfSemTexto: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Não achei comprovante nenhum nesse arquivo. Manda o print ou PDF legível do banco."
+      : "Não foi possível identificar texto de um comprovante Pix neste arquivo. Envie o print ou PDF legível do comprovante gerado pelo banco.",
+
+  pdfNaoParecePix: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Esse PDF não tem cara de Pix, tem cara de migué. Envia o comprovante oficial do seu banco."
+      : "O arquivo enviado não parece ser um comprovante Pix válido. Envie o comprovante oficial gerado pelo aplicativo do seu banco.",
+
+  pixAgendado: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Pix agendado é promessa, não pagamento! Manda o comprovante depois de concluído. ⏳"
+      : "Comprovantes de Pix agendado não são aceitos. Envie o comprovante após a conclusão do pagamento.",
+
+  pixPendenteOuCancelado: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Esse Pix não saiu nem do vestiário (pendente ou cancelado). Manda um concluído."
+      : "O comprovante indica um Pix pendente ou cancelado. Envie um comprovante concluído.",
+
+  valorMenor: (tom: TomMensagens, recebido: string, esperado: string) =>
+    tom === "boleiro"
+      ? `R$ ${recebido}? O jogo é R$ ${esperado}! Tá de sacanagem? Completa essa grana aí! 💸`
+      : `O valor no comprovante (R$ ${recebido}) é menor que o valor do jogo (R$ ${esperado}).`,
+
+  chavePixDiferente: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Pagou pra quem, mano? A chave do comprovante não é a deste grupo! 🥅"
+      : "A chave Pix de destino no comprovante não corresponde à chave Pix configurada para este grupo.",
+
+  codigoNaoConfere: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "O código que você digitou não bate com o do comprovante. Tá inventando moda?"
+      : "O código da transação informado não confere com o ID presente no comprovante.",
+
+  e2eTamanhoInvalido: (tom: TomMensagens, tamanho: number) =>
+    tom === "boleiro"
+      ? `O ID do Pix (E2E) tem que ter 32 caracteres e começar com "E". Você mandou: ${tamanho}. Errou até copiar e colar, hein, craque! 🥅`
+      : `O ID da transação Pix (E2E) deve ter exatamente 32 caracteres (começando com "E"). Recebido: ${tamanho}.`,
+
+  e2eFormatoInvalido: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Esse código tá impedido! 🚩 Usa o ID do comprovante no padrão do Banco Central (ex.: E18236120202612022003...)."
+      : 'Código Pix inválido. Use o ID da transação do comprovante no padrão do Banco Central (ex.: E18236120202612022003...).',
+
+  e2eAnoInvalido: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "O ano desse código é de outra Copa. Tá tentando me enrolar? 🏆"
+      : "Ano embutido no código da transação Pix é inválido.",
+
+  e2eDataInvalida: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "A data desse código não existe nem no futebol-arte. Confere o comprovante!"
+      : "A data/hora embutida no código da transação Pix não é válida.",
+
+  dataHoraInvalida: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Data e hora inválidas. Até juiz ladrão anulava essa! 🟨"
+      : "Data e hora do Pix inválidas.",
+
+  dataHoraFuturo: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Pagou no futuro? Tá achando que é o Marty McFly da pelada? 🚗⚡"
+      : "A data e hora do Pix não podem estar no futuro.",
+
+  e2eFuturo: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Esse código diz que o Pix é do futuro. Pagamento de vidente não vale! 🔮"
+      : "O código da transação Pix indica uma data no futuro.",
+
+  e2eAntigo: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Esse comprovante é mais velho que a chuteira do Zé! 👟 Passou de 21 dias, manda um fresquinho."
+      : "Este código Pix é muito antigo para esta rodada.",
+
+  dataNaoBateE2e: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "A data que você informou não bate com a do comprovante (diferença de +24h). Tá de migué, é? 🕐"
+      : "A data/hora informada não bate com a data embutida no código da transação Pix.",
+
+  codigoDuplicado: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Esse comprovante já foi usado em outro pagamento. Tá tentando dar calote, é? 🔁🚫"
+      : "Este código de transação Pix já foi utilizado em outro pagamento.",
+
+  sucessoPagamento: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "✅ Gol! Comprovante validado e pagamento confirmado. Pode entrar em campo! ⚽"
+      : "Comprovante validado e enviado! Pagamento confirmado.",
+
+  chaveCopiada: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Chave Pix copiada! Agora é só pagar, caloteiro! 🔑"
+      : "Chave Pix copiada!",
+
+  formaAtualizada: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Forma de pagamento atualizada. Substituição feita! 🔄"
+      : "Forma de pagamento atualizada.",
+
+  naoMarcadoComoPix: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Sua inscrição não tá marcada como Pix. Tá no jogo errado, craque!"
+      : "Sua inscrição não está marcada como Pix.",
+
+  erroIniciarUpload: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "O upload nem saiu do vestiário. Tenta de novo!"
+      : "Não foi possível iniciar o upload.",
+
+  falhaEnviarArquivo: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Deu ruim no envio do comprovante. Tenta de novo!"
+      : "Falha ao enviar o arquivo do comprovante.",
+
+  arquivoAusenteServidor: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "O servidor perdeu o comprovante no caminho. Envia o arquivo de novo."
+      : "Arquivo do comprovante não encontrado no servidor. Envie o arquivo novamente.",
+
+  erroRegistrarPix: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Não consegui registrar o seu Pix. Tenta de novo e, se persistir, chama o ADM."
+      : "Não foi possível registrar o comprovante.",
+
+  contestadoTitulo: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "🟨 O ADM contestou seu comprovante Pix."
+      : "Seu comprovante Pix foi contestado pelo ADM.",
+
+  contestadoSubtitulo: (tom: TomMensagens) =>
+    tom === "boleiro"
+      ? "Cartão amarelo! Envia um novo comprovante abaixo pra voltar pro jogo."
+      : "Envie um novo comprovante abaixo para regularizar.",
+} as const;

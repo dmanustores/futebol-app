@@ -1,6 +1,13 @@
 import { connection } from "next/server";
 import { z } from "zod";
 import {
+  BOT_MENSAGENS_BOLEIRAS,
+  planoPermiteBotWhatsapp,
+  planoPermiteEditarMensagensBot,
+  planoUsaMensagensBoleiras,
+  sortearVarianteSemRepetir,
+} from "@/src/domain/mensagens-catalogo";
+import {
   extrairConfigGrupo,
   renderizarMensagemWhatsapp,
   WHATSAPP_MENSAGENS_PADRAO,
@@ -134,6 +141,15 @@ export async function POST(
   if (!grupo) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
 
   const config = extrairConfigGrupo(grupo.config);
+  const plano = config.plano ?? "pro";
+  if (!planoPermiteBotWhatsapp(plano)) {
+    return jsonErro(
+      "O Bot de WhatsApp está disponível a partir do plano Basic.",
+      403,
+      "plano_sem_bot",
+    );
+  }
+
   const jid = parsed.data.grupoJid || config.whatsapp_grupo_jid || "";
 
   if (!jid) {
@@ -149,10 +165,17 @@ export async function POST(
     ? `${baseUrl}/lista?grupoId=${encodeURIComponent(grupoId)}`
     : undefined;
 
-  const templateTeste =
-    parsed.data.textoTeste ||
-    config.whatsapp_mensagens?.teste ||
-    WHATSAPP_MENSAGENS_PADRAO.teste;
+  let templateTeste: string;
+  if (planoPermiteEditarMensagensBot(plano)) {
+    templateTeste =
+      parsed.data.textoTeste ||
+      config.whatsapp_mensagens?.teste ||
+      sortearVarianteSemRepetir(BOT_MENSAGENS_BOLEIRAS.teste);
+  } else if (planoUsaMensagensBoleiras(plano)) {
+    templateTeste = sortearVarianteSemRepetir(BOT_MENSAGENS_BOLEIRAS.teste);
+  } else {
+    templateTeste = WHATSAPP_MENSAGENS_PADRAO.teste;
+  }
 
   const texto = montarTextoWhatsappComLink(
     renderizarMensagemWhatsapp(templateTeste, { grupo: grupo.nome }),

@@ -1,5 +1,6 @@
 import "server-only";
 import { interpretarTextoComprovantePix } from "@/src/domain/pix";
+import type { TomMensagens } from "@/src/domain/mensagens-catalogo";
 import type { AnaliseComprovanteIA } from "@/src/server/validar-comprovante-ia";
 
 async function extrairTextoPdf(bytes: Uint8Array): Promise<string> {
@@ -16,9 +17,10 @@ async function extrairTextoPdf(bytes: Uint8Array): Promise<string> {
 export async function analisarComprovantePdfLocal(
   bytes: Uint8Array,
   valorEsperado?: number,
+  tom: TomMensagens = "padrao",
 ): Promise<AnaliseComprovanteIA> {
   const texto = await extrairTextoPdf(bytes);
-  const parsed = interpretarTextoComprovantePix(texto);
+  const parsed = interpretarTextoComprovantePix(texto, tom);
 
   let valorSelecionado = parsed.valor;
   if (

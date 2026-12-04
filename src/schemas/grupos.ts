@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  normalizarPlanoGrupo,
+  type PlanoGrupo,
+} from "@/src/domain/mensagens-catalogo";
 
 export const DIAS_SEMANA = [
   { valor: 0, label: "Domingo" },
@@ -87,6 +91,7 @@ export interface GrupoConfigDados {
   whatsapp_grupo_jid?: string;
   whatsapp_mensagens?: WhatsappMensagensConfig;
   whatsapp_eventos?: WhatsappEventosAtivosConfig;
+  plano?: PlanoGrupo;
 }
 
 export function gerarUrlGoogleMaps(lat: number, lng: number): string {
@@ -388,6 +393,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       times_confirmados: lerEv("times_confirmados"),
       sorteio_desatualizado: lerEv("sorteio_desatualizado"),
     },
+    plano: normalizarPlanoGrupo(obj.plano),
   };
 }
 

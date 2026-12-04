@@ -1,5 +1,8 @@
 import "server-only";
-import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import {
+  calcularRodadaAtual,
+  TOLERANCIA_ENCERRAMENTO_JOGO_MS,
+} from "@/src/domain/cronograma";
 import { avaliarLembreteVagasAbertas } from "@/src/domain/lembrete-vagas";
 import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
@@ -55,7 +58,7 @@ async function executarManutencaoGrupo(
   const db = getDb();
 
   const limiteEncerrar = new Date(
-    agora.getTime() - 3 * 60 * 60 * 1000,
+    agora.getTime() - TOLERANCIA_ENCERRAMENTO_JOGO_MS,
   ).toISOString();
 
   const limite90Dias = new Date(

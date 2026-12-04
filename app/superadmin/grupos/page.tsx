@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppLoader } from "@/src/components/AppLoader";
 import {
+  PLANOS_LABEL,
+  type PlanoGrupo,
+} from "@/src/domain/mensagens-catalogo";
+import {
   formatarDiaSemana,
   type GrupoConfigDados,
 } from "@/src/schemas/grupos";
@@ -34,6 +38,7 @@ export default function SuperadminGruposPage() {
   const [formEdicao, setFormEdicao] =
     useState<GrupoFormValores>(GRUPO_FORM_INICIAL);
   const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+  const [alterandoPlanoId, setAlterandoPlanoId] = useState<string | null>(null);
 
   const [carregando, setCarregando] = useState(true);
   const [criando, setCriando] = useState(false);
@@ -104,6 +109,36 @@ export default function SuperadminGruposPage() {
       setErro("Erro de conexão.");
     } finally {
       setCriando(false);
+    }
+  }
+
+  async function alterarPlanoGrupo(grupoId: string, novoPlano: PlanoGrupo) {
+    setErro(null);
+    setMensagem(null);
+    setAlterandoPlanoId(grupoId);
+    try {
+      const res = await fetch(`/api/superadmin/grupos/${grupoId}/plano`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plano: novoPlano }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível alterar o plano do grupo.");
+        return;
+      }
+      setGrupos((prev) =>
+        prev.map((g) =>
+          g.id === grupoId
+            ? { ...g, config: { ...g.config, plano: novoPlano } }
+            : g,
+        ),
+      );
+      setMensagem(`Plano atualizado para ${PLANOS_LABEL[novoPlano]}!`);
+    } catch {
+      setErro("Erro de conexão.");
+    } finally {
+      setAlterandoPlanoId(null);
     }
   }
 
@@ -268,7 +303,26 @@ export default function SuperadminGruposPage() {
                 <li key={g.id} className="py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="font-bold text-[#1a1a2e]">{g.nome}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-[#1a1a2e]">{g.nome}</p>
+                        <select
+                          aria-label={`Plano do grupo ${g.nome}`}
+                          value={g.config?.plano ?? "pro"}
+                          disabled={alterandoPlanoId === g.id}
+                          onChange={(e) =>
+                            void alterarPlanoGrupo(
+                              g.id,
+                              e.target.value as PlanoGrupo,
+                            )
+                          }
+                          className="rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] outline-none focus:border-[#0066e6] disabled:opacity-60"
+                        >
+                          <option value="free">Plano Free</option>
+                          <option value="basic">Plano Basic</option>
+                          <option value="pro">Plano Pro</option>
+                          <option value="ultra">Plano Ultra</option>
+                        </select>
+                      </div>
                       <p className="text-xs text-[#5a6270]">
                         {g.ativos} ativo(s) · {g.pendentes} pendente(s) ·
                         Convite:{" "}

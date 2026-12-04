@@ -9,6 +9,11 @@ const DIAS_SEMANA = [
 ];
 
 const COOLDOWN_COMANDO_MS = 60_000; // 60s para o mesmo comando no grupo
+
+function ehPlanoBoleiro(cfg) {
+  const plano = cfg?.plano || "pro";
+  return plano === "pro" || plano === "ultra";
+}
 const COOLDOWN_GLOBAL_GRUPO_MS = 10_000; // 10s entre quaisquer respostas no grupo
 const JANELA_LIMITE_MS = 5 * 60_000; // janela de 5 minutos
 const MAX_RESPOSTAS_POR_JANELA = 6; // máx. 6 respostas a cada 5 min por grupo
@@ -163,7 +168,11 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
   ];
 
   if (jogo.status === "agendado") {
-    linhas.push("🔒 A lista ainda não foi liberada.");
+    linhas.push(
+      ehPlanoBoleiro(cfg)
+        ? "🔒 A lista ainda não abriu. Calma, ansioso, o ADM nem acordou!"
+        : "🔒 A lista ainda não foi liberada.",
+    );
   } else {
     const vagasRestantes = Math.max(0, maxTitulares - titulares.length);
     const qtdGoleiros = titulares.filter((i) => i.posicao === "goleiro").length;
@@ -203,7 +212,7 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
   return linhas.join("\n");
 }
 
-async function responderTimes(supabase, grupo, appUrl) {
+async function responderTimes(supabase, grupo, cfg, appUrl) {
   const jogo = await buscarJogoAtual(supabase, grupo.id);
   const linkTimes = appUrl
     ? `${appUrl}/times?grupoId=${encodeURIComponent(grupo.id)}`
@@ -229,7 +238,9 @@ async function responderTimes(supabase, grupo, appUrl) {
   if (!sorteio) {
     return [
       `🏆 *Times — ${grupo.nome}*`,
-      "Os times desta partida ainda não foram sorteados/confirmados.",
+      ehPlanoBoleiro(cfg)
+        ? "Os times ainda não foram sorteados. Para de ansiedade, craque!"
+        : "Os times desta partida ainda não foram sorteados/confirmados.",
       ...(linkTimes ? ["", `🔗 ${linkTimes}`] : []),
     ].join("\n");
   }
@@ -293,7 +304,11 @@ async function responderPix(supabase, grupo, cfg, appUrl) {
   if (chavePix) {
     linhas.push(`🔑 Chave Pix:\n${chavePix}`);
   } else {
-    linhas.push("Nenhuma chave Pix cadastrada nas configurações do grupo ainda.");
+    linhas.push(
+      ehPlanoBoleiro(cfg)
+        ? "Nenhuma chave Pix cadastrada. O ADM esqueceu, vai cobrar o cara!"
+        : "Nenhuma chave Pix cadastrada nas configurações do grupo ainda.",
+    );
   }
 
   if (linkInscricao) {
@@ -414,6 +429,9 @@ export async function tratarComandoGrupo({
       ? grupo.config
       : {};
 
+  // Plano Free não usa bot no WhatsApp
+  if (cfg.plano === "free") return null;
+
   // Só responde se o bot estiver ativo, comandos ligados e a mensagem for do grupo configurado
   if (!cfg.whatsapp_bot_ativo) return null;
   if (cfg.whatsapp_comandos_ativos === false) return null;
@@ -429,7 +447,7 @@ export async function tratarComandoGrupo({
     case "lista":
       return responderLista(supabase, grupo, cfg, urlLimpa);
     case "times":
-      return responderTimes(supabase, grupo, urlLimpa);
+      return responderTimes(supabase, grupo, cfg, urlLimpa);
     case "pix":
       return responderPix(supabase, grupo, cfg, urlLimpa);
     case "local":

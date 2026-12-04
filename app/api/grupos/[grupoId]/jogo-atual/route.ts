@@ -45,6 +45,7 @@ export async function GET(
     convidados_ativo: configGrupo.convidados_ativo ?? true,
     convidados_limite_por_membro:
       configGrupo.convidados_limite_por_membro ?? null,
+    plano: configGrupo.plano ?? "pro",
   };
 
   if (!tick.jogoId || !tick.jogo) {

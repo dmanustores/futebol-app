@@ -1,3 +1,4 @@
+import { PIX_MENSAGENS, tomDoPlano } from "@/src/domain/mensagens-catalogo";
 import {
   inferirContentTypePorExtensao,
   normalizarCodigoPix,
@@ -83,13 +84,16 @@ export async function POST(
       : jogo.grupos
     : null;
 
+  const configGrupo = extrairConfigGrupo(grupoRel?.config);
+  const tom = tomDoPlano(configGrupo.plano ?? "pro");
+
   if (!membro || membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
   }
 
   if (insc.forma_pagamento !== "pix") {
     return jsonErro(
-      "Sua inscrição não está marcada como Pix.",
+      PIX_MENSAGENS.naoMarcadoComoPix(tom),
       409,
       "forma_nao_pix",
     );
@@ -116,7 +120,7 @@ export async function POST(
   );
   if (!contentType) {
     return jsonErro(
-      "Formato de arquivo do comprovante não aceito.",
+      PIX_MENSAGENS.formatoNaoAceito(tom),
       400,
       "formato_invalido",
     );
@@ -127,6 +131,7 @@ export async function POST(
     dataInformada,
     dataE2EUtc: validacaoE2e.dataUtc,
     dataHoraJogo: new Date(jogo.data_hora),
+    tom,
   });
 
   if (!validacaoTempo.valido) {
@@ -134,7 +139,7 @@ export async function POST(
       () => undefined,
     );
     return jsonErro(
-      validacaoTempo.erro ?? "Data/hora do Pix inválida.",
+      validacaoTempo.erro ?? PIX_MENSAGENS.dataHoraInvalida(tom),
       422,
       "data_pix_invalida",
     );
@@ -155,7 +160,7 @@ export async function POST(
       () => undefined,
     );
     return jsonErro(
-      "Este código de transação Pix já foi utilizado em outro pagamento.",
+      PIX_MENSAGENS.codigoDuplicado(tom),
       409,
       "codigo_pix_duplicado",
     );
@@ -167,7 +172,7 @@ export async function POST(
   );
   if (!bytesArquivo || bytesArquivo.length === 0) {
     return jsonErro(
-      "Arquivo do comprovante não encontrado no servidor. Envie o arquivo novamente.",
+      PIX_MENSAGENS.arquivoAusenteServidor(tom),
       400,
       "arquivo_ausente",
     );
@@ -181,7 +186,7 @@ export async function POST(
       () => undefined,
     );
     return jsonErro(
-      "O arquivo enviado está corrompido ou não é um JPG, PNG ou PDF válido.",
+      PIX_MENSAGENS.arquivoCorrompido(tom),
       422,
       "arquivo_invalido",
     );
@@ -209,24 +214,25 @@ export async function POST(
         () => undefined,
       );
       return jsonErro(
-        "O código da transação informado não confere com o ID presente no comprovante.",
+        PIX_MENSAGENS.codigoNaoConfere(tom),
         422,
         "comprovante_rejeitado",
       );
     }
   } else {
-    const configGrupo = extrairConfigGrupo(grupoRel?.config);
     try {
       const analise = await analisarComprovanteAutomatico(
         bytesArquivo,
         contentType,
         Number(jogo.valor),
+        tom,
       );
       const avaliacao = avaliarAnaliseComprovante({
         analise,
         valorEsperado: Number(jogo.valor),
         chavePixGrupo: configGrupo.chave_pix,
         codigoInformado: validacaoE2e.codigo,
+        tom,
       });
 
       if (!avaliacao.valido) {
@@ -234,7 +240,7 @@ export async function POST(
           () => undefined,
         );
         return jsonErro(
-          avaliacao.erro ?? "Comprovante Pix rejeitado na validação.",
+          avaliacao.erro ?? PIX_MENSAGENS.naoEhComprovanteFallback(tom),
           422,
           "comprovante_rejeitado",
         );
