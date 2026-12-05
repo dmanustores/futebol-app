@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -136,6 +136,14 @@ export function AppNav({
     onFechar: () => setMenuMaisAberto(false),
     containerRef: drawerMaisRef,
   });
+
+  useEffect(() => {
+    function aoAbrirMais() {
+      setMenuMaisAberto(true);
+    }
+    window.addEventListener("app:abrir-mais", aoAbrirMais);
+    return () => window.removeEventListener("app:abrir-mais", aoAbrirMais);
+  }, []);
 
   const itensPrincipaisDesktop: NavItem[] = [
     { href: "/inicio", label: "Início", icon: "inicio" },

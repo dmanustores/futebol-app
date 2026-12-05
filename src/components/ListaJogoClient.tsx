@@ -9,6 +9,7 @@ import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import { PageContainer } from "@/src/components/PageContainer";
 import {
   IconeStatusPagamento,
@@ -763,52 +764,31 @@ export function ListaJogoClient() {
                 {temLocal && (
                   <>
                     <span className="text-white/30">·</span>
-                    {mapaUrl ? (
-                      <a
-                        href={mapaUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Abrir localização no mapa"
-                        className="inline-flex min-w-0 items-center gap-1 font-semibold text-[#dbeafe] transition hover:text-white hover:underline"
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[#dbeafe]">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-3.5 w-3.5 shrink-0 text-[#38c6ff]"
+                        aria-hidden="true"
                       >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="h-3.5 w-3.5 shrink-0 text-[#38c6ff]"
-                          aria-hidden="true"
-                        >
-                          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                          <circle cx="12" cy="10" r="3" />
-                        </svg>
-                        <span className="truncate">
-                          {localNome || "Ver localização"}
-                        </span>
-                        <span className="text-[10px] text-[#38c6ff]" aria-hidden="true">
-                          ↗
-                        </span>
-                      </a>
-                    ) : (
-                      <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-[#dbeafe]">
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="h-3.5 w-3.5 shrink-0 text-[#38c6ff]"
-                          aria-hidden="true"
-                        >
-                          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                          <circle cx="12" cy="10" r="3" />
-                        </svg>
-                        <span className="truncate">{localNome}</span>
+                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                        <circle cx="12" cy="10" r="3" />
+                      </svg>
+                      <span className="truncate">
+                        {localNome || "Localização"}
                       </span>
-                    )}
+                      <MapaLinksIcones
+                        variant="dark"
+                        localUrl={dadosJogo?.grupo.local_url}
+                        localLat={localLat}
+                        localLng={localLng}
+                        localNome={localNome}
+                      />
+                    </span>
                   </>
                 )}
               </div>

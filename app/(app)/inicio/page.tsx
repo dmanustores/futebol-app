@@ -18,6 +18,7 @@ import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
 import { obterEstatisticasTemporadaUsuario } from "@/src/server/temporada";
 import { AppLoader } from "@/src/components/AppLoader";
+import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import { MuralAvisosClient } from "@/src/components/MuralAvisosClient";
 import { NotificacoesPushCard } from "@/src/components/NotificacoesPushCard";
 import { PageContainer } from "@/src/components/PageContainer";
@@ -416,22 +417,17 @@ async function InicioConteudo() {
                           <p className="font-semibold uppercase tracking-wider text-[0.6875rem] text-[#5a6270]">
                             Local
                           </p>
-                          <p className="mt-0.5 text-sm font-semibold text-[#1a1a2e]">
-                            {g.config.local_nome || "Localização cadastrada"}
-                            {g.config.local_url && (
-                              <>
-                                {" "}
-                                <a
-                                  href={g.config.local_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center font-semibold text-[#0066e6] hover:underline"
-                                >
-                                  Mapa ↗
-                                </a>
-                              </>
-                            )}
-                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#1a1a2e]">
+                            <span>
+                              {g.config.local_nome || "Localização cadastrada"}
+                            </span>
+                            <MapaLinksIcones
+                              localUrl={g.config.local_url}
+                              localLat={g.config.local_lat}
+                              localLng={g.config.local_lng}
+                              localNome={g.config.local_nome}
+                            />
+                          </div>
                         </div>
                       )}
                       {g.config.chave_pix && (

@@ -3,7 +3,11 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/src/server/db";
 import { obterSessao } from "@/src/server/auth/sessao";
 import { AppLoader } from "@/src/components/AppLoader";
-import { GestaoTabs, GestaoVoltarRodape } from "@/src/components/GestaoTabs";
+import {
+  GestaoNavProvider,
+  GestaoTabs,
+  GestaoVoltarRodape,
+} from "@/src/components/GestaoTabs";
 import { PageContainer } from "@/src/components/PageContainer";
 
 async function GestaoGuard({ children }: { children: React.ReactNode }) {
@@ -27,9 +31,11 @@ async function GestaoGuard({ children }: { children: React.ReactNode }) {
 
   return (
     <PageContainer variante="largo">
-      <GestaoTabs />
-      {children}
-      <GestaoVoltarRodape />
+      <GestaoNavProvider>
+        <GestaoTabs />
+        {children}
+        <GestaoVoltarRodape />
+      </GestaoNavProvider>
     </PageContainer>
   );
 }

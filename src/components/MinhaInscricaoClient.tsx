@@ -19,6 +19,7 @@ import {
   prepararComprovanteParaUpload,
 } from "@/src/lib/comprimir-imagem";
 import { Toast } from "@/src/components/Toast";
+import { VoltarMaisRodape, VoltarMaisTopo } from "@/src/components/VoltarMais";
 
 interface GrupoItem {
   id: string;
@@ -529,6 +530,7 @@ export function MinhaInscricaoClient() {
 
   return (
     <PageContainer variante="estreito" className="space-y-5">
+      <VoltarMaisTopo />
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
       <ConfirmDialog
         aberto={confirmarCancelarAberto}
@@ -1012,6 +1014,7 @@ export function MinhaInscricaoClient() {
           </section>
         </div>
       )}
+      <VoltarMaisRodape />
     </PageContainer>
   );
 }

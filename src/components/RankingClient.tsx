@@ -8,6 +8,7 @@ import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { VoltarMaisRodape, VoltarMaisTopo } from "@/src/components/VoltarMais";
 
 interface GrupoItem {
   id: string;
@@ -153,6 +154,7 @@ export function RankingClient() {
 
   return (
     <PageContainer variante="padrao" className="space-y-5">
+      <VoltarMaisTopo />
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -356,6 +358,7 @@ export function RankingClient() {
           </section>
         </>
       )}
+      <VoltarMaisRodape />
     </PageContainer>
   );
 }

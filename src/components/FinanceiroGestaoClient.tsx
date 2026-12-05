@@ -334,10 +334,10 @@ export function FinanceiroGestaoClient() {
               </span>
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+              <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
                 Caixa do Mês
               </p>
-              <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+              <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
                 Abertura, entradas, saídas e fechamento
               </p>
             </div>
@@ -361,10 +361,10 @@ export function FinanceiroGestaoClient() {
               </span>
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+              <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
                 Pagamentos do Jogo
               </p>
-              <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+              <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
                 Comprovantes Pix, local e estornos
               </p>
             </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MapPin } from "lucide-react";
+import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import { DIAS_SEMANA, type GrupoConfigDados } from "@/src/schemas/grupos";
 import {
   MapaLocalizadorModal,
@@ -177,29 +178,27 @@ export function GrupoDadosFields({
           />
         </div>
 
-        <div className="sm:col-span-2">
+        <div className="min-w-0 sm:col-span-2">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor={`${idPrefixo}-local-url`}
               className="block text-xs font-semibold text-[#1a1a2e]"
             >
-              Localização (Google Maps)
+              Localização no mapa
             </label>
             {valores.local_url && (
-              <div className="flex items-center gap-3 text-xs">
-                <a
-                  href={valores.local_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="tap-target font-bold text-[#0066e6] hover:underline"
-                >
-                  Abrir no Google Maps ↗
-                </a>
+              <div className="flex items-center gap-2 text-xs">
+                <MapaLinksIcones
+                  localUrl={valores.local_url}
+                  localLat={valores.local_lat}
+                  localLng={valores.local_lng}
+                  localNome={valores.local_nome}
+                />
                 {!disabled && (
                   <button
                     type="button"
                     onClick={limparLocalizacao}
-                    className="tap-target text-[#5a6270] hover:text-red-600 hover:underline"
+                    className="tap-target font-medium text-[#5a6270] hover:text-red-600 hover:underline"
                   >
                     Remover
                   </button>
@@ -208,12 +207,12 @@ export function GrupoDadosFields({
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
               disabled={disabled}
               onClick={() => setMapaAberto(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
             >
               <MapPin size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
               {valores.local_url ? "Alterar no mapa" : "Apontar no mapa"}
@@ -224,7 +223,7 @@ export function GrupoDadosFields({
               type="url"
               maxLength={500}
               disabled={disabled}
-              placeholder="Ou cole um link do Google Maps / Waze (opcional)"
+              placeholder="Ou cole um link do Maps / Waze (opcional)"
               value={valores.local_url}
               onChange={(e) =>
                 onChange({
@@ -234,14 +233,14 @@ export function GrupoDadosFields({
                   local_lng: null,
                 })
               }
-              className="min-w-[13.75rem] flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+              className="min-w-0 w-full flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
             />
           </div>
 
           {valores.local_lat !== null && valores.local_lng !== null && (
             <p className="mt-1 text-xs font-medium text-[#0066e6]">
-              Ponto salvo no mapa ({valores.local_lat.toFixed(5)},{" "}
-              {valores.local_lng.toFixed(5)}) — abre direto no Google Maps.
+              Coordenadas salvas: {valores.local_lat.toFixed(5)},{" "}
+              {valores.local_lng.toFixed(5)}
             </p>
           )}
         </div>

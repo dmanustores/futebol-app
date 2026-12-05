@@ -34,6 +34,10 @@
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   max-width: 100%;
@@ -264,6 +268,19 @@ body {
   background-color: #08183a;
   border-color: #254580;
   color: #f1f5f9;
+  color-scheme: dark;
+}
+.dark select.bg-\[\#e8f4ff\] {
+  background-color: #0b2454;
+  border-color: #254580;
+  color: #93c5fd;
+  color-scheme: dark;
+}
+.dark select option,
+.dark select optgroup {
+  background-color: #08183a;
+  color: #f1f5f9;
+  color-scheme: dark;
 }
 .dark input::placeholder,
 .dark textarea::placeholder {

@@ -9,6 +9,7 @@ import { PageContainer } from "@/src/components/PageContainer";
 import { TrocarSenhaForm } from "@/src/components/TrocarSenhaForm";
 import { PosicaoPerfilClient } from "@/src/components/PosicaoPerfilClient";
 import { TermoPerfilCard } from "@/src/components/TermoPerfilCard";
+import { VoltarMaisRodape, VoltarMaisTopo } from "@/src/components/VoltarMais";
 
 async function PerfilConteudo() {
   const sessao = await obterSessao();
@@ -48,6 +49,7 @@ async function PerfilConteudo() {
 
   return (
     <PageContainer variante="padrao" className="space-y-5">
+      <VoltarMaisTopo />
       <div className="grid grid-cols-1 gap-5 min-[1440px]:grid-cols-12 min-[1440px]:items-start">
         <div className="space-y-5 min-[1440px]:col-span-5">
           {/* Hero do Perfil */}
@@ -96,6 +98,7 @@ async function PerfilConteudo() {
           <TermoPerfilCard aceitouEmInicial={aceitouTermoEm} />
         </div>
       </div>
+      <VoltarMaisRodape />
     </PageContainer>
   );
 }
