@@ -1,9 +1,13 @@
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { podeJogadorCancelar } from "@/src/domain/inscricao";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
-import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
+import {
+  executarPromocoesERemocoesJogo,
+  reabrirListaSeHouverVaga,
+} from "@/src/server/promocao";
 import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 
 /**
@@ -51,7 +55,7 @@ export async function DELETE(
   const { data: inscricao, error: erroBusca } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, situacao, status_pagamento",
+      "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, situacao, status_pagamento, credito_utilizado_id",
     )
     .eq("id", inscricaoId)
     .eq("jogo_id", jogoId)
@@ -105,8 +109,9 @@ export async function DELETE(
   if (erroPag) return jsonErro("falha_banco", 500);
 
   const temPixPago =
-    (pagamentosAtivos && pagamentosAtivos.length > 0) ||
-    inscricao.status_pagamento === "pago";
+    !inscricao.credito_utilizado_id &&
+    ((pagamentosAtivos && pagamentosAtivos.length > 0) ||
+      inscricao.status_pagamento === "pago");
 
   if (temPixPago) {
     if (!ehAdm) {
@@ -164,6 +169,23 @@ export async function DELETE(
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
 
+  let creditoDevolvido = false;
+  if (inscricao.credito_utilizado_id) {
+    const { data: devolvido } = await db
+      .from("creditos_membros")
+      .update({
+        status: "disponivel",
+        utilizado_jogo_id: null,
+        utilizado_inscricao_id: null,
+        utilizado_em: null,
+      })
+      .eq("id", inscricao.credito_utilizado_id)
+      .eq("status", "utilizado")
+      .select("id")
+      .maybeSingle();
+    creditoDevolvido = Boolean(devolvido);
+  }
+
   await registrarLog({
     grupoId: jogo.grupo_id,
     usuarioId: auth.dados.usuario.id,
@@ -192,7 +214,16 @@ export async function DELETE(
       jogo.grupo_id,
       auth.dados.usuario.id,
     );
+  } else if (jogo.status === "fechado") {
+    const grupoRel = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+    const limites = calcularLimitesListaGrupo(grupoRel?.config);
+    await reabrirListaSeHouverVaga(jogoId, limites.vagasTotais);
   }
 
-  return jsonOk({ ok: true, promovidos, estornado: temPixPago });
+  return jsonOk({
+    ok: true,
+    promovidos,
+    estornado: temPixPago,
+    creditoDevolvido,
+  });
 }

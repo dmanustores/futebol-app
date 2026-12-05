@@ -26,11 +26,57 @@ async function PerfilConteudo() {
         .maybeSingle(),
       getDb()
         .from("membros")
-        .select("grupo_id, apelido, posicao, grupos!inner(nome)")
+        .select("id, grupo_id, apelido, posicao, grupos!inner(nome)")
         .eq("usuario_id", usuario.id)
         .eq("status", "ativo"),
       obterEstatisticasTemporadaUsuario(usuario.id, usuario.nome),
     ]);
+
+  const membroIds = (membros ?? []).map((m) => m.id);
+  const { data: creditosRows } =
+    membroIds.length > 0
+      ? await getDb()
+          .from("creditos_membros")
+          .select(
+            "id, grupo_id, valor, status, motivo, criado_em, utilizado_em, grupos!inner(nome)",
+          )
+          .in("membro_id", membroIds)
+          .in("status", ["disponivel", "utilizado"])
+          .order("criado_em", { ascending: false })
+          .limit(20)
+      : { data: [] };
+
+  const creditosDisponiveis = (creditosRows ?? [])
+    .filter((c) => c.status === "disponivel")
+    .map((c) => {
+      const g = Array.isArray(c.grupos) ? c.grupos[0] : c.grupos;
+      return {
+        id: c.id as string,
+        grupoNome: (g?.nome as string) ?? "Grupo",
+        valor: Number(c.valor),
+        motivo: c.motivo as string,
+        criado_em: c.criado_em as string,
+      };
+    });
+
+  const creditosUtilizados = (creditosRows ?? [])
+    .filter((c) => c.status === "utilizado")
+    .slice(0, 5)
+    .map((c) => {
+      const g = Array.isArray(c.grupos) ? c.grupos[0] : c.grupos;
+      return {
+        id: c.id as string,
+        grupoNome: (g?.nome as string) ?? "Grupo",
+        valor: Number(c.valor),
+        motivo: c.motivo as string,
+        utilizado_em: (c.utilizado_em as string | null) ?? null,
+      };
+    });
+
+  const totalCreditoDisponivel = creditosDisponiveis.reduce(
+    (acc, c) => acc + c.valor,
+    0,
+  );
 
   const aceitouTermoEm =
     (usuarioDados?.aceitou_termo_em as string | null) ?? null;
@@ -75,6 +121,93 @@ async function PerfilConteudo() {
 
           {/* Carta do Jogador com estatísticas reais da temporada */}
           <CartaJogadorCard nomeUsuario={usuario.nome} stats={statsTemporada} />
+
+          {/* Créditos de partidas canceladas (ex.: chuva) */}
+          <section
+            className={`rounded-2xl border p-5 ${
+              totalCreditoDisponivel > 0
+                ? "border-emerald-300 bg-emerald-50/70"
+                : "border-[#e2e8f0] bg-white"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
+                  Crédito de partida
+                </p>
+                <p
+                  className={`mt-1 text-2xl font-extrabold ${
+                    totalCreditoDisponivel > 0
+                      ? "text-emerald-700"
+                      : "text-[#1a1a2e]"
+                  }`}
+                >
+                  R$ {totalCreditoDisponivel.toFixed(2).replace(".", ",")}
+                </p>
+              </div>
+              {totalCreditoDisponivel > 0 && (
+                <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                  {creditosDisponiveis.length} disponível(is)
+                </span>
+              )}
+            </div>
+
+            {creditosDisponiveis.length > 0 ? (
+              <div className="mt-3 space-y-2">
+                <p className="text-xs font-medium text-emerald-800">
+                  Será abatido automaticamente na próxima partida em que você
+                  entrar na lista.
+                </p>
+                <ul className="space-y-1.5">
+                  {creditosDisponiveis.map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center justify-between rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#1a1a2e]">
+                          {c.grupoNome}
+                        </p>
+                        <p className="truncate text-[#5a6270]">{c.motivo}</p>
+                      </div>
+                      <span className="shrink-0 font-extrabold text-emerald-700">
+                        R$ {c.valor.toFixed(2).replace(".", ",")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-[#5a6270]">
+                Nenhum crédito pendente. Quando uma partida paga for cancelada
+                (chuva, falta de jogadores, feriado, etc.), seu crédito
+                aparecerá aqui.
+              </p>
+            )}
+
+            {creditosUtilizados.length > 0 && (
+              <div className="mt-4 border-t border-[#e2e8f0] pt-3">
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5a6270]">
+                  Últimos créditos utilizados
+                </p>
+                <ul className="space-y-1">
+                  {creditosUtilizados.map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center justify-between text-xs text-[#5a6270]"
+                    >
+                      <span className="truncate">
+                        {c.grupoNome} · {c.motivo}
+                      </span>
+                      <span className="shrink-0 font-semibold">
+                        R$ {c.valor.toFixed(2).replace(".", ",")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
         </div>
 
         <div className="space-y-5 min-[1440px]:col-span-7">

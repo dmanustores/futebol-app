@@ -365,4 +365,36 @@ describe("Regras de cancelamento e promoção de suplentes (PRD seção 21)", ()
       "2026-12-07T19:10:00.000Z",
     );
   });
+
+  it("suplente só sobe antes das 16:00 com aval de ADM/Fiscal (promoverSuplenteAntesPrazo)", () => {
+    const iniciais: InscricaoDominio[] = [
+      criarInscricao({ id: "t1", ordem: 1, status_pagamento: "pago" }),
+      criarInscricao({
+        id: "sup-membro",
+        tipo: "suplente",
+        ordem: 1,
+        status_pagamento: "pendente",
+        prazo_pagamento: null,
+      }),
+    ];
+
+    // Sem aval (padrão false): às 15:00 não promove o suplente, deixando vaga para membros
+    const rSemAval = processarRemocoesEPromocoes(iniciais, {
+      agora: new Date("2026-12-07T18:00:00.000Z"),
+      prazoPagamentoPadrao: PRAZO_1600,
+      limitePromocao: LIMITE_1620,
+      promoverSuplenteAntesPrazo: false,
+    });
+    assert.equal(rSemAval.promovidos.length, 0);
+
+    // Com aval do ADM/Fiscal (true): às 15:00 promove o membro suplente
+    const rComAval = processarRemocoesEPromocoes(iniciais, {
+      agora: new Date("2026-12-07T18:00:00.000Z"),
+      prazoPagamentoPadrao: PRAZO_1600,
+      limitePromocao: LIMITE_1620,
+      promoverSuplenteAntesPrazo: true,
+    });
+    assert.equal(rComAval.promovidos.length, 1);
+    assert.equal(rComAval.promovidos[0].inscricaoId, "sup-membro");
+  });
 });

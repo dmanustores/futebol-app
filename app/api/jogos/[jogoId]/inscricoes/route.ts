@@ -1,6 +1,9 @@
 import { after } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
-import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
+import {
+  calcularLimitesListaGrupo,
+  normalizarFormasPagamentoAceitas,
+} from "@/src/schemas/grupos";
 import { criarInscricaoSchema } from "@/src/schemas/jogos";
 import { getDb } from "@/src/server/db";
 import {
@@ -96,6 +99,18 @@ export async function POST(
 
   const grupo = tick.grupo;
 
+  const formasAceitas = normalizarFormasPagamentoAceitas(
+    (grupo?.config as Record<string, unknown> | undefined)
+      ?.formas_pagamento_aceitas,
+  );
+  if (!formasAceitas.includes(parsed.data.forma_pagamento)) {
+    return jsonErro(
+      "Esta forma de pagamento não está habilitada neste grupo.",
+      400,
+      "forma_pagamento_nao_aceita",
+    );
+  }
+
   const rodada = calcularRodadaAtual(
     agora,
     grupo?.config,
@@ -149,6 +164,49 @@ export async function POST(
     return jsonErro(mapeado.texto, mapeado.status, res.erro ?? "erro");
   }
 
+  let statusPagamentoFinal = res.status_pagamento;
+  let creditoUtilizadoId: string | null = null;
+
+  // Verifica se o membro possui crédito disponível no grupo para abater automaticamente
+  const { data: creditoDisp } = await db
+    .from("creditos_membros")
+    .select("id, valor")
+    .eq("grupo_id", jogo.grupo_id)
+    .eq("membro_id", membro.id)
+    .eq("status", "disponivel")
+    .order("criado_em", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (creditoDisp && res.inscricao_id) {
+    const { data: creditoConsumido } = await db
+      .from("creditos_membros")
+      .update({
+        status: "utilizado",
+        utilizado_jogo_id: jogoId,
+        utilizado_inscricao_id: res.inscricao_id,
+        utilizado_em: agora.toISOString(),
+      })
+      .eq("id", creditoDisp.id)
+      .eq("status", "disponivel")
+      .select("id")
+      .maybeSingle();
+
+    if (creditoConsumido) {
+      await db
+        .from("inscricoes")
+        .update({
+          status_pagamento: "pago",
+          credito_utilizado_id: creditoConsumido.id,
+          prazo_pagamento: null,
+        })
+        .eq("id", res.inscricao_id);
+
+      statusPagamentoFinal = "pago";
+      creditoUtilizadoId = creditoConsumido.id;
+    }
+  }
+
   after(async () => {
     await registrarLog({
       grupoId: jogo.grupo_id,
@@ -162,7 +220,8 @@ export async function POST(
         ordem: res.ordem,
         posicao: res.posicao,
         forma_pagamento: parsed.data.forma_pagamento,
-        status_pagamento: res.status_pagamento,
+        status_pagamento: statusPagamentoFinal,
+        credito_utilizado_id: creditoUtilizadoId,
       },
     });
   });
@@ -184,7 +243,8 @@ export async function POST(
         ordem: res.ordem,
         posicao: res.posicao,
         forma_pagamento: parsed.data.forma_pagamento,
-        status_pagamento: res.status_pagamento,
+        status_pagamento: statusPagamentoFinal,
+        credito_utilizado: Boolean(creditoUtilizadoId),
       },
       lista_fechou: Boolean(res.lista_fechou),
     },

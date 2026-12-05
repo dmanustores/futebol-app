@@ -58,6 +58,12 @@ export async function PATCH(
     ...configAtualBruta,
     convidados_ativo: parsed.data.convidados_ativo,
     convidados_limite_por_membro: parsed.data.convidados_limite_por_membro,
+    ...(parsed.data.promover_suplente_antes_prazo !== undefined
+      ? {
+          promover_suplente_antes_prazo:
+            parsed.data.promover_suplente_antes_prazo,
+        }
+      : {}),
   };
 
   const { data: atualizado, error: erroUpdate } = await db
@@ -86,10 +92,12 @@ export async function PATCH(
     antes: {
       convidados_ativo: configAntes.convidados_ativo,
       convidados_limite_por_membro: configAntes.convidados_limite_por_membro,
+      promover_suplente_antes_prazo: configAntes.promover_suplente_antes_prazo,
     },
     depois: {
       convidados_ativo: configDepois.convidados_ativo,
       convidados_limite_por_membro: configDepois.convidados_limite_por_membro,
+      promover_suplente_antes_prazo: configDepois.promover_suplente_antes_prazo,
     },
   });
 
@@ -97,5 +105,6 @@ export async function PATCH(
     ok: true,
     convidados_ativo: configDepois.convidados_ativo,
     convidados_limite_por_membro: configDepois.convidados_limite_por_membro,
+    promover_suplente_antes_prazo: configDepois.promover_suplente_antes_prazo,
   });
 }

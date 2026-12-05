@@ -22,6 +22,34 @@ export type RegraEmpateGrupo =
   | "sai_quem_entrou_por_ultimo"
   | "manual";
 
+export type FormaPagamentoGrupo = "pix" | "dinheiro" | "cartao";
+
+export const FORMAS_PAGAMENTO_ORDEM: FormaPagamentoGrupo[] = [
+  "pix",
+  "dinheiro",
+  "cartao",
+];
+
+export const FORMAS_PAGAMENTO_PADRAO: FormaPagamentoGrupo[] = [
+  "pix",
+  "dinheiro",
+  "cartao",
+];
+
+export function normalizarFormasPagamentoAceitas(
+  raw: unknown,
+): FormaPagamentoGrupo[] {
+  if (!Array.isArray(raw)) return [...FORMAS_PAGAMENTO_PADRAO];
+  const conjunto = new Set<FormaPagamentoGrupo>();
+  for (const item of raw) {
+    if (item === "pix" || item === "dinheiro" || item === "cartao") {
+      conjunto.add(item);
+    }
+  }
+  const ordenadas = FORMAS_PAGAMENTO_ORDEM.filter((f) => conjunto.has(f));
+  return ordenadas.length > 0 ? ordenadas : [...FORMAS_PAGAMENTO_PADRAO];
+}
+
 export interface WhatsappMensagensConfig {
   teste: string;
   lista_aberta: string;
@@ -84,8 +112,10 @@ export function renderizarMensagemWhatsapp(
 
 export interface GrupoConfigDados {
   chave_pix: string;
+  formas_pagamento_aceitas?: FormaPagamentoGrupo[];
   dia_jogo: number | null;
   hora_jogo: string;
+  hora_sorteio?: string;
   local_nome: string;
   local_url: string;
   local_lat: number | null;
@@ -95,6 +125,8 @@ export interface GrupoConfigDados {
   regra_empate?: RegraEmpateGrupo;
   jogadores_linha_por_time?: number;
   vagas_suplentes?: number;
+  promover_suplente_antes_prazo?: boolean;
+  credito_cancelamento_ativo?: boolean;
   convidados_ativo?: boolean;
   convidados_limite_por_membro?: number | null;
   whatsapp_bot_ativo?: boolean;
@@ -219,8 +251,22 @@ const coordenadaSchema = (min: number, max: number) =>
 
 export const camposConfigGrupoSchema = z.object({
   chave_pix: stringOpcional(140),
+  formas_pagamento_aceitas: z
+    .array(z.enum(["pix", "dinheiro", "cartao"]))
+    .min(1, "Selecione pelo menos uma forma de pagamento aceita pelo grupo.")
+    .transform((arr) => normalizarFormasPagamentoAceitas(arr))
+    .optional()
+    .default(FORMAS_PAGAMENTO_PADRAO),
   dia_jogo: diaJogoSchema,
   hora_jogo: horaJogoSchema,
+  hora_sorteio: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (!v || v === "" ? "16:30" : v))
+    .refine((v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v), {
+      message: "Informe o horário do sorteio no formato HH:MM (ex.: 16:30).",
+    }),
   local_nome: stringOpcional(160),
   local_url: localUrlSchema,
   local_lat: coordenadaSchema(-90, 90),
@@ -254,6 +300,8 @@ export const camposConfigGrupoSchema = z.object({
     .max(15, "Máximo de 15 vagas de suplentes.")
     .optional()
     .default(5),
+  promover_suplente_antes_prazo: z.boolean().optional().default(false),
+  credito_cancelamento_ativo: z.boolean().optional().default(true),
   convidados_ativo: z.boolean().optional().default(true),
   convidados_limite_por_membro: z
     .union([z.number().int().min(1, "Limite mínimo é 1.").max(5, "Limite máximo é 5."), z.null()])
@@ -367,6 +415,7 @@ export const atualizarRegraConvidadosSchema = z.object({
     z.number().int().min(1, "Limite mínimo é 1.").max(5, "Limite máximo é 5."),
     z.null(),
   ]),
+  promover_suplente_antes_prazo: z.boolean().optional(),
 });
 
 export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
@@ -441,6 +490,16 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     obj.vagas_suplentes <= 15
       ? obj.vagas_suplentes
       : 5;
+
+  const promoverSuplenteAntesPrazo =
+    typeof obj.promover_suplente_antes_prazo === "boolean"
+      ? obj.promover_suplente_antes_prazo
+      : false;
+
+  const creditoCancelamentoAtivo =
+    typeof obj.credito_cancelamento_ativo === "boolean"
+      ? obj.credito_cancelamento_ativo
+      : true;
 
   const convidadosAtivo =
     typeof obj.convidados_ativo === "boolean" ? obj.convidados_ativo : true;
@@ -558,10 +617,20 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     return typeof val === "boolean" ? val : WHATSAPP_EVENTOS_PADRAO[chave];
   };
 
+  const horaSorteio =
+    typeof obj.hora_sorteio === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_sorteio.trim())
+      ? obj.hora_sorteio.trim()
+      : "16:30";
+
   return {
     chave_pix: typeof obj.chave_pix === "string" ? obj.chave_pix : "",
+    formas_pagamento_aceitas: normalizarFormasPagamentoAceitas(
+      obj.formas_pagamento_aceitas,
+    ),
     dia_jogo: dia,
     hora_jogo: typeof obj.hora_jogo === "string" ? obj.hora_jogo : "",
+    hora_sorteio: horaSorteio,
     local_nome: typeof obj.local_nome === "string" ? obj.local_nome : "",
     local_url: typeof obj.local_url === "string" ? obj.local_url : "",
     local_lat: lat,
@@ -571,6 +640,8 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     regra_empate: regraEmpate,
     jogadores_linha_por_time: jogadoresLinhaPorTime,
     vagas_suplentes: vagasSuplentes,
+    promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,
+    credito_cancelamento_ativo: creditoCancelamentoAtivo,
     convidados_ativo: convidadosAtivo,
     convidados_limite_por_membro: convidadosLimite,
     whatsapp_bot_ativo: Boolean(obj.whatsapp_bot_ativo),

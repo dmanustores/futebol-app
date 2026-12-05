@@ -33,15 +33,25 @@ export async function GET(
   const rodada = calcularRodadaAtual(agora, grupo.config, fuso);
   const configGrupo = extrairConfigGrupo(grupo.config);
   const limites = calcularLimitesListaGrupo(configGrupo);
+  const membro = auth.dados.membro;
+  const podeLiberar =
+    auth.dados.usuario.is_superadmin ||
+    Boolean(membro?.papel_adm) ||
+    Boolean(membro?.papel_fiscal);
+
   const grupoPayload = {
     id: grupo.id,
     nome: grupo.nome,
     fuso,
+    codigo_convite: podeLiberar ? (grupo.codigo_convite ?? undefined) : undefined,
     chave_pix: configGrupo.chave_pix,
+    formas_pagamento_aceitas: configGrupo.formas_pagamento_aceitas,
     local_nome: configGrupo.local_nome,
     local_url: configGrupo.local_url,
     local_lat: configGrupo.local_lat,
     local_lng: configGrupo.local_lng,
+    promover_suplente_antes_prazo:
+      configGrupo.promover_suplente_antes_prazo ?? false,
     convidados_ativo: configGrupo.convidados_ativo ?? true,
     convidados_limite_por_membro:
       configGrupo.convidados_limite_por_membro ?? null,
@@ -67,25 +77,46 @@ export async function GET(
 
   const db = getDb();
   const jogo = tick.jogo;
-  const membro = auth.dados.membro;
-  const podeLiberar =
-    auth.dados.usuario.is_superadmin ||
-    Boolean(membro?.papel_adm) ||
-    Boolean(membro?.papel_fiscal);
   const podeRemoverAdm =
     auth.dados.usuario.is_superadmin || Boolean(membro?.papel_adm);
 
   if (incluirLista) {
-    const { data: inscricoes, error: erroLista } = await db
-      .from("inscricoes")
-      .select(
-        "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
-      )
-      .eq("jogo_id", jogo.id)
-      .in("situacao", ["ativa", "removida_nao_pago"])
-      .order("ordem", { ascending: true });
+    const [inscricoesRes, creditosRes] = await Promise.all([
+      db
+        .from("inscricoes")
+        .select(
+          "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, credito_utilizado_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
+        )
+        .eq("jogo_id", jogo.id)
+        .in("situacao", ["ativa", "removida_nao_pago"])
+        .order("ordem", { ascending: true }),
+      membro
+        ? db
+            .from("creditos_membros")
+            .select("id, valor, motivo")
+            .eq("grupo_id", grupoId)
+            .eq("membro_id", membro.id)
+            .eq("status", "disponivel")
+            .order("criado_em", { ascending: true })
+        : Promise.resolve({ data: [] as Array<{ id: string; valor: number; motivo: string }> }),
+    ]);
 
+    const { data: inscricoes, error: erroLista } = inscricoesRes;
     if (erroLista) return jsonErro("falha_banco", 500);
+
+    const creditosDisp = creditosRes.data ?? [];
+    const meuCreditoDisponivel =
+      creditosDisp.length > 0
+        ? {
+            quantidade: creditosDisp.length,
+            valorTotal: creditosDisp.reduce(
+              (acc, c) => acc + Number(c.valor),
+              0,
+            ),
+            proximoValor: Number(creditosDisp[0].valor),
+            motivo: creditosDisp[0].motivo,
+          }
+        : null;
 
     const todas = (inscricoes ?? []).map((item) => {
       const m = Array.isArray(item.membro) ? item.membro[0] : item.membro;
@@ -107,6 +138,7 @@ export async function GET(
         eh_convidado: ehConvidado,
         convidado_por_membro_id: item.convidado_por_membro_id ?? null,
         convidado_por_apelido: convPor?.apelido ?? null,
+        pago_com_credito: Boolean(item.credito_utilizado_id),
         tipo: item.tipo,
         ordem: item.ordem,
         posicao: item.posicao,
@@ -193,9 +225,12 @@ export async function GET(
           }
         : null,
       minhaInscricao,
+      meuCreditoDisponivel,
       ultimoPagamento: null,
       permissoes: {
         podeLiberar,
+        podeCancelarJogo: podeRemoverAdm,
+        podeReabrirJogo: auth.dados.usuario.is_superadmin,
         podeInscrever: Boolean(membro && membro.status === "ativo"),
         podeCancelar,
         podeTrocarForma,
@@ -312,6 +347,8 @@ export async function GET(
     ultimoPagamento,
     permissoes: {
       podeLiberar,
+      podeCancelarJogo: podeRemoverAdm,
+      podeReabrirJogo: auth.dados.usuario.is_superadmin,
       podeInscrever: Boolean(membro && membro.status === "ativo"),
       podeCancelar,
       podeTrocarForma,

@@ -22,6 +22,7 @@ export interface ContextoPromocao {
   limitePromocao: Date;
   janelaSuplenteMinutos?: number;
   maxTitulares?: number;
+  promoverSuplenteAntesPrazo?: boolean;
 }
 
 export interface PromocaoGerada {
@@ -216,18 +217,23 @@ export function processarRemocoesEPromocoes(
       .filter((i) => i.tipo === "titular")
       .reduce((max, i) => Math.max(max, i.ordem), 0);
 
-    const podePromoverConvidados =
+    const aposPrazoPagamento =
       ctx.agora.getTime() >= ctx.prazoPagamentoPadrao.getTime();
+    const podePromoverMembroSuplente =
+      aposPrazoPagamento || Boolean(ctx.promoverSuplenteAntesPrazo);
+    const podePromoverConvidados = aposPrazoPagamento;
 
-    const filaSuplentes = ordenarFilaSuplentes(
-      lista.filter(
-        (i) =>
-          i.situacao === "ativa" &&
-          i.tipo === "suplente" &&
-          !ehSuplenteRebaixadoNaoPago(i) &&
-          (!i.eh_convidado || podePromoverConvidados),
-      ),
-    );
+    const filaSuplentes = podePromoverMembroSuplente
+      ? ordenarFilaSuplentes(
+          lista.filter(
+            (i) =>
+              i.situacao === "ativa" &&
+              i.tipo === "suplente" &&
+              !ehSuplenteRebaixadoNaoPago(i) &&
+              (!i.eh_convidado || podePromoverConvidados),
+          ),
+        )
+      : [];
 
     const maxTitulares = ctx.maxTitulares ?? MAX_TITULARES;
     for (const suplente of filaSuplentes) {

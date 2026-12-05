@@ -79,7 +79,7 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
       }
     }
 
-    // 4. Segunda 07/12 às 15:00 BRT: titular #14 cancela → suplente #1 (i-16, dinheiro no local) sobe confirmado
+    // 4. Segunda 07/12 às 15:00 BRT: titular #14 cancela → com aval do grupo (promoverSuplenteAntesPrazo), suplente #1 (i-16, dinheiro no local) sobe confirmado
     const seg1500 = new Date("2026-12-07T18:00:00.000Z");
     assert.equal(
       podeJogadorCancelar(seg1500, rodada.dataHoraPrazoPagamento),
@@ -90,6 +90,7 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
       agora: seg1500,
       prazoPagamentoPadrao: rodada.dataHoraPrazoPagamento,
       limitePromocao: rodada.dataHoraLimitePromocao,
+      promoverSuplenteAntesPrazo: true,
     });
     assert.equal(apos1500.promovidos.length, 1);
     assert.equal(apos1500.promovidos[0].inscricaoId, "i-16");
@@ -109,7 +110,33 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
     assert.deepEqual(apos1600.removidosNaoPagosIds, ["i-15"]);
     assert.equal(apos1600.promovidos[0].inscricaoId, "i-17");
 
-    // 6. Segunda 16:30 BRT: sorteio automático com 15 titulares (3 goleiros + 12 linha) respeita R1..R4
+    // 6. Segunda 16:30 BRT: sorteio automático só libera às 16:30 e respeita R1..R4
+    const seg1629 = new Date("2026-12-07T19:29:00.000Z");
+    const seg1630 = new Date("2026-12-07T19:30:00.000Z");
+    assert.equal(
+      calcularRodadaAtual(seg1629, configPadrao, fuso).sorteioAutomaticoLiberado,
+      false,
+    );
+    assert.equal(
+      calcularRodadaAtual(seg1630, configPadrao, fuso).sorteioAutomaticoLiberado,
+      true,
+    );
+
+    // Horário customizado nas configurações do grupo (ex.: 17:00)
+    assert.equal(
+      calcularRodadaAtual(seg1630, { ...configPadrao, hora_sorteio: "17:00" }, fuso)
+        .sorteioAutomaticoLiberado,
+      false,
+    );
+    assert.equal(
+      calcularRodadaAtual(
+        new Date("2026-12-07T20:00:00.000Z"),
+        { ...configPadrao, hora_sorteio: "17:00" },
+        fuso,
+      ).sorteioAutomaticoLiberado,
+      true,
+    );
+
     const titularesFinais = apos1600.inscricoes
       .filter((x) => x.situacao === "ativa" && x.tipo === "titular")
       .map((x, idx) => ({

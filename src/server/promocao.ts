@@ -4,7 +4,7 @@ import {
   processarRemocoesEPromocoes,
   type InscricaoDominio,
 } from "@/src/domain/inscricao";
-import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
+import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
@@ -81,7 +81,8 @@ export async function executarPromocoesERemocoesJogo(
     return { removidos: 0, promovidos: 0 };
   }
 
-  const limites = calcularLimitesListaGrupo(grupo?.config);
+  const configGrupo = extrairConfigGrupo(grupo?.config);
+  const limites = calcularLimitesListaGrupo(configGrupo);
 
   const resultado = processarRemocoesEPromocoes(rows as InscricaoDominio[], {
     agora,
@@ -89,6 +90,9 @@ export async function executarPromocoesERemocoesJogo(
     limitePromocao: rodada.dataHoraLimitePromocao,
     janelaSuplenteMinutos: rodada.janelaSuplenteMinutos,
     maxTitulares: limites.vagasTitulares,
+    promoverSuplenteAntesPrazo: Boolean(
+      configGrupo.promover_suplente_antes_prazo,
+    ),
   });
 
   let removidosEfetivos = 0;
@@ -192,8 +196,41 @@ export async function executarPromocoesERemocoesJogo(
     });
   }
 
+  // 3. Se o jogo estava marcado como fechado mas possui menos ativos que o limite, reabre para "aberto"
+  if (jogo.status === "fechado") {
+    await reabrirListaSeHouverVaga(jogoId, limites.vagasTotais);
+  }
+
   return {
     removidos: removidosEfetivos,
     promovidos: promovidosEfetivos,
   };
+}
+
+/**
+ * Reabre a lista de "fechado" para "aberto" caso haja menos inscrições ativas do que o limite total do grupo.
+ */
+export async function reabrirListaSeHouverVaga(
+  jogoId: string,
+  vagasTotais: number,
+): Promise<boolean> {
+  const db = getDb();
+  const { count } = await db
+    .from("inscricoes")
+    .select("id", { count: "exact", head: true })
+    .eq("jogo_id", jogoId)
+    .eq("situacao", "ativa");
+
+  if (typeof count === "number" && count < vagasTotais) {
+    const { data: reaberto } = await db
+      .from("jogos")
+      .update({ status: "aberto" })
+      .eq("id", jogoId)
+      .eq("status", "fechado")
+      .select("id")
+      .maybeSingle();
+
+    return Boolean(reaberto);
+  }
+  return false;
 }

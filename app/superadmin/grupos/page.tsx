@@ -252,6 +252,8 @@ export default function SuperadminGruposPage() {
     setFormEdicao({
       nome: g.nome,
       chave_pix: g.config?.chave_pix ?? "",
+      formas_pagamento_aceitas:
+        g.config?.formas_pagamento_aceitas ?? ["pix", "dinheiro", "cartao"],
       dia_jogo: g.config?.dia_jogo ?? null,
       hora_jogo: g.config?.hora_jogo ?? "",
       local_nome: g.config?.local_nome ?? "",

@@ -32,6 +32,7 @@ interface JogoAtualResponse {
     nome: string;
     fuso: string;
     chave_pix?: string;
+    formas_pagamento_aceitas?: Array<"pix" | "dinheiro" | "cartao">;
     plano?: PlanoGrupo;
   };
   jogo: {
@@ -206,12 +207,18 @@ export function MinhaInscricaoClient() {
 
   async function confirmarInscricao() {
     if (!dados?.jogo?.id) return;
+    const formasAceitas = dados.grupo.formas_pagamento_aceitas?.length
+      ? dados.grupo.formas_pagamento_aceitas
+      : (["pix", "dinheiro", "cartao"] as const);
+    const formaEnvio = formasAceitas.includes(formaPagamento)
+      ? formaPagamento
+      : formasAceitas[0];
     setEnviando(true);
     try {
       const res = await fetch(`/api/jogos/${dados.jogo.id}/inscricoes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ forma_pagamento: formaPagamento }),
+        body: JSON.stringify({ forma_pagamento: formaEnvio }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -704,33 +711,47 @@ export function MinhaInscricaoClient() {
                 )}
 
                 {/* Troca de forma de pagamento (até o prazo, se ainda não pago) */}
-                {dados.permissoes.podeTrocarForma && (
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                      Trocar forma de pagamento
-                    </p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(["pix", "dinheiro", "cartao"] as const).map((forma) => {
-                        const ativo = inscricao.forma_pagamento === forma;
-                        return (
-                          <button
-                            key={forma}
-                            type="button"
-                            disabled={enviando}
-                            onClick={() => trocarFormaPagamento(forma)}
-                            className={`min-h-11 rounded-xl border px-2 py-2.5 text-xs font-bold capitalize transition ${
-                              ativo
-                                ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
-                                : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
-                            } disabled:opacity-60`}
-                          >
-                            {forma === "cartao" ? "Cartão" : forma}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+                {dados.permissoes.podeTrocarForma &&
+                  (() => {
+                    const formasAceitas = dados.grupo
+                      .formas_pagamento_aceitas?.length
+                      ? dados.grupo.formas_pagamento_aceitas
+                      : (["pix", "dinheiro", "cartao"] as const);
+                    if (formasAceitas.length <= 1) return null;
+                    return (
+                      <div>
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                          Trocar forma de pagamento
+                        </p>
+                        <div
+                          className={`grid gap-2 ${
+                            formasAceitas.length === 2
+                              ? "grid-cols-2"
+                              : "grid-cols-3"
+                          }`}
+                        >
+                          {formasAceitas.map((forma) => {
+                            const ativo = inscricao.forma_pagamento === forma;
+                            return (
+                              <button
+                                key={forma}
+                                type="button"
+                                disabled={enviando}
+                                onClick={() => trocarFormaPagamento(forma)}
+                                className={`min-h-11 rounded-xl border px-2 py-2.5 text-xs font-bold capitalize transition ${
+                                  ativo
+                                    ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
+                                    : "border-[#e2e8f0] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
+                                } disabled:opacity-60`}
+                              >
+                                {forma === "cartao" ? "Cartão" : forma}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                 {/* Formulário de envio de comprovante Pix */}
                 {inscricao.forma_pagamento === "pix" &&
@@ -976,28 +997,39 @@ export function MinhaInscricaoClient() {
                     Escolha a forma de pagamento
                   </p>
                   <div className="space-y-2.5">
-                    {OPCOES_PAGAMENTO.map((op) => {
-                      const ativo = formaPagamento === op.valor;
-                      return (
-                        <button
-                          key={op.valor}
-                          type="button"
-                          onClick={() => setFormaPagamento(op.valor)}
-                          className={`w-full rounded-xl border p-3.5 text-left transition ${
-                            ativo
-                              ? "border-[#0066e6] bg-[#e8f4ff]"
-                              : "border-[#e2e8f0] bg-white hover:bg-[#f4f7fc]"
-                          }`}
-                        >
-                          <p className="text-sm font-bold text-[#1a1a2e]">
-                            {op.titulo}
-                          </p>
-                          <p className="text-xs text-[#5a6270]">
-                            {op.descricao}
-                          </p>
-                        </button>
-                      );
-                    })}
+                    {(() => {
+                      const formasAceitas = dados?.grupo
+                        .formas_pagamento_aceitas?.length
+                        ? dados.grupo.formas_pagamento_aceitas
+                        : (["pix", "dinheiro", "cartao"] as const);
+                      const formaAtual = formasAceitas.includes(formaPagamento)
+                        ? formaPagamento
+                        : formasAceitas[0];
+                      return OPCOES_PAGAMENTO.filter((op) =>
+                        formasAceitas.includes(op.valor),
+                      ).map((op) => {
+                        const ativo = formaAtual === op.valor;
+                        return (
+                          <button
+                            key={op.valor}
+                            type="button"
+                            onClick={() => setFormaPagamento(op.valor)}
+                            className={`w-full rounded-xl border p-3.5 text-left transition ${
+                              ativo
+                                ? "border-[#0066e6] bg-[#e8f4ff]"
+                                : "border-[#e2e8f0] bg-white hover:bg-[#f4f7fc]"
+                            }`}
+                          >
+                            <p className="text-sm font-bold text-[#1a1a2e]">
+                              {op.titulo}
+                            </p>
+                            <p className="text-xs text-[#5a6270]">
+                              {op.descricao}
+                            </p>
+                          </button>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
 

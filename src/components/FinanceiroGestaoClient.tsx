@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, CreditCard, Wallet, X } from "lucide-react";
+import { ChevronLeft, CloudRain, CreditCard, Wallet, X } from "lucide-react";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -49,6 +49,29 @@ interface FinanceiroResponse {
   permissoes: { podeGerenciarAdm: boolean };
 }
 
+interface CreditoGrupoItem {
+  id: string;
+  apelido: string;
+  nome: string;
+  valor: number;
+  status: "disponivel" | "utilizado" | "estornado";
+  motivo: string;
+  criado_em: string;
+  utilizado_em: string | null;
+  origem_jogo_data: string | null;
+  utilizado_jogo_data: string | null;
+}
+
+interface CreditosGrupoResponse {
+  creditos: CreditoGrupoItem[];
+  resumo: {
+    quantidadeDisponivel: number;
+    totalDisponivel: number;
+    quantidadeUtilizado: number;
+    totalUtilizado: number;
+  };
+}
+
 function urlEhPdf(url: string): boolean {
   try {
     return new URL(url).pathname.toLowerCase().endsWith(".pdf");
@@ -63,12 +86,16 @@ export function FinanceiroGestaoClient() {
 
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState("");
-  const [secaoAtiva, setSecaoAtiva] = useState<"caixa" | "jogo" | null>(() => {
+  const [secaoAtiva, setSecaoAtiva] = useState<
+    "caixa" | "jogo" | "creditos" | null
+  >(() => {
     const aba = searchParams.get("aba");
-    return aba === "caixa" || aba === "jogo" ? aba : null;
+    return aba === "caixa" || aba === "jogo" || aba === "creditos" ? aba : null;
   });
   const [fuso, setFuso] = useState("America/Sao_Paulo");
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
+  const [creditosDados, setCreditosDados] =
+    useState<CreditosGrupoResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [acaoId, setAcaoId] = useState<string | null>(null);
   const [comprovanteAberto, setComprovanteAberto] =
@@ -98,7 +125,10 @@ export function FinanceiroGestaoClient() {
       }
       setFuso(jsonJogo.grupo?.fuso || "America/Sao_Paulo");
 
-      const resFin = await fetch(`/api/jogos/${jsonJogo.jogo.id}/financeiro`);
+      const [resFin, resCred] = await Promise.all([
+        fetch(`/api/jogos/${jsonJogo.jogo.id}/financeiro`),
+        fetch(`/api/grupos/${idGrupo}/creditos`),
+      ]);
       const jsonFin = await resFin.json();
       if (!resFin.ok) {
         setToastTipo("erro");
@@ -106,6 +136,10 @@ export function FinanceiroGestaoClient() {
         return;
       }
       setDados(jsonFin as FinanceiroResponse);
+      if (resCred.ok) {
+        const jsonCred = (await resCred.json()) as CreditosGrupoResponse;
+        setCreditosDados(jsonCred);
+      }
     } catch {
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
@@ -300,6 +334,12 @@ export function FinanceiroGestaoClient() {
                 strokeWidth={ICON_STROKE}
                 aria-hidden="true"
               />
+            ) : secaoAtiva === "creditos" ? (
+              <CloudRain
+                size={ICON_SIZE.sm}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
             ) : (
               <CreditCard
                 size={ICON_SIZE.sm}
@@ -308,14 +348,18 @@ export function FinanceiroGestaoClient() {
               />
             )}
             <span>
-              {secaoAtiva === "caixa" ? "Caixa do Mês" : "Pagamentos do Jogo"}
+              {secaoAtiva === "caixa"
+                ? "Caixa do Mês"
+                : secaoAtiva === "creditos"
+                  ? "Créditos de Cancelamento"
+                  : "Pagamentos do Jogo"}
             </span>
           </span>
         </div>
       )}
 
       {secaoAtiva === null ? (
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <button
             type="button"
             onClick={() => setSecaoAtiva("caixa")}
@@ -369,6 +413,35 @@ export function FinanceiroGestaoClient() {
               </p>
             </div>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setSecaoAtiva("creditos")}
+            className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <CloudRain
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                →
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
+                Créditos de Cancelamento
+              </p>
+              <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
+                {creditosDados
+                  ? `${creditosDados.resumo.quantidadeDisponivel} disponível(is) · ${real(creditosDados.resumo.totalDisponivel)}`
+                  : "Créditos de partidas canceladas"}
+              </p>
+            </div>
+          </button>
         </section>
       ) : secaoAtiva === "caixa" ? (
         grupoId ? (
@@ -378,6 +451,96 @@ export function FinanceiroGestaoClient() {
         ) : (
           <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
             Nenhum grupo encontrado.
+          </div>
+        )
+      ) : secaoAtiva === "creditos" ? (
+        carregando ? (
+          <AppLoader mensagem="Carregando créditos do grupo..." />
+        ) : !creditosDados ? (
+          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+            Nenhum crédito registrado neste grupo.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-emerald-200 bg-white p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                  Disponíveis ({creditosDados.resumo.quantidadeDisponivel})
+                </p>
+                <p className="mt-1 text-xl font-extrabold text-emerald-700">
+                  {real(creditosDados.resumo.totalDisponivel)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                  Já utilizados ({creditosDados.resumo.quantidadeUtilizado})
+                </p>
+                <p className="mt-1 text-xl font-extrabold text-[#1a1a2e]">
+                  {real(creditosDados.resumo.totalUtilizado)}
+                </p>
+              </div>
+            </div>
+
+            <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+              <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                Histórico de créditos ({creditosDados.creditos.length})
+              </h2>
+              {creditosDados.creditos.length === 0 ? (
+                <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
+                  Nenhum crédito gerado até o momento.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[#f1f5f9]">
+                  {creditosDados.creditos.map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#1a1a2e]">
+                          {c.apelido}{" "}
+                          <span className="text-xs font-normal text-[#5a6270]">
+                            ({c.nome})
+                          </span>
+                        </p>
+                        <p className="text-xs text-[#5a6270]">
+                          {c.motivo}
+                          {c.origem_jogo_data
+                            ? ` · Jogo ${formatarDataHoraFuso(c.origem_jogo_data, fuso)}`
+                            : ""}
+                        </p>
+                        {c.status === "utilizado" && c.utilizado_em && (
+                          <p className="text-[11px] text-[#5a6270]">
+                            Abatido em{" "}
+                            {c.utilizado_jogo_data
+                              ? formatarDataHoraFuso(c.utilizado_jogo_data, fuso)
+                              : formatarDataHoraFuso(c.utilizado_em, fuso)}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-extrabold text-[#1a1a2e]">
+                          {real(c.valor)}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            c.status === "disponivel"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-zinc-100 text-zinc-700"
+                          }`}
+                        >
+                          {c.status === "disponivel"
+                            ? "Disponível"
+                            : c.status === "utilizado"
+                              ? "Utilizado"
+                              : "Estornado"}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         )
       ) : carregando ? (

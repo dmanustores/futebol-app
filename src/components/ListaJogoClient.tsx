@@ -28,11 +28,14 @@ interface JogoAtualResponse {
     id: string;
     nome: string;
     fuso: string;
+    codigo_convite?: string;
     chave_pix?: string;
+    formas_pagamento_aceitas?: Array<"pix" | "dinheiro" | "cartao">;
     local_nome?: string;
     local_url?: string;
     local_lat?: number | null;
     local_lng?: number | null;
+    promover_suplente_antes_prazo?: boolean;
     convidados_ativo?: boolean;
     convidados_limite_por_membro?: number | null;
   };
@@ -48,6 +51,7 @@ interface JogoAtualResponse {
     vagas_titulares?: number;
     vagas_suplentes?: number;
     vagas_totais?: number;
+    motivo_cancelamento?: string | null;
   } | null;
   membro?: {
     id: string;
@@ -61,9 +65,18 @@ interface JogoAtualResponse {
     posicao: "linha" | "goleiro";
     forma_pagamento: string;
     status_pagamento: string;
+    pago_com_credito?: boolean;
+  } | null;
+  meuCreditoDisponivel?: {
+    quantidade: number;
+    valorTotal: number;
+    proximoValor: number;
+    motivo: string;
   } | null;
   permissoes: {
     podeLiberar: boolean;
+    podeCancelarJogo?: boolean;
+    podeReabrirJogo?: boolean;
     podeInscrever: boolean;
     podeConfigurarConvidados?: boolean;
   };
@@ -95,6 +108,7 @@ interface LinhaInscricao {
   eh_convidado?: boolean;
   convidado_por_membro_id?: string | null;
   convidado_por_apelido?: string | null;
+  pago_com_credito?: boolean;
   apelido: string;
   nome: string;
 }
@@ -127,6 +141,7 @@ const STATUS_JOGO_LABEL: Record<string, { texto: string; classe: string }> = {
   fechado: { texto: "Lista fechada", classe: "bg-amber-100 text-amber-800" },
   sorteado: { texto: "Times sorteados", classe: "bg-blue-100 text-blue-800" },
   encerrado: { texto: "Encerrado", classe: "bg-zinc-200 text-zinc-600" },
+  cancelado: { texto: "Partida cancelada", classe: "bg-red-100 text-red-800" },
 };
 
 export function ListaJogoClient() {
@@ -146,14 +161,16 @@ export function ListaJogoClient() {
   const [confirmacaoPendente, setConfirmacaoPendente] = useState<
     | { tipo: "cancelar_minha" }
     | { tipo: "remover_adm"; item: LinhaInscricao }
+    | { tipo: "aprovar_pix"; item: LinhaInscricao }
+    | { tipo: "cancelar_jogo" }
+    | { tipo: "reabrir_jogo" }
     | null
   >(null);
+  const [cancelandoJogo, setCancelandoJogo] = useState(false);
   const [formaPagamentoRapida, setFormaPagamentoRapida] = useState<
     "pix" | "dinheiro" | "cartao"
   >("pix");
   const [removendoId, setRemovendoId] = useState<string | null>(null);
-  const [mostrarMapa, setMostrarMapa] = useState(false);
-  const [mostrarDetalhes, setMostrarDetalhes] = useState(false);
   const [mostrarFormConvidado, setMostrarFormConvidado] = useState(false);
   const [convidadoNome, setConvidadoNome] = useState("");
   const [convidadoPosicao, setConvidadoPosicao] = useState<"linha" | "goleiro">(
@@ -165,6 +182,8 @@ export function ListaJogoClient() {
   const [regraConvidadosLimite, setRegraConvidadosLimite] = useState<
     number | null
   >(null);
+  const [regraPromoverSuplenteAntesPrazo, setRegraPromoverSuplenteAntesPrazo] =
+    useState(false);
   const [salvandoRegraConvidados, setSalvandoRegraConvidados] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
@@ -253,12 +272,18 @@ export function ListaJogoClient() {
 
   async function confirmarVouDireto() {
     if (!dadosJogo?.jogo?.id || processandoPresenca) return;
+    const formasAceitas = dadosJogo.grupo.formas_pagamento_aceitas?.length
+      ? dadosJogo.grupo.formas_pagamento_aceitas
+      : (["pix", "dinheiro", "cartao"] as const);
+    const formaEnvio = formasAceitas.includes(formaPagamentoRapida)
+      ? formaPagamentoRapida
+      : formasAceitas[0];
     setProcessandoPresenca(true);
     try {
       const res = await fetch(`/api/jogos/${dadosJogo.jogo.id}/inscricoes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ forma_pagamento: formaPagamentoRapida }),
+        body: JSON.stringify({ forma_pagamento: formaEnvio }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -266,12 +291,17 @@ export function ListaJogoClient() {
         setToastMsg(data.erro || "Não foi possível confirmar sua vaga.");
         return;
       }
+      const insc = data.inscricao;
       const rotulo =
-        data.tipo === "titular"
-          ? `Titular #${data.ordem}`
-          : `Suplente #${data.ordem}`;
+        insc?.tipo === "titular"
+          ? `Titular #${insc.ordem}`
+          : `Suplente #${insc?.ordem ?? ""}`;
       setToastTipo("sucesso");
-      setToastMsg(`Presença confirmada! Você entrou como ${rotulo}.`);
+      setToastMsg(
+        insc?.credito_utilizado
+          ? `Presença confirmada (${rotulo})! Crédito abatido automaticamente.`
+          : `Presença confirmada! Você entrou como ${rotulo}.`,
+      );
       await carregarTudo(grupoId);
     } catch {
       setToastTipo("erro");
@@ -336,6 +366,102 @@ export function ListaJogoClient() {
     }
   }
 
+  async function executarCancelarJogo(motivo?: string) {
+    if (!dadosJogo?.jogo?.id) return;
+    setCancelandoJogo(true);
+    try {
+      const res = await fetch(
+        `/api/jogos/${dadosJogo.jogo.id}/cancelar`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ motivo: motivo?.trim() || "Chuva" }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível cancelar a partida.");
+        return;
+      }
+      setConfirmacaoPendente(null);
+      setToastTipo("sucesso");
+      const partes: string[] = ["Partida cancelada."];
+      if (data.creditosGerados > 0) {
+        partes.push(`${data.creditosGerados} crédito(s) gerado(s).`);
+      }
+      if (data.creditosDevolvidos > 0) {
+        partes.push(`${data.creditosDevolvidos} crédito(s) devolvido(s).`);
+      }
+      if (data.pagamentosEstornados > 0) {
+        partes.push(`${data.pagamentosEstornados} estorno(s) registrado(s).`);
+      }
+      setToastMsg(partes.join(" "));
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setCancelandoJogo(false);
+    }
+  }
+
+  async function executarReabrirJogo() {
+    if (!dadosJogo?.jogo?.id) return;
+    setCancelandoJogo(true);
+    try {
+      const res = await fetch(`/api/jogos/${dadosJogo.jogo.id}/reabrir`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível reabrir a partida.");
+        return;
+      }
+      setConfirmacaoPendente(null);
+      setToastTipo("sucesso");
+      setToastMsg("Partida reaberta e lista restaurada!");
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setCancelandoJogo(false);
+    }
+  }
+
+  async function executarAprovarPix(
+    item: LinhaInscricao,
+    observacao?: string,
+  ) {
+    setCancelandoJogo(true);
+    try {
+      const res = await fetch(`/api/inscricoes/${item.id}/aprovar-pix`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(observacao?.trim() ? { observacao: observacao.trim() } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível aprovar o pagamento.");
+        return;
+      }
+      setConfirmacaoPendente(null);
+      setToastTipo("sucesso");
+      setToastMsg(`Pix aprovado manualmente para ${item.apelido}!`);
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setCancelandoJogo(false);
+    }
+  }
+
   function removerInscricaoAdm(item: LinhaInscricao) {
     if (!dadosJogo?.jogo?.id) return;
     setConfirmacaoPendente({ tipo: "remover_adm", item });
@@ -344,7 +470,8 @@ export function ListaJogoClient() {
   async function executarRemoverInscricaoAdm(item: LinhaInscricao) {
     if (!dadosJogo?.jogo?.id) return;
     setRemovendoId(item.id);
-    const precisaEstorno = item.status_pagamento === "pago";
+    const precisaEstorno =
+      item.status_pagamento === "pago" && !item.pago_com_credito;
     try {
       const res = await fetch(
         `/api/jogos/${dadosJogo.jogo.id}/inscricoes/${item.id}`,
@@ -369,7 +496,11 @@ export function ListaJogoClient() {
       }
       setConfirmacaoPendente(null);
       setToastTipo("sucesso");
-      const sufixoEstorno = data.estornado ? " e Pix estornado no financeiro" : "";
+      const sufixoEstorno = data.estornado
+        ? " e Pix estornado no financeiro"
+        : data.creditoDevolvido
+          ? " e crédito devolvido"
+          : "";
       setToastMsg(
         data.promovidos > 0
           ? `${item.apelido} removido${sufixoEstorno}. Suplente promovido!`
@@ -433,6 +564,7 @@ export function ListaJogoClient() {
         body: JSON.stringify({
           convidados_ativo: regraConvidadosAtivo,
           convidados_limite_por_membro: regraConvidadosLimite,
+          promover_suplente_antes_prazo: regraPromoverSuplenteAntesPrazo,
         }),
       });
       const data = await res.json();
@@ -523,9 +655,28 @@ export function ListaJogoClient() {
     dadosJogo?.grupo.local_url?.trim() ||
     (temCoordenadas ? gerarUrlGoogleMaps(localLat, localLng) : "");
   const temLocal = Boolean(localNome || mapaUrl);
-  const osmEmbedUrl = temCoordenadas
-    ? `https://www.openstreetmap.org/export/embed.html?bbox=${(localLng - 0.005).toFixed(6)},${(localLat - 0.003).toFixed(6)},${(localLng + 0.005).toFixed(6)},${(localLat + 0.003).toFixed(6)}&layer=mapnik&marker=${localLat.toFixed(6)},${localLng.toFixed(6)}`
-    : null;
+  const prazoCompacto = (() => {
+    if (!jogo) return "";
+    const alvo = new Date(
+      jogo.status === "agendado"
+        ? jogo.abertura_prevista
+        : jogo.prazo_pagamento_padrao,
+    );
+    const dia = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: fuso,
+      day: "2-digit",
+      month: "2-digit",
+    }).format(alvo);
+    const hora = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: fuso,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(alvo);
+    return jogo.status === "agendado"
+      ? `Abertura: ${dia} · ${hora}`
+      : `Prazo Pix: ${dia} · ${hora}`;
+  })();
   const statusInfo = jogo
     ? (STATUS_JOGO_LABEL[jogo.status] ?? {
         texto: jogo.status,
@@ -543,6 +694,20 @@ export function ListaJogoClient() {
       ? Math.min(100, Math.round((titulares.length / vagasTitulares) * 100))
       : 100;
   const vagasTitularesLivres = Math.max(0, vagasTitulares - titulares.length);
+
+  async function copiarLinkConviteGrupo() {
+    const codigo = dadosJogo?.grupo.codigo_convite;
+    if (!codigo) return;
+    const url = `${window.location.origin}/cadastro/${codigo}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setToastTipo("sucesso");
+      setToastMsg(`Link de convite copiado! (Código: ${codigo})`);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg(`Código de convite: ${codigo}`);
+    }
+  }
 
   async function copiarListaWhatsApp() {
     if (!jogo || !dadosJogo) return;
@@ -609,31 +774,84 @@ export function ListaJogoClient() {
       <ConfirmDialog
         aberto={confirmacaoPendente !== null}
         titulo={
-          confirmacaoPendente?.tipo === "remover_adm"
-            ? confirmacaoPendente.item.status_pagamento === "pago"
-              ? `Estornar Pix e remover ${confirmacaoPendente.item.apelido}?`
-              : `Remover ${confirmacaoPendente.item.apelido} da lista?`
-            : "Confirmar que você não vai?"
+          confirmacaoPendente?.tipo === "aprovar_pix"
+            ? `Aprovar Pix de ${confirmacaoPendente.item.apelido}?`
+            : confirmacaoPendente?.tipo === "reabrir_jogo"
+              ? "Reabrir partida cancelada?"
+              : confirmacaoPendente?.tipo === "cancelar_jogo"
+                ? "Cancelar partida do dia?"
+                : confirmacaoPendente?.tipo === "remover_adm"
+                  ? confirmacaoPendente.item.status_pagamento === "pago" &&
+                    !confirmacaoPendente.item.pago_com_credito
+                    ? `Estornar Pix e remover ${confirmacaoPendente.item.apelido}?`
+                    : `Remover ${confirmacaoPendente.item.apelido} da lista?`
+                  : "Confirmar que você não vai?"
         }
         descricao={
-          confirmacaoPendente?.tipo === "remover_adm"
-            ? confirmacaoPendente.item.status_pagamento === "pago"
-              ? "Este jogador já possui Pix pago. Ao confirmar, o pagamento será marcado como estornado para sair do financeiro/caixa e a vaga será liberada para o próximo da fila."
-              : "Se este jogador for titular, o primeiro suplente da fila sobe automaticamente."
-            : "Sua vaga será liberada imediatamente para o próximo da fila."
+          confirmacaoPendente?.tipo === "aprovar_pix"
+            ? "Use quando o jogador já pagou mas não conseguiu enviar o comprovante pelo app. O pagamento será marcado como Pago (Pix) e contabilizado no Financeiro e Caixa Mensal."
+            : confirmacaoPendente?.tipo === "reabrir_jogo"
+              ? "A partida voltará ao status anterior com todos os inscritos, revogando créditos disponíveis gerados por este cancelamento e desfazendo estornos automáticos."
+              : confirmacaoPendente?.tipo === "cancelar_jogo"
+                ? "Ao cancelar a partida, membros com Pix pago receberão crédito automático (se ativo no grupo) para abater na próxima partida. Convidados pagos terão estorno registrado."
+                : confirmacaoPendente?.tipo === "remover_adm"
+                  ? confirmacaoPendente.item.pago_com_credito
+                    ? "Este jogador pagou usando crédito. Ao remover, o crédito volta automaticamente para o saldo dele."
+                    : confirmacaoPendente.item.status_pagamento === "pago"
+                      ? "Este jogador já possui Pix pago. Ao confirmar, o pagamento será marcado como estornado para sair do financeiro/caixa e a vaga será liberada para o próximo da fila."
+                      : "Se este jogador for titular, o primeiro suplente da fila sobe automaticamente."
+                  : "Sua vaga será liberada imediatamente para o próximo da fila."
         }
         labelConfirmar={
-          confirmacaoPendente?.tipo === "remover_adm"
-            ? confirmacaoPendente.item.status_pagamento === "pago"
-              ? "Confirmar estorno e remover"
-              : "Sim, remover"
-            : "Sim, liberar vaga"
+          confirmacaoPendente?.tipo === "aprovar_pix"
+            ? "Aprovar pagamento"
+            : confirmacaoPendente?.tipo === "reabrir_jogo"
+              ? "Sim, reabrir partida"
+              : confirmacaoPendente?.tipo === "cancelar_jogo"
+                ? "Confirmar cancelamento"
+                : confirmacaoPendente?.tipo === "remover_adm"
+                  ? confirmacaoPendente.item.status_pagamento === "pago" &&
+                    !confirmacaoPendente.item.pago_com_credito
+                    ? "Confirmar estorno e remover"
+                    : "Sim, remover"
+                  : "Sim, liberar vaga"
         }
-        variante="destrutivo"
-        processando={processandoPresenca || removendoId !== null}
+        variante={
+          confirmacaoPendente?.tipo === "reabrir_jogo" ||
+          confirmacaoPendente?.tipo === "aprovar_pix"
+            ? "primario"
+            : "destrutivo"
+        }
+        comCampoMotivo={
+          confirmacaoPendente?.tipo === "cancelar_jogo" ||
+          confirmacaoPendente?.tipo === "aprovar_pix"
+        }
+        motivoObrigatorio={confirmacaoPendente?.tipo === "cancelar_jogo"}
+        labelCampoMotivo={
+          confirmacaoPendente?.tipo === "aprovar_pix"
+            ? "Observação (opcional)"
+            : "Motivo do cancelamento *"
+        }
+        placeholderCampoMotivo={
+          confirmacaoPendente?.tipo === "aprovar_pix"
+            ? "Ex.: Comprovante enviado no WhatsApp"
+            : "Ex.: Chuva, falta de jogadores, falta de energia, feriado..."
+        }
+        processando={
+          processandoPresenca || removendoId !== null || cancelandoJogo
+        }
         onCancelar={() => setConfirmacaoPendente(null)}
-        onConfirmar={() => {
+        onConfirmar={(motivo) => {
           if (!confirmacaoPendente) return;
+          if (confirmacaoPendente.tipo === "aprovar_pix") {
+            return executarAprovarPix(confirmacaoPendente.item, motivo);
+          }
+          if (confirmacaoPendente.tipo === "reabrir_jogo") {
+            return executarReabrirJogo();
+          }
+          if (confirmacaoPendente.tipo === "cancelar_jogo") {
+            return executarCancelarJogo(motivo);
+          }
           if (confirmacaoPendente.tipo === "cancelar_minha") {
             return executarCancelarMinha();
           }
@@ -668,7 +886,6 @@ export function ListaJogoClient() {
               value={grupoId}
               onChange={(e) => {
                 setCarregando(true);
-                setMostrarMapa(false);
                 setGrupoId(e.target.value);
               }}
               className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
@@ -701,16 +918,20 @@ export function ListaJogoClient() {
                 </p>
                 {infoDataJogo ? (
                   <>
-                    <p className="mt-0.5 text-sm font-bold text-[#c5d5e9]">
-                      {infoDataJogo.diaData}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-[#38c6ff]/35 bg-[#38c6ff]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#38c6ff]">
-                        {infoDataJogo.hora}
-                      </span>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-[#c5d5e9]">
+                        {infoDataJogo.diaData} - {infoDataJogo.hora}
+                      </p>
                       {infoDataJogo.contador && (
                         <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#dbeafe]">
                           {infoDataJogo.contador}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {prazoCompacto && (
+                        <span className="rounded-full border border-[#38c6ff]/35 bg-[#38c6ff]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#dbeafe]">
+                          {prazoCompacto}
                         </span>
                       )}
                       {statusInfo && (
@@ -729,33 +950,61 @@ export function ListaJogoClient() {
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={copiarListaWhatsApp}
-                title="Copiar lista para WhatsApp"
-                aria-label="Copiar lista para WhatsApp"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-4 w-4"
-                  aria-hidden="true"
+              <div className="flex shrink-0 items-center gap-2">
+                {dadosJogo?.grupo.codigo_convite && (
+                  <button
+                    type="button"
+                    onClick={copiarLinkConviteGrupo}
+                    title="Copiar link de convite do grupo"
+                    aria-label="Copiar link de convite do grupo"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <line x1="19" y1="8" x2="19" y2="14" />
+                      <line x1="22" y1="11" x2="16" y2="11" />
+                    </svg>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={copiarListaWhatsApp}
+                  title="Copiar lista para WhatsApp"
+                  aria-label="Copiar lista para WhatsApp"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
                 >
-                  <circle cx="18" cy="5" r="3" />
-                  <circle cx="6" cy="12" r="3" />
-                  <circle cx="18" cy="19" r="3" />
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                </svg>
-              </button>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  >
+                    <circle cx="18" cy="5" r="3" />
+                    <circle cx="6" cy="12" r="3" />
+                    <circle cx="18" cy="19" r="3" />
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
-            {/* Linha compacta de informações: Valor + Local (com ícone de mapa) + Detalhes */}
+            {/* Linha compacta de informações: Valor + Local (com ícones de mapa) */}
             <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-[#c5d5e9]">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span className="font-bold text-white">
@@ -792,74 +1041,34 @@ export function ListaJogoClient() {
                   </>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => setMostrarDetalhes((v) => !v)}
-                className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#93c5fd] transition hover:text-white"
-              >
-                {mostrarDetalhes ? "Ocultar detalhes" : "Mais detalhes"}
-                <span aria-hidden="true">{mostrarDetalhes ? "▴" : "▾"}</span>
-              </button>
             </div>
-
-            {/* Painel expansível sob demanda: prazo Pix, vagas e mapa */}
-            {mostrarDetalhes && (
-              <div className="mt-3 space-y-2.5 rounded-xl border border-white/10 bg-white/[0.06] p-3 text-xs">
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
-                      {jogo.status === "agendado"
-                        ? "Abertura prevista"
-                        : "Prazo de pagamento Pix"}
-                    </p>
-                    <p className="mt-0.5 font-semibold capitalize text-white">
-                      {formatarDataHoraFuso(
-                        jogo.status === "agendado"
-                          ? jogo.abertura_prevista
-                          : jogo.prazo_pagamento_padrao,
-                        fuso,
-                      )}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
-                      Formato das vagas
-                    </p>
-                    <p className="mt-0.5 font-semibold text-white">
-                      {vagasTitulares} titulares + {vagasSuplentes} suplentes
-                    </p>
-                  </div>
-                </div>
-
-                {temLocal && osmEmbedUrl && (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setMostrarMapa((v) => !v)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
-                    >
-                      {mostrarMapa ? "Ocultar mapa" : "Ver mapa aqui"}
-                    </button>
-                  </div>
-                )}
-
-                {mostrarMapa && osmEmbedUrl && (
-                  <div className="overflow-hidden rounded-xl border border-white/15 bg-white">
-                    <iframe
-                      title={`Mapa de ${localNome || dadosJogo?.grupo.nome || "local da partida"}`}
-                      src={osmEmbedUrl}
-                      className="h-44 w-full border-0"
-                      loading="lazy"
-                      referrerPolicy="no-referrer-when-downgrade"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
 
             {/* Ação principal com hierarquia clara por estado do jogador */}
             <div className="mt-4">
+              {jogo.status === "cancelado" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300/40 bg-red-500/20 px-3.5 py-2.5 text-xs text-red-100">
+                  <div>
+                    <p className="font-extrabold">Partida cancelada</p>
+                    {jogo.motivo_cancelamento && (
+                      <p className="mt-0.5 text-red-100/90">
+                        Motivo: {jogo.motivo_cancelamento}
+                      </p>
+                    )}
+                  </div>
+                  {dadosJogo?.permissoes.podeReabrirJogo && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmacaoPendente({ tipo: "reabrir_jogo" })
+                      }
+                      className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/25"
+                    >
+                      Reabrir partida (Superadmin)
+                    </button>
+                  )}
+                </div>
+              )}
+
               {jogo.status === "agendado" && dadosJogo?.permissoes.podeLiberar && (
                 <button
                   type="button"
@@ -875,33 +1084,74 @@ export function ListaJogoClient() {
                 !dadosJogo.minhaInscricao &&
                 jogo.status === "aberto" && (
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[#c5d5e9]">
-                        Forma de pagamento
-                      </span>
-                      <div className="inline-flex rounded-lg bg-[#021849]/70 p-0.5 text-xs">
-                        {(
+                    {dadosJogo.meuCreditoDisponivel ? (
+                      <div className="rounded-xl border border-emerald-300/40 bg-emerald-500/20 px-3.5 py-2 text-xs text-emerald-100">
+                        <strong className="font-extrabold text-emerald-200">
+                          Crédito disponível (R${" "}
+                          {dadosJogo.meuCreditoDisponivel.proximoValor
+                            .toFixed(2)
+                            .replace(".", ",")}
+                          ):
+                        </strong>{" "}
+                        será abatido automaticamente ao confirmar sua presença.
+                      </div>
+                    ) : (
+                      (() => {
+                        const formasAceitas = dadosJogo.grupo
+                          .formas_pagamento_aceitas?.length
+                          ? dadosJogo.grupo.formas_pagamento_aceitas
+                          : (["pix", "dinheiro", "cartao"] as const);
+                        const formaAtual = formasAceitas.includes(
+                          formaPagamentoRapida,
+                        )
+                          ? formaPagamentoRapida
+                          : formasAceitas[0];
+                        const opcoes = (
                           [
                             { id: "pix", label: "Pix" },
                             { id: "dinheiro", label: "Dinheiro" },
                             { id: "cartao", label: "Cartão" },
                           ] as const
-                        ).map((fp) => (
-                          <button
-                            key={fp.id}
-                            type="button"
-                            onClick={() => setFormaPagamentoRapida(fp.id)}
-                            className={`rounded-md px-2.5 py-1 font-bold transition ${
-                              formaPagamentoRapida === fp.id
-                                ? "bg-[#0066e6] text-white shadow-xs"
-                                : "text-[#c5d5e9] hover:text-white"
-                            }`}
-                          >
-                            {fp.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                        ).filter((fp) => formasAceitas.includes(fp.id));
+
+                        if (opcoes.length === 1) {
+                          return (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-[#c5d5e9]">
+                                Forma de pagamento
+                              </span>
+                              <span className="rounded-lg bg-[#021849]/70 px-2.5 py-1 text-xs font-bold text-white">
+                                {opcoes[0].label}
+                              </span>
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[#c5d5e9]">
+                              Forma de pagamento
+                            </span>
+                            <div className="inline-flex rounded-lg bg-[#021849]/70 p-0.5 text-xs">
+                              {opcoes.map((fp) => (
+                                <button
+                                  key={fp.id}
+                                  type="button"
+                                  onClick={() => setFormaPagamentoRapida(fp.id)}
+                                  className={`rounded-md px-2.5 py-1 font-bold transition ${
+                                    formaAtual === fp.id
+                                      ? "bg-[#0066e6] text-white shadow-xs"
+                                      : "text-[#c5d5e9] hover:text-white"
+                                  }`}
+                                >
+                                  {fp.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()
+                    )}
 
                     <button
                       type="button"
@@ -909,7 +1159,11 @@ export function ListaJogoClient() {
                       onClick={confirmarVouDireto}
                       className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.99] disabled:opacity-60"
                     >
-                      {processandoPresenca ? "Confirmando..." : "✓ Vou jogar"}
+                      {processandoPresenca
+                        ? "Confirmando..."
+                        : dadosJogo.meuCreditoDisponivel
+                          ? "✓ Vou jogar (usar crédito)"
+                          : "✓ Vou jogar"}
                     </button>
                   </div>
                 )}
@@ -952,17 +1206,34 @@ export function ListaJogoClient() {
                 dadosJogo.minhaInscricao.status_pagamento === "pago" && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-2.5">
                     <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-300">
-                      <span>Pago ✓</span>
+                      <span>
+                        {dadosJogo.minhaInscricao.pago_com_credito
+                          ? "Pago (Crédito) ✓"
+                          : "Pago ✓"}
+                      </span>
                       <span className="text-xs font-medium text-emerald-100/80">
                         · Presença confirmada
                       </span>
                     </span>
-                    <Link
-                      href={`/minha-inscricao?grupoId=${grupoId}`}
-                      className="text-xs font-semibold text-[#dbeafe] transition hover:text-white hover:underline"
-                    >
-                      Ver comprovante
-                    </Link>
+                    {dadosJogo.minhaInscricao.pago_com_credito ? (
+                      ["aberto", "fechado"].includes(jogo.status) && (
+                        <button
+                          type="button"
+                          disabled={processandoPresenca}
+                          onClick={cancelarNaoVouDireto}
+                          className="text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
+                        >
+                          {processandoPresenca ? "Cancelando..." : "Não vou"}
+                        </button>
+                      )
+                    ) : (
+                      <Link
+                        href={`/minha-inscricao?grupoId=${grupoId}`}
+                        className="text-xs font-semibold text-[#dbeafe] transition hover:text-white hover:underline"
+                      >
+                        Ver comprovante
+                      </Link>
+                    )}
                   </div>
                 )}
 
@@ -1113,7 +1384,12 @@ export function ListaJogoClient() {
             ) : (
               <ul className="divide-y divide-[#f1f5f9]">
                 {titulares.map((item, idx) => {
-                  const badge = BADGE_PAGAMENTO[item.status_pagamento];
+                  const badge = item.pago_com_credito
+                    ? {
+                        texto: "Crédito ✓",
+                        classe: "bg-emerald-100 text-emerald-800",
+                      }
+                    : BADGE_PAGAMENTO[item.status_pagamento];
                   const isGoleiro = item.posicao === "goleiro";
                   const ehMinhaInscricao = Boolean(
                     dadosJogo?.minhaInscricao?.id &&
@@ -1121,6 +1397,11 @@ export function ListaJogoClient() {
                   );
                   const podePagarAgora =
                     ehMinhaInscricao &&
+                    (item.status_pagamento === "pendente" ||
+                      item.status_pagamento === "contestado");
+                  const admPodeAprovarPix =
+                    podeRemoverAdm &&
+                    !podePagarAgora &&
                     (item.status_pagamento === "pendente" ||
                       item.status_pagamento === "contestado");
                   return (
@@ -1180,6 +1461,26 @@ export function ListaJogoClient() {
                             <span>{badge.texto}</span>
                             <span aria-hidden="true">→</span>
                           </Link>
+                        ) : admPodeAprovarPix ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmacaoPendente({
+                                tipo: "aprovar_pix",
+                                item,
+                              })
+                            }
+                            title="Clique para aprovar o Pix manualmente"
+                            className={`tap-target inline-flex min-w-[7.5rem] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                              item.status_pagamento === "contestado"
+                                ? "border-red-300 bg-red-100 text-red-700 hover:bg-red-200"
+                                : "border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200"
+                            }`}
+                          >
+                            <IconeStatusPagamento status={item.status_pagamento} />
+                            <span>{badge.texto}</span>
+                            <span aria-hidden="true">✓</span>
+                          </button>
                         ) : (
                           <StatusPagamentoBadge
                             status={item.status_pagamento}
@@ -1231,19 +1532,23 @@ export function ListaJogoClient() {
                       setRegraConvidadosLimite(
                         dadosJogo.convidadosInfo?.limitePorMembro ?? null,
                       );
+                      setRegraPromoverSuplenteAntesPrazo(
+                        Boolean(dadosJogo.grupo.promover_suplente_antes_prazo),
+                      );
                       setMostrarRegraConvidados((v) => !v);
                     }}
                     className="inline-flex min-h-11 items-center rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
                   >
-                    Regra de convidados
+                    Regras de suplentes
                   </button>
                 )}
 
                 {jogo.status === "aberto" &&
                   dadosJogo?.permissoes.podeInscrever &&
                   (dadosJogo.convidadosInfo?.ativo ?? true) &&
-                  suplentes.length < 5 &&
-                  titulares.length + suplentes.length < 20 &&
+                  suplentes.length < vagasSuplentes &&
+                  titulares.length + suplentes.length <
+                    vagasTitulares + vagasSuplentes &&
                   (dadosJogo.convidadosInfo?.limitePorMembro === null ||
                     dadosJogo.convidadosInfo?.limitePorMembro === undefined ||
                     (dadosJogo.convidadosInfo?.meusConvidadosNoJogo ?? 0) <
@@ -1265,9 +1570,9 @@ export function ListaJogoClient() {
             {mostrarRegraConvidados &&
               dadosJogo?.permissoes.podeConfigurarConvidados && (
                 <div className="mb-3 space-y-3 rounded-xl border border-[#bfdbfe] bg-[#f4f7fc] p-3.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-bold text-[#021849]">
-                      Ajustar regra de convidados
+                      Ajustar regras de suplentes e convidados
                     </p>
                     <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#1a1a2e]">
                       <input
@@ -1281,6 +1586,20 @@ export function ListaJogoClient() {
                       Permitir convidados
                     </label>
                   </div>
+
+                  <label className="flex cursor-pointer items-center gap-2 border-t border-[#dbeafe] pt-2.5 font-semibold text-[#1a1a2e]">
+                    <input
+                      type="checkbox"
+                      checked={regraPromoverSuplenteAntesPrazo}
+                      onChange={(e) =>
+                        setRegraPromoverSuplenteAntesPrazo(e.target.checked)
+                      }
+                      className="h-4 w-4 accent-[#0066e6]"
+                    />
+                    <span>
+                      Promover suplentes antes das 16h (aval ADM/Fiscal)
+                    </span>
+                  </label>
 
                   {regraConvidadosAtivo && (
                     <div className="flex flex-wrap items-center gap-2">
@@ -1526,6 +1845,37 @@ export function ListaJogoClient() {
               </ul>
             </section>
           )}
+
+          {/* Emergências: cancelar partida (posicionado no rodapé para evitar toque acidental) */}
+          {dadosJogo?.permissoes.podeCancelarJogo &&
+            ["agendado", "aberto", "fechado", "sorteado"].includes(
+              jogo.status,
+            ) && (
+              <section className="rounded-2xl border border-red-200 bg-white p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold uppercase tracking-wider text-red-700">
+                      Emergências
+                    </p>
+                    <p className="mt-1 text-xs text-[#5a6270]">
+                      Use apenas em caso de imprevisto (chuva, falta de
+                      jogadores, falta de energia, feriado). Ao cancelar,
+                      membros com Pix pago recebem crédito automático se ativo
+                      nas configurações do grupo.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirmacaoPendente({ tipo: "cancelar_jogo" })
+                    }
+                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                  >
+                    Cancelar partida
+                  </button>
+                </div>
+              </section>
+            )}
         </>
       )}
     </PageContainer>

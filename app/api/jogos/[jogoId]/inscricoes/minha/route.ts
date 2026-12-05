@@ -1,9 +1,13 @@
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { podeJogadorCancelar } from "@/src/domain/inscricao";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
-import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
+import {
+  executarPromocoesERemocoesJogo,
+  reabrirListaSeHouverVaga,
+} from "@/src/server/promocao";
 import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 
 /**
@@ -66,7 +70,7 @@ export async function DELETE(
 
   const { data: inscricao, error: erroBusca } = await db
     .from("inscricoes")
-    .select("id, tipo, ordem, situacao")
+    .select("id, tipo, ordem, situacao, credito_utilizado_id")
     .eq("jogo_id", jogoId)
     .eq("membro_id", membro.id)
     .eq("situacao", "ativa")
@@ -85,6 +89,19 @@ export async function DELETE(
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
 
+  if (inscricao.credito_utilizado_id) {
+    await db
+      .from("creditos_membros")
+      .update({
+        status: "disponivel",
+        utilizado_jogo_id: null,
+        utilizado_inscricao_id: null,
+        utilizado_em: null,
+      })
+      .eq("id", inscricao.credito_utilizado_id)
+      .eq("status", "utilizado");
+  }
+
   await registrarLog({
     grupoId: jogo.grupo_id,
     usuarioId: auth.dados.usuario.id,
@@ -95,7 +112,8 @@ export async function DELETE(
     depois: { situacao: "cancelada" },
   });
 
-  // Se era titular, promove automaticamente o primeiro suplente da fila e marca sorteio desatualizado
+  // Se era titular, promove automaticamente (conforme regra do grupo) e marca sorteio desatualizado;
+  // se a lista estava fechada e abriu vaga, reabre para "aberto".
   let promovidos = 0;
   if (inscricao.tipo === "titular") {
     const resumo = await executarPromocoesERemocoesJogo(jogoId, agora);
@@ -105,6 +123,9 @@ export async function DELETE(
       jogo.grupo_id,
       auth.dados.usuario.id,
     );
+  } else if (jogo.status === "fechado") {
+    const limites = calcularLimitesListaGrupo(grupo?.config);
+    await reabrirListaSeHouverVaga(jogoId, limites.vagasTotais);
   }
 
   return jsonOk({ ok: true, promovidos });

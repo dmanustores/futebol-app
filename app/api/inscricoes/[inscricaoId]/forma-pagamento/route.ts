@@ -1,5 +1,6 @@
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
+import { normalizarFormasPagamentoAceitas } from "@/src/schemas/grupos";
 import { trocarFormaPagamentoSchema } from "@/src/schemas/pagamentos";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
@@ -98,6 +99,18 @@ export async function PATCH(
   }
 
   const novaForma = parsed.data.forma_pagamento;
+  const formasAceitas = normalizarFormasPagamentoAceitas(
+    (grupo?.config as Record<string, unknown> | undefined)
+      ?.formas_pagamento_aceitas,
+  );
+  if (!formasAceitas.includes(novaForma)) {
+    return jsonErro(
+      "Esta forma de pagamento não está habilitada neste grupo.",
+      400,
+      "forma_pagamento_nao_aceita",
+    );
+  }
+
   const novoStatus =
     novaForma === "pix" ? "pendente" : "local";
 
