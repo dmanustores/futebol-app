@@ -1,6 +1,10 @@
 import { connection } from "next/server";
 import { extrairCoresColetes } from "@/src/domain/coletes";
 import {
+  planoPermiteBotWhatsapp,
+  planoPermiteEditarMensagensBot,
+} from "@/src/domain/mensagens-catalogo";
+import {
   atualizarGrupoConfigSchema,
   extrairConfigGrupo,
 } from "@/src/schemas/grupos";
@@ -95,6 +99,11 @@ export async function PATCH(
   if (erroBusca) return jsonErro("falha_banco", 500);
   if (!atual) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
 
+  const configAntes = extrairConfigGrupo(atual.config);
+  const planoAtual = configAntes.plano ?? "pro";
+  const permiteBot = planoPermiteBotWhatsapp(planoAtual);
+  const permiteEditarFrases = planoPermiteEditarMensagensBot(planoAtual);
+
   const configAtualBruta =
     atual.config &&
     typeof atual.config === "object" &&
@@ -122,8 +131,18 @@ export async function PATCH(
     whatsapp_comandos_ativos,
     whatsapp_grupo_jid,
     whatsapp_mensagens,
+    whatsapp_mensagens_variantes,
+    whatsapp_comandos_variantes,
     whatsapp_eventos,
   } = parsed.data;
+
+  if (!permiteBot && whatsapp_bot_ativo) {
+    return jsonErro(
+      "O Bot de WhatsApp está disponível a partir do plano Basic.",
+      403,
+      "plano_sem_bot",
+    );
+  }
 
   const novaConfigBruta: Record<string, unknown> = {
     ...configAtualBruta,
@@ -141,10 +160,16 @@ export async function PATCH(
     vagas_suplentes,
     convidados_ativo,
     convidados_limite_por_membro,
-    whatsapp_bot_ativo,
+    whatsapp_bot_ativo: permiteBot ? whatsapp_bot_ativo : false,
     whatsapp_comandos_ativos,
     whatsapp_grupo_jid,
     ...(whatsapp_mensagens !== undefined ? { whatsapp_mensagens } : {}),
+    ...(permiteEditarFrases && whatsapp_mensagens_variantes !== undefined
+      ? { whatsapp_mensagens_variantes }
+      : {}),
+    ...(permiteEditarFrases && whatsapp_comandos_variantes !== undefined
+      ? { whatsapp_comandos_variantes }
+      : {}),
     ...(whatsapp_eventos !== undefined ? { whatsapp_eventos } : {}),
   };
 
@@ -166,7 +191,6 @@ export async function PATCH(
     );
   }
 
-  const configAntes = extrairConfigGrupo(atual.config);
   const configDepois = extrairConfigGrupo(atualizado.config);
 
   await registrarLog({

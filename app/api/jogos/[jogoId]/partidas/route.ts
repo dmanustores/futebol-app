@@ -4,6 +4,10 @@ import {
   extrairNomesTimesJogo,
 } from "@/src/domain/coletes";
 import {
+  normalizarPlanoGrupo,
+  planoPermiteGolPorVoz,
+} from "@/src/domain/mensagens-catalogo";
+import {
   calcularClassificacaoDia,
   calcularRankingJogadores,
   decidirProximaPartida,
@@ -73,6 +77,13 @@ export async function GET(
   if (!auth.ok) return auth.resposta;
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const configObj =
+    grupo?.config &&
+    typeof grupo.config === "object" &&
+    !Array.isArray(grupo.config)
+      ? (grupo.config as Record<string, unknown>)
+      : null;
+  const planoGrupo = normalizarPlanoGrupo(configObj?.plano);
   const configPartidas = extrairConfigPartidas(grupo?.config);
   const coletesCores = extrairCoresColetes(grupo?.config);
   const nomesTimes = extrairNomesTimesJogo(jogo.nomes_times);
@@ -83,6 +94,7 @@ export async function GET(
     Boolean(auth.dados.membro?.papel_fiscal);
   const podeReabrirDia =
     auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  const podeUsarVoz = podeControlar && planoPermiteGolPorVoz(planoGrupo);
 
   const sorteio = sorteioRes.data;
   let partidas = partidasInitRes.data ?? [];
@@ -230,13 +242,17 @@ export async function GET(
     : undefined;
 
   return jsonOk({
-    grupo: { nome: grupo?.nome ?? "", fuso: grupo?.fuso || "America/Sao_Paulo" },
+    grupo: {
+      nome: grupo?.nome ?? "",
+      fuso: grupo?.fuso || "America/Sao_Paulo",
+      plano: planoGrupo,
+    },
     configPartidas,
     coletesCores,
     nomesTimes,
     partidasDiaEncerradas: Boolean(jogo.partidas_encerradas_em),
     partidasEncerradasEm: jogo.partidas_encerradas_em ?? null,
-    permissoes: { podeControlar, podeReabrirDia },
+    permissoes: { podeControlar, podeReabrirDia, podeUsarVoz },
     temTimesConfirmados: Boolean(sorteio),
     jogadoresTimes,
     partidaAtiva,

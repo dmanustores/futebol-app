@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { normalizarPlanoGrupo } from "@/src/domain/mensagens-catalogo";
 import { getDb } from "@/src/server/db";
 import { exigirSuperadmin, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 const alterarPlanoSchema = z.object({
-  plano: z.enum(["free", "basic", "pro", "ultra"]),
+  plano: z.enum(["free", "basic", "pro"]),
 });
 
 /** PATCH /api/superadmin/grupos/[grupoId]/plano: altera o plano do grupo (somente superadmin). */
@@ -26,7 +27,7 @@ export async function PATCH(
 
   const parsed = alterarPlanoSchema.safeParse(body);
   if (!parsed.success) {
-    return jsonErro("Plano inválido. Use free, basic, pro ou ultra.", 400, "validacao");
+    return jsonErro("Plano inválido. Use free, basic ou pro.", 400, "validacao");
   }
 
   const db = getDb();
@@ -46,8 +47,7 @@ export async function PATCH(
       ? (grupo.config as Record<string, unknown>)
       : {};
 
-  const planoAnterior =
-    typeof configAtual.plano === "string" ? configAtual.plano : "basic";
+  const planoAnterior = normalizarPlanoGrupo(configAtual.plano);
 
   const novaConfig = {
     ...configAtual,

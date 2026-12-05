@@ -14,6 +14,65 @@ function ehPlanoBoleiro(cfg) {
   const plano = cfg?.plano || "pro";
   return plano === "pro" || plano === "ultra";
 }
+
+const ultimaFraseComando = new Map();
+
+function sortearFraseComando(chave, lista) {
+  if (!lista || lista.length === 0) return "";
+  if (lista.length === 1) return lista[0];
+  const ultima = ultimaFraseComando.get(chave) || "";
+  const candidatas = ultima ? lista.filter((f) => f !== ultima) : lista;
+  const pool = candidatas.length > 0 ? candidatas : lista;
+  const escolhida = pool[Math.floor(Math.random() * pool.length)];
+  ultimaFraseComando.set(chave, escolhida);
+  return escolhida;
+}
+
+function obterRodapesComando(cfg, chave) {
+  if (ehPlanoBoleiro(cfg)) {
+    const custom = cfg?.whatsapp_comandos_variantes?.[chave];
+    if (Array.isArray(custom)) {
+      const limpas = custom
+        .filter((item) => typeof item === "string")
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+        .slice(0, 5);
+      if (limpas.length > 0) return limpas;
+    }
+  }
+  return RODAPES_BOLEIROS[chave] || [];
+}
+
+const RODAPES_BOLEIROS = {
+  lista_vagas: [
+    "🔥 Ainda tem vaga sobrando — para de fazer cera e confirma!",
+    "⚡ Quem dormir no ponto vai assistir de longe!",
+    "📢 Tá faltando gente! Confirma logo e fecha essa pelada.",
+  ],
+  lista_pendentes: [
+    "⏳ Olha a ampulheta rodando aí — paga o Pix antes de perder a vaga!",
+    "💸 Tem gente pendente na lista! Paga logo pra não virar suplente.",
+  ],
+  lista_lotada: [
+    "🏟️ Casa cheia! Quem ficou de fora agora só torcendo pra alguém arregar.",
+    "🔒 Lista lotada! Entra na suplência que sempre tem alguém que pipoca.",
+  ],
+  times: [
+    "🍺 Perna de pau bem distribuído — reclamou, paga a cerveja!",
+    "🧤 Escalação na mesa! Quem chorar vai pro gol.",
+    "⚽ Times fechados! Agora é resolver na bola, sem choro no vestiário.",
+  ],
+  pix: [
+    '💸 Copia a chave e manda o Pix — sem migué de "esqueci a carteira"!',
+    "✅ Pagou, jogou. Sem calote no vestiário!",
+    "🔑 Chave na mão! Manda o comprovante no app pra garantir a vaga.",
+  ],
+  local: [
+    "⏰ Chega no horário! Atrasado começa no banco.",
+    "📍 Sem desculpa de trânsito, o mapa tá aí em cima!",
+    "👟 Chuteira no pé e pontualidade, craque!",
+  ],
+};
 const COOLDOWN_GLOBAL_GRUPO_MS = 10_000; // 10s entre quaisquer respostas no grupo
 const JANELA_LIMITE_MS = 5 * 60_000; // janela de 5 minutos
 const MAX_RESPOSTAS_POR_JANELA = 6; // máx. 6 respostas a cada 5 min por grupo
@@ -203,6 +262,25 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
     }
 
     linhas.push("", "_Legenda: 🧤 Goleiro · ✅ Pix pago · 💵 No local · ⏳ Pendente_");
+
+    if (ehPlanoBoleiro(cfg)) {
+      const temPendente = titulares.some(
+        (i) => i.status_pagamento === "pendente",
+      );
+      const chaveRodape =
+        vagasRestantes > 0
+          ? "lista_vagas"
+          : temPendente
+            ? "lista_pendentes"
+            : "lista_lotada";
+      linhas.push(
+        "",
+        sortearFraseComando(
+          `${grupo.id}:${chaveRodape}`,
+          obterRodapesComando(cfg, chaveRodape),
+        ),
+      );
+    }
   }
 
   if (linkLista) {
@@ -281,6 +359,13 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
     }
   }
 
+  if (ehPlanoBoleiro(cfg)) {
+    linhas.push(
+      "",
+      sortearFraseComando(`${grupo.id}:times`, obterRodapesComando(cfg, "times")),
+    );
+  }
+
   if (linkTimes) {
     linhas.push("", `🔗 ${linkTimes}`);
   }
@@ -303,6 +388,12 @@ async function responderPix(supabase, grupo, cfg, appUrl) {
 
   if (chavePix) {
     linhas.push(`🔑 Chave Pix:\n${chavePix}`);
+    if (ehPlanoBoleiro(cfg)) {
+      linhas.push(
+        "",
+        sortearFraseComando(`${grupo.id}:pix`, obterRodapesComando(cfg, "pix")),
+      );
+    }
   } else {
     linhas.push(
       ehPlanoBoleiro(cfg)
@@ -356,20 +447,31 @@ function responderLocal(grupo, cfg) {
 
   if (linhas.length === 1) {
     linhas.push("Local e horário ainda não foram cadastrados nas configurações.");
+  } else if (ehPlanoBoleiro(cfg)) {
+    linhas.push(
+      "",
+      sortearFraseComando(`${grupo.id}:local`, obterRodapesComando(cfg, "local")),
+    );
   }
 
   return linhas.join("\n");
 }
 
-function responderAjuda(grupo) {
+function responderAjuda(grupo, cfg) {
+  const boleiro = ehPlanoBoleiro(cfg);
   return [
-    `🤖 *Comandos do bot — ${grupo.nome}*`,
+    boleiro
+      ? `🤖 *Manual do Boleiro — ${grupo.nome}*`
+      : `🤖 *Comandos do bot — ${grupo.nome}*`,
     "",
     "• *!lista* — ver titulares, suplentes e vagas",
     "• *!times* — ver times sorteados da partida",
     "• *!pix* — ver chave Pix e valor",
     "• *!local* ou *!horario* — ver local, mapa e horário",
     "• *!ajuda* — mostrar esta lista de comandos",
+    ...(boleiro
+      ? ["", "🟨 _Usa com moderação, senão toma cartão amarelo do anti-spam!_"]
+      : []),
   ].join("\n");
 }
 
@@ -453,7 +555,7 @@ export async function tratarComandoGrupo({
     case "local":
       return responderLocal(grupo, cfg);
     case "ajuda":
-      return responderAjuda(grupo);
+      return responderAjuda(grupo, cfg);
     default:
       return null;
   }

@@ -20,6 +20,7 @@ import {
 import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { VoltarMaisRodape, VoltarMaisTopo } from "@/src/components/VoltarMais";
 import {
   obterEstiloCorTime,
   obterNomeCurtoTime,
@@ -91,7 +92,11 @@ interface PartidasResponse {
   nomesTimes: NomesTimesJogo;
   partidasDiaEncerradas?: boolean;
   partidasEncerradasEm?: string | null;
-  permissoes: { podeControlar: boolean; podeReabrirDia?: boolean };
+  permissoes: {
+    podeControlar: boolean;
+    podeReabrirDia?: boolean;
+    podeUsarVoz?: boolean;
+  };
   temTimesConfirmados: boolean;
   jogadoresTimes: JogadorTime[];
   partidaAtiva: PartidaItem | null;
@@ -742,6 +747,11 @@ export function PartidasClient() {
 
   function ativarVoz() {
     if (!dados?.partidaAtiva) return;
+    if (!dados.permissoes.podeUsarVoz) {
+      setToastTipo("erro");
+      setToastMsg("Gol por voz disponível a partir do plano Pro.");
+      return;
+    }
     const SpeechRec =
       (window as unknown as { SpeechRecognition?: new () => unknown })
         .SpeechRecognition ||
@@ -849,6 +859,7 @@ export function PartidasClient() {
 
   return (
     <PageContainer variante="padrao" className="space-y-4 sm:space-y-5">
+      {abaAtiva === "historico" && <VoltarMaisTopo />}
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
       {/* Cabeçalho padronizado */}
@@ -1315,11 +1326,18 @@ export function PartidasClient() {
                       className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
                         ouvindoVoz
                           ? "border-red-400 bg-red-50 text-red-700"
-                          : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f8fafc]"
+                          : dados.permissoes.podeUsarVoz
+                            ? "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f8fafc]"
+                            : "border-[#cbd5e1] bg-[#f8fafc] text-[#5a6270]"
                       }`}
                     >
                       <Mic size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                       <span>{ouvindoVoz ? "Ouvindo..." : "Gol por voz"}</span>
+                      {!dados.permissoes.podeUsarVoz && (
+                        <span className="rounded-md bg-[#021849] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+                          Pro
+                        </span>
+                      )}
                     </button>
 
                     <button
@@ -2021,6 +2039,7 @@ export function PartidasClient() {
           </div>
         </div>
       )}
+      {abaAtiva === "historico" && <VoltarMaisRodape />}
     </PageContainer>
   );
 }

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   BOT_MENSAGENS_BOLEIRAS,
+  MAX_VARIANTES_MENSAGEM_BOT,
+  normalizarPlanoGrupo,
   PIX_MENSAGENS,
   planoPermiteBotWhatsapp,
   planoPermiteEditarMensagensBot,
@@ -10,7 +12,7 @@ import {
   tomDoPlano,
 } from "../../src/domain/mensagens-catalogo.ts";
 
-describe("Catálogo de mensagens e regras de planos (Free / Basic / Pro / Ultra)", () => {
+describe("Catálogo de mensagens e regras de planos (Free / Basic / Pro)", () => {
   it("aplica corretamente as permissões de cada plano", () => {
     assert.equal(planoPermiteBotWhatsapp("free"), false);
     assert.equal(planoUsaMensagensBoleiras("free"), false);
@@ -24,13 +26,11 @@ describe("Catálogo de mensagens e regras de planos (Free / Basic / Pro / Ultra)
 
     assert.equal(planoPermiteBotWhatsapp("pro"), true);
     assert.equal(planoUsaMensagensBoleiras("pro"), true);
-    assert.equal(planoPermiteEditarMensagensBot("pro"), false);
+    assert.equal(planoPermiteEditarMensagensBot("pro"), true);
     assert.equal(tomDoPlano("pro"), "boleiro");
 
-    assert.equal(planoPermiteBotWhatsapp("ultra"), true);
-    assert.equal(planoUsaMensagensBoleiras("ultra"), true);
-    assert.equal(planoPermiteEditarMensagensBot("ultra"), true);
-    assert.equal(tomDoPlano("ultra"), "boleiro");
+    // Compatibilidade retroativa caso algum grupo tenha "ultra" salvo no banco
+    assert.equal(normalizarPlanoGrupo("ultra"), "pro");
   });
 
   it("sorteia variante boleira sem repetir a última mensagem enviada", () => {
@@ -45,13 +45,23 @@ describe("Catálogo de mensagens e regras de planos (Free / Basic / Pro / Ultra)
 
   it("retorna mensagens de Pix no tom correto (padrão vs boleiro)", () => {
     assert.ok(
-      PIX_MENSAGENS.pixAgendado("padrao").includes("Comprovantes de Pix agendado"),
+      PIX_MENSAGENS.pixAgendado("padrao").includes(
+        "Comprovantes de Pix agendado",
+      ),
     );
     assert.ok(
       PIX_MENSAGENS.pixAgendado("boleiro").includes("Pix agendado é promessa"),
     );
-    assert.ok(
-      PIX_MENSAGENS.codigoDuplicado("boleiro").includes("calote"),
-    );
+    assert.ok(PIX_MENSAGENS.codigoDuplicado("boleiro").includes("calote"));
+  });
+
+  it("permite até 5 variações personalizadas sem repetir no sorteio", () => {
+    assert.equal(MAX_VARIANTES_MENSAGEM_BOT, 5);
+    const custom = ["Frase 1", "Frase 2", "Frase 3", "Frase 4", "Frase 5"];
+    for (let i = 0; i < 25; i++) {
+      const escolhida = sortearVarianteSemRepetir(custom, "Frase 3");
+      assert.notEqual(escolhida, "Frase 3");
+      assert.ok(custom.includes(escolhida));
+    }
   });
 });

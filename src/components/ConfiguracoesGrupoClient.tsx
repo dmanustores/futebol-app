@@ -2,23 +2,33 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, MessageSquare, SlidersHorizontal } from "lucide-react";
+import { MessageSquare, SlidersHorizontal } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
-import type { PlanoGrupo } from "@/src/domain/mensagens-catalogo";
+import type {
+  ComandoRodapeBot,
+  EventoBotWhatsapp,
+  PlanoGrupo,
+} from "@/src/domain/mensagens-catalogo";
 import {
   WHATSAPP_EVENTOS_PADRAO,
   WHATSAPP_MENSAGENS_PADRAO,
   type GrupoConfigDados,
+  type WhatsappComandosVariantesConfig,
   type WhatsappEventosAtivosConfig,
   type WhatsappMensagensConfig,
+  type WhatsappMensagensVariantesConfig,
 } from "@/src/schemas/grupos";
 import {
   GRUPO_FORM_INICIAL,
   GrupoDadosFields,
   type GrupoFormValores,
 } from "@/src/components/GrupoDadosFields";
-import { WhatsappBotConfigCard } from "@/src/components/WhatsappBotConfigCard";
+import {
+  WhatsappBotConfigCard,
+  type SubsecaoBot,
+} from "@/src/components/WhatsappBotConfigCard";
 
 interface GrupoItem {
   id: string;
@@ -42,6 +52,7 @@ export function ConfiguracoesGrupoClient() {
   const [secaoAtiva, setSecaoAtiva] = useState<SecaoConfig | null>(() =>
     resolverSecaoInicial(abaParam),
   );
+  const [subsecaoBot, setSubsecaoBot] = useState<SubsecaoBot | null>(null);
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState<string>(grupoParam ?? "");
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
@@ -66,6 +77,10 @@ export function ConfiguracoesGrupoClient() {
   const [whatsappGrupoJid, setWhatsappGrupoJid] = useState("");
   const [whatsappMensagens, setWhatsappMensagens] =
     useState<WhatsappMensagensConfig>({ ...WHATSAPP_MENSAGENS_PADRAO });
+  const [whatsappVariantes, setWhatsappVariantes] =
+    useState<WhatsappMensagensVariantesConfig>({});
+  const [whatsappComandosVariantes, setWhatsappComandosVariantes] =
+    useState<WhatsappComandosVariantesConfig>({});
   const [whatsappEventos, setWhatsappEventos] =
     useState<WhatsappEventosAtivosConfig>({ ...WHATSAPP_EVENTOS_PADRAO });
 
@@ -74,7 +89,40 @@ export function ConfiguracoesGrupoClient() {
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
+  const { setVoltarOverride } = useGestaoVoltarOverride();
   const carregandoConfig = Boolean(grupoId) && grupoCarregadoId !== grupoId;
+  const secaoEfetiva: SecaoConfig | null =
+    secaoAtiva === "bot" && !podeEditar ? "geral" : secaoAtiva;
+  const dentroSubsecaoBot = secaoEfetiva === "bot" && subsecaoBot !== null;
+
+  useEffect(() => {
+    if (secaoEfetiva === null) {
+      setVoltarOverride(null);
+      return;
+    }
+
+    if (dentroSubsecaoBot) {
+      setVoltarOverride({
+        label: "Voltar para o Bot",
+        onVoltar: () => {
+          setErro(null);
+          setMensagem(null);
+          setSubsecaoBot(null);
+        },
+      });
+    } else {
+      setVoltarOverride({
+        label: "Voltar para Configurações",
+        onVoltar: () => {
+          setErro(null);
+          setMensagem(null);
+          setSecaoAtiva(null);
+        },
+      });
+    }
+
+    return () => setVoltarOverride(null);
+  }, [secaoEfetiva, dentroSubsecaoBot, setVoltarOverride]);
 
   useEffect(() => {
     let ativo = true;
@@ -159,6 +207,10 @@ export function ConfiguracoesGrupoClient() {
           ...WHATSAPP_MENSAGENS_PADRAO,
           ...(g.config?.whatsapp_mensagens ?? {}),
         });
+        setWhatsappVariantes(g.config?.whatsapp_mensagens_variantes ?? {});
+        setWhatsappComandosVariantes(
+          g.config?.whatsapp_comandos_variantes ?? {},
+        );
         setWhatsappEventos({
           ...WHATSAPP_EVENTOS_PADRAO,
           ...(g.config?.whatsapp_eventos ?? {}),
@@ -184,6 +236,24 @@ export function ConfiguracoesGrupoClient() {
     setSalvando(true);
 
     try {
+      const variantesSanitizadas: WhatsappMensagensVariantesConfig = {};
+      for (const [chave, lista] of Object.entries(whatsappVariantes)) {
+        if (!Array.isArray(lista)) continue;
+        const limpas = lista.map((t) => t.trim()).filter((t) => t.length > 0);
+        if (limpas.length > 0) {
+          variantesSanitizadas[chave as EventoBotWhatsapp] = limpas;
+        }
+      }
+
+      const comandosVariantesSanitizadas: WhatsappComandosVariantesConfig = {};
+      for (const [chave, lista] of Object.entries(whatsappComandosVariantes)) {
+        if (!Array.isArray(lista)) continue;
+        const limpas = lista.map((t) => t.trim()).filter((t) => t.length > 0);
+        if (limpas.length > 0) {
+          comandosVariantesSanitizadas[chave as ComandoRodapeBot] = limpas;
+        }
+      }
+
       const res = await fetch(`/api/grupos/${grupoId}/config`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -195,6 +265,8 @@ export function ConfiguracoesGrupoClient() {
           whatsapp_comandos_ativos: whatsappComandosAtivos,
           whatsapp_grupo_jid: whatsappGrupoJid,
           whatsapp_mensagens: whatsappMensagens,
+          whatsapp_mensagens_variantes: variantesSanitizadas,
+          whatsapp_comandos_variantes: comandosVariantesSanitizadas,
           whatsapp_eventos: whatsappEventos,
         }),
       });
@@ -204,12 +276,20 @@ export function ConfiguracoesGrupoClient() {
         return;
       }
 
+      setWhatsappVariantes(
+        data.grupo?.config?.whatsapp_mensagens_variantes ??
+          variantesSanitizadas,
+      );
+      setWhatsappComandosVariantes(
+        data.grupo?.config?.whatsapp_comandos_variantes ??
+          comandosVariantesSanitizadas,
+      );
       setGrupos((prev) =>
         prev.map((g) =>
           g.id === grupoId ? { ...g, nome: data.grupo.nome } : g,
         ),
       );
-      setMensagem("Dados do grupo atualizados com sucesso!");
+      setMensagem("Configurações salvas com sucesso!");
     } catch {
       setErro("Erro de conexão.");
     } finally {
@@ -251,16 +331,36 @@ export function ConfiguracoesGrupoClient() {
     }
   }
 
+  const tituloPagina =
+    dentroSubsecaoBot && subsecaoBot === "eventos"
+      ? "Eventos do Bot"
+      : dentroSubsecaoBot && subsecaoBot === "frases"
+        ? "Frases do Bot"
+        : secaoEfetiva === "bot"
+          ? "Bot WhatsApp"
+          : secaoEfetiva === "geral"
+            ? "Geral e Regras"
+            : "Configurações do Grupo";
+
+  const subtituloPagina =
+    dentroSubsecaoBot && subsecaoBot === "eventos"
+      ? "Escolha quais avisos automáticos o bot envia no grupo."
+      : dentroSubsecaoBot && subsecaoBot === "frases"
+        ? "Personalize os textos enviados pelo bot de WhatsApp."
+        : secaoEfetiva === "bot"
+          ? "Conexão com o WhatsApp, eventos automáticos e frases."
+          : secaoEfetiva === "geral"
+            ? "Nome do grupo, chave Pix, local, vagas e regras das partidas."
+            : "Organize dados gerais, regras das partidas e bot de WhatsApp.";
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Configurações do Grupo
+            {tituloPagina}
           </h1>
-          <p className="mt-1 text-sm text-[#5a6270]">
-            Organize dados gerais, regras das partidas e bot de WhatsApp.
-          </p>
+          <p className="mt-1 text-sm text-[#5a6270]">{subtituloPagina}</p>
         </div>
 
         {grupos.length > 1 && (
@@ -284,9 +384,6 @@ export function ConfiguracoesGrupoClient() {
 
       {/* Seções de Configurações do Grupo no padrão de cards do Painel de Gestão */}
       {(() => {
-        const secaoEfetiva: SecaoConfig | null =
-          secaoAtiva === "bot" && !podeEditar ? "geral" : secaoAtiva;
-
         const cardsSecoes: Array<{
           id: SecaoConfig;
           label: string;
@@ -302,7 +399,7 @@ export function ConfiguracoesGrupoClient() {
                 {
                   id: "bot" as const,
                   label: "Bot WhatsApp",
-                  descricao: "Conexão Baileys e avisos",
+                  descricao: "Conexão, eventos e frases",
                 },
               ]
             : []),
@@ -310,45 +407,6 @@ export function ConfiguracoesGrupoClient() {
 
         return (
           <>
-            {secaoEfetiva !== null && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErro(null);
-                    setMensagem(null);
-                    setSecaoAtiva(null);
-                  }}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-bold text-[#021849] shadow-xs transition hover:border-[#cbd5e1] hover:bg-[#f8fafc] active:scale-[0.98]"
-                >
-                  <ChevronLeft
-                    size={ICON_SIZE.sm}
-                    strokeWidth={ICON_STROKE}
-                    aria-hidden="true"
-                  />
-                  <span>Voltar para Configurações</span>
-                </button>
-
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6]">
-                  {secaoEfetiva === "bot" ? (
-                    <MessageSquare
-                      size={ICON_SIZE.sm}
-                      strokeWidth={ICON_STROKE}
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <SlidersHorizontal
-                      size={ICON_SIZE.sm}
-                      strokeWidth={ICON_STROKE}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>
-                    {secaoEfetiva === "bot" ? "Bot WhatsApp" : "Geral e Regras"}
-                  </span>
-                </span>
-              </div>
-            )}
 
             {mensagem && (
               <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
@@ -380,6 +438,7 @@ export function ConfiguracoesGrupoClient() {
                     onClick={() => {
                       setErro(null);
                       setMensagem(null);
+                      setSubsecaoBot(null);
                       setSecaoAtiva(card.id);
                     }}
                     className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
@@ -406,10 +465,10 @@ export function ConfiguracoesGrupoClient() {
                     </div>
 
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+                      <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
                         {card.label}
                       </p>
-                      <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+                      <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
                         {card.descricao}
                       </p>
                     </div>
@@ -577,6 +636,12 @@ export function ConfiguracoesGrupoClient() {
                   <WhatsappBotConfigCard
                     grupoId={grupoId}
                     plano={planoGrupo}
+                    subsecao={subsecaoBot}
+                    onSubsecaoChange={(prox) => {
+                      setErro(null);
+                      setMensagem(null);
+                      setSubsecaoBot(prox);
+                    }}
                     servidorConfigurado={whatsappServidorConfigurado}
                     botAtivo={whatsappBotAtivo}
                     onBotAtivoChange={setWhatsappBotAtivo}
@@ -584,10 +649,12 @@ export function ConfiguracoesGrupoClient() {
                     onComandosAtivosChange={setWhatsappComandosAtivos}
                     grupoJid={whatsappGrupoJid}
                     onGrupoJidChange={setWhatsappGrupoJid}
-                    mensagens={whatsappMensagens}
-                    onMensagensChange={setWhatsappMensagens}
                     eventos={whatsappEventos}
                     onEventosChange={setWhatsappEventos}
+                    variantes={whatsappVariantes}
+                    onVariantesChange={setWhatsappVariantes}
+                    comandosVariantes={whatsappComandosVariantes}
+                    onComandosVariantesChange={setWhatsappComandosVariantes}
                     salvando={salvando}
                     onSalvarBot={salvarConfigGrupo}
                   />

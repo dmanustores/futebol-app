@@ -119,19 +119,12 @@ export async function POST(
     );
   }
 
-  if (parsed.data.acao === "reconectar") {
-    const res = await reconectarBotWhatsapp(grupoId);
-    if (!res.ok) return jsonErro(res.erro, 502, "falha_bot");
-    return jsonOk({ ok: true, status: res.dados });
-  }
-
   if (parsed.data.acao === "desconectar") {
     const res = await desconectarBotWhatsapp(grupoId);
     if (!res.ok) return jsonErro(res.erro, 502, "falha_bot");
     return jsonOk({ ok: true, status: res.dados });
   }
 
-  // Ação padrão: testar envio no grupo
   const { data: grupo } = await getDb()
     .from("grupos")
     .select("nome, config")
@@ -148,6 +141,12 @@ export async function POST(
       403,
       "plano_sem_bot",
     );
+  }
+
+  if (parsed.data.acao === "reconectar") {
+    const res = await reconectarBotWhatsapp(grupoId);
+    if (!res.ok) return jsonErro(res.erro, 502, "falha_bot");
+    return jsonOk({ ok: true, status: res.dados });
   }
 
   const jid = parsed.data.grupoJid || config.whatsapp_grupo_jid || "";
@@ -167,10 +166,14 @@ export async function POST(
 
   let templateTeste: string;
   if (planoPermiteEditarMensagensBot(plano)) {
-    templateTeste =
-      parsed.data.textoTeste ||
-      config.whatsapp_mensagens?.teste ||
-      sortearVarianteSemRepetir(BOT_MENSAGENS_BOLEIRAS.teste);
+    const variantesTeste = config.whatsapp_mensagens_variantes?.teste;
+    if (parsed.data.textoTeste) {
+      templateTeste = parsed.data.textoTeste;
+    } else if (variantesTeste && variantesTeste.length > 0) {
+      templateTeste = sortearVarianteSemRepetir(variantesTeste);
+    } else {
+      templateTeste = sortearVarianteSemRepetir(BOT_MENSAGENS_BOLEIRAS.teste);
+    }
   } else if (planoUsaMensagensBoleiras(plano)) {
     templateTeste = sortearVarianteSemRepetir(BOT_MENSAGENS_BOLEIRAS.teste);
   } else {

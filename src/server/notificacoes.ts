@@ -176,14 +176,11 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
 
   if (ehEventoConfiguravel) {
     const chaveMsg = tipoEvento as keyof WhatsappMensagensConfig;
-    const msgSalva = cfg.whatsapp_mensagens?.[chaveMsg]?.trim() ?? "";
     const msgPadrao = WHATSAPP_MENSAGENS_PADRAO[chaveMsg];
+    const variantesCustom = cfg.whatsapp_mensagens_variantes?.[chaveMsg];
 
-    if (planoPermiteEditarMensagensBot(plano) && msgSalva && msgSalva !== msgPadrao) {
-      // Ultra com frase customizada pelo ADM
-      textoResolvido = renderizarMensagemWhatsapp(msgSalva, varsBase);
-    } else if (usaBoleiro) {
-      // Pro (ou Ultra sem frase customizada): sorteia variante boleira sem repetir a última
+    if (usaBoleiro) {
+      // Pro: sorteia das variações customizadas (ou boleiras padrão) sem repetir
       const { data: ultimoAviso } = await db
         .from("avisos")
         .select("texto")
@@ -193,8 +190,14 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
         .limit(1)
         .maybeSingle();
 
-      const variantes = BOT_MENSAGENS_BOLEIRAS[tipoEvento as EventoBotWhatsapp];
-      const variantesRenderizadas = variantes.map((v) =>
+      const variantesBase =
+        planoPermiteEditarMensagensBot(plano) &&
+        variantesCustom &&
+        variantesCustom.length > 0
+          ? variantesCustom
+          : BOT_MENSAGENS_BOLEIRAS[tipoEvento as EventoBotWhatsapp];
+
+      const variantesRenderizadas = variantesBase.map((v) =>
         renderizarMensagemWhatsapp(v, varsBase),
       );
       textoResolvido = sortearVarianteSemRepetir(

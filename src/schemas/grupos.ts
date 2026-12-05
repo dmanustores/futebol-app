@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
+  MAX_VARIANTES_MENSAGEM_BOT,
   normalizarPlanoGrupo,
+  type ComandoRodapeBot,
+  type EventoBotWhatsapp,
   type PlanoGrupo,
 } from "@/src/domain/mensagens-catalogo";
 
@@ -27,6 +30,14 @@ export interface WhatsappMensagensConfig {
   times_confirmados: string;
   sorteio_desatualizado: string;
 }
+
+export type WhatsappMensagensVariantesConfig = Partial<
+  Record<EventoBotWhatsapp, string[]>
+>;
+
+export type WhatsappComandosVariantesConfig = Partial<
+  Record<ComandoRodapeBot, string[]>
+>;
 
 export interface WhatsappEventosAtivosConfig {
   lista_aberta: boolean;
@@ -90,12 +101,70 @@ export interface GrupoConfigDados {
   whatsapp_comandos_ativos?: boolean;
   whatsapp_grupo_jid?: string;
   whatsapp_mensagens?: WhatsappMensagensConfig;
+  whatsapp_mensagens_variantes?: WhatsappMensagensVariantesConfig;
+  whatsapp_comandos_variantes?: WhatsappComandosVariantesConfig;
   whatsapp_eventos?: WhatsappEventosAtivosConfig;
   plano?: PlanoGrupo;
 }
 
 export function gerarUrlGoogleMaps(lat: number, lng: number): string {
   return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
+}
+
+export function gerarUrlWaze(lat: number, lng: number): string {
+  return `https://waze.com/ul?ll=${lat.toFixed(6)},${lng.toFixed(6)}&navigate=yes`;
+}
+
+function isUrlWaze(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === "waze.com" || host.endsWith(".waze.com");
+  } catch {
+    return false;
+  }
+}
+
+export function obterLinksMapa({
+  localUrl,
+  localLat,
+  localLng,
+  localNome,
+}: {
+  localUrl?: string | null;
+  localLat?: number | null;
+  localLng?: number | null;
+  localNome?: string | null;
+}): { googleMapsUrl: string | null; wazeUrl: string | null } {
+  const url = localUrl?.trim() || "";
+  const nome = localNome?.trim() || "";
+  const temCoords = typeof localLat === "number" && typeof localLng === "number";
+
+  if (temCoords) {
+    const waze = url && isUrlWaze(url) ? url : gerarUrlWaze(localLat, localLng);
+    const maps =
+      url && !isUrlWaze(url) ? url : gerarUrlGoogleMaps(localLat, localLng);
+    return { googleMapsUrl: maps, wazeUrl: waze };
+  }
+
+  if (!url) {
+    return { googleMapsUrl: null, wazeUrl: null };
+  }
+
+  if (isUrlWaze(url)) {
+    return {
+      googleMapsUrl: nome
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nome)}`
+        : null,
+      wazeUrl: url,
+    };
+  }
+
+  return {
+    googleMapsUrl: url,
+    wazeUrl: nome
+      ? `https://waze.com/ul?q=${encodeURIComponent(nome)}&navigate=yes`
+      : null,
+  };
 }
 
 const stringOpcional = (max: number) =>
@@ -210,6 +279,62 @@ export const camposConfigGrupoSchema = z.object({
       suplente_promovido: z.string().trim().max(500).optional(),
       times_confirmados: z.string().trim().max(500).optional(),
       sorteio_desatualizado: z.string().trim().max(500).optional(),
+    })
+    .optional(),
+  whatsapp_mensagens_variantes: z
+    .object({
+      teste: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      lista_aberta: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      lembrete_vagas: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      suplente_promovido: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      times_confirmados: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      sorteio_desatualizado: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+    })
+    .optional(),
+  whatsapp_comandos_variantes: z
+    .object({
+      lista_vagas: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      lista_pendentes: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      lista_lotada: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      times: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      pix: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      local: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
     })
     .optional(),
   whatsapp_eventos: z
@@ -344,6 +469,83 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       : WHATSAPP_MENSAGENS_PADRAO[chave];
   };
 
+  const varRaw =
+    obj.whatsapp_mensagens_variantes &&
+    typeof obj.whatsapp_mensagens_variantes === "object" &&
+    !Array.isArray(obj.whatsapp_mensagens_variantes)
+      ? (obj.whatsapp_mensagens_variantes as Record<string, unknown>)
+      : {};
+
+  const extrairVariantesEvento = (
+    chave: EventoBotWhatsapp,
+  ): string[] | undefined => {
+    const bruto = varRaw[chave];
+    if (Array.isArray(bruto)) {
+      const limpas = bruto
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+        .slice(0, MAX_VARIANTES_MENSAGEM_BOT);
+      if (limpas.length > 0) return limpas;
+    }
+    // Compatibilidade retroativa: texto único customizado salvo anteriormente
+    const legado = msgRaw[chave];
+    if (
+      typeof legado === "string" &&
+      legado.trim().length > 0 &&
+      legado.trim() !== WHATSAPP_MENSAGENS_PADRAO[chave]
+    ) {
+      return [legado.trim()];
+    }
+    return undefined;
+  };
+
+  const whatsappMensagensVariantes: WhatsappMensagensVariantesConfig = {};
+  const chavesEventosBot: EventoBotWhatsapp[] = [
+    "teste",
+    "lista_aberta",
+    "lembrete_vagas",
+    "suplente_promovido",
+    "times_confirmados",
+    "sorteio_desatualizado",
+  ];
+  for (const chave of chavesEventosBot) {
+    const v = extrairVariantesEvento(chave);
+    if (v && v.length > 0) {
+      whatsappMensagensVariantes[chave] = v;
+    }
+  }
+
+  const cmdVarRaw =
+    obj.whatsapp_comandos_variantes &&
+    typeof obj.whatsapp_comandos_variantes === "object" &&
+    !Array.isArray(obj.whatsapp_comandos_variantes)
+      ? (obj.whatsapp_comandos_variantes as Record<string, unknown>)
+      : {};
+
+  const whatsappComandosVariantes: WhatsappComandosVariantesConfig = {};
+  const chavesComandosBot: ComandoRodapeBot[] = [
+    "lista_vagas",
+    "lista_pendentes",
+    "lista_lotada",
+    "times",
+    "pix",
+    "local",
+  ];
+  for (const chave of chavesComandosBot) {
+    const bruto = cmdVarRaw[chave];
+    if (Array.isArray(bruto)) {
+      const limpas = bruto
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+        .slice(0, MAX_VARIANTES_MENSAGEM_BOT);
+      if (limpas.length > 0) {
+        whatsappComandosVariantes[chave] = limpas;
+      }
+    }
+  }
+
   const evRaw =
     obj.whatsapp_eventos &&
     typeof obj.whatsapp_eventos === "object" &&
@@ -386,6 +588,8 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       times_confirmados: lerMsg("times_confirmados"),
       sorteio_desatualizado: lerMsg("sorteio_desatualizado"),
     },
+    whatsapp_mensagens_variantes: whatsappMensagensVariantes,
+    whatsapp_comandos_variantes: whatsappComandosVariantes,
     whatsapp_eventos: {
       lista_aberta: lerEv("lista_aberta"),
       lembrete_vagas: lerEv("lembrete_vagas"),

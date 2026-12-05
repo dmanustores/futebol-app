@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { BellRing, MessageSquareQuote } from "lucide-react";
 import {
   PLANOS_LABEL,
   planoPermiteBotWhatsapp,
@@ -8,12 +9,18 @@ import {
   planoUsaMensagensBoleiras,
   type PlanoGrupo,
 } from "@/src/domain/mensagens-catalogo";
-import {
-  WHATSAPP_EVENTOS_PADRAO,
-  WHATSAPP_MENSAGENS_PADRAO,
-  type WhatsappEventosAtivosConfig,
-  type WhatsappMensagensConfig,
+import type {
+  WhatsappComandosVariantesConfig,
+  WhatsappEventosAtivosConfig,
+  WhatsappMensagensVariantesConfig,
 } from "@/src/schemas/grupos";
+import {
+  ITENS_FRASES_BOT,
+  WhatsappFrasesBotCard,
+} from "@/src/components/WhatsappFrasesBotCard";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+
+export type SubsecaoBot = "eventos" | "frases";
 
 interface StatusBot {
   status: "desconectado" | "conectando" | "aguardando_qr" | "conectado";
@@ -33,6 +40,8 @@ interface GrupoWaItem {
 interface Props {
   grupoId: string;
   plano: PlanoGrupo;
+  subsecao: SubsecaoBot | null;
+  onSubsecaoChange: (v: SubsecaoBot | null) => void;
   servidorConfigurado: boolean;
   botAtivo: boolean;
   onBotAtivoChange: (v: boolean) => void;
@@ -40,56 +49,21 @@ interface Props {
   onComandosAtivosChange: (v: boolean) => void;
   grupoJid: string;
   onGrupoJidChange: (v: string) => void;
-  mensagens: WhatsappMensagensConfig;
-  onMensagensChange: (v: WhatsappMensagensConfig) => void;
   eventos: WhatsappEventosAtivosConfig;
   onEventosChange: (v: WhatsappEventosAtivosConfig) => void;
+  variantes: WhatsappMensagensVariantesConfig;
+  onVariantesChange: (v: WhatsappMensagensVariantesConfig) => void;
+  comandosVariantes: WhatsappComandosVariantesConfig;
+  onComandosVariantesChange: (v: WhatsappComandosVariantesConfig) => void;
   salvando: boolean;
   onSalvarBot: () => Promise<void>;
 }
 
-const ITENS_MENSAGEM = [
-  {
-    chave: "lista_aberta",
-    titulo: "Lista da partida liberada",
-    dica: "Variável disponível: {grupo}",
-    temToggle: true,
-  },
-  {
-    chave: "lembrete_vagas",
-    titulo: "Lembrete de vagas abertas (manhã e tarde se ficar 3h+ sem inscrição)",
-    dica: "Variáveis: {vagas}, {titulares}, {max_titulares}, {goleiros}, {grupo}",
-    temToggle: true,
-  },
-  {
-    chave: "suplente_promovido",
-    titulo: "Suplente promovido para titular",
-    dica: "Variáveis: {jogador}, {status_pagamento}, {grupo}",
-    temToggle: true,
-  },
-  {
-    chave: "times_confirmados",
-    titulo: "Times confirmados",
-    dica: "Variáveis: {times}, {grupo}",
-    temToggle: true,
-  },
-  {
-    chave: "sorteio_desatualizado",
-    titulo: "Alteração na lista após sorteio",
-    dica: "Variável disponível: {grupo}",
-    temToggle: true,
-  },
-  {
-    chave: "teste",
-    titulo: "Mensagem de teste",
-    dica: "Variável disponível: {grupo}",
-    temToggle: false,
-  },
-] as const;
-
 export function WhatsappBotConfigCard({
   grupoId,
   plano,
+  subsecao,
+  onSubsecaoChange,
   servidorConfigurado,
   botAtivo,
   onBotAtivoChange,
@@ -97,10 +71,12 @@ export function WhatsappBotConfigCard({
   onComandosAtivosChange,
   grupoJid,
   onGrupoJidChange,
-  mensagens,
-  onMensagensChange,
   eventos,
   onEventosChange,
+  variantes,
+  onVariantesChange,
+  comandosVariantes,
+  onComandosVariantesChange,
   salvando,
   onSalvarBot,
 }: Props) {
@@ -109,7 +85,6 @@ export function WhatsappBotConfigCard({
   const [gruposWa, setGruposWa] = useState<GrupoWaItem[]>([]);
   const [carregandoGrupos, setCarregandoGrupos] = useState(false);
   const [executandoAcao, setExecutandoAcao] = useState(false);
-  const [mostrarMensagens, setMostrarMensagens] = useState(false);
   const [erroQrImagem, setErroQrImagem] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -199,7 +174,6 @@ export function WhatsappBotConfigCard({
           ...(acao === "testar" && grupoJid.trim()
             ? { grupoJid: grupoJid.trim() }
             : {}),
-          ...(acao === "testar" ? { textoTeste: mensagens.teste } : {}),
         }),
       });
       const data = await res.json();
@@ -269,10 +243,110 @@ export function WhatsappBotConfigCard({
             Recurso disponível a partir do Plano Basic
           </p>
           <p className="mt-1 text-[#475569]">
-            No plano <strong>Free</strong> o grupo usa mural interno, notificações Push e compartilhamento manual no WhatsApp. No <strong>Basic</strong> o bot envia mensagens padrão automaticamente; no <strong>Pro</strong> libera o modo <strong>Boleiro Aleatório</strong>; e no <strong>Ultra</strong> permite personalizar cada frase livremente.
+            No plano <strong>Free</strong> o grupo usa mural interno, notificações Push e compartilhamento manual no WhatsApp. No <strong>Basic</strong> o bot envia mensagens padrão automaticamente; e no <strong>Pro</strong> libera o modo <strong>Boleiro Aleatório</strong> com personalização livre das frases.
           </p>
         </div>
       </section>
+    );
+  }
+
+  const eventosConfiguraveis = ITENS_FRASES_BOT.filter((i) => i.temToggle);
+  const totalEventosAtivos = eventosConfiguraveis.filter(
+    (i) => eventos[i.chave as keyof WhatsappEventosAtivosConfig],
+  ).length;
+
+  if (subsecao === "eventos") {
+    return (
+      <section className="space-y-4">
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-[#1a1a2e]">
+                Eventos automáticos do bot
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
+                Escolha quais avisos o bot deve enviar automaticamente no grupo
+                do WhatsApp.
+              </p>
+            </div>
+            <span className="rounded-full bg-[#e8f4ff] px-2.5 py-1 text-[11px] font-bold text-[#0066e6]">
+              {totalEventosAtivos}/{eventosConfiguraveis.length} ativos
+            </span>
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          {eventosConfiguraveis.map((item) => {
+            const chave = item.chave as keyof WhatsappEventosAtivosConfig;
+            const ativoEvento = eventos[chave];
+            return (
+              <label
+                key={item.chave}
+                className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-3.5 transition hover:border-[#cbd5e1]"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-extrabold text-[#1a1a2e]">
+                      {item.titulo}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        ativoEvento
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-[#f1f5f9] text-[#64748b]"
+                      }`}
+                    >
+                      {ativoEvento ? "Ativo" : "Pausado"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
+                    {item.quando}
+                  </p>
+                </div>
+
+                <input
+                  type="checkbox"
+                  checked={ativoEvento}
+                  onChange={(e) =>
+                    onEventosChange({
+                      ...eventos,
+                      [chave]: e.target.checked,
+                    })
+                  }
+                  disabled={salvando}
+                  className="mt-1 h-4 w-4 shrink-0 accent-[#0066e6]"
+                />
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={salvando}
+            onClick={() => void onSalvarBot()}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0066e6] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
+          >
+            {salvando ? "Salvando..." : "Salvar eventos"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (subsecao === "frases") {
+    return (
+      <WhatsappFrasesBotCard
+        plano={plano}
+        eventos={eventos}
+        variantes={variantes}
+        onVariantesChange={onVariantesChange}
+        comandosVariantes={comandosVariantes}
+        onComandosVariantesChange={onComandosVariantesChange}
+        salvando={salvando}
+        onSalvar={onSalvarBot}
+      />
     );
   }
 
@@ -477,121 +551,66 @@ export function WhatsappBotConfigCard({
           )}
         </div>
 
-        {/* Estilo e editor de frases conforme o plano */}
-        <div className="rounded-xl border border-[#e2e8f0] bg-white p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <p className="text-xs font-bold text-[#1a1a2e]">
-                  Mensagens automáticas do bot
-                </p>
-                <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6]">
-                  Plano {PLANOS_LABEL[plano]} ·{" "}
-                  {permiteEditarFrases
-                    ? "Boleiro + Personalizável"
-                    : usaBoleiro
-                      ? "Modo Boleiro Aleatório"
-                      : "Mensagens Padrão"}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-[#5a6270]">
-                {permiteEditarFrases
-                  ? "Edite as frases livremente ou deixe o padrão para sortear variantes boleiras (o link do app é incluído automaticamente)."
-                  : usaBoleiro
-                    ? "No Plano Pro o bot sorteia frases boleiras aleatórias sem repetir. A edição livre de textos estará disponível no Plano Ultra."
-                    : "No Plano Basic o bot utiliza as mensagens padrão do sistema. Faça upgrade para o Pro para liberar frases boleiras aleatórias."}
+        {/* Submenus em cascata dentro do Bot: Eventos e Frases */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => onSubsecaoChange("eventos")}
+            className="group flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-3.5 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+                <BellRing
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                →
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+                Eventos
+              </p>
+              <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+                {totalEventosAtivos}/{eventosConfiguraveis.length} ativos ·
+                Ativar ou pausar avisos
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setMostrarMensagens((v) => !v)}
-              className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
-            >
-              {mostrarMensagens
-                ? "Ocultar eventos"
-                : permiteEditarFrases
-                  ? "Ver e editar frases"
-                  : "Configurar eventos"}
-            </button>
-          </div>
+          </button>
 
-          {mostrarMensagens && (
-            <div className="mt-3 space-y-3 border-t border-[#f1f5f9] pt-3">
-              {ITENS_MENSAGEM.map((item) => {
-                const ativoEvento = item.temToggle ? eventos[item.chave] : true;
-                return (
-                  <div
-                    key={item.chave}
-                    className="space-y-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label
-                        htmlFor={`wa-msg-${item.chave}`}
-                        className="text-xs font-bold text-[#1a1a2e]"
-                      >
-                        {item.titulo}
-                      </label>
-                      {item.temToggle && (
-                        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#475569]">
-                          <input
-                            type="checkbox"
-                            checked={ativoEvento}
-                            onChange={(e) =>
-                              onEventosChange({
-                                ...eventos,
-                                [item.chave]: e.target.checked,
-                              })
-                            }
-                            disabled={salvando}
-                            className="h-3.5 w-3.5 accent-[#0066e6]"
-                          />
-                          <span>Enviar no grupo</span>
-                        </label>
-                      )}
-                    </div>
-                    {permiteEditarFrases && (
-                      <>
-                        <textarea
-                          id={`wa-msg-${item.chave}`}
-                          rows={2}
-                          maxLength={500}
-                          disabled={salvando || !ativoEvento}
-                          value={mensagens[item.chave]}
-                          onChange={(e) =>
-                            onMensagensChange({
-                              ...mensagens,
-                              [item.chave]: e.target.value,
-                            })
-                          }
-                          className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] disabled:opacity-50"
-                        />
-                        <p className="text-[0.6875rem] text-[#5a6270]">{item.dica}</p>
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-
-              {permiteEditarFrases && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={salvando}
-                    onClick={() => {
-                      onMensagensChange({ ...WHATSAPP_MENSAGENS_PADRAO });
-                      onEventosChange({ ...WHATSAPP_EVENTOS_PADRAO });
-                      setMsg(
-                        "Textos padrão restaurados. Clique em Salvar bot para confirmar.",
-                      );
-                    }}
-                    className="tap-target text-xs font-semibold text-[#5a6270] hover:text-[#1a1a2e] hover:underline"
-                  >
-                    Restaurar textos padrão
-                  </button>
-                </div>
-              )}
+          <button
+            type="button"
+            onClick={() => onSubsecaoChange("frases")}
+            className="group flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-3.5 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+                <MessageSquareQuote
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6]">
+                Plano {PLANOS_LABEL[plano]}
+              </span>
             </div>
-          )}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+                Frases
+              </p>
+              <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+                {permiteEditarFrases
+                  ? "Ver e editar variações"
+                  : usaBoleiro
+                    ? "Ver variações boleiras"
+                    : "Ver mensagens padrão"}
+              </p>
+            </div>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">

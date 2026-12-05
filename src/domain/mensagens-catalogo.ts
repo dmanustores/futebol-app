@@ -1,9 +1,9 @@
 /**
  * Catálogo central de mensagens (Padrão vs. Boleiro) e regras de planos
- * Free / Basic / Pro / Ultra do Peneira FC.
+ * Free / Basic / Pro do Peneira FC.
  */
 
-export type PlanoGrupo = "free" | "basic" | "pro" | "ultra";
+export type PlanoGrupo = "free" | "basic" | "pro";
 export type TomMensagens = "padrao" | "boleiro";
 
 export type EventoBotWhatsapp =
@@ -14,16 +14,29 @@ export type EventoBotWhatsapp =
   | "times_confirmados"
   | "sorteio_desatualizado";
 
+export type ComandoRodapeBot =
+  | "lista_vagas"
+  | "lista_pendentes"
+  | "lista_lotada"
+  | "times"
+  | "pix"
+  | "local";
+
+export const MAX_VARIANTES_MENSAGEM_BOT = 5;
+
 export const PLANOS_LABEL: Record<PlanoGrupo, string> = {
   free: "Free",
   basic: "Basic",
   pro: "Pro",
-  ultra: "Ultra",
 };
 
 export function normalizarPlanoGrupo(raw: unknown): PlanoGrupo {
-  if (raw === "free" || raw === "basic" || raw === "pro" || raw === "ultra") {
+  if (raw === "free" || raw === "basic" || raw === "pro") {
     return raw;
+  }
+  // Compatibilidade com grupos que tinham "ultra" salvo anteriormente
+  if (raw === "ultra") {
+    return "pro";
   }
   return "pro";
 }
@@ -33,11 +46,15 @@ export function planoPermiteBotWhatsapp(plano: PlanoGrupo): boolean {
 }
 
 export function planoUsaMensagensBoleiras(plano: PlanoGrupo): boolean {
-  return plano === "pro" || plano === "ultra";
+  return plano === "pro";
 }
 
 export function planoPermiteEditarMensagensBot(plano: PlanoGrupo): boolean {
-  return plano === "ultra";
+  return plano === "pro";
+}
+
+export function planoPermiteGolPorVoz(plano: PlanoGrupo): boolean {
+  return plano === "pro";
 }
 
 export function tomDoPlano(plano: PlanoGrupo): TomMensagens {
@@ -45,7 +62,7 @@ export function tomDoPlano(plano: PlanoGrupo): TomMensagens {
 }
 
 /**
- * Variantes boleiras (Plano Pro / Ultra) para envios automáticos no grupo do WhatsApp.
+ * Variantes boleiras (Plano Pro) para envios automáticos no grupo do WhatsApp.
  */
 export const BOT_MENSAGENS_BOLEIRAS: Record<EventoBotWhatsapp, readonly string[]> =
   {
@@ -79,6 +96,43 @@ export const BOT_MENSAGENS_BOLEIRAS: Record<EventoBotWhatsapp, readonly string[]
       "🤖 Som, 1, 2... Bot {grupo}!\nSe você leu isso, os avisos da partida estão ligados neste grupo.",
     ],
   };
+
+/**
+ * Rodapés boleiros (Plano Pro) para comandos interativos (!lista, !times, !pix, !local).
+ */
+export const COMANDOS_RODAPES_BOLEIROS: Record<
+  ComandoRodapeBot,
+  readonly string[]
+> = {
+  lista_vagas: [
+    "🔥 Ainda tem vaga sobrando — para de fazer cera e confirma!",
+    "⚡ Quem dormir no ponto vai assistir de longe!",
+    "📢 Tá faltando gente! Confirma logo e fecha essa pelada.",
+  ],
+  lista_pendentes: [
+    "⏳ Olha a ampulheta rodando aí — paga o Pix antes de perder a vaga!",
+    "💸 Tem gente pendente na lista! Paga logo pra não virar suplente.",
+  ],
+  lista_lotada: [
+    "🏟️ Casa cheia! Quem ficou de fora agora só torcendo pra alguém arregar.",
+    "🔒 Lista lotada! Entra na suplência que sempre tem alguém que pipoca.",
+  ],
+  times: [
+    "🍺 Perna de pau bem distribuído — reclamou, paga a cerveja!",
+    "🧤 Escalação na mesa! Quem chorar vai pro gol.",
+    "⚽ Times fechados! Agora é resolver na bola, sem choro no vestiário.",
+  ],
+  pix: [
+    '💸 Copia a chave e manda o Pix — sem migué de "esqueci a carteira"!',
+    "✅ Pagou, jogou. Sem calote no vestiário!",
+    "🔑 Chave na mão! Manda o comprovante no app pra garantir a vaga.",
+  ],
+  local: [
+    "⏰ Chega no horário! Atrasado começa no banco.",
+    "📍 Sem desculpa de trânsito, o mapa tá aí em cima!",
+    "👟 Chuteira no pé e pontualidade, craque!",
+  ],
+};
 
 export const STATUS_PAGAMENTO_PROMOCAO: Record<
   TomMensagens,

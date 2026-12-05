@@ -77,10 +77,10 @@ export default function SuperadminHubPage() {
             </div>
 
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+              <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
                 {card.label}
               </p>
-              <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+              <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
                 {card.descricao}
               </p>
             </div>

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Check, ChevronDown, Copy } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import {
   PLANOS_LABEL,
   type PlanoGrupo,
@@ -27,6 +29,106 @@ interface GrupoResumo {
   pendentes: number;
 }
 
+const OPCOES_PLANO: { valor: PlanoGrupo; label: string }[] = [
+  { valor: "free", label: "Plano Free" },
+  { valor: "basic", label: "Plano Basic" },
+  { valor: "pro", label: "Plano Pro" },
+];
+
+function PlanoSelect({
+  grupoNome,
+  value,
+  disabled,
+  onChange,
+}: {
+  grupoNome: string;
+  value: PlanoGrupo;
+  disabled?: boolean;
+  onChange: (novoPlano: PlanoGrupo) => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    function aoClicarFora(e: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setAberto(false);
+      }
+    }
+    function aoPressionarTecla(e: KeyboardEvent) {
+      if (e.key === "Escape") setAberto(false);
+    }
+    document.addEventListener("mousedown", aoClicarFora);
+    document.addEventListener("keydown", aoPressionarTecla);
+    return () => {
+      document.removeEventListener("mousedown", aoClicarFora);
+      document.removeEventListener("keydown", aoPressionarTecla);
+    };
+  }, [aberto]);
+
+  const atualLabel =
+    OPCOES_PLANO.find((o) => o.valor === value)?.label ?? "Plano Pro";
+
+  return (
+    <div ref={containerRef} className="relative inline-block">
+      <button
+        type="button"
+        aria-label={`Plano do grupo ${grupoNome}`}
+        aria-haspopup="listbox"
+        aria-expanded={aberto}
+        disabled={disabled}
+        onClick={() => setAberto((v) => !v)}
+        className="inline-flex items-center gap-1.5 rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1 text-[11px] font-bold text-[#0066e6] transition hover:bg-[#d6ebff] focus:outline-none focus:ring-2 focus:ring-[#0066e6]/30 disabled:opacity-60 dark:border-[#254580] dark:bg-[#0b2454] dark:text-[#93c5fd] dark:hover:bg-[#13326b]"
+      >
+        <span>{atualLabel}</span>
+        <ChevronDown
+          size={13}
+          aria-hidden="true"
+          className={`transition-transform ${aberto ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {aberto && (
+        <div
+          role="listbox"
+          aria-label={`Selecionar plano de ${grupoNome}`}
+          className="absolute left-0 z-30 mt-1.5 min-w-[9.5rem] rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-lg dark:border-[#1e3a6e] dark:bg-[#08183a]"
+        >
+          {OPCOES_PLANO.map((opcao) => {
+            const selecionado = opcao.valor === value;
+            return (
+              <button
+                key={opcao.valor}
+                type="button"
+                role="option"
+                aria-selected={selecionado}
+                onClick={() => {
+                  setAberto(false);
+                  if (opcao.valor !== value) {
+                    onChange(opcao.valor);
+                  }
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                  selecionado
+                    ? "bg-[#e8f4ff] text-[#0066e6] dark:bg-[#132952] dark:text-[#93c5fd]"
+                    : "text-[#1a1a2e] hover:bg-[#f4f7fc] hover:text-[#0066e6] dark:text-[#f1f5f9] dark:hover:bg-[#18366b] dark:hover:text-white"
+                }`}
+              >
+                <span>{opcao.label}</span>
+                {selecionado && <Check size={14} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function SuperadminGruposPage() {
   const [grupos, setGrupos] = useState<GrupoResumo[]>([]);
   const [novoGrupo, setNovoGrupo] =
@@ -44,6 +146,7 @@ export default function SuperadminGruposPage() {
   const [criando, setCriando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [copiadoChave, setCopiadoChave] = useState<string | null>(null);
 
   async function carregar() {
     try {
@@ -155,6 +258,11 @@ export default function SuperadminGruposPage() {
       local_url: g.config?.local_url ?? "",
       local_lat: g.config?.local_lat ?? null,
       local_lng: g.config?.local_lng ?? null,
+      jogadores_linha_por_time: g.config?.jogadores_linha_por_time ?? 4,
+      vagas_suplentes: g.config?.vagas_suplentes ?? 5,
+      tempo_partida_minutos: g.config?.tempo_partida_minutos ?? 10,
+      limite_gols: g.config?.limite_gols ?? null,
+      regra_empate: g.config?.regra_empate ?? "sai_quem_estava_ganhando",
     });
   }
 
@@ -191,10 +299,16 @@ export default function SuperadminGruposPage() {
     }
   }
 
-  async function copiarTexto(texto: string, aviso: string) {
+  async function copiarTexto(texto: string, aviso: string, chave?: string) {
     await navigator.clipboard.writeText(texto);
     setErro(null);
     setMensagem(aviso);
+    if (chave) {
+      setCopiadoChave(chave);
+      setTimeout(() => {
+        setCopiadoChave((atual) => (atual === chave ? null : atual));
+      }, 2000);
+    }
   }
 
   return (
@@ -300,131 +414,137 @@ export default function SuperadminGruposPage() {
                 .join(" ");
 
               return (
-                <li key={g.id} className="py-4 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-1">
+                <li key={g.id} className="min-w-0 py-4 first:pt-0 last:pb-0">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-bold text-[#1a1a2e]">{g.nome}</p>
-                        <select
-                          aria-label={`Plano do grupo ${g.nome}`}
-                          value={g.config?.plano ?? "pro"}
+                        <PlanoSelect
+                          grupoNome={g.nome}
+                          value={(g.config?.plano as PlanoGrupo) ?? "pro"}
                           disabled={alterandoPlanoId === g.id}
-                          onChange={(e) =>
-                            void alterarPlanoGrupo(
-                              g.id,
-                              e.target.value as PlanoGrupo,
-                            )
+                          onChange={(novoPlano) =>
+                            void alterarPlanoGrupo(g.id, novoPlano)
                           }
-                          className="rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] outline-none focus:border-[#0066e6] disabled:opacity-60"
-                        >
-                          <option value="free">Plano Free</option>
-                          <option value="basic">Plano Basic</option>
-                          <option value="pro">Plano Pro</option>
-                          <option value="ultra">Plano Ultra</option>
-                        </select>
+                        />
                       </div>
+
                       <p className="text-xs text-[#5a6270]">
-                        {g.ativos} ativo(s) · {g.pendentes} pendente(s) ·
-                        Convite:{" "}
-                        <code className="break-all rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
-                          /cadastro/{g.codigo_convite}
-                        </code>
+                        {g.ativos} ativo(s) · {g.pendentes} pendente(s)
                       </p>
 
-                      {(horarioTexto ||
-                        g.config?.chave_pix ||
-                        g.config?.local_nome ||
-                        g.config?.local_url) && (
-                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[#5a6270]">
-                          {horarioTexto && (
-                            <span>
-                              <strong className="font-semibold text-[#1a1a2e]">
-                                Jogo:
-                              </strong>{" "}
-                              {horarioTexto}
+                      <div className="space-y-1.5 text-xs text-[#5a6270]">
+                        {horarioTexto && (
+                          <div>
+                            <strong className="font-semibold text-[#1a1a2e]">
+                              Jogo:
+                            </strong>{" "}
+                            {horarioTexto}
+                          </div>
+                        )}
+
+                        {(g.config?.local_nome || g.config?.local_url) && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <strong className="shrink-0 font-semibold text-[#1a1a2e]">
+                              Local:
+                            </strong>
+                            <span className="min-w-0 break-words">
+                              {g.config?.local_nome || "Localização cadastrada"}
                             </span>
-                          )}
-                          {g.config?.chave_pix && (
-                            <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
-                              <strong className="font-semibold text-[#1a1a2e]">
-                                Pix:
-                              </strong>{" "}
-                              <code className="break-all rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
-                                {g.config.chave_pix}
-                              </code>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  copiarTexto(
-                                    g.config.chave_pix,
-                                    "Chave Pix copiada!",
-                                  )
-                                }
-                                className="shrink-0 font-bold text-[#0066e6] hover:underline"
-                              >
-                                Copiar
-                              </button>
-                            </span>
-                          )}
-                          {(g.config?.local_nome || g.config?.local_url) && (
-                            <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
-                              <strong className="font-semibold text-[#1a1a2e]">
-                                Local:
-                              </strong>{" "}
-                              <span className="break-words">
-                                {g.config?.local_nome || "Localização cadastrada"}
-                              </span>
-                              {g.config?.local_url && (
-                                <a
-                                  href={g.config.local_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="tap-target shrink-0 font-bold text-[#0066e6] hover:underline"
-                                >
-                                  Ver no mapa ↗
-                                </a>
+                            <MapaLinksIcones
+                              localUrl={g.config?.local_url}
+                              localLat={g.config?.local_lat}
+                              localLng={g.config?.local_lng}
+                              localNome={g.config?.local_nome}
+                            />
+                          </div>
+                        )}
+
+                        {g.config?.chave_pix && (
+                          <div className="flex items-center gap-1.5">
+                            <strong className="shrink-0 font-semibold text-[#1a1a2e]">
+                              Pix:
+                            </strong>
+                            <code className="min-w-0 truncate rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
+                              {g.config.chave_pix}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copiarTexto(
+                                  g.config.chave_pix,
+                                  "Chave Pix copiada!",
+                                  `pix-${g.id}`,
+                                )
+                              }
+                              aria-label="Copiar chave Pix"
+                              title="Copiar chave Pix"
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white text-[#0066e6] transition hover:bg-[#e8f4ff]"
+                            >
+                              {copiadoChave === `pix-${g.id}` ? (
+                                <Check size={14} aria-hidden="true" />
+                              ) : (
+                                <Copy size={14} aria-hidden="true" />
                               )}
-                            </span>
-                          )}
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-1.5">
+                          <strong className="shrink-0 font-semibold text-[#1a1a2e]">
+                            Convite:
+                          </strong>
+                          <code className="min-w-0 truncate rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
+                            /cadastro/{g.codigo_convite}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copiarTexto(
+                                `${window.location.origin}/cadastro/${g.codigo_convite}`,
+                                "Link de convite copiado!",
+                                `convite-${g.id}`,
+                              )
+                            }
+                            aria-label="Copiar link de convite"
+                            title="Copiar link de convite"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white text-[#0066e6] transition hover:bg-[#e8f4ff]"
+                          >
+                            {copiadoChave === `convite-${g.id}` ? (
+                              <Check size={14} aria-hidden="true" />
+                            ) : (
+                              <Copy size={14} aria-hidden="true" />
+                            )}
+                          </button>
                         </div>
-                      )}
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() =>
                           emEdicao ? cancelarEdicao() : iniciarEdicao(g)
                         }
-                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
+                        className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] sm:min-w-[7.25rem]"
                       >
                         {emEdicao ? "Fechar edição" : "Editar dados"}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copiarTexto(
-                            `${window.location.origin}/cadastro/${g.codigo_convite}`,
-                            "Link de convite copiado!",
-                          )
-                        }
-                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
-                      >
-                        Copiar link
-                      </button>
-                      <Link
-                        href={`/gestao/pendentes?grupoId=${g.id}`}
-                        className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
-                      >
-                        Pendentes ({g.pendentes})
-                      </Link>
+                      {g.pendentes > 0 && (
+                        <Link
+                          href={`/gestao/pendentes?grupoId=${g.id}`}
+                          className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                        >
+                          Pendentes ({g.pendentes})
+                        </Link>
+                      )}
                     </div>
                   </div>
 
                   {emEdicao && (
                     <form
                       onSubmit={(e) => salvarEdicao(e, g.id)}
-                      className="mt-4 space-y-4 rounded-2xl border border-[#e2e8f0] bg-[#f4f7fc] p-4"
+                      className="mt-4 w-full min-w-0 space-y-4 rounded-2xl border border-[#e2e8f0] bg-[#f4f7fc] p-4"
                     >
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold text-[#1a1a2e]">
