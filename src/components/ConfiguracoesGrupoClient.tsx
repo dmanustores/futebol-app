@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { MessageSquare, SlidersHorizontal } from "lucide-react";
+import {
+  MessageSquare,
+  SlidersHorizontal,
+  Timer,
+  Users,
+} from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
@@ -37,10 +42,13 @@ interface GrupoItem {
   config?: GrupoConfigDados;
 }
 
-type SecaoConfig = "geral" | "bot";
+type SecaoConfig = "dados" | "lista" | "partida" | "bot";
 
 function resolverSecaoInicial(param: string | null): SecaoConfig | null {
-  if (param === "geral" || param === "bot") return param;
+  if (param === "dados" || param === "geral") return "dados";
+  if (param === "lista" || param === "partida" || param === "bot") {
+    return param;
+  }
   return null;
 }
 
@@ -64,6 +72,10 @@ export function ConfiguracoesGrupoClient() {
     useState(false);
   const [convidadosAtivo, setConvidadosAtivo] = useState(true);
   const [convidadosLimite, setConvidadosLimite] = useState<number | null>(null);
+  const [promoverSuplenteAntesPrazo, setPromoverSuplenteAntesPrazo] =
+    useState(false);
+  const [creditoCancelamentoAtivo, setCreditoCancelamentoAtivo] =
+    useState(true);
   const [salvandoConvidados, setSalvandoConvidados] = useState(false);
   const [msgConvidados, setMsgConvidados] = useState<string | null>(null);
   const [erroConvidados, setErroConvidados] = useState<string | null>(null);
@@ -92,7 +104,7 @@ export function ConfiguracoesGrupoClient() {
   const { setVoltarOverride } = useGestaoVoltarOverride();
   const carregandoConfig = Boolean(grupoId) && grupoCarregadoId !== grupoId;
   const secaoEfetiva: SecaoConfig | null =
-    secaoAtiva === "bot" && !podeEditar ? "geral" : secaoAtiva;
+    !podeEditar && secaoAtiva && secaoAtiva !== "lista" ? null : secaoAtiva;
   const dentroSubsecaoBot = secaoEfetiva === "bot" && subsecaoBot !== null;
 
   useEffect(() => {
@@ -165,8 +177,11 @@ export function ConfiguracoesGrupoClient() {
         setForm({
           nome: g.nome ?? "",
           chave_pix: g.config?.chave_pix ?? "",
+          formas_pagamento_aceitas:
+            g.config?.formas_pagamento_aceitas ?? ["pix", "dinheiro", "cartao"],
           dia_jogo: g.config?.dia_jogo ?? null,
           hora_jogo: g.config?.hora_jogo ?? "",
+          hora_sorteio: g.config?.hora_sorteio ?? "16:30",
           local_nome: g.config?.local_nome ?? "",
           local_url: g.config?.local_url ?? "",
           local_lat: g.config?.local_lat ?? null,
@@ -191,6 +206,14 @@ export function ConfiguracoesGrupoClient() {
           typeof g.config?.convidados_limite_por_membro === "number"
             ? g.config.convidados_limite_por_membro
             : null,
+        );
+        setPromoverSuplenteAntesPrazo(
+          Boolean(g.config?.promover_suplente_antes_prazo),
+        );
+        setCreditoCancelamentoAtivo(
+          typeof g.config?.credito_cancelamento_ativo === "boolean"
+            ? g.config.credito_cancelamento_ativo
+            : true,
         );
         setMsgConvidados(null);
         setErroConvidados(null);
@@ -261,6 +284,8 @@ export function ConfiguracoesGrupoClient() {
           ...form,
           convidados_ativo: convidadosAtivo,
           convidados_limite_por_membro: convidadosLimite,
+          promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,
+          credito_cancelamento_ativo: creditoCancelamentoAtivo,
           whatsapp_bot_ativo: whatsappBotAtivo,
           whatsapp_comandos_ativos: whatsappComandosAtivos,
           whatsapp_grupo_jid: whatsappGrupoJid,
@@ -314,6 +339,8 @@ export function ConfiguracoesGrupoClient() {
         body: JSON.stringify({
           convidados_ativo: convidadosAtivo,
           convidados_limite_por_membro: convidadosLimite,
+          promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,
+          credito_cancelamento_ativo: creditoCancelamentoAtivo,
         }),
       });
       const data = await res.json();
@@ -331,6 +358,15 @@ export function ConfiguracoesGrupoClient() {
     }
   }
 
+  async function salvarListaEConvidados(e: React.FormEvent) {
+    e.preventDefault();
+    if (podeEditar) {
+      await salvarConfigGrupo();
+      return;
+    }
+    await salvarRegraConvidados();
+  }
+
   const tituloPagina =
     dentroSubsecaoBot && subsecaoBot === "eventos"
       ? "Eventos do Bot"
@@ -338,9 +374,13 @@ export function ConfiguracoesGrupoClient() {
         ? "Frases do Bot"
         : secaoEfetiva === "bot"
           ? "Bot WhatsApp"
-          : secaoEfetiva === "geral"
-            ? "Geral e Regras"
-            : "Configurações do Grupo";
+          : secaoEfetiva === "dados"
+            ? "Dados do Grupo"
+            : secaoEfetiva === "lista"
+              ? "Lista e Convidados"
+              : secaoEfetiva === "partida"
+                ? "Regras da Partida"
+                : "Configurações do Grupo";
 
   const subtituloPagina =
     dentroSubsecaoBot && subsecaoBot === "eventos"
@@ -349,9 +389,13 @@ export function ConfiguracoesGrupoClient() {
         ? "Personalize os textos enviados pelo bot de WhatsApp."
         : secaoEfetiva === "bot"
           ? "Conexão com o WhatsApp, eventos automáticos e frases."
-          : secaoEfetiva === "geral"
-            ? "Nome do grupo, chave Pix, local, vagas e regras das partidas."
-            : "Organize dados gerais, regras das partidas e bot de WhatsApp.";
+          : secaoEfetiva === "dados"
+            ? "Nome do grupo, chave Pix, formas de pagamento, dia, horário e local."
+            : secaoEfetiva === "lista"
+              ? "Formação dos times, vagas na lista, suplentes, convidados e crédito."
+              : secaoEfetiva === "partida"
+                ? "Tempo de partida, limite de gols e critério de empate."
+                : "Escolha a área que deseja configurar no seu grupo.";
 
   return (
     <div className="space-y-6">
@@ -389,13 +433,27 @@ export function ConfiguracoesGrupoClient() {
           label: string;
           descricao: string;
         }> = [
+          ...(podeEditar
+            ? [
+                {
+                  id: "dados" as const,
+                  label: "Dados do Grupo",
+                  descricao: "Nome, Pix, pagamentos, dia, hora e local",
+                },
+              ]
+            : []),
           {
-            id: "geral",
-            label: "Geral e Regras",
-            descricao: "Nome, Pix, local, vagas e regras",
+            id: "lista",
+            label: "Lista e Convidados",
+            descricao: "Formação, suplentes, convidados e crédito",
           },
           ...(podeEditar
             ? [
+                {
+                  id: "partida" as const,
+                  label: "Regras da Partida",
+                  descricao: "Tempo, gols e critério de empate",
+                },
                 {
                   id: "bot" as const,
                   label: "Bot WhatsApp",
@@ -405,9 +463,45 @@ export function ConfiguracoesGrupoClient() {
             : []),
         ];
 
+        function renderIconeSecao(id: SecaoConfig) {
+          switch (id) {
+            case "dados":
+              return (
+                <SlidersHorizontal
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              );
+            case "lista":
+              return (
+                <Users
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              );
+            case "partida":
+              return (
+                <Timer
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              );
+            case "bot":
+              return (
+                <MessageSquare
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              );
+          }
+        }
+
         return (
           <>
-
             {mensagem && (
               <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
                 {mensagem}
@@ -438,6 +532,8 @@ export function ConfiguracoesGrupoClient() {
                     onClick={() => {
                       setErro(null);
                       setMensagem(null);
+                      setMsgConvidados(null);
+                      setErroConvidados(null);
                       setSubsecaoBot(null);
                       setSecaoAtiva(card.id);
                     }}
@@ -445,19 +541,7 @@ export function ConfiguracoesGrupoClient() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
-                        {card.id === "bot" ? (
-                          <MessageSquare
-                            size={ICON_SIZE.md}
-                            strokeWidth={ICON_STROKE}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <SlidersHorizontal
-                            size={ICON_SIZE.md}
-                            strokeWidth={ICON_STROKE}
-                            aria-hidden="true"
-                          />
-                        )}
+                        {renderIconeSecao(card.id)}
                       </span>
                       <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
                         →
@@ -477,56 +561,48 @@ export function ConfiguracoesGrupoClient() {
               </section>
             ) : (
               <>
-                {secaoEfetiva === "geral" && (
-                  <>
-                    <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-                      <form onSubmit={salvar} className="space-y-4">
-                        {!podeEditar && (
-                          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
-                            Apenas administradores do grupo podem alterar os
-                            dados gerais. Como FISCAL, você pode ajustar a regra
-                            de convidados abaixo e as cores de coletes na aba
-                            seguinte.
-                          </p>
-                        )}
+                {secaoEfetiva === "dados" && podeEditar && (
+                  <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+                    <form onSubmit={salvar} className="space-y-4">
+                      <GrupoDadosFields
+                        valores={form}
+                        onChange={setForm}
+                        disabled={salvando}
+                        idPrefixo="gestao-config-dados"
+                        secao="dados"
+                      />
 
-                        <GrupoDadosFields
-                          valores={form}
-                          onChange={setForm}
-                          disabled={!podeEditar || salvando}
-                          idPrefixo="gestao-config"
-                        />
-
-                        {podeEditar && (
-                          <div className="flex justify-end pt-2">
-                            <button
-                              type="submit"
-                              disabled={salvando}
-                              className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
-                            >
-                              {salvando
-                                ? "Salvando..."
-                                : "Salvar configurações"}
-                            </button>
-                          </div>
-                        )}
-                      </form>
-                    </section>
-
-                    {/* Regra de convidados (ADM e Fiscal podem alterar a qualquer momento) */}
-                    <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-                      <div>
-                        <h2 className="text-base font-extrabold tracking-tight text-[#1a1a2e]">
-                          Regra de convidados (fila de suplentes)
-                        </h2>
-                        <p className="mt-0.5 text-xs text-[#5a6270]">
-                          Defina se membros ativos podem adicionar convidados na
-                          fila de suplentes e o limite por membro. Convidados
-                          ficam atrás dos membros do grupo e têm pagamento
-                          obrigatório via Pix caso subam para titular. ADM e
-                          FISCAL podem ajustar a qualquer momento.
-                        </p>
+                      <div className="flex justify-end pt-2">
+                        <button
+                          type="submit"
+                          disabled={salvando}
+                          className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
+                        >
+                          {salvando ? "Salvando..." : "Salvar dados do grupo"}
+                        </button>
                       </div>
+                    </form>
+                  </section>
+                )}
+
+                {secaoEfetiva === "lista" && (
+                  <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+                    <form onSubmit={salvarListaEConvidados} className="space-y-4">
+                      {!podeEditar && (
+                        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                          Como FISCAL, você pode ajustar as regras de suplentes e
+                          convidados abaixo. Formação e vagas são configuradas
+                          pelo ADM.
+                        </p>
+                      )}
+
+                      <GrupoDadosFields
+                        valores={form}
+                        onChange={setForm}
+                        disabled={!podeEditar || salvando}
+                        idPrefixo="gestao-config-lista"
+                        secao="lista"
+                      />
 
                       {msgConvidados && (
                         <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-semibold text-[#0066e6]">
@@ -540,6 +616,32 @@ export function ConfiguracoesGrupoClient() {
                       )}
 
                       <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
+                        <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-[#e2e8f0] pb-3">
+                          <div>
+                            <p className="text-sm font-semibold text-[#1a1a2e]">
+                              Promover suplentes antes das 16h (aval ADM/Fiscal)
+                            </p>
+                            <p className="text-xs text-[#5a6270]">
+                              {promoverSuplenteAntesPrazo
+                                ? "Autorizado: membros suplentes podem subir automaticamente antes do prazo de pagamento."
+                                : "Desativado (padrão): suplentes só sobem após o encerramento dos pagamentos às 16h."}
+                            </p>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={promoverSuplenteAntesPrazo}
+                            disabled={
+                              !podeConfigurarConvidados ||
+                              salvando ||
+                              salvandoConvidados
+                            }
+                            onChange={(e) =>
+                              setPromoverSuplenteAntesPrazo(e.target.checked)
+                            }
+                            className="h-5 w-5 accent-[#0066e6]"
+                          />
+                        </label>
+
                         <label className="flex cursor-pointer items-center justify-between gap-3">
                           <div>
                             <p className="text-sm font-semibold text-[#1a1a2e]">
@@ -555,7 +657,9 @@ export function ConfiguracoesGrupoClient() {
                             type="checkbox"
                             checked={convidadosAtivo}
                             disabled={
-                              !podeConfigurarConvidados || salvandoConvidados
+                              !podeConfigurarConvidados ||
+                              salvando ||
+                              salvandoConvidados
                             }
                             onChange={(e) =>
                               setConvidadosAtivo(e.target.checked)
@@ -580,7 +684,9 @@ export function ConfiguracoesGrupoClient() {
                                   : String(convidadosLimite)
                               }
                               disabled={
-                                !podeConfigurarConvidados || salvandoConvidados
+                                !podeConfigurarConvidados ||
+                                salvando ||
+                                salvandoConvidados
                               }
                               onChange={(e) =>
                                 setConvidadosLimite(
@@ -612,24 +718,71 @@ export function ConfiguracoesGrupoClient() {
                             </select>
                           </div>
                         )}
-
-                        {podeConfigurarConvidados && (
-                          <div className="pt-1">
-                            <button
-                              type="button"
-                              disabled={salvandoConvidados}
-                              onClick={salvarRegraConvidados}
-                              className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
-                            >
-                              {salvandoConvidados
-                                ? "Salvando..."
-                                : "Salvar regra de convidados"}
-                            </button>
-                          </div>
-                        )}
                       </div>
-                    </section>
-                  </>
+
+                      {podeEditar && (
+                        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
+                          <div>
+                            <p className="text-sm font-semibold text-[#1a1a2e]">
+                              Gerar crédito automático ao cancelar partida
+                            </p>
+                            <p className="text-xs text-[#5a6270]">
+                              {creditoCancelamentoAtivo
+                                ? "Ao cancelar por qualquer imprevisto (chuva, falta de jogadores, falta de energia, feriado), membros com Pix pago recebem crédito para abater na próxima partida."
+                                : "Desativado: cancelamentos exigirão estorno normal sem gerar crédito."}
+                            </p>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={creditoCancelamentoAtivo}
+                            disabled={salvando}
+                            onChange={(e) =>
+                              setCreditoCancelamentoAtivo(e.target.checked)
+                            }
+                            className="h-5 w-5 accent-[#0066e6]"
+                          />
+                        </label>
+                      )}
+
+                      {(podeEditar || podeConfigurarConvidados) && (
+                        <div className="flex justify-end pt-2">
+                          <button
+                            type="submit"
+                            disabled={salvando || salvandoConvidados}
+                            className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
+                          >
+                            {salvando || salvandoConvidados
+                              ? "Salvando..."
+                              : "Salvar lista e convidados"}
+                          </button>
+                        </div>
+                      )}
+                    </form>
+                  </section>
+                )}
+
+                {secaoEfetiva === "partida" && podeEditar && (
+                  <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+                    <form onSubmit={salvar} className="space-y-4">
+                      <GrupoDadosFields
+                        valores={form}
+                        onChange={setForm}
+                        disabled={salvando}
+                        idPrefixo="gestao-config-partida"
+                        secao="partida"
+                      />
+
+                      <div className="flex justify-end pt-2">
+                        <button
+                          type="submit"
+                          disabled={salvando}
+                          className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
+                        >
+                          {salvando ? "Salvando..." : "Salvar regras da partida"}
+                        </button>
+                      </div>
+                    </form>
+                  </section>
                 )}
 
                 {secaoEfetiva === "bot" && podeEditar && (

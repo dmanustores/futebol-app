@@ -42,7 +42,19 @@ html,
 body {
   max-width: 100%;
   overflow-x: clip;
+  background-color: var(--background);
   -webkit-text-size-adjust: 100%;
+}
+
+@layer base {
+  input[type="time"],
+  input[type="date"],
+  input[type="datetime-local"] {
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 body {

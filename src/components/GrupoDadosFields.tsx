@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { MapPin } from "lucide-react";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
-import { DIAS_SEMANA, type GrupoConfigDados } from "@/src/schemas/grupos";
+import {
+  DIAS_SEMANA,
+  FORMAS_PAGAMENTO_ORDEM,
+  FORMAS_PAGAMENTO_PADRAO,
+  type FormaPagamentoGrupo,
+  type GrupoConfigDados,
+} from "@/src/schemas/grupos";
 import {
   MapaLocalizadorModal,
   type LocalizacaoSelecionada,
@@ -17,8 +23,10 @@ export interface GrupoFormValores extends GrupoConfigDados {
 export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   nome: "",
   chave_pix: "",
+  formas_pagamento_aceitas: [...FORMAS_PAGAMENTO_PADRAO],
   dia_jogo: null,
   hora_jogo: "",
+  hora_sorteio: "16:30",
   local_nome: "",
   local_url: "",
   local_lat: null,
@@ -27,11 +35,14 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   vagas_suplentes: 5,
 };
 
+export type SecaoCamposGrupo = "todos" | "dados" | "lista" | "partida";
+
 interface GrupoDadosFieldsProps {
   valores: GrupoFormValores;
   onChange: (proximos: GrupoFormValores) => void;
   disabled?: boolean;
   idPrefixo: string;
+  secao?: SecaoCamposGrupo;
 }
 
 export function GrupoDadosFields({
@@ -39,8 +50,12 @@ export function GrupoDadosFields({
   onChange,
   disabled = false,
   idPrefixo,
+  secao = "todos",
 }: GrupoDadosFieldsProps) {
   const [mapaAberto, setMapaAberto] = useState(false);
+  const mostrarDados = secao === "todos" || secao === "dados";
+  const mostrarLista = secao === "todos" || secao === "lista";
+  const mostrarPartida = secao === "todos" || secao === "partida";
 
   function atualizar<K extends keyof GrupoFormValores>(
     campo: K,
@@ -74,7 +89,9 @@ export function GrupoDadosFields({
   return (
     <>
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        <div className="sm:col-span-2">
+        {mostrarDados && (
+          <>
+            <div className="sm:col-span-2">
           <label
             htmlFor={`${idPrefixo}-nome`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
@@ -114,7 +131,75 @@ export function GrupoDadosFields({
           />
         </div>
 
-        <div>
+        <div className="sm:col-span-2">
+          <span className="mb-1.5 block text-xs font-semibold text-[#1a1a2e]">
+            Formas de pagamento aceitas pelo grupo *
+          </span>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {(
+              [
+                { id: "pix", label: "Pix", desc: "Com comprovante" },
+                {
+                  id: "dinheiro",
+                  label: "Dinheiro no local",
+                  desc: "Pago na hora",
+                },
+                {
+                  id: "cartao",
+                  label: "Cartão de crédito no local",
+                  desc: "Pago na hora",
+                },
+              ] as const
+            ).map((op) => {
+              const selecionadas =
+                valores.formas_pagamento_aceitas &&
+                valores.formas_pagamento_aceitas.length > 0
+                  ? valores.formas_pagamento_aceitas
+                  : FORMAS_PAGAMENTO_PADRAO;
+              const marcado = selecionadas.includes(op.id);
+              const unicaAtiva = marcado && selecionadas.length === 1;
+
+              function alternar() {
+                if (disabled || unicaAtiva) return;
+                const proximas: FormaPagamentoGrupo[] = marcado
+                  ? selecionadas.filter((f) => f !== op.id)
+                  : FORMAS_PAGAMENTO_ORDEM.filter(
+                      (f) => f === op.id || selecionadas.includes(f),
+                    );
+                atualizar("formas_pagamento_aceitas", proximas);
+              }
+
+              return (
+                <label
+                  key={op.id}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
+                    marcado
+                      ? "border-[#0066e6] bg-[#e8f4ff]/60"
+                      : "border-[#e2e8f0] bg-[#f8fafc] hover:border-[#cbd5e1]"
+                  } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={marcado}
+                    disabled={disabled || unicaAtiva}
+                    onChange={alternar}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#0066e6]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-bold text-[#1a1a2e]">
+                      {op.label}
+                    </span>
+                    <span className="block text-[11px] text-[#5a6270]">
+                      {op.desc}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="min-w-0">
           <label
             htmlFor={`${idPrefixo}-dia-jogo`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
@@ -142,7 +227,7 @@ export function GrupoDadosFields({
           </select>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor={`${idPrefixo}-hora-jogo`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
@@ -155,7 +240,7 @@ export function GrupoDadosFields({
             disabled={disabled}
             value={valores.hora_jogo}
             onChange={(e) => atualizar("hora_jogo", e.target.value)}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            className="w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
         </div>
 
@@ -244,7 +329,11 @@ export function GrupoDadosFields({
             </p>
           )}
         </div>
+          </>
+        )}
 
+        {mostrarLista && (
+          <>
         <div className="flex flex-col justify-end">
           <label
             htmlFor={`${idPrefixo}-jogadores-linha`}
@@ -310,6 +399,34 @@ export function GrupoDadosFields({
           </p>
         </div>
 
+        <div className="min-w-0 sm:col-span-2">
+          <label
+            htmlFor={`${idPrefixo}-hora-sorteio`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Horário do sorteio automático (dia do jogo)
+          </label>
+          <input
+            id={`${idPrefixo}-hora-sorteio`}
+            type="time"
+            disabled={disabled}
+            value={valores.hora_sorteio || "16:30"}
+            onChange={(e) =>
+              atualizar("hora_sorteio", e.target.value || "16:30")
+            }
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs"
+          />
+          <p className="mt-1 text-xs text-[#5a6270]">
+            Padrão: <strong>16:30</strong>. Antes desse horário o sorteio
+            automático fica bloqueado; ao iniciar, aguarda aprovação de ADM ou
+            FISCAL.
+          </p>
+        </div>
+          </>
+        )}
+
+        {mostrarPartida && (
+          <>
         <div className="flex flex-col justify-end">
           <label
             htmlFor={`${idPrefixo}-tempo-partida`}
@@ -394,9 +511,11 @@ export function GrupoDadosFields({
             </option>
           </select>
         </div>
+          </>
+        )}
       </div>
 
-      {mapaAberto && (
+      {mostrarDados && mapaAberto && (
         <MapaLocalizadorModal
           aberto={mapaAberto}
           latInicial={valores.local_lat}
