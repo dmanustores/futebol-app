@@ -9,8 +9,8 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 49/49 testes aprovados em 11 suítes (`tests/unit/*.test.ts`)
-- **Lint (`npm run lint`):** aprovado (0 erros)
+- **Testes unitários (`npm test`):** 51/51 testes aprovados em 11 suítes (`tests/unit/*.test.ts`)
+- **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (50/50 páginas geradas)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
 
@@ -89,10 +89,39 @@
 - **Cronograma e Limpeza:** ajuste da abertura para 11h, tolerância de 2h após o jogo e limpeza na quarta-feira às 23:59 (`3f47047`).
 - **PWA e Mobile:** adição de ícones maskable com zona segura no Android (`f1b0caf`) e remoção do blur fosco no topo do iOS (`c736bb`).
 - **UI e Dark Mode:** exibição da data do jogo no financeiro (`1da2490`), padronização do Superadmin (`a8fd864`), correção de `<select>` no modo escuro e melhorias de navegação (`8ed9979`).
+- **Lista, Suplentes e Convite:** correção do toast `Suplente #undefined` ao entrar na lista (`ListaJogoClient.tsx`), reabertura automática da lista quando há vaga (`promocao.ts`, `minha/route.ts`, `[inscricaoId]/route.ts`), regra de promoção de suplentes antes das 16h condicionada ao aval de ADM/Fiscal no grupo (`promover_suplente_antes_prazo` em `grupos.ts`, `inscricao.ts`, `ConfiguracoesGrupoClient.tsx`, `ListaJogoClient.tsx`), botão de copiar link de convite no cabeçalho da lista (`jogo-atual/route.ts`, `ListaJogoClient.tsx`) e aprovação manual de Pix pendente pelo ADM direto na lista (`/api/inscricoes/[inscricaoId]/aprovar-pix`, `ListaJogoClient.tsx`).
+- **Cancelamento por chuva e Créditos de partida:** migration `0018_creditos_cancelamento.sql` (`creditos_membros`, `jogos.status = 'cancelado'`, `inscricoes.credito_utilizado_id`), API de cancelamento pelo ADM (`/api/jogos/[jogoId]/cancelar`), reabertura segura pelo Superadmin (`/api/jogos/[jogoId]/reabrir`), configuração `credito_cancelamento_ativo` no grupo (`grupos.ts`, `ConfiguracoesGrupoClient.tsx`), abatimento automático na próxima inscrição e devolução em cancelamento (`/api/jogos/[jogoId]/inscricoes/*`), exibição no Perfil (`app/(app)/perfil/page.tsx`), controle no Financeiro (`/api/grupos/[grupoId]/creditos`, `FinanceiroGestaoClient.tsx`) e integração na Lista (`ListaJogoClient.tsx`).
+- **Sorteio às 16:30, Aprovação ADM/Fiscal, Sugestão Manual, Logs de Times e Equilíbrio Compensado:**
+  - `src/domain/cronograma.ts`, `src/schemas/grupos.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `app/api/grupos/route.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `app/api/jogos/[jogoId]/sorteios/automatico/route.ts`, `app/api/jogos/[jogoId]/sorteio-atual/route.ts` e `src/server/tick.ts`: configuração de `hora_sorteio` pelo ADM (padrão `16:30`) em Configurações → Lista e Vagas, bloqueio do sorteio automático antes desse horário e geração automática no horário em `rascunho` aguardando aprovação de ADM/Fiscal com notificação push (`src/server/notificacoes.ts`).
+  - `src/components/SorteioGestaoClient.tsx`, `src/schemas/sorteio.ts` e `app/api/jogos/[jogoId]/sorteios/rascunho/route.ts`: botões **Aprovar sorteio** e **Gerar novo sorteio** no estado de aprovação, sugestão automática de **Montagem manual** (copiando os times atuais via `copiarDeSorteioId`) quando há nova tentativa após já ter regerado ou em falha do automático.
+  - `src/server/sorteio.ts`, `app/api/sorteios/[sorteioId]/confirmar/route.ts`, `alocacao/route.ts`, `goleiros/route.ts` e `src/components/LogsGestaoClient.tsx`: registro completo do snapshot dos times (`A`, `B`, `C`, jogadores, papel, estrelas e soma) nos logs de controle e exibição formatada em `/gestao/logs`.
+  - `src/domain/sorteio/penalidades.ts`, `src/domain/sorteio/gerar.ts` e `tests/unit/sorteio.test.ts`: reforço da regra R4 (nunca 2 jogadores 5★ quando `<= 3`) e algoritmo com draft compensado + busca local para parear `5★/4★` com `1★/2★` em vez de empilhar `[5,4,3,2]`, minimizando a diferença de soma de estrelas.
+
+---
+
+## Alterações de Interface Validadas Localmente (Aguardando Commit / Push) `[CONCLUÍDO]`
+
+- **Cards padronizados e remoção de duplicação de Coletes:**
+  - `src/components/ConfiguracoesGrupoClient.tsx`: submenus `Geral e Regras` e `Bot WhatsApp` convertidos para o padrão de cards do Painel de Gestão com botão `< Voltar para Configurações`; removida a aba duplicada `Cores de Coletes` (mantida exclusivamente dentro de Sorteio).
+  - `src/components/GestaoTabs.tsx`: subtítulo de `Configurações do Grupo` ajustado para `"Dados, regras e bot"`.
+  - `src/components/FinanceiroGestaoClient.tsx`: seções `Caixa do Mês` e `Pagamentos do Jogo` convertidas para cards no mesmo padrão com botão `< Voltar para Financeiro`.
+  - `app/(app)/gestao/page.tsx`, `app/superadmin/page.tsx`, `src/components/ConfiguracoesGrupoClient.tsx` e `src/components/FinanceiroGestaoClient.tsx`: removido `truncate` dos cards para evitar corte de texto (`...`) no celular.
+- **Ajustes iPhone / iOS Safari:**
+  - `src/components/AppNav.tsx` e `app/globals.css`: estendido o fundo sólido abaixo da barra inferior mobile (`after:top-full after:h-28`) e definido `background-color: var(--background)` em `html, body` para evitar faixa preta/vazamento no rebote de rolagem do iOS.
+  - `src/components/GrupoDadosFields.tsx` e `app/globals.css`: regra global para `input[type="time"]`, `date` e `datetime-local` (`min-width: 0; max-width: 100%; appearance: none;`) e `min-w-0` nas colunas do grid para impedir que `Hora do jogo` ultrapasse o card no iOS.
+- **Formas de pagamento aceitas por grupo:**
+  - `src/schemas/grupos.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts`, `app/api/jogos/[jogoId]/inscricoes/route.ts`, `app/api/inscricoes/[inscricaoId]/forma-pagamento/route.ts`: suporte a `formas_pagamento_aceitas` (`pix`, `dinheiro`, `cartao`), exigindo pelo menos 1 opção ativa e validando inscrições e trocas de forma de pagamento no servidor.
+  - `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `app/superadmin/grupos/page.tsx`: checkboxes para habilitar/desabilitar *Pix*, *Dinheiro no local* e *Cartão de crédito no local*.
+  - `src/components/ListaJogoClient.tsx`, `src/components/MinhaInscricaoClient.tsx`: filtro das opções exibidas ao jogador conforme as formas habilitadas pelo grupo.
+- **Reestruturação de Configurações do Grupo em 4 cards:**
+  - `src/components/GrupoDadosFields.tsx` e `src/components/ConfiguracoesGrupoClient.tsx`: separação de `Geral e Regras` em 3 cards focados (**Dados do Grupo**, **Lista e Convidados** e **Regras da Partida**) junto ao card **Bot WhatsApp**, com botão único de salvar por tela e separação clara das permissões de ADM e Fiscal.
+- **Validação pós-edição:** `npx tsc --noEmit` (0 erros), `npm test` (51/51 testes passando), `npx eslint app src tests` (0 erros) e `npm run build` (50/50 páginas geradas) aprovados.
 
 ---
 
 ## Estrutura de Banco e Testes
 
-- **Migrations (`supabase/migrations/`):** 20 arquivos (`0001_base.sql` até `0017_caixa_idempotencia.sql`).
+- **Migrations (`supabase/migrations/`):** 21 arquivos (`0001_base.sql` até `0018_creditos_cancelamento.sql`).
 - **Testes unitários (`tests/unit/`):** 11 suítes cobrindo caixa, lembrete de vagas, catálogo de mensagens/planos, pagamento, partidas, Pix, presença, promoção, semana completa, sorteio e temporada.
+- **Skills do agente (`.agent/skills/`):** adicionadas as skills `tdd`, `code-review` e `diagnosing-bugs` adaptadas de `mattpocock/skills` (`.agent/skills/tdd/SKILL.md`, `.agent/skills/code-review/SKILL.md` e `.agent/skills/diagnosing-bugs/SKILL.md`).
+- **Auditoria de layout (`.agent/skills/impeccable/`, `.agent/skills/hallmark/`, `.agents/hooks.json`, `.gitignore`):** instalados o **Impeccable** (motor `v0.1.36`) e o **Hallmark** em versão enxuta para auditoria de UI/UX, acessibilidade, dark mode e responsividade.

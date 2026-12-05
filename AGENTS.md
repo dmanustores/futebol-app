@@ -28,3 +28,9 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+# Regras de Validação e Histórico
+
+1. ANTES de sugerir qualquer correção, refatoração ou novo código, leia sempre o arquivo atual no workspace e o arquivo `STATUS.md` na raiz do projeto.
+2. Nunca sugira alterações em bugs ou funcionalidades já marcados como [CONCLUÍDO] no `STATUS.md`.
+3. Sempre que finalizar uma correção ou implementação com sucesso, atualize o `STATUS.md` registrando o que foi feito e em qual arquivo.
