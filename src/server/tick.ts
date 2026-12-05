@@ -7,15 +7,20 @@ import { avaliarLembreteVagasAbertas } from "@/src/domain/lembrete-vagas";
 import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
-import { criarAvisoENotificar } from "@/src/server/notificacoes";
+import {
+  criarAvisoENotificar,
+  obterFiscaisEAdmsDoGrupo,
+} from "@/src/server/notificacoes";
 import { encerrarPartidasExpiradasDoJogo } from "@/src/server/partidas";
 import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
+import { gerarESalvarSorteioAutomaticoJogo } from "@/src/server/sorteio";
 import { executarLimpezaComprovantesGrupo } from "@/src/server/storage";
 
 export interface GrupoTick {
   id: string;
   nome: string;
   fuso: string | null;
+  codigo_convite?: string | null;
   config: unknown;
 }
 
@@ -27,6 +32,7 @@ export interface JogoTick {
   status: string;
   aberto_em: string | null;
   aberto_por: string | null;
+  motivo_cancelamento?: string | null;
 }
 
 export interface ResultadoTickGrupo {
@@ -112,7 +118,7 @@ export async function executarTickGrupo(
 
   const { data: grupo } = await db
     .from("grupos")
-    .select("id, nome, fuso, config")
+    .select("id, nome, fuso, codigo_convite, config")
     .eq("id", grupoId)
     .maybeSingle();
 
@@ -149,7 +155,7 @@ export async function executarTickGrupo(
   const [jogoExistenteRes, manutencao] = await Promise.all([
     db
       .from("jogos")
-      .select("id, grupo_id, data_hora, valor, status, aberto_em, aberto_por")
+      .select("id, grupo_id, data_hora, valor, status, aberto_em, aberto_por, motivo_cancelamento")
       .eq("grupo_id", grupoId)
       .eq("data_hora", dataHoraIso)
       .maybeSingle(),
@@ -174,7 +180,7 @@ export async function executarTickGrupo(
 
     const { data: jogoCriado } = await db
       .from("jogos")
-      .select("id, grupo_id, data_hora, valor, status, aberto_em, aberto_por")
+      .select("id, grupo_id, data_hora, valor, status, aberto_em, aberto_por, motivo_cancelamento")
       .eq("grupo_id", grupoId)
       .eq("data_hora", dataHoraIso)
       .maybeSingle();
@@ -269,6 +275,44 @@ export async function executarTickGrupo(
     });
     removidosNaoPagos = resumo.removidos;
     suplentesPromovidos = resumo.promovidos;
+  }
+
+  // Gera automaticamente o 1º sorteio às 16:30 (aguardando aprovação do ADM ou Fiscal) se ainda não houver sorteio
+  if (
+    agoraMs >= rodada.dataHoraSorteio.getTime() &&
+    (statusFinal === "aberto" || statusFinal === "fechado")
+  ) {
+    const { data: sorteioExistente } = await db
+      .from("sorteios")
+      .select("id")
+      .eq("jogo_id", jogo.id)
+      .limit(1)
+      .maybeSingle();
+
+    if (!sorteioExistente) {
+      const gerado = await gerarESalvarSorteioAutomaticoJogo({
+        jogoId: jogo.id,
+        grupoId,
+        grupoConfig: grupo.config,
+        usuarioId: null,
+        origem: "automatico_16h30",
+      });
+
+      if (gerado.ok) {
+        const fiscaisAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
+        await criarAvisoENotificar({
+          grupoId,
+          tipo: "sorteio_aguardando_aprovacao",
+          texto:
+            "🎲 Sorteio automático gerado! Acesse Gestão → Sorteio para aprovar ou gerar um novo sorteio.",
+          tituloPush: "Sorteio aguardando aprovação",
+          urlPush: `/gestao/sorteio?grupoId=${grupoId}`,
+          gravarMural: false,
+          enviarWhatsappGrupo: false,
+          destinatariosUsuarioIds: fiscaisAdms,
+        });
+      }
+    }
   }
 
   // Encerra automaticamente partidas em andamento cujo tempo limite já expirou

@@ -17,6 +17,7 @@ export interface ResultadoPenalidades {
   detalhes: DetalhePenalidade[];
   somaPorTime: Record<TimeLetra, number>;
   niveisPorTime: Record<TimeLetra, number[]>;
+  diferencaSoma: number;
 }
 
 /**
@@ -105,5 +106,56 @@ export function calcularPenalidades(
   }
 
   const total = detalhes.reduce((s, d) => s + d.pontos, 0);
-  return { total, detalhes, somaPorTime, niveisPorTime };
+  return { total, detalhes, somaPorTime, niveisPorTime, diferencaSoma: diferenca };
+}
+
+/**
+ * Pontuação fina de equilíbrio usada para desempatar e guiar o sorteio automático:
+ * 1. Minimiza a diferença exata de soma de estrelas entre os times (0 < 1 < 2...).
+ * 2. Evita concentrar 5★ + 4★ no mesmo time quando podem ser separados.
+ * 3. Quando um time reúne 5★ + 4★, compensa pareando com jogadores 1★/2★ em vez de montar 5,4,3,2.
+ * 4. Reduz a variância entre as somas dos times.
+ */
+export function calcularScoreEquilibrioFino(alocacoes: AlocacaoSorteio[]): number {
+  const somaPorTime: Record<TimeLetra, number> = { A: 0, B: 0, C: 0 };
+  const contagem: Record<TimeLetra, Record<number, number>> = {
+    A: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    B: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    C: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  };
+  let totalEstrelasLinha = 0;
+  let totalUmEstrelaNoJogo = 0;
+
+  for (const a of alocacoes) {
+    if (a.papel !== "linha" || a.estrelas === null) continue;
+    somaPorTime[a.time] += a.estrelas;
+    totalEstrelasLinha += a.estrelas;
+    if (a.estrelas >= 1 && a.estrelas <= 5) {
+      contagem[a.time][a.estrelas] += 1;
+      if (a.estrelas === 1) totalUmEstrelaNoJogo += 1;
+    }
+  }
+
+  const somas = TIMES.map((t) => somaPorTime[t]);
+  const diferenca = Math.max(...somas) - Math.min(...somas);
+  const media = totalEstrelasLinha / TIMES.length;
+  const variancia = somas.reduce((acc, s) => acc + (s - media) ** 2, 0);
+
+  let penalidadeTopo = 0;
+  for (const t of TIMES) {
+    const c = contagem[t];
+    if (c[5] >= 1 && c[4] >= 1) {
+      // Prefere separar 5★ e 4★ em times distintos quando possível
+      penalidadeTopo += 15;
+      // Se reuniu 5★ + 4★ sem compensar com 1★ (quando há 1★ no jogo) ou montou 5,4,3,2, penaliza forte
+      if (totalUmEstrelaNoJogo > 0 && c[1] === 0) {
+        penalidadeTopo += 35;
+      }
+      if (c[3] >= 1 && c[2] >= 1 && (totalUmEstrelaNoJogo > 0 || c[1] === 0)) {
+        penalidadeTopo += 20;
+      }
+    }
+  }
+
+  return diferenca * 100 + Math.round(variancia * 10) + penalidadeTopo;
 }

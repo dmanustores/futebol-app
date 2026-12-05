@@ -3,7 +3,10 @@ import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
-import { avaliarSorteioCompleto } from "@/src/server/sorteio";
+import {
+  avaliarSorteioCompleto,
+  montarResumoTimesParaLog,
+} from "@/src/server/sorteio";
 
 /**
  * POST /api/sorteios/[sorteioId]/confirmar
@@ -90,6 +93,12 @@ export async function POST(
     .eq("id", avaliacao.sorteio.jogo_id)
     .in("status", ["aberto", "fechado", "sorteado"]);
 
+  const timesResumo = montarResumoTimesParaLog(avaliacao.alocacoes);
+  const papelAprovador =
+    auth.dados.usuario.is_superadmin || auth.dados.membro?.papel_adm
+      ? "ADM"
+      : "Fiscal";
+
   await registrarLog({
     grupoId: avaliacao.sorteio.grupo_id,
     usuarioId: auth.dados.usuario.id,
@@ -98,9 +107,12 @@ export async function POST(
     entidadeId: sorteioId,
     depois: {
       versao: avaliacao.sorteio.versao,
+      tipo: avaliacao.sorteio.tipo,
+      aprovado_por_papel: papelAprovador,
       indice_repeticao: avaliacao.sorteio.indice_repeticao,
       penalidade_total: avaliacao.sorteio.penalidade_total,
       justificativa_repeticao: justificativa,
+      times: timesResumo,
     },
   });
 

@@ -14,6 +14,7 @@ export interface ConfigCronograma {
   hora_abertura: string; // HH:MM (padrão 11:00)
   hora_prazo_pagamento: string; // HH:MM no dia do jogo (padrão 16:00)
   hora_limite_promocao: string; // HH:MM no dia do jogo (padrão 16:20)
+  hora_sorteio: string; // HH:MM no dia do jogo (padrão 16:30)
   janela_suplente_minutos: number; // padrão 10
   valor: number; // padrão 13.00
 }
@@ -23,8 +24,11 @@ export interface RodadaCalculada {
   dataHoraAbertura: Date;
   dataHoraPrazoPagamento: Date;
   dataHoraLimitePromocao: Date;
+  dataHoraSorteio: Date;
+  horaSorteioConfigurada: string;
   janelaSuplenteMinutos: number;
   deveEstarAberto: boolean;
+  sorteioAutomaticoLiberado: boolean;
   valor: number;
 }
 
@@ -75,6 +79,12 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
       ? obj.hora_limite_promocao.trim()
       : "16:20";
 
+  const horaSorteio =
+    typeof obj.hora_sorteio === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_sorteio.trim())
+      ? obj.hora_sorteio.trim()
+      : "16:30";
+
   const janelaSuplenteMinutos =
     typeof obj.janela_suplente_minutos === "number" &&
     Number.isInteger(obj.janela_suplente_minutos) &&
@@ -95,6 +105,7 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
     hora_abertura: horaAbertura,
     hora_prazo_pagamento: horaPrazoPagamento,
     hora_limite_promocao: horaLimitePromocao,
+    hora_sorteio: horaSorteio,
     janela_suplente_minutos: janelaSuplenteMinutos,
     valor,
   };
@@ -214,17 +225,37 @@ export function calcularRodadaAtual(
     fuso,
   );
 
+  const { hora: hSorteio, minuto: mSorteio } = parseHoraMinuto(
+    cfg.hora_sorteio,
+    16,
+    30,
+  );
+  const dataHoraSorteio = criarDataNoFuso(
+    dataCivilJogo.ano,
+    dataCivilJogo.mes,
+    dataCivilJogo.dia,
+    hSorteio,
+    mSorteio,
+    fuso,
+  );
+
   const deveEstarAberto =
     agora.getTime() >= dataHoraAbertura.getTime() &&
     agora.getTime() < dataHoraJogo.getTime();
+
+  const sorteioAutomaticoLiberado =
+    agora.getTime() >= dataHoraSorteio.getTime();
 
   return {
     dataHoraJogo,
     dataHoraAbertura,
     dataHoraPrazoPagamento,
     dataHoraLimitePromocao,
+    dataHoraSorteio,
+    horaSorteioConfigurada: cfg.hora_sorteio,
     janelaSuplenteMinutos: cfg.janela_suplente_minutos,
     deveEstarAberto,
+    sorteioAutomaticoLiberado,
     valor: cfg.valor,
   };
 }

@@ -23,6 +23,46 @@ interface LogItem {
   usuario_nome: string;
 }
 
+interface ResumoTimeLogView {
+  somaEstrelas?: number;
+  jogadores?: Array<{
+    apelido: string;
+    papel: "goleiro" | "linha";
+    estrelas: number | null;
+  }>;
+}
+
+function formatarDetalhesLog(l: LogItem): string {
+  if (!l.depois) return l.entidade;
+  const times = l.depois.times as
+    | Partial<Record<"A" | "B" | "C", ResumoTimeLogView>>
+    | undefined;
+  if (times && (times.A || times.B || times.C)) {
+    const partes = (["A", "B", "C"] as const)
+      .map((letra) => {
+        const t = times[letra];
+        if (!t?.jogadores) return null;
+        const lista = t.jogadores
+          .map((j) =>
+            j.papel === "goleiro"
+              ? `${j.apelido} (G)`
+              : `${j.apelido} (${j.estrelas ?? "?"}★)`,
+          )
+          .join(", ");
+        return `Time ${letra} [${t.somaEstrelas ?? 0}★]: ${lista}`;
+      })
+      .filter(Boolean);
+
+    const versao = l.depois.versao ? `v${String(l.depois.versao)} · ` : "";
+    const origem = l.depois.origem ? `${String(l.depois.origem)} · ` : "";
+    const mov = l.depois.apelido
+      ? `Movido: ${String(l.depois.apelido)} → ${l.depois.time ? `Time ${String(l.depois.time)}` : "Fora"} · `
+      : "";
+    return `${versao}${origem}${mov}${partes.join(" | ")}`;
+  }
+  return JSON.stringify(l.depois);
+}
+
 export function LogsGestaoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
@@ -216,7 +256,7 @@ export function LogsGestaoClient() {
                     </code>
                   </div>
                   <p className="break-words text-xs leading-relaxed text-[#475569]">
-                    {l.depois ? JSON.stringify(l.depois) : l.entidade}
+                    {formatarDetalhesLog(l)}
                   </p>
                 </li>
               ))}
@@ -248,7 +288,7 @@ export function LogsGestaoClient() {
                         </code>
                       </td>
                       <td className="max-w-md break-words px-4 py-2.5 text-[#475569]">
-                        {l.depois ? JSON.stringify(l.depois) : l.entidade}
+                        {formatarDetalhesLog(l)}
                       </td>
                     </tr>
                   ))}

@@ -60,6 +60,7 @@ export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
       return `/lista${qs}`;
     case "times_confirmados":
       return `/times${qs}`;
+    case "sorteio_aguardando_aprovacao":
     case "sorteio_desatualizado":
       return `/gestao/sorteio${qs}`;
     case "cadastro_pendente":

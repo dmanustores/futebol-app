@@ -2,7 +2,10 @@ import { moverAlocacaoSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
-import { avaliarSorteioCompleto } from "@/src/server/sorteio";
+import {
+  avaliarSorteioCompleto,
+  montarResumoTimesParaLog,
+} from "@/src/server/sorteio";
 
 /**
  * PATCH /api/sorteios/[sorteioId]/alocacao
@@ -50,7 +53,7 @@ export async function PATCH(
   // Confirma que a inscrição é titular ativa deste jogo
   const { data: insc } = await db
     .from("inscricoes")
-    .select("id, posicao")
+    .select("id, posicao, eh_convidado, convidado_nome, convidado_estrelas, membro:membros!inscricoes_membro_id_fkey(apelido, estrelas)")
     .eq("id", inscricaoId)
     .eq("jogo_id", sorteio.jogo_id)
     .eq("situacao", "ativa")
@@ -60,6 +63,17 @@ export async function PATCH(
   if (!insc) {
     return jsonErro("Titular não encontrado neste jogo.", 404, "titular_nao_encontrado");
   }
+
+  const membroInsc = Array.isArray(insc.membro) ? insc.membro[0] : insc.membro;
+  const apelidoJogador = insc.eh_convidado
+    ? (insc.convidado_nome ?? "Convidado")
+    : (membroInsc?.apelido ?? "Jogador");
+  const estrelasJogador =
+    insc.posicao === "goleiro"
+      ? null
+      : insc.eh_convidado
+        ? (insc.convidado_estrelas ?? null)
+        : (membroInsc?.estrelas ?? null);
 
   const { data: anterior } = await db
     .from("sorteio_alocacoes")
@@ -87,6 +101,8 @@ export async function PATCH(
     );
   }
 
+  const avaliacao = await avaliarSorteioCompleto(sorteioId);
+
   await registrarLog({
     grupoId: jogo.grupo_id,
     usuarioId: auth.dados.usuario.id,
@@ -94,9 +110,15 @@ export async function PATCH(
     entidade: "sorteios",
     entidadeId: sorteioId,
     antes: anterior ?? { time: null, papel: null },
-    depois: { inscricao_id: inscricaoId, time, papel: papel ?? anterior?.papel ?? insc.posicao },
+    depois: {
+      inscricao_id: inscricaoId,
+      apelido: apelidoJogador,
+      estrelas: estrelasJogador,
+      time,
+      papel: papel ?? anterior?.papel ?? insc.posicao,
+      ...(avaliacao ? { times: montarResumoTimesParaLog(avaliacao.alocacoes) } : {}),
+    },
   });
 
-  const avaliacao = await avaliarSorteioCompleto(sorteioId);
   return jsonOk({ ok: true, ...avaliacao });
 }

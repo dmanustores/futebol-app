@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { extrairNomesTimesJogo } from "@/src/domain/coletes";
+import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import {
@@ -33,7 +34,7 @@ export async function GET(
   const [jogoRes, sessaoRes] = await Promise.all([
     db
       .from("jogos")
-      .select("id, grupo_id, data_hora, status, nomes_times, grupos!inner(config)")
+      .select("id, grupo_id, data_hora, status, nomes_times, grupos!inner(fuso, config)")
       .eq("id", jogoId)
       .maybeSingle(),
     exigirSessao(),
@@ -53,7 +54,18 @@ export async function GET(
   if (!auth.ok) return auth.resposta;
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const fuso = (grupo as { fuso?: string } | null)?.fuso || "America/Sao_Paulo";
   const limites = calcularLimitesListaGrupo(grupo?.config);
+  const rodadaJogo = calcularRodadaAtual(
+    new Date(jogo.data_hora),
+    grupo?.config,
+    fuso,
+  );
+  const agora = new Date();
+  const sorteioAutomaticoLiberado =
+    agora.getTime() >= rodadaJogo.dataHoraSorteio.getTime();
+  const horarioSorteioAutomatico = rodadaJogo.horaSorteioConfigurada;
+  const dataHoraSorteioAutomatico = rodadaJogo.dataHoraSorteio.toISOString();
   const jogoPayload = {
     id: jogo.id,
     grupo_id: jogo.grupo_id,
@@ -105,16 +117,25 @@ export async function GET(
     });
   }
 
-  const [titulares, suplentesConvidados, avaliacao] = await Promise.all([
+  const [titulares, suplentesConvidados, avaliacao, qtdAutoRes] = await Promise.all([
     obterTitularesParaSorteio(jogoId),
     obterSuplentesConvidadosParaSorteio(jogoId),
     ultimo ? avaliarSorteioCompleto(ultimo.id) : Promise.resolve(null),
+    db
+      .from("sorteios")
+      .select("id", { count: "exact", head: true })
+      .eq("jogo_id", jogoId)
+      .eq("tipo", "automatico"),
   ]);
 
   return jsonOk({
     jogo: jogoPayload,
     nomesTimes,
     limites,
+    sorteioAutomaticoLiberado,
+    horarioSorteioAutomatico,
+    dataHoraSorteioAutomatico,
+    qtdAutomaticos: qtdAutoRes.count ?? 0,
     permissoes: { podeGestao, podeLiberarIncompleto },
     titulares: avaliacao?.titulares ?? titulares,
     suplentesConvidados,

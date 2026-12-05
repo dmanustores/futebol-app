@@ -3,7 +3,10 @@ import { definirGoleirosSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
-import { avaliarSorteioCompleto } from "@/src/server/sorteio";
+import {
+  avaliarSorteioCompleto,
+  montarResumoTimesParaLog,
+} from "@/src/server/sorteio";
 
 /**
  * POST /api/sorteios/[sorteioId]/goleiros
@@ -68,15 +71,19 @@ export async function POST(
     );
   }
 
+  const avaliacao = await avaliarSorteioCompleto(sorteioId);
+
   await registrarLog({
     grupoId: jogo.grupo_id,
     usuarioId: auth.dados.usuario.id,
     acao: "sorteio_goleiros_definidos",
     entidade: "sorteios",
     entidadeId: sorteioId,
-    depois: { goleiros_inscricao_ids: ids },
+    depois: {
+      goleiros_inscricao_ids: ids,
+      ...(avaliacao ? { times: montarResumoTimesParaLog(avaliacao.alocacoes) } : {}),
+    },
   });
 
-  const avaliacao = await avaliarSorteioCompleto(sorteioId);
   return jsonOk({ ok: true, ...avaliacao });
 }

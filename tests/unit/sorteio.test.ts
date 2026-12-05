@@ -227,4 +227,43 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
     const liberado = gerarSorteioAutomatico(titulares, [], CONFIG_SORTEIO_PADRAO);
     assert.equal(liberado.ok, true);
   });
+
+  it("compensa 5★ e 4★ com 1★/2★ em vez de empilhar 5,4,3,2 e mantém diferença mínima de soma", () => {
+    const casos: Array<{ perfil: number[]; maxDiff: number; maxPen: number }> = [
+      { perfil: [5, 4, 4, 4, 3, 3, 3, 3, 2, 2, 1, 1], maxDiff: 1, maxPen: 12 },
+      { perfil: [5, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1], maxDiff: 1, maxPen: 0 },
+      { perfil: [5, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1], maxDiff: 2, maxPen: 0 },
+      { perfil: [5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1], maxDiff: 2, maxPen: 0 },
+    ];
+
+    for (const { perfil, maxDiff, maxPen } of casos) {
+      const titulares = criarTitulares(3, perfil);
+      for (let rodada = 0; rodada < 20; rodada++) {
+        const res = gerarSorteioAutomatico(titulares, [], CONFIG_SORTEIO_PADRAO);
+        assert.equal(res.ok, true);
+        if (!res.ok) continue;
+
+        const pen = calcularPenalidades(res.alocacoes);
+        assert.ok(
+          pen.total <= maxPen,
+          `Penalidade esperada <= ${maxPen}, obteve ${pen.total}: ${JSON.stringify(pen.detalhes)}`,
+        );
+        assert.ok(
+          pen.diferencaSoma <= maxDiff,
+          `Diferença de soma esperada <= ${maxDiff}, obteve ${pen.diferencaSoma}: ${JSON.stringify(pen.niveisPorTime)}`,
+        );
+
+        for (const t of ["A", "B", "C"] as const) {
+          const niveis = pen.niveisPorTime[t];
+          assert.notDeepEqual(
+            niveis,
+            [5, 4, 3, 2],
+            `Não deve montar time [5,4,3,2] quando existem jogadores 1★: ${JSON.stringify(pen.niveisPorTime)}`,
+          );
+          const qtd5 = niveis.filter((n) => n === 5).length;
+          assert.ok(qtd5 <= 1, `Time ${t} recebeu ${qtd5} jogadores 5★`);
+        }
+      }
+    }
+  });
 });

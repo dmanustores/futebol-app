@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const criarRascunhoSorteioSchema = z.object({
   permitirIncompleto: z.boolean().optional().default(false),
+  copiarDeSorteioId: z.string().uuid("Sorteio de origem inválido.").optional(),
 });
 
 export const moverAlocacaoSchema = z.object({

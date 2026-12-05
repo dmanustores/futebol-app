@@ -12,6 +12,7 @@ import {
 import { registrarLog } from "@/src/server/logs";
 import {
   avaliarSorteioCompleto,
+  montarResumoTimesParaLog,
   obterTitularesParaSorteio,
 } from "@/src/server/sorteio";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -116,6 +117,41 @@ export async function POST(
     return jsonErro("Não foi possível criar o rascunho.", 500, "falha_banco");
   }
 
+  let copiouDe: string | null = null;
+  if (parsed.data.copiarDeSorteioId) {
+    const { data: origem } = await db
+      .from("sorteios")
+      .select("id")
+      .eq("id", parsed.data.copiarDeSorteioId)
+      .eq("jogo_id", jogoId)
+      .maybeSingle();
+
+    if (origem) {
+      const { data: alocOrigem } = await db
+        .from("sorteio_alocacoes")
+        .select("inscricao_id, time, papel")
+        .eq("sorteio_id", origem.id);
+
+      const mapaTitulares = new Set(titulares.map((t) => t.inscricaoId));
+      const alocValidas = (alocOrigem ?? []).filter((a) =>
+        mapaTitulares.has(a.inscricao_id),
+      );
+      if (alocValidas.length > 0) {
+        await db.from("sorteio_alocacoes").insert(
+          alocValidas.map((a) => ({
+            sorteio_id: sorteio.id,
+            inscricao_id: a.inscricao_id,
+            time: a.time,
+            papel: a.papel,
+          })),
+        );
+        copiouDe = origem.id;
+      }
+    }
+  }
+
+  const avaliacao = await avaliarSorteioCompleto(sorteio.id);
+
   after(async () => {
     await registrarLog({
       grupoId: jogo.grupo_id,
@@ -123,10 +159,14 @@ export async function POST(
       acao: "sorteio_rascunho_criado",
       entidade: "sorteios",
       entidadeId: sorteio.id,
-      depois: { versao, permitir_incompleto: incompleto },
+      depois: {
+        versao,
+        permitir_incompleto: incompleto,
+        copiado_de_sorteio_id: copiouDe,
+        ...(avaliacao ? { times: montarResumoTimesParaLog(avaliacao.alocacoes) } : {}),
+      },
     });
   });
 
-  const avaliacao = await avaliarSorteioCompleto(sorteio.id);
   return jsonOk({ ok: true, ...avaliacao }, 201);
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { gerarSorteioAutomatico } from "@/src/domain/sorteio/gerar";
 import { calcularPenalidades } from "@/src/domain/sorteio/penalidades";
 import {
   avaliarAlertaRepeticao,
@@ -7,6 +8,7 @@ import {
 } from "@/src/domain/sorteio/repeticao";
 import {
   extrairConfigSorteio,
+  TIMES,
   type AlocacaoSorteio,
   type JogadorSorteio,
   type TimeLetra,
@@ -287,3 +289,196 @@ export async function marcarSorteioDesatualizadoSeConfirmado(
 }
 
 export type TitularSorteio = JogadorSorteio & { status_pagamento: string };
+
+export interface ResumoTimeLog {
+  somaEstrelas: number;
+  jogadores: Array<{
+    apelido: string;
+    papel: "goleiro" | "linha";
+    estrelas: number | null;
+  }>;
+}
+
+/**
+ * Monta snapshot estruturado dos 3 times (A, B, C) para auditoria nos logs.
+ */
+export function montarResumoTimesParaLog(
+  alocacoes: Array<{
+    time: TimeLetra;
+    papel: "goleiro" | "linha";
+    estrelas: number | null;
+    apelido?: string;
+    inscricaoId?: string;
+  }>,
+  mapaApelidos?: Map<string, string>,
+): Record<TimeLetra, ResumoTimeLog> {
+  const resumo: Record<TimeLetra, ResumoTimeLog> = {
+    A: { somaEstrelas: 0, jogadores: [] },
+    B: { somaEstrelas: 0, jogadores: [] },
+    C: { somaEstrelas: 0, jogadores: [] },
+  };
+
+  for (const letra of TIMES) {
+    const lista = alocacoes
+      .filter((a) => a.time === letra)
+      .sort((a, b) =>
+        a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
+      );
+
+    let soma = 0;
+    const jogadores = lista.map((j) => {
+      if (j.papel === "linha" && typeof j.estrelas === "number") {
+        soma += j.estrelas;
+      }
+      const apelido =
+        j.apelido ||
+        (j.inscricaoId ? mapaApelidos?.get(j.inscricaoId) : undefined) ||
+        "Jogador";
+      return {
+        apelido,
+        papel: j.papel,
+        estrelas: j.papel === "linha" ? j.estrelas : null,
+      };
+    });
+
+    resumo[letra] = { somaEstrelas: soma, jogadores };
+  }
+
+  return resumo;
+}
+
+export async function gerarESalvarSorteioAutomaticoJogo(params: {
+  jogoId: string;
+  grupoId: string;
+  grupoConfig: unknown;
+  usuarioId: string | null;
+  origem: "painel_gestao" | "automatico_16h30";
+}) {
+  const { jogoId, grupoId, grupoConfig, usuarioId, origem } = params;
+  const db = getDb();
+
+  const [titulares, refs] = await Promise.all([
+    obterTitularesParaSorteio(jogoId),
+    obterReferenciasRepeticao(grupoId, jogoId),
+  ]);
+
+  const irregulares = titulares.filter(
+    (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+  );
+  if (irregulares.length > 0) {
+    return {
+      ok: false as const,
+      statusHttp: 409,
+      codigo: "pagamento_irregular",
+      erro: `Há ${irregulares.length} titular(es) com pagamento pendente ou contestado. Regularize antes de sortear.`,
+    };
+  }
+
+  const configSorteio = extrairConfigSorteio(grupoConfig);
+  const resultado = gerarSorteioAutomatico(titulares, refs.anterior, configSorteio);
+  if (!resultado.ok) {
+    return {
+      ok: false as const,
+      statusHttp: 409,
+      codigo: resultado.codigo,
+      erro: resultado.erro,
+    };
+  }
+
+  let versao = 1;
+  let sorteio: { id: string } | null = null;
+  let erroInsert: { code?: string } | null = null;
+
+  for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+    const { data: ultimo } = await db
+      .from("sorteios")
+      .select("versao")
+      .eq("jogo_id", jogoId)
+      .order("versao", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    versao = (ultimo?.versao ?? 0) + 1;
+
+    const resInsert = await db
+      .from("sorteios")
+      .insert({
+        jogo_id: jogoId,
+        versao,
+        tipo: "automatico",
+        status: "rascunho",
+        permitir_incompleto: false,
+        indice_repeticao: resultado.indiceRepeticao,
+        penalidade_total: resultado.penalidadeTotal,
+        criado_por: usuarioId,
+      })
+      .select("id")
+      .single();
+
+    if (!resInsert.error && resInsert.data) {
+      sorteio = resInsert.data;
+      erroInsert = null;
+      break;
+    }
+
+    erroInsert = resInsert.error;
+    if (resInsert.error?.code !== "23505") {
+      break;
+    }
+  }
+
+  if (erroInsert || !sorteio) {
+    return {
+      ok: false as const,
+      statusHttp: 500,
+      codigo: "falha_banco",
+      erro: "Não foi possível salvar o sorteio.",
+    };
+  }
+
+  const { error: erroAloc } = await db.from("sorteio_alocacoes").insert(
+    resultado.alocacoes.map((a) => ({
+      sorteio_id: sorteio.id,
+      inscricao_id: a.inscricaoId,
+      time: a.time,
+      papel: a.papel,
+    })),
+  );
+
+  if (erroAloc) {
+    await db.from("sorteios").delete().eq("id", sorteio.id);
+    return {
+      ok: false as const,
+      statusHttp: 500,
+      codigo: "falha_banco",
+      erro: "Falha ao salvar as alocações dos times.",
+    };
+  }
+
+  const mapaApelidos = new Map(titulares.map((t) => [t.inscricaoId, t.apelido]));
+  const timesResumo = montarResumoTimesParaLog(resultado.alocacoes, mapaApelidos);
+
+  await registrarLog({
+    grupoId,
+    usuarioId,
+    acao: "sorteio_automatico_gerado",
+    entidade: "sorteios",
+    entidadeId: sorteio.id,
+    depois: {
+      versao,
+      origem,
+      status: "rascunho",
+      penalidade_total: resultado.penalidadeTotal,
+      indice_repeticao: resultado.indiceRepeticao,
+      times: timesResumo,
+    },
+  });
+
+  const avaliacao = await avaliarSorteioCompleto(sorteio.id);
+  return {
+    ok: true as const,
+    sorteioId: sorteio.id,
+    versao,
+    avaliacao,
+  };
+}
