@@ -13,6 +13,7 @@ import {
   Layers,
   LayoutGrid,
   LogOut,
+  MessageSquarePlus,
   Settings,
   Shield,
   Trophy,
@@ -47,6 +48,7 @@ type IconKey =
   | "gestao"
   | "admin"
   | "perfil"
+  | "feedback"
   | "mais"
   | "sair";
 
@@ -80,6 +82,8 @@ function NavIcon({
       return <Layers className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
     case "perfil":
       return <User className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
+    case "feedback":
+      return <MessageSquarePlus className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
     case "mais":
       return <LayoutGrid className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
     case "sair":
@@ -196,6 +200,12 @@ export function AppNav({
       label: "Histórico",
       descricao: "Rodadas anteriores",
       icon: "historico",
+    },
+    {
+      href: "/perfil?feedback=1",
+      label: "Ajuda e sugestões",
+      descricao: "Enviar erro ou ideia",
+      icon: "feedback",
     },
     ...(podeGestao
       ? [
@@ -334,7 +344,7 @@ export function AppNav({
                   <span className="flex min-w-0 items-center gap-2.5">
                     <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-[#021849]">
                       <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+                        <span className="absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full bg-red-400 opacity-75" />
                         <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
                       </span>
                       <Bell className="h-3.5 w-3.5" strokeWidth={ICON_STROKE} aria-hidden="true" />
@@ -403,7 +413,7 @@ export function AppNav({
                 type="button"
                 disabled={alternandoModo}
                 onClick={() => alternarModo("jogador")}
-                className={`rounded-md px-2 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                className={`min-h-9 rounded-md px-2 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                   modoVisualizacao === "jogador"
                     ? "bg-[#0066e6] text-white shadow-sm"
                     : "text-[#c5d5e9] hover:text-white"
@@ -415,7 +425,7 @@ export function AppNav({
                 type="button"
                 disabled={alternandoModo}
                 onClick={() => alternarModo("superadmin")}
-                className={`rounded-md px-2 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                className={`min-h-9 rounded-md px-2 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                   modoVisualizacao === "superadmin"
                     ? "bg-[#0066e6] text-white shadow-sm"
                     : "text-[#c5d5e9] hover:text-white"
@@ -467,7 +477,7 @@ export function AppNav({
         <Link
           href="/inicio"
           onClick={() => setMenuMaisAberto(false)}
-          className="flex min-w-0 items-center gap-2.5"
+          className="flex min-h-11 min-w-0 items-center gap-2.5"
         >
           <BrandBadge />
           <div className="min-w-0">
@@ -550,7 +560,7 @@ export function AppNav({
                     type="button"
                     disabled={alternandoModo}
                     onClick={() => alternarModo("jogador")}
-                    className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                    className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       modoVisualizacao === "jogador"
                         ? "bg-[#0066e6] text-white shadow-sm"
                         : "text-[#5a6270] dark:text-[#cbd5e1]"
@@ -562,7 +572,7 @@ export function AppNav({
                     type="button"
                     disabled={alternandoModo}
                     onClick={() => alternarModo("superadmin")}
-                    className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                    className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       modoVisualizacao === "superadmin"
                         ? "bg-[#021849] text-white shadow-sm ring-1 ring-white/20 dark:bg-[#0066e6] dark:text-white dark:ring-[#38c6ff]/50"
                         : "text-[#5a6270] dark:text-[#cbd5e1]"
@@ -654,7 +664,7 @@ export function AppNav({
                 className="relative flex flex-col items-center justify-end gap-0.5 text-xs"
               >
                 <span
-                  className={`-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0066e6] via-[#1a7cf0] to-[#38c6ff] text-white ring-4 ring-white transition-all duration-200 active:scale-95 dark:ring-[#071633] ${
+                  className={`-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0066e6] via-[#1a7cf0] to-[#38c6ff] text-white ring-4 ring-white transition-transform duration-200 active:scale-95 dark:ring-[#071633] ${
                     ativo
                       ? "scale-105 shadow-[0_6px_20px_rgba(56,198,255,0.55)]"
                       : "shadow-[0_4px_14px_rgba(0,102,230,0.35)]"
@@ -722,7 +732,7 @@ export function AppNav({
                 <span className="absolute -top-2 h-[0.1875rem] w-8 rounded-full bg-gradient-to-r from-[#0066e6] to-[#38c6ff]" />
               )}
               <span
-                className={`flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200 ${
+                className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 ${
                   ativo
                     ? "bg-[#0066e6] text-white shadow-[0_4px_12px_rgba(0,102,230,0.35)]"
                     : "text-[#5a6270]"
@@ -730,7 +740,7 @@ export function AppNav({
               >
                 <NavIcon
                   name={item.icon}
-                  className={`transition-all ${
+                  className={`transition-transform ${
                     ativo ? "h-[1.3125rem] w-[1.3125rem] stroke-[2.3]" : "h-5 w-5 stroke-[1.8]"
                   }`}
                 />
@@ -754,7 +764,7 @@ export function AppNav({
             <span className="absolute -top-2 h-[0.1875rem] w-8 rounded-full bg-gradient-to-r from-[#0066e6] to-[#38c6ff]" />
           )}
           <span
-            className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200 ${
+            className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 ${
               maisAtivo
                 ? "bg-[#0066e6] text-white shadow-[0_4px_12px_rgba(0,102,230,0.35)]"
                 : "text-[#5a6270]"
@@ -762,7 +772,7 @@ export function AppNav({
           >
             <NavIcon
               name="mais"
-              className={`transition-all ${
+              className={`transition-transform ${
                 maisAtivo ? "h-[1.3125rem] w-[1.3125rem] stroke-[2.3]" : "h-5 w-5 stroke-[1.8]"
               }`}
             />

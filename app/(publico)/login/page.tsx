@@ -112,7 +112,7 @@ export default function LoginPage() {
                   setTelefone(mascararTelefoneDigitacao(e.target.value));
                   if (erroTelefone) setErroTelefone(null);
                 }}
-                className={`mt-1.5 block w-full rounded-xl border bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 ${
+                className={`mt-1.5 block w-full rounded-xl border bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] placeholder:text-[#5a6270] outline-none transition focus:bg-white focus:ring-2 ${
                   erroTelefone
                     ? "border-red-400 focus:border-red-500 focus:ring-red-200"
                     : "border-[#cbd5e1] focus:border-[#0066e6] focus:ring-[#0066e6]/20"

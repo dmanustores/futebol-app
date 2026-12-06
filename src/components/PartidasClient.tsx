@@ -161,7 +161,7 @@ function BolinhaCor({
             ? "rgba(0,0,0,0.12)"
             : estilo.borderColor,
       }}
-      className={`inline-block shrink-0 rounded-full border ${tamanho}`}
+      className={`inline-block shrink-0 rounded-full border ring-1 ring-black/15 dark:ring-white/35 ${tamanho}`}
     />
   );
 }

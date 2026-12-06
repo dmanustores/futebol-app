@@ -20,14 +20,15 @@ export function AppLoader({
       <div className="relative flex h-12 w-12 items-center justify-center">
         <span
           aria-hidden="true"
-          className="absolute inset-0 animate-spin rounded-full border-2 border-[#0066e6]/20 border-t-[#0066e6] border-r-[#38c6ff]"
+          className="absolute inset-0 animate-spin motion-reduce:animate-none rounded-full border-2 border-[#0066e6]/20 border-t-[#0066e6] border-r-[#38c6ff]"
         />
         <span
           aria-hidden="true"
           className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e8f4ff] text-[#021849] dark:bg-[#0f2554] dark:text-[#38c6ff]"
         >
           <svg
-            className="h-5 w-5 animate-[spin_2.6s_linear_infinite]"
+            aria-hidden="true"
+            className="h-5 w-5 animate-[spin_2.6s_linear_infinite] motion-reduce:animate-none"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

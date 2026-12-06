@@ -28,8 +28,8 @@ export function MapaLinksIcones({
 
   const baseClass =
     variant === "dark"
-      ? "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 transition hover:bg-white/20"
-      : "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white transition hover:bg-[#f4f7fc] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:hover:bg-[#132952]";
+      ? "tap-target inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 transition hover:bg-white/20"
+      : "tap-target inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white transition hover:bg-[#f4f7fc] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:hover:bg-[#132952]";
 
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5">

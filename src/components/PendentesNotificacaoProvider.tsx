@@ -498,10 +498,11 @@ export function PendentesBannerInsistente() {
       <div className="flex min-w-0 items-center gap-3">
         <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
           <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
+            <span className="absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full bg-red-500 opacity-75" />
             <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-red-600" />
           </span>
           <svg
+            aria-hidden="true"
             className="h-5 w-5"
             viewBox="0 0 24 24"
             fill="none"
