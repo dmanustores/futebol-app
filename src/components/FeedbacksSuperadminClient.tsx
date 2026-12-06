@@ -1,0 +1,550 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Bug,
+  Check,
+  Copy,
+  HelpCircle,
+  Lightbulb,
+  MessageSquare,
+  RefreshCw,
+} from "lucide-react";
+import { AppLoader } from "@/src/components/AppLoader";
+import { Toast } from "@/src/components/Toast";
+import {
+  BUTTON_BASE,
+  BUTTON_VARIANTS,
+  ICON_SIZE,
+  ICON_STROKE,
+} from "@/src/components/uiTokens";
+import type { StatusFeedback, TipoFeedback } from "@/src/schemas/feedback";
+
+interface FeedbackItem {
+  id: string;
+  tipo: TipoFeedback;
+  mensagem: string;
+  rota: string | null;
+  rotas_recentes: string[];
+  user_agent: string | null;
+  viewport: string | null;
+  pwa: boolean | null;
+  status: StatusFeedback;
+  nota_interna: string | null;
+  criado_em: string;
+  atualizado_em: string;
+  usuario_nome: string;
+  grupo_nome: string | null;
+}
+
+const LABEL_TIPO: Record<TipoFeedback, string> = {
+  bug: "Erro",
+  sugestao: "Sugestão",
+  duvida: "Dúvida",
+};
+
+const CLASSE_TIPO: Record<TipoFeedback, string> = {
+  bug: "border-red-200 bg-red-50 text-red-700",
+  sugestao: "border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6]",
+  duvida: "border-amber-200 bg-amber-50 text-amber-800",
+};
+
+const OPCOES_STATUS: { valor: StatusFeedback; label: string }[] = [
+  { valor: "novo", label: "Novo" },
+  { valor: "em_analise", label: "Em análise" },
+  { valor: "resolvido", label: "Resolvido" },
+];
+
+function formatarDataBr(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("pt-BR", {
+      dateStyle: "short",
+      timeStyle: "short",
+      timeZone: "America/Sao_Paulo",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function TipoBadge({ tipo }: { tipo: TipoFeedback }) {
+  const props = {
+    size: ICON_SIZE.sm,
+    strokeWidth: ICON_STROKE,
+    "aria-hidden": true as const,
+  };
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${CLASSE_TIPO[tipo]}`}
+    >
+      {tipo === "bug" && <Bug {...props} />}
+      {tipo === "sugestao" && <Lightbulb {...props} />}
+      {tipo === "duvida" && <HelpCircle {...props} />}
+      <span>{LABEL_TIPO[tipo]}</span>
+    </span>
+  );
+}
+
+function montarTextoAntigravity(item: FeedbackItem): string {
+  const linhas = [
+    `[${LABEL_TIPO[item.tipo]}] ${item.mensagem}`,
+    `Tela: ${item.rota || "Não informada"}`,
+  ];
+  if (item.rotas_recentes.length > 0) {
+    linhas.push(`Telas anteriores: ${item.rotas_recentes.join(" → ")}`);
+  }
+  linhas.push(
+    `Grupo: ${item.grupo_nome || "Sem grupo"} | Jogador: ${item.usuario_nome}`,
+  );
+  linhas.push(
+    `Aparelho: ${item.user_agent || "Não informado"} | Tela: ${item.viewport || "Não informada"} | Modo: ${
+      item.pwa === null
+        ? "Não informado"
+        : item.pwa
+          ? "PWA instalado"
+          : "Navegador"
+    }`,
+  );
+  linhas.push(`Data: ${formatarDataBr(item.criado_em)}`);
+  if (item.nota_interna) {
+    linhas.push(`Nota interna: ${item.nota_interna}`);
+  }
+  return linhas.join("\n");
+}
+
+export function FeedbacksSuperadminClient() {
+  const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
+  const [novosCount, setNovosCount] = useState(0);
+  const [filtroStatus, setFiltroStatus] = useState<"" | StatusFeedback>("");
+  const [filtroTipo, setFiltroTipo] = useState<"" | TipoFeedback>("");
+  const [carregando, setCarregando] = useState(true);
+  const [salvandoId, setSalvandoId] = useState<string | null>(null);
+  const [notasEditadas, setNotasEditadas] = useState<Record<string, string>>(
+    {},
+  );
+  const [copiadoId, setCopiadoId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
+
+  const [recarregarSeq, setRecarregarSeq] = useState(0);
+
+  const fecharToast = useCallback(() => setToastMsg(null), []);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    async function buscarFeedbacks() {
+      try {
+        const params = new URLSearchParams();
+        if (filtroStatus) params.set("status", filtroStatus);
+        if (filtroTipo) params.set("tipo", filtroTipo);
+        const query = params.toString();
+
+        const res = await fetch(
+          `/api/superadmin/feedbacks${query ? `?${query}` : ""}`,
+          { cache: "no-store" },
+        );
+        const json = (await res.json().catch(() => ({}))) as {
+          feedbacks?: FeedbackItem[];
+          novosCount?: number;
+          erro?: string;
+        };
+
+        if (cancelado) return;
+
+        if (!res.ok) {
+          setToastTipo("erro");
+          setToastMsg(json.erro || "Não foi possível carregar os feedbacks.");
+          return;
+        }
+
+        const lista = json.feedbacks ?? [];
+        setFeedbacks(lista);
+        setNovosCount(json.novosCount ?? 0);
+        setNotasEditadas((prev) => {
+          const prox = { ...prev };
+          for (const f of lista) {
+            if (prox[f.id] === undefined) {
+              prox[f.id] = f.nota_interna ?? "";
+            }
+          }
+          return prox;
+        });
+      } catch {
+        if (!cancelado) {
+          setToastTipo("erro");
+          setToastMsg("Erro de conexão ao carregar os feedbacks.");
+        }
+      } finally {
+        if (!cancelado) {
+          setCarregando(false);
+        }
+      }
+    }
+
+    void buscarFeedbacks();
+    return () => {
+      cancelado = true;
+    };
+  }, [filtroStatus, filtroTipo, recarregarSeq]);
+
+  function recarregarLista() {
+    setCarregando(true);
+    setRecarregarSeq((n) => n + 1);
+  }
+
+  async function atualizarFeedback(
+    feedbackId: string,
+    payload: { status?: StatusFeedback; nota_interna?: string | null },
+    mensagemSucesso: string,
+  ) {
+    setSalvandoId(feedbackId);
+    try {
+      const res = await fetch(`/api/superadmin/feedbacks/${feedbackId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        erro?: string;
+        feedback?: {
+          id: string;
+          status: StatusFeedback;
+          nota_interna: string | null;
+          atualizado_em: string;
+        };
+      };
+
+      if (!res.ok || !json.feedback) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || "Não foi possível atualizar o relato.");
+        return;
+      }
+
+      const atualizado = json.feedback;
+      setFeedbacks((prev) => {
+        const antigo = prev.find((f) => f.id === feedbackId);
+        if (antigo && antigo.status !== atualizado.status) {
+          if (antigo.status === "novo" && atualizado.status !== "novo") {
+            setNovosCount((c) => Math.max(0, c - 1));
+          } else if (antigo.status !== "novo" && atualizado.status === "novo") {
+            setNovosCount((c) => c + 1);
+          }
+        }
+        return prev.map((f) =>
+          f.id === feedbackId
+            ? {
+                ...f,
+                status: atualizado.status,
+                nota_interna: atualizado.nota_interna,
+                atualizado_em: atualizado.atualizado_em,
+              }
+            : f,
+        );
+      });
+
+      setToastTipo("sucesso");
+      setToastMsg(mensagemSucesso);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão ao atualizar o relato.");
+    } finally {
+      setSalvandoId(null);
+    }
+  }
+
+  async function copiarParaAntigravity(item: FeedbackItem) {
+    try {
+      await navigator.clipboard.writeText(montarTextoAntigravity(item));
+      setCopiadoId(item.id);
+      setToastTipo("sucesso");
+      setToastMsg("Contexto copiado para a área de transferência.");
+      window.setTimeout(() => {
+        setCopiadoId((atual) => (atual === item.id ? null : atual));
+      }, 2000);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Não foi possível copiar automaticamente.");
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
+
+      <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#38c6ff]">
+              Superadmin · Relatos dos jogadores
+            </p>
+            <h1 className="mt-1 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-white">
+              <MessageSquare
+                size={ICON_SIZE.lg}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
+              <span>Feedbacks</span>
+            </h1>
+            <p className="mt-1 text-xs text-[#c5d5e9]">
+              Acompanhe erros, sugestões e dúvidas enviados pelo app (até 100
+              mais recentes).
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-[#38c6ff]/35 bg-[#0066e6]/30 px-3 py-1 text-xs font-bold text-[#38c6ff]">
+              {novosCount} {novosCount === 1 ? "novo" : "novos"}
+            </span>
+            <button
+              type="button"
+              onClick={recarregarLista}
+              disabled={carregando}
+              aria-label="Atualizar lista de feedbacks"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={ICON_SIZE.sm}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
+              <span>Atualizar</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Filtros */}
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="filtro-status-feedback"
+              className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
+            >
+              Status
+            </label>
+            <select
+              id="filtro-status-feedback"
+              value={filtroStatus}
+              onChange={(e) => {
+                setCarregando(true);
+                setFiltroStatus(e.target.value as "" | StatusFeedback);
+              }}
+              className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm font-medium text-[#1a1a2e]"
+            >
+              <option value="">Todos os status</option>
+              <option value="novo">Novo</option>
+              <option value="em_analise">Em análise</option>
+              <option value="resolvido">Resolvido</option>
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="filtro-tipo-feedback"
+              className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
+            >
+              Tipo
+            </label>
+            <select
+              id="filtro-tipo-feedback"
+              value={filtroTipo}
+              onChange={(e) => {
+                setCarregando(true);
+                setFiltroTipo(e.target.value as "" | TipoFeedback);
+              }}
+              className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm font-medium text-[#1a1a2e]"
+            >
+              <option value="">Todos os tipos</option>
+              <option value="bug">Erro</option>
+              <option value="sugestao">Sugestão</option>
+              <option value="duvida">Dúvida</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      {carregando ? (
+        <AppLoader mensagem="Carregando relatos..." />
+      ) : feedbacks.length === 0 ? (
+        <section className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center">
+          <p className="text-sm font-semibold text-[#1a1a2e]">
+            Nenhum relato encontrado para os filtros selecionados.
+          </p>
+          <p className="mt-1 text-xs text-[#5a6270]">
+            Quando os jogadores enviarem erros, sugestões ou dúvidas pelo
+            Perfil, eles aparecerão aqui.
+          </p>
+        </section>
+      ) : (
+        <section className="space-y-4">
+          {feedbacks.map((item) => {
+            const salvando = salvandoId === item.id;
+            const copiado = copiadoId === item.id;
+            const notaAtual = notasEditadas[item.id] ?? "";
+            const notaAlterada = notaAtual.trim() !== (item.nota_interna ?? "");
+
+            return (
+              <article
+                key={item.id}
+                className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <TipoBadge tipo={item.tipo} />
+                    <span className="text-xs font-bold text-[#1a1a2e]">
+                      {item.usuario_nome}
+                    </span>
+                    <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-medium text-[#5a6270]">
+                      {item.grupo_nome || "Sem grupo"}
+                    </span>
+                  </div>
+                  <time
+                    dateTime={item.criado_em}
+                    className="text-xs font-medium text-[#5a6270]"
+                  >
+                    {formatarDataBr(item.criado_em)}
+                  </time>
+                </div>
+
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a2e]">
+                  {item.mensagem}
+                </p>
+
+                <details className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270]">
+                  <summary className="cursor-pointer font-bold text-[#1a1a2e]">
+                    Detalhes técnicos
+                  </summary>
+                  <div className="mt-2 space-y-1 border-t border-[#e2e8f0] pt-2">
+                    <p>
+                      <strong className="text-[#1a1a2e]">Tela:</strong>{" "}
+                      {item.rota || "Não informada"}
+                    </p>
+                    {item.rotas_recentes.length > 0 && (
+                      <p>
+                        <strong className="text-[#1a1a2e]">
+                          Telas anteriores:
+                        </strong>{" "}
+                        {item.rotas_recentes.join(" → ")}
+                      </p>
+                    )}
+                    <p>
+                      <strong className="text-[#1a1a2e]">Viewport:</strong>{" "}
+                      {item.viewport || "Não informada"} ·{" "}
+                      <strong className="text-[#1a1a2e]">Modo:</strong>{" "}
+                      {item.pwa === null
+                        ? "Não informado"
+                        : item.pwa
+                          ? "PWA instalado"
+                          : "Navegador"}
+                    </p>
+                    <p className="break-all">
+                      <strong className="text-[#1a1a2e]">User-Agent:</strong>{" "}
+                      {item.user_agent || "Não informado"}
+                    </p>
+                  </div>
+                </details>
+
+                {/* Troca de status em 1 toque */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex flex-wrap gap-2">
+                    {OPCOES_STATUS.map((op) => {
+                      const ativo = item.status === op.valor;
+                      return (
+                        <button
+                          key={op.valor}
+                          type="button"
+                          disabled={salvando || ativo}
+                          onClick={() =>
+                            atualizarFeedback(
+                              item.id,
+                              { status: op.valor },
+                              `Status alterado para ${op.label}.`,
+                            )
+                          }
+                          className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs font-bold transition disabled:cursor-default ${
+                            ativo
+                              ? op.valor === "resolvido"
+                                ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                                : op.valor === "em_analise"
+                                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                                  : "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
+                              : "border-[#e2e8f0] bg-[#f8fafc] text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                          }`}
+                        >
+                          {op.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => copiarParaAntigravity(item)}
+                    className={`${BUTTON_BASE} ${BUTTON_VARIANTS.secondary} text-xs`}
+                  >
+                    {copiado ? (
+                      <Check
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {copiado ? "Copiado!" : "Copiar para o Antigravity"}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Nota interna editável */}
+                <div className="flex flex-col gap-2 border-t border-[#f1f5f9] pt-3 sm:flex-row sm:items-end">
+                  <div className="flex-1">
+                    <label
+                      htmlFor={`nota-${item.id}`}
+                      className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
+                    >
+                      Nota interna (só superadmin)
+                    </label>
+                    <input
+                      id={`nota-${item.id}`}
+                      type="text"
+                      maxLength={1000}
+                      value={notaAtual}
+                      onChange={(e) =>
+                        setNotasEditadas((prev) => ({
+                          ...prev,
+                          [item.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Ex.: Reproduzido no iPhone, corrigido no commit..."
+                      className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={salvando || !notaAlterada}
+                    onClick={() =>
+                      atualizarFeedback(
+                        item.id,
+                        { nota_interna: notaAtual.trim() || null },
+                        "Nota interna salva.",
+                      )
+                    }
+                    className={`${BUTTON_BASE} ${BUTTON_VARIANTS.primary} shrink-0 text-xs`}
+                  >
+                    Salvar nota
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+    </div>
+  );
+}

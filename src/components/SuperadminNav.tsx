@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, ChevronLeft, Megaphone, Users } from "lucide-react";
+import { Building2, ChevronLeft, Megaphone, MessageSquare, Users } from "lucide-react";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 const ABAS = [
   { href: "/superadmin/grupos", label: "Grupos", icon: "grupos" as const },
   { href: "/superadmin/usuarios", label: "Usuários", icon: "usuarios" as const },
   { href: "/superadmin/novidades", label: "Novidades", icon: "novidades" as const },
+  { href: "/superadmin/feedbacks", label: "Feedbacks", icon: "feedbacks" as const },
 ];
 
 function SuperadminBadgeIcon({ name }: { name: (typeof ABAS)[number]["icon"] }) {
@@ -24,6 +25,8 @@ function SuperadminBadgeIcon({ name }: { name: (typeof ABAS)[number]["icon"] }) 
       return <Users {...props} />;
     case "novidades":
       return <Megaphone {...props} />;
+    case "feedbacks":
+      return <MessageSquare {...props} />;
   }
 }
 

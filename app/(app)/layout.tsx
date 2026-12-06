@@ -7,6 +7,7 @@ import { AppLoader } from "@/src/components/AppLoader";
 import { AppNav } from "@/src/components/AppNav";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
 import { PullToRefresh } from "@/src/components/PullToRefresh";
+import { RotaRastreador } from "@/src/components/RotaRastreador";
 import { NovidadeModalClient } from "@/src/components/NovidadeModalClient";
 import {
   PendentesBannerInsistente,
@@ -68,6 +69,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
         />
         <main className="min-w-0 flex-1 px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+1.25rem)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-6 lg:p-8 lg:pb-10">
           <PullToRefresh />
+          <RotaRastreador />
           <InstalarAppBanner modo="app" />
           <NovidadeModalClient />
           <PendentesBannerInsistente />

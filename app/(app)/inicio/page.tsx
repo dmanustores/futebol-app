@@ -323,12 +323,20 @@ async function InicioConteudo() {
             Seus grupos ({grupos.length})
           </h2>
           {usuario.is_superadmin && (
-            <Link
-              href="/superadmin/grupos"
-              className="tap-target text-xs font-semibold text-[#0066e6] hover:underline"
-            >
-              Gerenciar grupos →
-            </Link>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link
+                href="/superadmin/feedbacks"
+                className="tap-target text-xs font-semibold text-[#0066e6] hover:underline"
+              >
+                Feedbacks →
+              </Link>
+              <Link
+                href="/superadmin/grupos"
+                className="tap-target text-xs font-semibold text-[#0066e6] hover:underline"
+              >
+                Gerenciar grupos →
+              </Link>
+            </div>
           )}
         </div>
 

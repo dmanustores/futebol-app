@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, Megaphone, Users } from "lucide-react";
+import { Building2, Megaphone, MessageSquare, Users } from "lucide-react";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 const CARDS_SUPERADMIN = [
@@ -23,6 +23,12 @@ const CARDS_SUPERADMIN = [
     descricao: "Comunicados globais",
     icon: "novidades" as const,
   },
+  {
+    href: "/superadmin/feedbacks",
+    label: "Feedbacks",
+    descricao: "Erros e sugestões",
+    icon: "feedbacks" as const,
+  },
 ];
 
 function SuperadminCardIcon({
@@ -42,6 +48,8 @@ function SuperadminCardIcon({
       return <Users {...props} />;
     case "novidades":
       return <Megaphone {...props} />;
+    case "feedbacks":
+      return <MessageSquare {...props} />;
   }
 }
 
