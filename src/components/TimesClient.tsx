@@ -32,6 +32,7 @@ interface TimesData {
   fuso: string;
   jogoDataHora: string;
   nomesTimes: NomesTimesJogo;
+  podeGestao: boolean;
   sorteio: {
     id: string;
     versao: number;
@@ -66,6 +67,7 @@ export function TimesClient() {
         fuso: jsonJogo.grupo?.fuso || "America/Sao_Paulo",
         jogoDataHora: jsonJogo.jogo.data_hora,
         nomesTimes: jsonSort.nomesTimes ?? {},
+        podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
         sorteio: jsonSort.sorteio ?? null,
         alocacoes: jsonSort.alocacoes ?? [],
       });
@@ -203,7 +205,7 @@ export function TimesClient() {
             Rodadas anteriores
           </Link>
 
-          {dados?.sorteio && (
+          {dados?.sorteio && dados.sorteio.status !== "rascunho" && (
             <button
               type="button"
               onClick={compartilharTimesWhatsApp}
@@ -235,21 +237,69 @@ export function TimesClient() {
       {carregando ? (
         <AppLoader mensagem="Carregando times sorteados..." />
       ) : !dados?.sorteio ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center">
+        <div className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center">
           <p className="text-base font-bold text-[#1a1a2e]">
             Sorteio ainda não confirmado
           </p>
-          <p className="mt-1 text-sm text-[#5a6270]">
-            Assim que o ADM ou FISCAL confirmar o sorteio da rodada, os 3 times
-            aparecerão aqui.
+          <p className="text-sm text-[#5a6270]">
+            {dados?.podeGestao
+              ? "Realize e confirme o sorteio em Gestão → Sorteio para publicar os 3 times da rodada."
+              : "Assim que o ADM ou FISCAL confirmar o sorteio da rodada, os 3 times aparecerão aqui."}
           </p>
+          {dados?.podeGestao && (
+            <div className="pt-1">
+              <Link
+                href={
+                  grupoId
+                    ? `/gestao/sorteio?grupoId=${grupoId}`
+                    : "/gestao/sorteio"
+                }
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+              >
+                Ir para Gestão → Sorteio
+              </Link>
+            </div>
+          )}
         </div>
       ) : (
         <>
+          {dados.sorteio.status === "rascunho" && dados.podeGestao && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-3 text-xs font-semibold text-[#021849]">
+              <span>
+                Rascunho de sorteio aguardando confirmação. Os jogadores ainda
+                não veem estes times.
+              </span>
+              <Link
+                href={
+                  grupoId
+                    ? `/gestao/sorteio?grupoId=${grupoId}`
+                    : "/gestao/sorteio"
+                }
+                className="inline-flex min-h-9 items-center rounded-lg bg-[#0066e6] px-3 text-xs font-bold text-white transition hover:bg-[#0052bd]"
+              >
+                Revisar e confirmar
+              </Link>
+            </div>
+          )}
+
           {dados.sorteio.status === "desatualizado" && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
-              Sorteio desatualizado: houve alteração na lista de titulares após a
-              confirmação. Aguarde o ajuste do FISCAL ou ADM.
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+              <span>
+                Sorteio desatualizado: houve alteração na lista de titulares
+                após a confirmação. Aguarde o ajuste do FISCAL ou ADM.
+              </span>
+              {dados.podeGestao && (
+                <Link
+                  href={
+                    grupoId
+                      ? `/gestao/sorteio?grupoId=${grupoId}`
+                      : "/gestao/sorteio"
+                  }
+                  className="inline-flex min-h-9 items-center rounded-lg bg-amber-700 px-3 text-xs font-bold text-white transition hover:bg-amber-800"
+                >
+                  Ajustar em Gestão → Sorteio
+                </Link>
+              )}
             </div>
           )}
 

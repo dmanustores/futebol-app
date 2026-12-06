@@ -138,6 +138,7 @@ export async function PATCH(
     whatsapp_mensagens_variantes,
     whatsapp_comandos_variantes,
     whatsapp_eventos,
+    whatsapp_lembrete_config,
   } = parsed.data;
 
   if (!permiteBot && whatsapp_bot_ativo) {
@@ -179,6 +180,9 @@ export async function PATCH(
       ? { whatsapp_comandos_variantes }
       : {}),
     ...(whatsapp_eventos !== undefined ? { whatsapp_eventos } : {}),
+    ...(whatsapp_lembrete_config !== undefined
+      ? { whatsapp_lembrete_config }
+      : {}),
   };
 
   const { data: atualizado, error: erroUpdate } = await db

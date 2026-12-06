@@ -1,4 +1,13 @@
 import { z } from "zod";
+import { normalizarTelefone } from "@/src/lib/telefone";
+
+const telefoneSchema = z
+  .string()
+  .trim()
+  .transform(normalizarTelefone)
+  .refine((v) => v.length >= 10 && v.length <= 13, {
+    message: "Informe um telefone (WhatsApp) válido com DDD.",
+  });
 
 export const atualizarEstrelasSchema = z.object({
   estrelas: z
@@ -46,3 +55,47 @@ export const atualizarNomeUsuarioSchema = z.object({
     .min(2, "O nome deve ter pelo menos 2 caracteres.")
     .max(120, "O nome pode ter no máximo 120 caracteres."),
 });
+
+export const atualizarDadosMembroSchema = z
+  .object({
+    nome: z
+      .string()
+      .trim()
+      .min(2, "O nome deve ter pelo menos 2 caracteres.")
+      .max(120, "O nome pode ter no máximo 120 caracteres.")
+      .optional(),
+    apelido: z
+      .string()
+      .trim()
+      .min(2, "O apelido deve ter pelo menos 2 caracteres.")
+      .max(60, "O apelido pode ter no máximo 60 caracteres.")
+      .optional(),
+    telefone: telefoneSchema.optional(),
+    posicao: z
+      .enum(["linha", "goleiro"], {
+        message: "Escolha Linha ou Goleiro.",
+      })
+      .optional(),
+  })
+  .refine(
+    (v) =>
+      v.nome !== undefined ||
+      v.apelido !== undefined ||
+      v.telefone !== undefined ||
+      v.posicao !== undefined,
+    { message: "Informe ao menos um campo para atualizar." },
+  );
+
+export const atualizarDadosUsuarioSuperadminSchema = z
+  .object({
+    nome: z
+      .string()
+      .trim()
+      .min(2, "O nome deve ter pelo menos 2 caracteres.")
+      .max(120, "O nome pode ter no máximo 120 caracteres.")
+      .optional(),
+    telefone: telefoneSchema.optional(),
+  })
+  .refine((v) => v.nome !== undefined || v.telefone !== undefined, {
+    message: "Informe ao menos um campo para atualizar.",
+  });

@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, MessageSquareQuote } from "lucide-react";
+import { BellRing, Clock, MessageSquareQuote } from "lucide-react";
+import {
+  HORAS_SEM_INSCRICAO_LEMBRETE_OPCOES,
+  type LembreteVagasConfig,
+} from "@/src/domain/lembrete-vagas";
 import {
   PLANOS_LABEL,
   planoPermiteBotWhatsapp,
@@ -51,6 +55,8 @@ interface Props {
   onGrupoJidChange: (v: string) => void;
   eventos: WhatsappEventosAtivosConfig;
   onEventosChange: (v: WhatsappEventosAtivosConfig) => void;
+  lembreteConfig: LembreteVagasConfig;
+  onLembreteConfigChange: (v: LembreteVagasConfig) => void;
   variantes: WhatsappMensagensVariantesConfig;
   onVariantesChange: (v: WhatsappMensagensVariantesConfig) => void;
   comandosVariantes: WhatsappComandosVariantesConfig;
@@ -73,6 +79,8 @@ export function WhatsappBotConfigCard({
   onGrupoJidChange,
   eventos,
   onEventosChange,
+  lembreteConfig,
+  onLembreteConfigChange,
   variantes,
   onVariantesChange,
   comandosVariantes,
@@ -280,43 +288,130 @@ export function WhatsappBotConfigCard({
             const chave = item.chave as keyof WhatsappEventosAtivosConfig;
             const ativoEvento = eventos[chave];
             return (
-              <label
+              <div
                 key={item.chave}
-                className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-3.5 transition hover:border-[#cbd5e1]"
+                className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5 transition hover:border-[#cbd5e1]"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-sm font-extrabold text-[#1a1a2e]">
-                      {item.titulo}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        ativoEvento
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-[#f1f5f9] text-[#64748b]"
-                      }`}
-                    >
-                      {ativoEvento ? "Ativo" : "Pausado"}
-                    </span>
+                <label className="flex cursor-pointer items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-extrabold text-[#1a1a2e]">
+                        {item.titulo}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          ativoEvento
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-[#f1f5f9] text-[#64748b]"
+                        }`}
+                      >
+                        {ativoEvento ? "Ativo" : "Pausado"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
+                      {item.quando}
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
-                    {item.quando}
-                  </p>
-                </div>
 
-                <input
-                  type="checkbox"
-                  checked={ativoEvento}
-                  onChange={(e) =>
-                    onEventosChange({
-                      ...eventos,
-                      [chave]: e.target.checked,
-                    })
-                  }
-                  disabled={salvando}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#0066e6]"
-                />
-              </label>
+                  <input
+                    type="checkbox"
+                    checked={ativoEvento}
+                    onChange={(e) =>
+                      onEventosChange({
+                        ...eventos,
+                        [chave]: e.target.checked,
+                      })
+                    }
+                    disabled={salvando}
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#0066e6]"
+                  />
+                </label>
+
+                {item.chave === "lembrete_vagas" && ativoEvento && (
+                  <div className="mt-3 space-y-3 border-t border-[#f1f5f9] pt-3">
+                    <div>
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-[#1a1a2e]">
+                        <Clock
+                          size={13}
+                          strokeWidth={ICON_STROKE}
+                          className="text-[#0066e6]"
+                          aria-hidden="true"
+                        />
+                        <span>Tempo sem nova inscrição antes de lembrar</span>
+                      </p>
+                      <div className="mt-2 grid grid-cols-4 gap-1.5">
+                        {HORAS_SEM_INSCRICAO_LEMBRETE_OPCOES.map((horas) => {
+                          const selecionado =
+                            lembreteConfig.horas_sem_inscricao === horas;
+                          return (
+                            <button
+                              key={horas}
+                              type="button"
+                              disabled={salvando}
+                              onClick={() =>
+                                onLembreteConfigChange({
+                                  ...lembreteConfig,
+                                  horas_sem_inscricao: horas,
+                                })
+                              }
+                              className={`min-h-10 rounded-xl border px-2 py-1.5 text-xs font-bold transition ${
+                                selecionado
+                                  ? "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
+                                  : "border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:border-[#cbd5e1]"
+                              }`}
+                            >
+                              {horas}h{horas === 3 ? " (padrão)" : ""}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-bold text-[#1a1a2e]">
+                        Janelas permitidas (máx. 1x por período, sempre antes do jogo)
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {(
+                          [
+                            {
+                              campo: "enviar_manha" as const,
+                              label: "Manhã (08h–13h)",
+                            },
+                            {
+                              campo: "enviar_tarde" as const,
+                              label: "Tarde (13h–19h)",
+                            },
+                            {
+                              campo: "enviar_noite" as const,
+                              label: "Início da noite (19h–21h)",
+                            },
+                          ] as const
+                        ).map((janela) => (
+                          <label
+                            key={janela.campo}
+                            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#1a1a2e]"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={lembreteConfig[janela.campo]}
+                              disabled={salvando}
+                              onChange={(e) =>
+                                onLembreteConfigChange({
+                                  ...lembreteConfig,
+                                  [janela.campo]: e.target.checked,
+                                })
+                              }
+                              className="h-4 w-4 accent-[#0066e6]"
+                            />
+                            <span>{janela.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

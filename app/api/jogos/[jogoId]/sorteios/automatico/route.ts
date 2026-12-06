@@ -49,7 +49,10 @@ export async function POST(
     fuso,
   );
 
-  if (agora.getTime() < rodada.dataHoraSorteio.getTime()) {
+  if (
+    !auth.dados.usuario.is_superadmin &&
+    agora.getTime() < rodada.dataHoraSorteio.getTime()
+  ) {
     return jsonErro(
       `O sorteio automático só é liberado às ${rodada.horaSorteioConfigurada} do dia do jogo (a partir de ${formatarDataHoraFuso(rodada.dataHoraSorteio.toISOString(), fuso)}).`,
       409,

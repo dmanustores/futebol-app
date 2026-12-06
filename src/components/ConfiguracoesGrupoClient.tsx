@@ -11,6 +11,10 @@ import {
 import { AppLoader } from "@/src/components/AppLoader";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import {
+  LEMBRETE_VAGAS_CONFIG_PADRAO,
+  type LembreteVagasConfig,
+} from "@/src/domain/lembrete-vagas";
 import type {
   ComandoRodapeBot,
   EventoBotWhatsapp,
@@ -95,6 +99,8 @@ export function ConfiguracoesGrupoClient() {
     useState<WhatsappComandosVariantesConfig>({});
   const [whatsappEventos, setWhatsappEventos] =
     useState<WhatsappEventosAtivosConfig>({ ...WHATSAPP_EVENTOS_PADRAO });
+  const [whatsappLembreteConfig, setWhatsappLembreteConfig] =
+    useState<LembreteVagasConfig>({ ...LEMBRETE_VAGAS_CONFIG_PADRAO });
 
   const [carregandoGrupos, setCarregandoGrupos] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -238,6 +244,10 @@ export function ConfiguracoesGrupoClient() {
           ...WHATSAPP_EVENTOS_PADRAO,
           ...(g.config?.whatsapp_eventos ?? {}),
         });
+        setWhatsappLembreteConfig({
+          ...LEMBRETE_VAGAS_CONFIG_PADRAO,
+          ...(g.config?.whatsapp_lembrete_config ?? {}),
+        });
       })
       .catch(() => {
         if (ativo) setErro("Erro de conexão.");
@@ -293,6 +303,7 @@ export function ConfiguracoesGrupoClient() {
           whatsapp_mensagens_variantes: variantesSanitizadas,
           whatsapp_comandos_variantes: comandosVariantesSanitizadas,
           whatsapp_eventos: whatsappEventos,
+          whatsapp_lembrete_config: whatsappLembreteConfig,
         }),
       });
       const data = await res.json();
@@ -804,6 +815,8 @@ export function ConfiguracoesGrupoClient() {
                     onGrupoJidChange={setWhatsappGrupoJid}
                     eventos={whatsappEventos}
                     onEventosChange={setWhatsappEventos}
+                    lembreteConfig={whatsappLembreteConfig}
+                    onLembreteConfigChange={setWhatsappLembreteConfig}
                     variantes={whatsappVariantes}
                     onVariantesChange={setWhatsappVariantes}
                     comandosVariantes={whatsappComandosVariantes}

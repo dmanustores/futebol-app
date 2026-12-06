@@ -63,6 +63,7 @@ export async function GET(
   );
   const agora = new Date();
   const sorteioAutomaticoLiberado =
+    auth.dados.usuario.is_superadmin ||
     agora.getTime() >= rodadaJogo.dataHoraSorteio.getTime();
   const horarioSorteioAutomatico = rodadaJogo.horaSorteioConfigurada;
   const dataHoraSorteioAutomatico = rodadaJogo.dataHoraSorteio.toISOString();

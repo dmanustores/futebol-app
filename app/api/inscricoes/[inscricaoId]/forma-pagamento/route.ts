@@ -3,7 +3,12 @@ import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
 import { normalizarFormasPagamentoAceitas } from "@/src/schemas/grupos";
 import { trocarFormaPagamentoSchema } from "@/src/schemas/pagamentos";
 import { getDb } from "@/src/server/db";
-import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -58,8 +63,42 @@ export async function PATCH(
   const membro = Array.isArray(insc.membro) ? insc.membro[0] : insc.membro;
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
 
-  if (!membro || membro.usuario_id !== auth.dados.id) {
+  if (!membro) {
+    return jsonErro("inscricao_nao_encontrada", 404);
+  }
+
+  const ehDono = membro.usuario_id === auth.dados.id;
+  let ehAdm = auth.dados.is_superadmin;
+  if (!ehAdm) {
+    const membroSolicitante = await obterMembroDoGrupo(
+      membro.grupo_id,
+      auth.dados.id,
+    );
+    ehAdm = Boolean(
+      membroSolicitante &&
+        membroSolicitante.status === "ativo" &&
+        membroSolicitante.papel_adm,
+    );
+  }
+
+  if (!ehDono && !ehAdm) {
     return jsonErro("sem_permissao", 403);
+  }
+
+  if (insc.situacao !== "ativa") {
+    return jsonErro(
+      "Esta inscrição não está mais ativa.",
+      409,
+      "inscricao_inativa",
+    );
+  }
+
+  if (insc.status_pagamento === "pago") {
+    return jsonErro(
+      "Esta inscrição já está paga. Faça um estorno no Financeiro antes de alterar.",
+      409,
+      "inscricao_ja_paga",
+    );
   }
 
   const { data: grupo } = await db
@@ -75,7 +114,9 @@ export async function PATCH(
     grupo?.fuso || "America/Sao_Paulo",
   );
 
+  // Jogador comum respeita o prazo limite; ADM/Superadmin pode alterar a qualquer momento para destravar o jogo
   if (
+    !ehAdm &&
     !podeTrocarFormaPagamento(
       {
         situacao: insc.situacao,
@@ -111,14 +152,18 @@ export async function PATCH(
     );
   }
 
-  const novoStatus =
-    novaForma === "pix" ? "pendente" : "local";
+  const novoStatus = novaForma === "pix" ? "pendente" : "local";
+  const novoPrazo =
+    novaForma === "pix"
+      ? (insc.prazo_pagamento ?? rodada.dataHoraPrazoPagamento.toISOString())
+      : null;
 
   const { error: erroUpdate } = await db
     .from("inscricoes")
     .update({
       forma_pagamento: novaForma,
       status_pagamento: novoStatus,
+      prazo_pagamento: novoPrazo,
     })
     .eq("id", inscricaoId);
 
@@ -127,7 +172,7 @@ export async function PATCH(
   await registrarLog({
     grupoId: membro.grupo_id,
     usuarioId: auth.dados.id,
-    acao: "forma_pagamento_alterada",
+    acao: ehAdm && !ehDono ? "forma_pagamento_alterada_adm" : "forma_pagamento_alterada",
     entidade: "inscricoes",
     entidadeId: inscricaoId,
     antes: {
@@ -137,6 +182,7 @@ export async function PATCH(
     depois: {
       forma_pagamento: novaForma,
       status_pagamento: novoStatus,
+      por_adm: ehAdm && !ehDono,
     },
   });
 

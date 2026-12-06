@@ -128,4 +128,69 @@ describe("Regras do lembrete automático de vagas abertas", () => {
     assert.equal(aposJogo.deveEnviar, false);
     assert.equal(aposJogo.motivo, "apos_hora_jogo");
   });
+
+  it("respeita intervalo personalizado (2h/6h) e janelas habilitadas por grupo", () => {
+    // Com 2h sem inscrição habilitado no grupo, após 2h15 já dispara
+    const duasHoras = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T14:15:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: new Date("2026-12-05T12:00:00-03:00"),
+      titularesAtivos: 11,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+      config: {
+        horas_sem_inscricao: 2,
+        enviar_manha: true,
+        enviar_tarde: true,
+        enviar_noite: false,
+      },
+    });
+    assert.equal(duasHoras.deveEnviar, true);
+    assert.equal(duasHoras.periodo, "tarde");
+
+    // Início da noite (19h30) antes de um jogo às 21h só dispara se enviar_noite = true
+    const jogo21h = new Date("2026-12-07T21:00:00-03:00");
+    const noiteDesligada = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T19:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: jogo21h,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: null,
+      titularesAtivos: 10,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+      config: {
+        horas_sem_inscricao: 3,
+        enviar_manha: true,
+        enviar_tarde: true,
+        enviar_noite: false,
+      },
+    });
+    assert.equal(noiteDesligada.deveEnviar, false);
+    assert.equal(noiteDesligada.motivo, "fora_horario_permitido");
+
+    const noiteLigada = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T19:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: jogo21h,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: null,
+      titularesAtivos: 10,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: null,
+      config: {
+        horas_sem_inscricao: 3,
+        enviar_manha: true,
+        enviar_tarde: true,
+        enviar_noite: true,
+      },
+    });
+    assert.equal(noiteLigada.deveEnviar, true);
+    assert.equal(noiteLigada.periodo, "noite");
+  });
 });

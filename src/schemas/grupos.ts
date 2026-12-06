@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  extrairConfigLembreteVagas,
+  type LembreteVagasConfig,
+} from "@/src/domain/lembrete-vagas";
+import {
   MAX_VARIANTES_MENSAGEM_BOT,
   normalizarPlanoGrupo,
   type ComandoRodapeBot,
@@ -136,6 +140,7 @@ export interface GrupoConfigDados {
   whatsapp_mensagens_variantes?: WhatsappMensagensVariantesConfig;
   whatsapp_comandos_variantes?: WhatsappComandosVariantesConfig;
   whatsapp_eventos?: WhatsappEventosAtivosConfig;
+  whatsapp_lembrete_config?: LembreteVagasConfig;
   plano?: PlanoGrupo;
 }
 
@@ -392,6 +397,16 @@ export const camposConfigGrupoSchema = z.object({
       suplente_promovido: z.boolean().optional(),
       times_confirmados: z.boolean().optional(),
       sorteio_desatualizado: z.boolean().optional(),
+    })
+    .optional(),
+  whatsapp_lembrete_config: z
+    .object({
+      horas_sem_inscricao: z
+        .union([z.literal(2), z.literal(3), z.literal(4), z.literal(6)])
+        .optional(),
+      enviar_manha: z.boolean().optional(),
+      enviar_tarde: z.boolean().optional(),
+      enviar_noite: z.boolean().optional(),
     })
     .optional(),
 });
@@ -668,6 +683,9 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       times_confirmados: lerEv("times_confirmados"),
       sorteio_desatualizado: lerEv("sorteio_desatualizado"),
     },
+    whatsapp_lembrete_config: extrairConfigLembreteVagas(
+      obj.whatsapp_lembrete_config,
+    ),
     plano: normalizarPlanoGrupo(obj.plano),
   };
 }

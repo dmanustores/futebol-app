@@ -185,6 +185,23 @@ export function ListaJogoClient() {
   const [regraPromoverSuplenteAntesPrazo, setRegraPromoverSuplenteAntesPrazo] =
     useState(false);
   const [salvandoRegraConvidados, setSalvandoRegraConvidados] = useState(false);
+  const [mostrarFormInscreverMembro, setMostrarFormInscreverMembro] =
+    useState(false);
+  const [membrosGrupo, setMembrosGrupo] = useState<
+    Array<{
+      id: string;
+      apelido: string;
+      posicao: "linha" | "goleiro";
+      usuario: { nome: string };
+    }>
+  >([]);
+  const [carregandoMembros, setCarregandoMembros] = useState(false);
+  const [membroSelecionadoId, setMembroSelecionadoId] = useState("");
+  const [formaPagamentoAdm, setFormaPagamentoAdm] = useState<
+    "pix" | "dinheiro" | "cartao"
+  >("pix");
+  const [salvandoInscricaoAdm, setSalvandoInscricaoAdm] = useState(false);
+  const [trocandoFormaId, setTrocandoFormaId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
 
@@ -551,6 +568,112 @@ export function ListaJogoClient() {
       setToastMsg("Erro de conexão.");
     } finally {
       setSalvandoConvidado(false);
+    }
+  }
+
+  async function abrirFormInscreverMembro() {
+    if (!grupoId) return;
+    if (mostrarFormInscreverMembro) {
+      setMostrarFormInscreverMembro(false);
+      return;
+    }
+    const aceitas = dadosJogo?.grupo.formas_pagamento_aceitas ?? [
+      "pix",
+      "dinheiro",
+      "cartao",
+    ];
+    if (!aceitas.includes(formaPagamentoAdm)) {
+      setFormaPagamentoAdm(aceitas[0] ?? "pix");
+    }
+    setMostrarFormInscreverMembro(true);
+    setCarregandoMembros(true);
+    try {
+      const res = await fetch(`/api/grupos/${grupoId}/membros`);
+      const data = await res.json();
+      if (res.ok) {
+        setMembrosGrupo(data.membros ?? []);
+      } else {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível carregar os membros.");
+      }
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setCarregandoMembros(false);
+    }
+  }
+
+  async function inscreverMembroPeloAdm(e: React.FormEvent) {
+    e.preventDefault();
+    if (!dadosJogo?.jogo?.id || !membroSelecionadoId) return;
+    setSalvandoInscricaoAdm(true);
+    try {
+      const res = await fetch(`/api/jogos/${dadosJogo.jogo.id}/inscricoes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          membroId: membroSelecionadoId,
+          forma_pagamento: formaPagamentoAdm,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível inscrever o membro.");
+        return;
+      }
+      const membroNome =
+        membrosGrupo.find((m) => m.id === membroSelecionadoId)?.apelido ??
+        "Membro";
+      setMembroSelecionadoId("");
+      setMostrarFormInscreverMembro(false);
+      setToastTipo("sucesso");
+      setToastMsg(
+        data.inscricao?.tipo === "suplente"
+          ? `${membroNome} inscrito na fila de suplentes!`
+          : `${membroNome} inscrito na lista!`,
+      );
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setSalvandoInscricaoAdm(false);
+    }
+  }
+
+  async function alternarFormaPagamentoAdm(
+    item: LinhaInscricao,
+    novaForma: "pix" | "dinheiro" | "cartao",
+  ) {
+    setTrocandoFormaId(item.id);
+    try {
+      const res = await fetch(`/api/inscricoes/${item.id}/forma-pagamento`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forma_pagamento: novaForma }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(
+          data.erro || "Não foi possível alterar a forma de pagamento.",
+        );
+        return;
+      }
+      setToastTipo("sucesso");
+      setToastMsg(
+        novaForma === "pix"
+          ? `${item.apelido} alterado para Pix (pendente).`
+          : `${item.apelido} alterado para pagamento no local.`,
+      );
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setTrocandoFormaId(null);
     }
   }
 
@@ -957,7 +1080,7 @@ export function ListaJogoClient() {
                     onClick={copiarLinkConviteGrupo}
                     title="Copiar link de convite do grupo"
                     aria-label="Copiar link de convite do grupo"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -982,7 +1105,7 @@ export function ListaJogoClient() {
                   onClick={copiarListaWhatsApp}
                   title="Copiar lista para WhatsApp"
                   aria-label="Copiar lista para WhatsApp"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -1221,7 +1344,7 @@ export function ListaJogoClient() {
                           type="button"
                           disabled={processandoPresenca}
                           onClick={cancelarNaoVouDireto}
-                          className="text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
+                          className="tap-target text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
                         >
                           {processandoPresenca ? "Cancelando..." : "Não vou"}
                         </button>
@@ -1229,7 +1352,7 @@ export function ListaJogoClient() {
                     ) : (
                       <Link
                         href={`/minha-inscricao?grupoId=${grupoId}`}
-                        className="text-xs font-semibold text-[#dbeafe] transition hover:text-white hover:underline"
+                        className="tap-target text-xs font-semibold text-[#dbeafe] transition hover:text-white hover:underline"
                       >
                         Ver comprovante
                       </Link>
@@ -1246,7 +1369,7 @@ export function ListaJogoClient() {
                     <div className="flex items-center gap-3">
                       <Link
                         href={`/minha-inscricao?grupoId=${grupoId}`}
-                        className="text-xs font-semibold text-[#38c6ff] hover:underline"
+                        className="tap-target text-xs font-semibold text-[#38c6ff] hover:underline"
                       >
                         Pagar via Pix
                       </Link>
@@ -1368,14 +1491,144 @@ export function ListaJogoClient() {
 
           {/* Titulares */}
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                Titulares ({titulares.length}/{vagasTitulares})
-              </h2>
-              <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
-                {titulares.filter((t) => t.posicao === "goleiro").length} goleiro(s)
-              </span>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                  Titulares ({titulares.length}/{vagasTitulares})
+                </h2>
+                <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
+                  {titulares.filter((t) => t.posicao === "goleiro").length} goleiro(s)
+                </span>
+              </div>
+              {podeRemoverAdm && dadosJogo?.jogo?.status === "aberto" && (
+                <button
+                  type="button"
+                  onClick={() => void abrirFormInscreverMembro()}
+                  className="inline-flex min-h-9 items-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#dbeafe]"
+                >
+                  {mostrarFormInscreverMembro
+                    ? "Fechar"
+                    : "+ Inscrever membro"}
+                </button>
+              )}
             </div>
+
+            {podeRemoverAdm &&
+              mostrarFormInscreverMembro &&
+              dadosJogo?.jogo?.status === "aberto" && (
+                <form
+                  onSubmit={inscreverMembroPeloAdm}
+                  className="mb-3 space-y-3 rounded-xl border border-[#bfdbfe] bg-[#f4f7fc] p-3.5"
+                >
+                  <p className="text-xs font-bold text-[#021849]">
+                    Inscrever membro manualmente (ADM)
+                  </p>
+                  {carregandoMembros ? (
+                    <p className="text-xs text-[#5a6270]">
+                      Carregando membros...
+                    </p>
+                  ) : (
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="adm-membro-select"
+                          className="block text-xs font-semibold text-[#1a1a2e]"
+                        >
+                          Membro ativo
+                        </label>
+                        <select
+                          id="adm-membro-select"
+                          required
+                          value={membroSelecionadoId}
+                          onChange={(e) =>
+                            setMembroSelecionadoId(e.target.value)
+                          }
+                          disabled={salvandoInscricaoAdm}
+                          className="mt-1 w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                        >
+                          <option value="">Selecione um membro...</option>
+                          {membrosGrupo
+                            .filter((m) => {
+                              const jaInscrito = [
+                                ...titulares,
+                                ...suplentes,
+                              ].some(
+                                (i) =>
+                                  !i.eh_convidado &&
+                                  i.apelido === m.apelido &&
+                                  i.nome === m.usuario.nome,
+                              );
+                              return !jaInscrito;
+                            })
+                            .map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.apelido} ({m.usuario.nome}) ·{" "}
+                                {m.posicao === "goleiro" ? "Goleiro" : "Linha"}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="adm-forma-pagamento"
+                          className="block text-xs font-semibold text-[#1a1a2e]"
+                        >
+                          Pagamento
+                        </label>
+                        <select
+                          id="adm-forma-pagamento"
+                          value={formaPagamentoAdm}
+                          onChange={(e) =>
+                            setFormaPagamentoAdm(
+                              e.target.value as "pix" | "dinheiro" | "cartao",
+                            )
+                          }
+                          disabled={salvandoInscricaoAdm}
+                          className="mt-1 w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                        >
+                          {(
+                            dadosJogo?.grupo.formas_pagamento_aceitas ?? [
+                              "pix",
+                              "dinheiro",
+                              "cartao",
+                            ]
+                          ).map((fp) => (
+                            <option key={fp} value={fp}>
+                              {fp === "pix"
+                                ? "Pix"
+                                : fp === "dinheiro"
+                                  ? "Dinheiro (no local)"
+                                  : "Cartão (no local)"}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={
+                        salvandoInscricaoAdm ||
+                        carregandoMembros ||
+                        !membroSelecionadoId
+                      }
+                      className="rounded-lg bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
+                    >
+                      {salvandoInscricaoAdm
+                        ? "Inscrevendo..."
+                        : "Inscrever na lista"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMostrarFormInscreverMembro(false)}
+                      className="rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] hover:text-[#1a1a2e]"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              )}
 
             {titulares.length === 0 ? (
               <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
@@ -1488,6 +1741,51 @@ export function ListaJogoClient() {
                             className="min-w-[7.5rem]"
                           />
                         )}
+                        {podeRemoverAdm &&
+                          !item.eh_convidado &&
+                          item.status_pagamento !== "pago" && (() => {
+                            const aceitas =
+                              dadosJogo?.grupo.formas_pagamento_aceitas ?? [
+                                "pix",
+                                "dinheiro",
+                                "cartao",
+                              ];
+                            const formaLocal = aceitas.includes("dinheiro")
+                              ? "dinheiro"
+                              : aceitas.includes("cartao")
+                                ? "cartao"
+                                : null;
+                            const podeIrParaLocal =
+                              item.forma_pagamento === "pix" && Boolean(formaLocal);
+                            const podeIrParaPix =
+                              item.forma_pagamento !== "pix" && aceitas.includes("pix");
+                            if (!podeIrParaLocal && !podeIrParaPix) return null;
+                            const destino: "pix" | "dinheiro" | "cartao" =
+                              podeIrParaLocal
+                                ? (formaLocal as "dinheiro" | "cartao")
+                                : "pix";
+                            return (
+                              <button
+                                type="button"
+                                disabled={trocandoFormaId === item.id}
+                                onClick={() =>
+                                  void alternarFormaPagamentoAdm(item, destino)
+                                }
+                                title={
+                                  podeIrParaLocal
+                                    ? "Alterar pagamento para No local"
+                                    : "Alterar pagamento para Pix"
+                                }
+                                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-xl border border-[#cbd5e1] bg-white px-2.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
+                              >
+                                {trocandoFormaId === item.id
+                                  ? "..."
+                                  : podeIrParaLocal
+                                    ? "→ No local"
+                                    : "→ Pix"}
+                              </button>
+                            );
+                          })()}
                         {podeRemoverAdm && (
                           <button
                             type="button"

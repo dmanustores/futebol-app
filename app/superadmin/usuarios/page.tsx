@@ -36,8 +36,9 @@ export default function SuperadminUsuariosPage() {
   const [resetandoId, setResetandoId] = useState<string | null>(null);
   const [usuarioAnonimizar, setUsuarioAnonimizar] =
     useState<UsuarioItem | null>(null);
-  const [editandoNomeId, setEditandoNomeId] = useState<string | null>(null);
+  const [editandoUsuarioId, setEditandoUsuarioId] = useState<string | null>(null);
   const [nomeRascunho, setNomeRascunho] = useState("");
+  const [telefoneRascunho, setTelefoneRascunho] = useState("");
 
   const carregar = useCallback(async (termo: string) => {
     setCarregando(true);
@@ -128,29 +129,33 @@ export default function SuperadminUsuariosPage() {
     }
   }
 
-  function iniciarEdicaoNome(u: UsuarioItem) {
+  function iniciarEdicaoDados(u: UsuarioItem) {
     setErro(null);
     setMensagem(null);
-    setEditandoNomeId(u.id);
+    setEditandoUsuarioId(u.id);
     setNomeRascunho(u.nome);
+    setTelefoneRascunho(formatarTelefone(u.telefone));
   }
 
-  function cancelarEdicaoNome() {
-    setEditandoNomeId(null);
+  function cancelarEdicaoDados() {
+    setEditandoUsuarioId(null);
     setNomeRascunho("");
+    setTelefoneRascunho("");
   }
 
-  async function salvarNome(e: FormEvent, u: UsuarioItem) {
+  async function salvarDadosUsuario(e: FormEvent, u: UsuarioItem) {
     e.preventDefault();
     const novoNome = nomeRascunho.trim();
+    const novoTelefone = telefoneRascunho.trim();
+
     if (novoNome.length < 2) {
       setErro("O nome deve ter pelo menos 2 caracteres.");
       setMensagem(null);
       return;
     }
-
-    if (novoNome === u.nome) {
-      cancelarEdicaoNome();
+    if (novoTelefone.replace(/\D/g, "").length < 10) {
+      setErro("Informe um telefone (WhatsApp) válido com DDD.");
+      setMensagem(null);
       return;
     }
 
@@ -159,25 +164,26 @@ export default function SuperadminUsuariosPage() {
     setMensagem(null);
 
     try {
-      const res = await fetch(`/api/superadmin/usuarios/${u.id}/nome`, {
+      const res = await fetch(`/api/superadmin/usuarios/${u.id}/dados`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: novoNome }),
+        body: JSON.stringify({ nome: novoNome, telefone: novoTelefone }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setErro(data.erro || "Não foi possível atualizar o nome.");
+        setErro(data.erro || "Não foi possível atualizar os dados.");
         return;
       }
 
       setUsuarios((prev) =>
         prev.map((item) =>
-          item.id === u.id ? { ...item, nome: data.nome } : item,
+          item.id === u.id
+            ? { ...item, nome: data.nome, telefone: data.telefone }
+            : item,
         ),
       );
-      setEditandoNomeId(null);
-      setNomeRascunho("");
-      setMensagem("Nome de cadastro atualizado.");
+      cancelarEdicaoDados();
+      setMensagem("Dados do usuário atualizados.");
     } catch {
       setErro("Erro de conexão.");
     } finally {
@@ -192,7 +198,7 @@ export default function SuperadminUsuariosPage() {
           Usuários
         </h1>
         <p className="mt-1 text-sm text-[#5a6270]">
-          Busque contas, edite nomes de cadastro, gere senhas temporárias ou anonimize usuários (LGPD).
+          Busque contas, edite nome e telefone de cadastro, gere senhas temporárias ou anonimize usuários (LGPD).
         </p>
       </div>
 
@@ -277,51 +283,73 @@ export default function SuperadminUsuariosPage() {
                         </span>
                       )}
                     </p>
-                    {u.status !== "bloqueado" && editandoNomeId !== u.id && (
+                    {u.status !== "bloqueado" && editandoUsuarioId !== u.id && (
                       <button
                         type="button"
                         disabled={resetandoId === u.id}
-                        onClick={() => iniciarEdicaoNome(u)}
+                        onClick={() => iniciarEdicaoDados(u)}
                         className="tap-target shrink-0 text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
                       >
-                        Editar nome
+                        Editar dados
                       </button>
                     )}
                   </div>
 
-                  {editandoNomeId === u.id && (
+                  {editandoUsuarioId === u.id && (
                     <form
-                      onSubmit={(e) => salvarNome(e, u)}
-                      className="mt-2 mb-1 flex w-full max-w-full flex-col gap-2 sm:flex-row sm:items-center"
+                      onSubmit={(e) => salvarDadosUsuario(e, u)}
+                      className="mt-2 mb-1 space-y-2 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3"
                     >
-                      <input
-                        type="text"
-                        value={nomeRascunho}
-                        onChange={(e) => setNomeRascunho(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") cancelarEdicaoNome();
-                        }}
-                        minLength={2}
-                        maxLength={120}
-                        required
-                        autoFocus
-                        disabled={resetandoId === u.id}
-                        aria-label={`Nome de cadastro de ${u.nome}`}
-                        className="min-h-11 w-full min-w-0 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60 sm:max-w-xs"
-                      />
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5a6270]">
+                            Nome de cadastro
+                          </label>
+                          <input
+                            type="text"
+                            value={nomeRascunho}
+                            onChange={(e) => setNomeRascunho(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") cancelarEdicaoDados();
+                            }}
+                            minLength={2}
+                            maxLength={120}
+                            required
+                            autoFocus
+                            disabled={resetandoId === u.id}
+                            aria-label={`Nome de cadastro de ${u.nome}`}
+                            className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5a6270]">
+                            Telefone (WhatsApp)
+                          </label>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            value={telefoneRascunho}
+                            onChange={(e) => setTelefoneRascunho(e.target.value)}
+                            required
+                            disabled={resetandoId === u.id}
+                            aria-label={`Telefone de ${u.nome}`}
+                            className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
+                          />
+                        </div>
+                      </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <button
                           type="submit"
                           disabled={resetandoId === u.id}
-                          className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
+                          className="inline-flex min-h-10 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                         >
                           {resetandoId === u.id ? "Salvando..." : "Salvar"}
                         </button>
                         <button
                           type="button"
                           disabled={resetandoId === u.id}
-                          onClick={cancelarEdicaoNome}
-                          className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
+                          onClick={cancelarEdicaoDados}
+                          className="inline-flex min-h-10 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                         >
                           Cancelar
                         </button>

@@ -381,6 +381,7 @@ export async function executarTickGrupo(
         titularesAtivos: titularesAtivos.length,
         maxTitulares,
         ultimoLembreteEnviadoEm: ultimoLembreteEm,
+        config: cfgGrupo.whatsapp_lembrete_config,
       });
 
       if (avaliacao.deveEnviar) {
@@ -425,14 +426,25 @@ export async function executarTickTodosGrupos(agora = new Date()) {
     throw new Error("Falha ao listar grupos no tick");
   }
 
-  // Limpa tentativas de login antigas (> 7 dias) para evitar crescimento indefinido da tabela
+  // Limpa tentativas de login antigas (> 7 dias) e feedbacks resolvidos (> 90 dias) globalmente
   const limiteTentativas = new Date(
     agora.getTime() - 7 * 24 * 60 * 60 * 1000,
   ).toISOString();
-  await db
-    .from("login_tentativas")
-    .delete()
-    .lt("criado_em", limiteTentativas);
+  const limiteFeedbacks90Dias = new Date(
+    agora.getTime() - 90 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  await Promise.all([
+    db
+      .from("login_tentativas")
+      .delete()
+      .lt("criado_em", limiteTentativas),
+    db
+      .from("feedbacks")
+      .delete()
+      .eq("status", "resolvido")
+      .lt("atualizado_em", limiteFeedbacks90Dias),
+  ]);
 
   const TAMANHO_LOTE = 5;
   const resultados: ResultadoTickGrupo[] = [];

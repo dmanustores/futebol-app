@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { AppLoader } from "@/src/components/AppLoader";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { Toast } from "@/src/components/Toast";
 
 interface GrupoItem {
@@ -39,8 +40,12 @@ export function MembrosGestaoClient() {
   const [podeVerEstrelas, setPodeVerEstrelas] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [salvandoId, setSalvandoId] = useState<string | null>(null);
-  const [editandoNomeMembroId, setEditandoNomeMembroId] = useState<string | null>(null);
+  const [editandoMembroId, setEditandoMembroId] = useState<string | null>(null);
   const [nomeRascunho, setNomeRascunho] = useState("");
+  const [apelidoRascunho, setApelidoRascunho] = useState("");
+  const [telefoneRascunho, setTelefoneRascunho] = useState("");
+  const [posicaoRascunho, setPosicaoRascunho] = useState<"linha" | "goleiro">("linha");
+  const [membroInativar, setMembroInativar] = useState<MembroItem | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [senhaGerada, setSenhaGerada] = useState<{
@@ -243,29 +248,42 @@ export function MembrosGestaoClient() {
     }
   }
 
-  function iniciarEdicaoNome(membro: MembroItem) {
+  function iniciarEdicaoDados(membro: MembroItem) {
     setErro(null);
     setMensagem(null);
-    setEditandoNomeMembroId(membro.id);
+    setEditandoMembroId(membro.id);
     setNomeRascunho(membro.usuario.nome);
+    setApelidoRascunho(membro.apelido);
+    setTelefoneRascunho(formatarTelefone(membro.usuario.telefone));
+    setPosicaoRascunho(membro.posicao);
   }
 
-  function cancelarEdicaoNome() {
-    setEditandoNomeMembroId(null);
+  function cancelarEdicaoDados() {
+    setEditandoMembroId(null);
     setNomeRascunho("");
+    setApelidoRascunho("");
+    setTelefoneRascunho("");
   }
 
-  async function salvarNome(e: FormEvent, membro: MembroItem) {
+  async function salvarDadosMembro(e: FormEvent, membro: MembroItem) {
     e.preventDefault();
     const novoNome = nomeRascunho.trim();
+    const novoApelido = apelidoRascunho.trim();
+    const novoTelefone = telefoneRascunho.trim();
+
     if (novoNome.length < 2) {
       setErro("O nome deve ter pelo menos 2 caracteres.");
       setMensagem(null);
       return;
     }
-
-    if (novoNome === membro.usuario.nome) {
-      cancelarEdicaoNome();
+    if (novoApelido.length < 2) {
+      setErro("O apelido deve ter pelo menos 2 caracteres.");
+      setMensagem(null);
+      return;
+    }
+    if (novoTelefone.replace(/\D/g, "").length < 10) {
+      setErro("Informe um telefone (WhatsApp) válido com DDD.");
+      setMensagem(null);
       return;
     }
 
@@ -274,27 +292,77 @@ export function MembrosGestaoClient() {
     setMensagem(null);
 
     try {
-      const res = await fetch(`/api/membros/${membro.id}/nome`, {
+      const res = await fetch(`/api/membros/${membro.id}/dados`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: novoNome }),
+        body: JSON.stringify({
+          nome: novoNome,
+          apelido: novoApelido,
+          telefone: novoTelefone,
+          posicao: posicaoRascunho,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setErro(data.erro || "Não foi possível atualizar o nome.");
+        setErro(data.erro || "Não foi possível atualizar os dados do membro.");
         return;
       }
 
       setMembros((prev) =>
-        prev.map((item) =>
-          item.usuario_id === membro.usuario_id
-            ? { ...item, usuario: { ...item.usuario, nome: data.nome } }
-            : item,
-        ),
+        prev.map((item) => {
+          if (item.id === membro.id) {
+            return {
+              ...item,
+              apelido: data.apelido,
+              posicao: data.posicao,
+              usuario: {
+                ...item.usuario,
+                nome: data.nome,
+                telefone: data.telefone,
+              },
+            };
+          }
+          if (item.usuario_id === membro.usuario_id) {
+            return {
+              ...item,
+              usuario: {
+                ...item.usuario,
+                nome: data.nome,
+                telefone: data.telefone,
+              },
+            };
+          }
+          return item;
+        }),
       );
-      setEditandoNomeMembroId(null);
-      setNomeRascunho("");
-      setMensagem("Nome de cadastro atualizado.");
+      cancelarEdicaoDados();
+      setMensagem("Dados do membro atualizados.");
+    } catch {
+      setErro("Erro de conexão.");
+    } finally {
+      setSalvandoId(null);
+    }
+  }
+
+  async function executarInativarMembro() {
+    if (!membroInativar) return;
+    const alvo = membroInativar;
+    setSalvandoId(alvo.id);
+    setErro(null);
+    setMensagem(null);
+
+    try {
+      const res = await fetch(`/api/membros/${alvo.id}/inativar`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível inativar o membro.");
+        return;
+      }
+      setMembros((prev) => prev.filter((item) => item.id !== alvo.id));
+      setMembroInativar(null);
+      setMensagem(`${alvo.apelido} foi inativado neste grupo.`);
     } catch {
       setErro("Erro de conexão.");
     } finally {
@@ -322,7 +390,7 @@ export function MembrosGestaoClient() {
           </h1>
           <p className="text-sm text-[#5a6270]">
             {podeEditar
-              ? "Gerencie nome de cadastro, estrelas, papéis (FISCAL/ADM) e senha temporária."
+              ? "Gerencie dados cadastrais, posição, estrelas, papéis (FISCAL/ADM) e senha temporária."
               : "Visualização de membros e estrelas para montagem dos times."}
           </p>
         </div>
@@ -406,46 +474,103 @@ export function MembrosGestaoClient() {
                     · {formatarTelefone(m.usuario.telefone)}
                   </p>
 
-                  {podeEditar && editandoNomeMembroId === m.id && (
+                  {podeEditar && editandoMembroId === m.id && (
                     <form
-                      onSubmit={(e) => salvarNome(e, m)}
-                      className="mt-2 mb-1 flex w-full max-w-full flex-col gap-2 sm:flex-row sm:items-center"
+                      onSubmit={(e) => salvarDadosMembro(e, m)}
+                      className="mt-2.5 mb-1 space-y-2.5 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3"
                     >
-                      <input
-                        type="text"
-                        value={nomeRascunho}
-                        onChange={(e) => setNomeRascunho(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") cancelarEdicaoNome();
-                        }}
-                        minLength={2}
-                        maxLength={120}
-                        required
-                        autoFocus
-                        disabled={salvandoId === m.id}
-                        aria-label={`Nome de cadastro de ${m.apelido}`}
-                        className="min-h-11 w-full min-w-0 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60 sm:max-w-xs"
-                      />
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5a6270]">
+                            Nome de cadastro
+                          </label>
+                          <input
+                            type="text"
+                            value={nomeRascunho}
+                            onChange={(e) => setNomeRascunho(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") cancelarEdicaoDados();
+                            }}
+                            minLength={2}
+                            maxLength={120}
+                            required
+                            autoFocus
+                            disabled={salvandoId === m.id}
+                            aria-label={`Nome de cadastro de ${m.apelido}`}
+                            className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5a6270]">
+                            Apelido no grupo
+                          </label>
+                          <input
+                            type="text"
+                            value={apelidoRascunho}
+                            onChange={(e) => setApelidoRascunho(e.target.value)}
+                            minLength={2}
+                            maxLength={60}
+                            required
+                            disabled={salvandoId === m.id}
+                            aria-label={`Apelido de ${m.usuario.nome}`}
+                            className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5a6270]">
+                            Telefone (WhatsApp)
+                          </label>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            value={telefoneRascunho}
+                            onChange={(e) => setTelefoneRascunho(e.target.value)}
+                            required
+                            disabled={salvandoId === m.id}
+                            aria-label={`Telefone de ${m.apelido}`}
+                            className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5a6270]">
+                            Posição
+                          </label>
+                          <select
+                            value={posicaoRascunho}
+                            onChange={(e) =>
+                              setPosicaoRascunho(
+                                e.target.value as "linha" | "goleiro",
+                              )
+                            }
+                            disabled={salvandoId === m.id}
+                            aria-label={`Posição de ${m.apelido}`}
+                            className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
+                          >
+                            <option value="linha">Linha</option>
+                            <option value="goleiro">Goleiro</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="submit"
                           disabled={salvandoId === m.id}
-                          className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
+                          className="inline-flex min-h-10 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                         >
-                          {salvandoId === m.id ? "Salvando..." : "Salvar"}
+                          {salvandoId === m.id ? "Salvando..." : "Salvar dados"}
                         </button>
                         <button
                           type="button"
                           disabled={salvandoId === m.id}
-                          onClick={cancelarEdicaoNome}
-                          className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
+                          onClick={cancelarEdicaoDados}
+                          className="inline-flex min-h-10 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                         >
                           Cancelar
                         </button>
                       </div>
                     </form>
                   )}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-3">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                         m.posicao === "goleiro"
@@ -455,15 +580,25 @@ export function MembrosGestaoClient() {
                     >
                       {m.posicao === "goleiro" ? "Goleiro" : "Linha"}
                     </span>
-                    {podeEditar && editandoNomeMembroId !== m.id && (
-                      <button
-                        type="button"
-                        disabled={salvandoId === m.id}
-                        onClick={() => iniciarEdicaoNome(m)}
-                        className="tap-target text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
-                      >
-                        Editar nome
-                      </button>
+                    {podeEditar && editandoMembroId !== m.id && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={salvandoId === m.id}
+                          onClick={() => iniciarEdicaoDados(m)}
+                          className="tap-target text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
+                        >
+                          Editar dados
+                        </button>
+                        <button
+                          type="button"
+                          disabled={salvandoId === m.id}
+                          onClick={() => setMembroInativar(m)}
+                          className="tap-target text-xs font-semibold text-red-600 hover:underline disabled:opacity-60"
+                        >
+                          Inativar
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -551,6 +686,21 @@ export function MembrosGestaoClient() {
           </ul>
         )}
       </section>
+
+      <ConfirmDialog
+        aberto={Boolean(membroInativar)}
+        titulo="Inativar membro no grupo?"
+        descricao={
+          membroInativar
+            ? `${membroInativar.apelido} (${membroInativar.usuario.nome}) deixará de aparecer como membro ativo deste grupo e perderá eventuais papéis de ADM/Fiscal. O histórico de partidas será preservado.`
+            : ""
+        }
+        labelConfirmar="Inativar membro"
+        variante="destrutivo"
+        processando={salvandoId !== null}
+        onCancelar={() => setMembroInativar(null)}
+        onConfirmar={() => void executarInativarMembro()}
+      />
     </div>
   );
 }

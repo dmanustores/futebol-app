@@ -88,13 +88,49 @@ export async function POST(
   );
   if (!auth.ok) return auth.resposta;
 
-  const membro = auth.dados.membro;
-  if (!membro || membro.status !== "ativo") {
-    return jsonErro(
-      "Você precisa ser membro ativo deste grupo para se inscrever na lista.",
-      403,
-      "membro_nao_ativo",
-    );
+  const ehAdm =
+    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+
+  let membroAlvoId: string;
+  let inscricaoPorAdm = false;
+
+  if (parsed.data.membroId && parsed.data.membroId !== auth.dados.membro?.id) {
+    if (!ehAdm) {
+      return jsonErro(
+        "Apenas ADM ou superadmin pode inscrever outro membro na lista.",
+        403,
+        "sem_permissao",
+      );
+    }
+
+    const { data: membroAlvo, error: erroMembroAlvo } = await db
+      .from("membros")
+      .select("id, status")
+      .eq("id", parsed.data.membroId)
+      .eq("grupo_id", jogo.grupo_id)
+      .maybeSingle();
+
+    if (erroMembroAlvo) return jsonErro("falha_banco", 500);
+    if (!membroAlvo || membroAlvo.status !== "ativo") {
+      return jsonErro(
+        "O membro selecionado não está ativo neste grupo.",
+        404,
+        "membro_nao_ativo",
+      );
+    }
+
+    membroAlvoId = membroAlvo.id;
+    inscricaoPorAdm = true;
+  } else {
+    const membro = auth.dados.membro;
+    if (!membro || membro.status !== "ativo") {
+      return jsonErro(
+        "Você precisa ser membro ativo deste grupo para se inscrever na lista.",
+        403,
+        "membro_nao_ativo",
+      );
+    }
+    membroAlvoId = membro.id;
   }
 
   const grupo = tick.grupo;
@@ -120,7 +156,7 @@ export async function POST(
   // Executa a função SQL transacional com SELECT ... FOR UPDATE na linha do jogo
   const { data: resultado, error: erroRpc } = await db.rpc("inscrever", {
     p_jogo_id: jogoId,
-    p_membro_id: membro.id,
+    p_membro_id: membroAlvoId,
     p_forma_pagamento: parsed.data.forma_pagamento,
     p_prazo_pagamento: rodada.dataHoraPrazoPagamento.toISOString(),
   });
@@ -172,7 +208,7 @@ export async function POST(
     .from("creditos_membros")
     .select("id, valor")
     .eq("grupo_id", jogo.grupo_id)
-    .eq("membro_id", membro.id)
+    .eq("membro_id", membroAlvoId)
     .eq("status", "disponivel")
     .order("criado_em", { ascending: true })
     .limit(1)
@@ -211,11 +247,13 @@ export async function POST(
     await registrarLog({
       grupoId: jogo.grupo_id,
       usuarioId: auth.dados.usuario.id,
-      acao: "inscricao_criada",
+      acao: inscricaoPorAdm ? "inscricao_criada_adm" : "inscricao_criada",
       entidade: "inscricoes",
       entidadeId: res.inscricao_id ?? null,
       depois: {
         jogo_id: jogoId,
+        membro_id: membroAlvoId,
+        por_adm: inscricaoPorAdm,
         tipo: res.tipo,
         ordem: res.ordem,
         posicao: res.posicao,
