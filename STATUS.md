@@ -1,6 +1,6 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 05/12/2026  
+**Última atualização:** 06/12/2026  
 **Último commit de referência:** `8ed9979` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
@@ -9,9 +9,9 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 51/51 testes aprovados em 11 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 58/58 testes aprovados em 12 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
-- **Build de produção (`npm run build`):** aprovado (50/50 páginas geradas)
+- **Build de produção (`npm run build`):** aprovado (53/53 páginas geradas)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
 
 ---
@@ -96,6 +96,13 @@
   - `src/components/SorteioGestaoClient.tsx`, `src/schemas/sorteio.ts` e `app/api/jogos/[jogoId]/sorteios/rascunho/route.ts`: botões **Aprovar sorteio** e **Gerar novo sorteio** no estado de aprovação, sugestão automática de **Montagem manual** (copiando os times atuais via `copiarDeSorteioId`) quando há nova tentativa após já ter regerado ou em falha do automático.
   - `src/server/sorteio.ts`, `app/api/sorteios/[sorteioId]/confirmar/route.ts`, `alocacao/route.ts`, `goleiros/route.ts` e `src/components/LogsGestaoClient.tsx`: registro completo do snapshot dos times (`A`, `B`, `C`, jogadores, papel, estrelas e soma) nos logs de controle e exibição formatada em `/gestao/logs`.
   - `src/domain/sorteio/penalidades.ts`, `src/domain/sorteio/gerar.ts` e `tests/unit/sorteio.test.ts`: reforço da regra R4 (nunca 2 jogadores 5★ quando `<= 3`) e algoritmo com draft compensado + busca local para parear `5★/4★` com `1★/2★` em vez de empilhar `[5,4,3,2]`, minimizando a diferença de soma de estrelas.
+- **Superadmin em demonstrações/implantação e atalho na tela Times:**
+  - `app/api/jogos/[jogoId]/sorteios/automatico/route.ts` e `app/api/jogos/[jogoId]/sorteio-atual/route.ts`: liberação do sorteio automático antes do horário configurado exclusivamente para Superadmin (mantendo a trava de horário para ADM e Fiscal).
+  - `src/components/TimesClient.tsx`: exibição do atalho **Ir para Gestão → Sorteio** (e aviso de rascunho/desatualizado com ação direta) para Superadmin, ADM e Fiscal quando o sorteio ainda não estiver confirmado.
+- **Autonomia operacional do ADM e Superadmin (edição cadastral e destravamento do jogo):**
+  - `src/schemas/membros.ts`, `app/api/membros/[membroId]/dados/route.ts`, `app/api/membros/[membroId]/inativar/route.ts` e `src/components/MembrosGestaoClient.tsx`: edição completa de dados do membro pelo ADM/Superadmin (**nome de cadastro**, **apelido**, **telefone/WhatsApp** com validação de unicidade e **posição** sincronizada automaticamente com eventual inscrição ativa em jogo não encerrado), além de **inativação de membro no grupo** com confirmação e proteção do último ADM ativo.
+  - `app/api/superadmin/usuarios/[usuarioId]/dados/route.ts` e `app/superadmin/usuarios/page.tsx`: edição de **nome de cadastro** e **telefone (WhatsApp)** de qualquer conta ativa pelo Superadmin.
+  - `src/schemas/jogos.ts`, `app/api/jogos/[jogoId]/inscricoes/route.ts`, `app/api/inscricoes/[inscricaoId]/forma-pagamento/route.ts` e `src/components/ListaJogoClient.tsx`: permissão para ADM/Superadmin **inscrever manualmente um membro ativo** na lista (com abatimento automático de crédito) e **alternar a forma de pagamento (`Pix` ↔ `No local`)** de inscrições não pagas mesmo após o prazo, evitando travamento do sorteio.
 
 ---
 
@@ -115,13 +122,20 @@
   - `src/components/ListaJogoClient.tsx`, `src/components/MinhaInscricaoClient.tsx`: filtro das opções exibidas ao jogador conforme as formas habilitadas pelo grupo.
 - **Reestruturação de Configurações do Grupo em 4 cards:**
   - `src/components/GrupoDadosFields.tsx` e `src/components/ConfiguracoesGrupoClient.tsx`: separação de `Geral e Regras` em 3 cards focados (**Dados do Grupo**, **Lista e Convidados** e **Regras da Partida**) junto ao card **Bot WhatsApp**, com botão único de salvar por tela e separação clara das permissões de ADM e Fiscal.
-- **Validação pós-edição:** `npx tsc --noEmit` (0 erros), `npm test` (51/51 testes passando), `npx eslint app src tests` (0 erros) e `npm run build` (50/50 páginas geradas) aprovados.
+- **Intervalo e janelas configuráveis do lembrete de vagas abertas:**
+  - `src/domain/lembrete-vagas.ts`, `src/schemas/grupos.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `src/server/tick.ts`, `src/components/WhatsappBotConfigCard.tsx`, `src/components/ConfiguracoesGrupoClient.tsx` e `tests/unit/lembrete-vagas.test.ts`: adicionado `whatsapp_lembrete_config` por grupo com opções seguras de tempo parado sem nova inscrição (`2h`, `3h` padrão, `4h`, `6h`) e janelas habilitáveis (`Manhã 08h–13h`, `Tarde 13h–19h`, `Início da noite 19h–21h`, sempre antes do horário do jogo) dentro de **Bot WhatsApp → Eventos**.
+- **Validação pós-edição:** `npx tsc --noEmit` (0 erros), `npm test` (52/52 testes passando), `npx eslint` nos arquivos alterados (0 erros) e `npm run build` (53/53 páginas geradas) aprovados.
 
 ---
 
 ## Estrutura de Banco e Testes
 
-- **Migrations (`supabase/migrations/`):** 21 arquivos (`0001_base.sql` até `0018_creditos_cancelamento.sql`).
-- **Testes unitários (`tests/unit/`):** 11 suítes cobrindo caixa, lembrete de vagas, catálogo de mensagens/planos, pagamento, partidas, Pix, presença, promoção, semana completa, sorteio e temporada.
-- **Skills do agente (`.agent/skills/`):** adicionadas as skills `tdd`, `code-review` e `diagnosing-bugs` adaptadas de `mattpocock/skills` (`.agent/skills/tdd/SKILL.md`, `.agent/skills/code-review/SKILL.md` e `.agent/skills/diagnosing-bugs/SKILL.md`).
-- **Auditoria de layout (`.agent/skills/impeccable/`, `.agent/skills/hallmark/`, `.agents/hooks.json`, `.gitignore`):** instalados o **Impeccable** (motor `v0.1.36`) e o **Hallmark** em versão enxuta para auditoria de UI/UX, acessibilidade, dark mode e responsividade.
+- **Migrations (`supabase/migrations/`):** 22 arquivos (`0001_base.sql` até `0019_feedbacks.sql`).
+- **Feedback dos jogadores (Fases 1, 2 e 3) `[CONCLUÍDO]`** *(migration `0019_feedbacks.sql` aplicada no Supabase)*:
+  - Fase 1: `supabase/migrations/0019_feedbacks.sql`, `src/schemas/feedback.ts`, `tests/unit/feedback-schema.test.ts`, `app/api/feedback/route.ts` (limite de 3 envios/hora por usuário, resolução de grupo no servidor e captura de `user-agent`), `src/components/RotaRastreador.tsx` (`app/(app)/layout.tsx`), `src/components/FeedbackCard.tsx` (`app/(app)/perfil/page.tsx`) e atalho no menu Mais (`src/components/AppNav.tsx`).
+  - Fase 2: `app/api/superadmin/feedbacks/route.ts` (`GET` sem telefone), `app/api/superadmin/feedbacks/[feedbackId]/route.ts` (`PATCH` com `registrarLog`), `src/components/FeedbacksSuperadminClient.tsx`, `app/superadmin/feedbacks/page.tsx` e atalhos em `app/(app)/inicio/page.tsx`, `app/superadmin/page.tsx` e `src/components/SuperadminNav.tsx`.
+  - Fase 3: limpeza global de relatos `resolvido` (> 90 dias) em `executarTickTodosGrupos` (`src/server/tick.ts`), atualização do Termo LGPD em `app/(publico)/termos/page.tsx` e documentação em `docs/PRD.md`.
+- **Testes unitários (`tests/unit/`):** 12 suítes cobrindo caixa, feedback, lembrete de vagas, catálogo de mensagens/planos, pagamento, partidas, Pix, presença, promoção, semana completa, sorteio e temporada.
+- **Skills do agente (`.agent/skills/`):** adicionadas as skills `tdd`, `code-review` e `diagnosing-bugs` adaptadas de `mattpocock/skills` (`.agent/skills/tdd/SKILL.md`, `.agent/skills/code-review/SKILL.md` e `.agent/skills/diagnosing-bugs/SKILL.md`), além da skill `qa-seguranca` (`.agent/skills/qa-seguranca/SKILL.md`) e do reforço de trava de segurança em `.agent/rules/validacao-projeto.md` para prevenção de ações destrutivas, QA sistemático em fluxos críticos e atualização obrigatória do `STATUS.md`.
+- **Auditoria de layout (`.agent/skills/impeccable/`, `.agent/skills/hallmark/`, `.agents/hooks.json`, `.gitignore`, `eslint.config.mjs`, `PRODUCT.md`, `DESIGN.md`):** instalados o **Impeccable** (motor `v0.1.36`) e o **Hallmark** em versão enxuta; `eslint.config.mjs` atualizado para ignorar `.agent/**` e `.agents/**`; criados `PRODUCT.md` e `DESIGN.md` na raiz consolidando as regras do `docs/PRD.md`, tokens de `app/globals.css`, navegação de `AppNav.tsx` e os critérios validados na auditoria.
+- **Correções P1/P2 e auditoria visual ao vivo (`app/layout.tsx`, `app/(publico)/login/page.tsx`, `app/(publico)/termos/page.tsx`, `src/components/AppLoader.tsx`, `src/components/PendentesNotificacaoProvider.tsx`, `src/components/AppNav.tsx`, `src/components/PartidasClient.tsx`, `src/components/MapaLinksIcones.tsx`, `src/components/ListaJogoClient.tsx`):** liberado zoom em mobile (remoção de `maximumScale: 1`), corrigido contraste de placeholder em `/login` (`3.3:1` → aprovado no `impeccable detect`), ampliado alvo de toque do link de retorno em `/termos` (`min-h-11`), adicionados `aria-hidden="true"` e `motion-reduce:animate-none` em ícones/spinners, substituído `transition-all` por `transition-colors`/`transition-transform` em `AppNav.tsx`, adicionado contorno `ring-1 ring-black/15 dark:ring-white/35` no marcador de cor dos times em `PartidasClient.tsx` (visibilidade do Time Preto no modo escuro) e ampliados alvos de toque para `>= 44 px` (`h-11 w-11` / `min-h-11` / `.tap-target`) na barra superior e drawer de `AppNav.tsx`, em `MapaLinksIcones.tsx` e nas ações/links de `ListaJogoClient.tsx`. Concluída inspeção visual ao vivo (claro/escuro, mobile `390×844` e desktop `1280×800`) em `/login`, `/termos`, `/inicio`, `/lista`, `/partidas` e `/gestao`.
