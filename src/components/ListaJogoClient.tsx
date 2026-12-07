@@ -36,6 +36,7 @@ interface JogoAtualResponse {
     local_lat?: number | null;
     local_lng?: number | null;
     promover_suplente_antes_prazo?: boolean;
+    credito_cancelamento_ativo?: boolean;
     convidados_ativo?: boolean;
     convidados_limite_por_membro?: number | null;
   };
@@ -467,10 +468,36 @@ export function ListaJogoClient() {
         setToastMsg(data.erro || "Não foi possível aprovar o pagamento.");
         return;
       }
+      setTitulares((prev) =>
+        prev.map((t) =>
+          t.id === item.id
+            ? { ...t, forma_pagamento: "pix", status_pagamento: "pago" }
+            : t,
+        ),
+      );
+      setSuplentes((prev) =>
+        prev.map((s) =>
+          s.id === item.id
+            ? { ...s, forma_pagamento: "pix", status_pagamento: "pago" }
+            : s,
+        ),
+      );
+      setDadosJogo((prev) =>
+        prev?.minhaInscricao?.id === item.id
+          ? {
+              ...prev,
+              minhaInscricao: {
+                ...prev.minhaInscricao,
+                forma_pagamento: "pix",
+                status_pagamento: "pago",
+              },
+            }
+          : prev,
+      );
       setConfirmacaoPendente(null);
       setToastTipo("sucesso");
       setToastMsg(`Pix aprovado manualmente para ${item.apelido}!`);
-      await carregarTudo(grupoId);
+      void carregarTudo(grupoId);
     } catch {
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
@@ -662,13 +689,40 @@ export function ListaJogoClient() {
         );
         return;
       }
+      const novoStatus = novaForma === "pix" ? "pendente" : "local";
+      setTitulares((prev) =>
+        prev.map((t) =>
+          t.id === item.id
+            ? { ...t, forma_pagamento: novaForma, status_pagamento: novoStatus }
+            : t,
+        ),
+      );
+      setSuplentes((prev) =>
+        prev.map((s) =>
+          s.id === item.id
+            ? { ...s, forma_pagamento: novaForma, status_pagamento: novoStatus }
+            : s,
+        ),
+      );
+      setDadosJogo((prev) =>
+        prev?.minhaInscricao?.id === item.id
+          ? {
+              ...prev,
+              minhaInscricao: {
+                ...prev.minhaInscricao,
+                forma_pagamento: novaForma,
+                status_pagamento: novoStatus,
+              },
+            }
+          : prev,
+      );
       setToastTipo("sucesso");
       setToastMsg(
         novaForma === "pix"
           ? `${item.apelido} alterado para Pix (pendente).`
           : `${item.apelido} alterado para pagamento no local.`,
       );
-      await carregarTudo(grupoId);
+      void carregarTudo(grupoId);
     } catch {
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
@@ -1652,13 +1706,13 @@ export function ListaJogoClient() {
                     dadosJogo?.minhaInscricao?.id &&
                       item.id === dadosJogo.minhaInscricao.id,
                   );
-                  const podePagarAgora =
-                    ehMinhaInscricao &&
-                    (item.status_pagamento === "pendente" ||
-                      item.status_pagamento === "contestado");
                   const admPodeAprovarPix =
                     podeRemoverAdm &&
-                    !podePagarAgora &&
+                    (item.status_pagamento === "pendente" ||
+                      item.status_pagamento === "contestado");
+                  const podePagarAgora =
+                    ehMinhaInscricao &&
+                    !admPodeAprovarPix &&
                     (item.status_pagamento === "pendente" ||
                       item.status_pagamento === "contestado");
                   return (
@@ -2119,9 +2173,11 @@ export function ListaJogoClient() {
                           )}
                           {Boolean(item.prazo_pagamento) &&
                             item.status_pagamento === "pendente" && (
-                              <span className="inline-flex h-7 items-center rounded-full bg-red-100 px-2.5 text-xs font-semibold text-red-700 sm:h-8">
-                                Não pago
-                              </span>
+                              <StatusPagamentoBadge
+                                status="nao_pago"
+                                textoCustom="Não Pagou"
+                                className="h-7 border-0 sm:h-8"
+                              />
                             )}
                           <span className="inline-flex h-7 items-center justify-center rounded-full bg-[#e2e8f0]/80 px-2.5 text-xs font-semibold text-[#334155] dark:bg-[#163161] dark:text-[#cbd5e1] sm:h-8 sm:min-w-[6.5rem]">
                             Suplente #{idx + 1}
@@ -2155,11 +2211,11 @@ export function ListaJogoClient() {
             </section>
           )}
 
-          {/* Emergências: cancelar partida (posicionado no rodapé para evitar toque acidental) */}
-          {dadosJogo?.permissoes.podeCancelarJogo &&
-            ["agendado", "aberto", "fechado", "sorteado"].includes(
-              jogo.status,
-            ) && (
+          {/* Emergências (ADM) ou Garantia de crédito (Jogador) */}
+          {["agendado", "aberto", "fechado", "sorteado"].includes(
+            jogo.status,
+          ) &&
+            (dadosJogo?.permissoes.podeCancelarJogo ? (
               <section className="rounded-2xl border border-red-200 bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -2184,7 +2240,19 @@ export function ListaJogoClient() {
                   </button>
                 </div>
               </section>
-            )}
+            ) : (dadosJogo?.grupo.credito_cancelamento_ativo ?? true) ? (
+              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#0066e6]">
+                  Garantia de crédito
+                </p>
+                <p className="mt-1 text-xs text-[#5a6270]">
+                  Se a partida precisar ser cancelada por algum imprevisto
+                  (chuva, falta de jogadores, falta de energia, feriado), o
+                  valor do seu Pix pago fica reservado automaticamente como
+                  crédito para você usar no próximo jogo.
+                </p>
+              </section>
+            ) : null)}
         </>
       )}
     </PageContainer>

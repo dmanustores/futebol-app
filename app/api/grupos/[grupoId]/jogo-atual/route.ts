@@ -52,6 +52,8 @@ export async function GET(
     local_lng: configGrupo.local_lng,
     promover_suplente_antes_prazo:
       configGrupo.promover_suplente_antes_prazo ?? false,
+    credito_cancelamento_ativo:
+      configGrupo.credito_cancelamento_ativo ?? true,
     convidados_ativo: configGrupo.convidados_ativo ?? true,
     convidados_limite_por_membro:
       configGrupo.convidados_limite_por_membro ?? null,
