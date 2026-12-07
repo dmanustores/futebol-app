@@ -97,7 +97,7 @@ async function InicioConteudo() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
-              {grupos.length === 1 ? grupos[0].nome : "Seu painel do racha"}
+              {grupos.length === 1 ? grupos[0].nome : "Seu painel do jogo"}
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
               Olá, {primeiroNome}!

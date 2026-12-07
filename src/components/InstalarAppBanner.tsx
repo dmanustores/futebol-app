@@ -501,22 +501,23 @@ export function InstalarAppBanner({
   // Modo App: banner fixo bem no topo + modal na 1ª abertura enquanto não abrir pelo atalho instalado
   return (
     <>
-      <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
-              <Smartphone size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
-              <span>Crie o atalho Peneira FC ({nomeAparelho}) para receber avisos</span>
-            </p>
-            <p className="mt-0.5 text-xs text-amber-950/85 dark:text-amber-100">
-              {isIos
-                ? "Toque em Compartilhar (↑) no Safari → Adicionar à Tela de Início e abra pelo ícone."
-                : deferredPrompt
-                  ? "Você ainda está pelo navegador. Instale o atalho em 1 toque para ativar os alertas."
-                  : isDesktop
-                    ? "Clique no ícone de instalar na barra de endereço (ou menu ⋮ → Instalar Peneira FC)."
-                    : "Abra o menu ⋮ (ou ≡ no Samsung) → Instalar aplicativo / Adicionar à tela inicial."}
-            </p>
+      <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 shadow-xs">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Smartphone
+              size={ICON_SIZE.md}
+              strokeWidth={ICON_STROKE}
+              className="shrink-0 text-amber-800 dark:text-amber-300"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-xs leading-snug font-bold text-amber-950 dark:text-amber-200">
+                Instale o atalho ({nomeAparelho})
+              </p>
+              <p className="mt-0.5 text-xs leading-snug text-amber-900/85 dark:text-amber-100">
+                Receba avisos da lista e dos times
+              </p>
+            </div>
           </div>
           {!isIos && deferredPrompt ? (
             <button

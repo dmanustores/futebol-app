@@ -393,7 +393,8 @@ function montarGuiaPersonalizado(
   // 5. Guia manual ("Como ativar neste dispositivo")
   return {
     titulo: `Como ativar no ${contexto}`,
-    resumo: "Siga os passos abaixo para receber os avisos do racha neste dispositivo:",
+    resumo:
+      "Siga os passos abaixo para receber os avisos da partida neste dispositivo:",
     passos:
       dispositivo === "mobile"
         ? [
@@ -646,7 +647,7 @@ export function NotificacoesPushCard() {
                   id="titulo-lembrete-push"
                   className="mt-1.5 text-lg font-extrabold tracking-tight text-white"
                 >
-                  Ative as notificações do racha
+                  Ative as notificações da partida
                 </h2>
                 <p className="mt-0.5 text-xs text-[#c5d5e9]">
                   Receba alertas instantâneos de lista aberta, vaga liberada,
