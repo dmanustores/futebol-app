@@ -53,6 +53,10 @@ export const registrarComprovanteSchema = z.object({
     .min(5, "Caminho do comprovante inválido.")
     .max(300),
   token_validacao: z.string().trim().min(10).max(2000).optional(),
+  inscricoes_adicionais_ids: z
+    .array(z.string().uuid("Inscrição adicional inválida."))
+    .max(20, "Limite de vagas adicionais excedido.")
+    .optional(),
 });
 
 export const contestarPagamentoSchema = z.object({

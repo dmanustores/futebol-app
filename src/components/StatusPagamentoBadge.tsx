@@ -33,7 +33,7 @@ const CONFIG_BADGES: Record<StatusPagamentoVisual, ConfigBadge> = {
     classe: "border-red-200 bg-red-100 text-red-700",
   },
   nao_pago: {
-    texto: "Não pago",
+    texto: "Não Pagou",
     classe: "border-red-200 bg-red-100 text-red-700",
   },
 };

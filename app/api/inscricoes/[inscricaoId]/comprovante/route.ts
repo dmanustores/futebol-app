@@ -122,6 +122,110 @@ export async function POST(
     );
   }
 
+  const extrasIds = Array.from(
+    new Set(
+      (parsed.data.inscricoes_adicionais_ids ?? []).filter(
+        (id) => id !== inscricaoId,
+      ),
+    ),
+  );
+
+  let extrasValidadas: Array<{
+    id: string;
+    status_pagamento: string;
+    apelido: string;
+  }> = [];
+
+  if (extrasIds.length > 0) {
+    const { data: extrasRows, error: erroExtras } = await db
+      .from("inscricoes")
+      .select(
+        "id, jogo_id, situacao, tipo, forma_pagamento, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido)",
+      )
+      .in("id", extrasIds);
+
+    if (erroExtras) {
+      await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+        () => undefined,
+      );
+      return jsonErro("falha_banco", 500);
+    }
+
+    const rows = extrasRows ?? [];
+    if (rows.length !== extrasIds.length) {
+      await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+        () => undefined,
+      );
+      return jsonErro(
+        "Uma ou mais vagas selecionadas não foram encontradas.",
+        404,
+        "inscricao_adicional_invalida",
+      );
+    }
+
+    for (const extra of rows) {
+      if (extra.jogo_id !== insc.jogo_id || extra.situacao !== "ativa") {
+        await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+          () => undefined,
+        );
+        return jsonErro(
+          "Todas as vagas do Pix conjunto precisam estar ativas no mesmo jogo.",
+          409,
+          "inscricao_adicional_invalida",
+        );
+      }
+      if (extra.tipo !== "titular") {
+        await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+          () => undefined,
+        );
+        return jsonErro(
+          "Apenas membros/convidados titulares com Pix pendente podem ser incluídos no Pix conjunto. Suplentes registram o próprio pagamento.",
+          409,
+          "suplente_nao_permitido",
+        );
+      }
+      if (extra.forma_pagamento !== "pix") {
+        await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+          () => undefined,
+        );
+        return jsonErro(
+          "Todas as vagas selecionadas precisam estar com forma de pagamento Pix.",
+          409,
+          "forma_nao_pix",
+        );
+      }
+      if (extra.status_pagamento === "pago") {
+        await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+          () => undefined,
+        );
+        return jsonErro(
+          "Uma das vagas selecionadas já está com o pagamento confirmado.",
+          409,
+          "ja_pago",
+        );
+      }
+    }
+
+    extrasValidadas = rows.map((extra) => {
+      const mExtra = Array.isArray(extra.membro)
+        ? extra.membro[0]
+        : extra.membro;
+      return {
+        id: extra.id,
+        status_pagamento: extra.status_pagamento,
+        apelido: extra.eh_convidado
+          ? (extra.convidado_nome ?? "Convidado")
+          : (mExtra?.apelido ?? "Jogador"),
+      };
+    });
+  }
+
+  const quantidadeVagas = 1 + extrasValidadas.length;
+  const valorUnitario = Number(jogo.valor);
+  const valorTotalEsperado = Number(
+    (valorUnitario * quantidadeVagas).toFixed(2),
+  );
+
   const prefixoEsperado = `${membro.grupo_id}/${insc.jogo_id}/${inscricaoId}/`;
   if (!parsed.data.comprovante_path.startsWith(prefixoEsperado)) {
     return jsonErro("Caminho do comprovante inválido.", 400, "path_invalido");
@@ -157,17 +261,26 @@ export async function POST(
     );
   }
 
-  // Bloqueia reutilização do mesmo código E2EID em outro pagamento válido
-  const { data: duplicado } = await db
-    .from("pagamentos")
-    .select("id")
-    .ilike("codigo_transacao", validacaoE2e.codigo)
-    .eq("contestado", false)
-    .eq("estornado", false)
-    .limit(1)
-    .maybeSingle();
+  // Bloqueia reutilização do mesmo código E2EID em outro pagamento ou lote ativo
+  const [{ data: duplicado }, { data: loteDuplicado }] = await Promise.all([
+    db
+      .from("pagamentos")
+      .select("id")
+      .ilike("codigo_transacao", validacaoE2e.codigo)
+      .eq("contestado", false)
+      .eq("estornado", false)
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from("pagamentos_pix_lotes")
+      .select("id")
+      .ilike("codigo_transacao", validacaoE2e.codigo)
+      .eq("ativo", true)
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
-  if (duplicado) {
+  if (duplicado || loteDuplicado) {
     await removerComprovanteStorage(parsed.data.comprovante_path).catch(
       () => undefined,
     );
@@ -218,7 +331,12 @@ export async function POST(
   let pagadorComprovante: string | null = null;
   let alertaAdm: string | null = null;
 
-  if (tokenVerificado) {
+  const podeReaproveitarToken =
+    Boolean(tokenVerificado) &&
+    (extrasValidadas.length === 0 ||
+      tokenVerificado?.valor_comprovante !== undefined);
+
+  if (tokenVerificado && podeReaproveitarToken) {
     if (
       tokenVerificado.codigo_transacao &&
       tokenVerificado.codigo_valido_e2e &&
@@ -234,19 +352,45 @@ export async function POST(
         "comprovante_rejeitado",
       );
     }
+    if (
+      tokenVerificado.valor_comprovante != null &&
+      tokenVerificado.valor_comprovante < valorTotalEsperado - 0.01
+    ) {
+      await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+        () => undefined,
+      );
+      return jsonErro(
+        PIX_MENSAGENS.valorMenor(
+          tom,
+          tokenVerificado.valor_comprovante.toFixed(2).replace(".", ","),
+          valorTotalEsperado.toFixed(2).replace(".", ","),
+        ),
+        422,
+        "comprovante_rejeitado",
+      );
+    }
     pagadorComprovante = tokenVerificado.pagador_nome ?? null;
-    alertaAdm = tokenVerificado.alerta_adm ?? null;
+    alertaAdm =
+      extrasValidadas.length > 0
+        ? montarAlertaAdmComprovante({
+            pagadorComprovante: tokenVerificado.pagador_nome ?? null,
+            nomeJogador,
+            apelidoJogador,
+            valorComprovante: tokenVerificado.valor_comprovante ?? null,
+            valorEsperado: valorTotalEsperado,
+          })
+        : (tokenVerificado.alerta_adm ?? null);
   } else {
     try {
       const analise = await analisarComprovanteAutomatico(
         bytesArquivo,
         contentType,
-        Number(jogo.valor),
+        valorTotalEsperado,
         tom,
       );
       const avaliacao = avaliarAnaliseComprovante({
         analise,
-        valorEsperado: Number(jogo.valor),
+        valorEsperado: valorTotalEsperado,
         chavePixGrupo: configGrupo.chave_pix,
         codigoInformado: validacaoE2e.codigo,
         tom,
@@ -268,7 +412,7 @@ export async function POST(
         nomeJogador,
         apelidoJogador,
         valorComprovante: analise.valor,
-        valorEsperado: Number(jogo.valor),
+        valorEsperado: valorTotalEsperado,
       });
     } catch (err) {
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(
@@ -285,30 +429,90 @@ export async function POST(
   }
 
   const dataHoraPixIso = dataInformada.toISOString();
+  const ehPixConjunto = extrasValidadas.length > 0;
+  let loteId: string | null = null;
 
-  const { data: pagamento, error: erroInsert } = await db
-    .from("pagamentos")
-    .insert({
+  if (ehPixConjunto) {
+    const { data: lote, error: erroLote } = await db
+      .from("pagamentos_pix_lotes")
+      .insert({
+        jogo_id: insc.jogo_id,
+        codigo_transacao: validacaoE2e.codigo,
+        valor_comprovante: valorTotalEsperado,
+        quantidade_vagas: quantidadeVagas,
+        enviado_por: auth.dados.id,
+        ativo: true,
+      })
+      .select("id")
+      .single();
+
+    if (erroLote || !lote) {
+      await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+        () => undefined,
+      );
+      if (erroLote?.code === "23505") {
+        return jsonErro(
+          PIX_MENSAGENS.codigoDuplicado(tom),
+          409,
+          "codigo_pix_duplicado",
+        );
+      }
+      return jsonErro(
+        "Não foi possível registrar o lote do Pix conjunto.",
+        500,
+        "falha_banco",
+      );
+    }
+    loteId = lote.id;
+  }
+
+  const registrosPagamentos = [
+    {
       inscricao_id: inscricaoId,
-      valor: Number(jogo.valor),
+      valor: valorUnitario,
       codigo_transacao: validacaoE2e.codigo,
       data_hora_pix: dataHoraPixIso,
       comprovante_path: parsed.data.comprovante_path,
       pagador_comprovante: pagadorComprovante,
       alerta_adm: alertaAdm,
+      pix_conjunto_lote_id: loteId,
+      pix_conjunto_ressalva: ehPixConjunto,
       enviado_por: auth.dados.id,
-    })
-    .select("id, valor, codigo_transacao, data_hora_pix, criado_em")
-    .single();
+    },
+    ...extrasValidadas.map((extra) => ({
+      inscricao_id: extra.id,
+      valor: valorUnitario,
+      codigo_transacao: validacaoE2e.codigo,
+      data_hora_pix: dataHoraPixIso,
+      comprovante_path: parsed.data.comprovante_path,
+      pagador_comprovante: pagadorComprovante,
+      alerta_adm: null,
+      pix_conjunto_lote_id: loteId,
+      pix_conjunto_ressalva: true,
+      enviado_por: auth.dados.id,
+    })),
+  ];
+
+  const { data: pagamentosInseridos, error: erroInsert } = await db
+    .from("pagamentos")
+    .insert(registrosPagamentos)
+    .select("id, inscricao_id, valor, codigo_transacao, data_hora_pix, criado_em");
+
+  const pagamento = pagamentosInseridos?.[0] ?? null;
 
   if (erroInsert || !pagamento) {
+    if (loteId) {
+      await db.from("pagamentos_pix_lotes").delete().eq("id", loteId);
+    }
     await removerComprovanteStorage(parsed.data.comprovante_path).catch(
       () => undefined,
     );
     if (erroInsert?.code === "23505") {
       if (erroInsert.message?.includes("idx_pagamentos_inscricao_ativa_unica")) {
         return jsonErro(
-          "Esta inscrição já possui um pagamento confirmado.",
+          ehPixConjunto
+            ? "Uma das vagas selecionadas já possui pagamento confirmado."
+            : "Esta inscrição já possui um pagamento confirmado.",
           409,
           "ja_pago",
         );
@@ -322,10 +526,11 @@ export async function POST(
     return jsonErro("Não foi possível registrar o comprovante.", 500, "falha_banco");
   }
 
+  const todasInscricoesIds = [inscricaoId, ...extrasValidadas.map((e) => e.id)];
   const { error: erroUpdate } = await db
     .from("inscricoes")
     .update({ status_pagamento: "pago" })
-    .eq("id", inscricaoId);
+    .in("id", todasInscricoesIds);
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
 
@@ -339,9 +544,20 @@ export async function POST(
     depois: {
       status_pagamento: "pago",
       codigo_transacao: pagamento.codigo_transacao,
-      valor: Number(pagamento.valor),
+      valor: valorTotalEsperado,
+      pix_conjunto: ehPixConjunto,
+      quantidade_vagas: quantidadeVagas,
+      inscricoes_ids: todasInscricoesIds,
     },
   });
 
-  return jsonOk({ ok: true, pagamento }, 201);
+  return jsonOk(
+    {
+      ok: true,
+      pagamento,
+      pix_conjunto: ehPixConjunto,
+      quantidade_vagas: quantidadeVagas,
+    },
+    201,
+  );
 }

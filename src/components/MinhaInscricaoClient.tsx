@@ -26,6 +26,18 @@ interface GrupoItem {
   nome: string;
 }
 
+interface TitularListaItem {
+  id: string;
+  membro_id: string | null;
+  eh_convidado: boolean;
+  convidado_por_membro_id: string | null;
+  convidado_por_apelido: string | null;
+  tipo: "titular" | "suplente";
+  forma_pagamento: "pix" | "dinheiro" | "cartao";
+  status_pagamento: "pendente" | "pago" | "local" | "contestado";
+  apelido: string;
+}
+
 interface JogoAtualResponse {
   grupo: {
     id: string;
@@ -78,6 +90,9 @@ interface JogoAtualResponse {
     podeInscrever: boolean;
     podeCancelar?: boolean;
     podeTrocarForma?: boolean;
+  };
+  lista?: {
+    titulares: TitularListaItem[];
   };
 }
 
@@ -143,6 +158,11 @@ export function MinhaInscricaoClient() {
   const [dataHoraPix, setDataHoraPix] = useState(() => dataHoraLocalAtual());
   const [mostrarCamposManuais, setMostrarCamposManuais] = useState(false);
   const [enviandoComprovante, setEnviandoComprovante] = useState(false);
+  const [pagarParaOutros, setPagarParaOutros] = useState(false);
+  const [inscricoesAdicionaisIds, setInscricoesAdicionaisIds] = useState<string[]>(
+    [],
+  );
+  const [buscaPixConjunto, setBuscaPixConjunto] = useState("");
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
@@ -360,6 +380,9 @@ export function MinhaInscricaoClient() {
           type: preparado.contentType,
         }),
       );
+      const qtdVagas =
+        1 + (pagarParaOutros ? inscricoesAdicionaisIds.length : 0);
+      formData.append("quantidade_vagas", String(qtdVagas));
 
       const res = await fetch(
         `/api/inscricoes/${dados.minhaInscricao.id}/comprovante/analisar`,
@@ -491,6 +514,10 @@ export function MinhaInscricaoClient() {
             data_hora_pix: new Date(dataHoraPix).toISOString(),
             comprovante_path: jsonUrl.path,
             token_validacao: tokenValidacao ?? undefined,
+            inscricoes_adicionais_ids:
+              pagarParaOutros && inscricoesAdicionaisIds.length > 0
+                ? inscricoesAdicionaisIds
+                : undefined,
           }),
         },
       );
@@ -501,6 +528,10 @@ export function MinhaInscricaoClient() {
         );
       }
 
+      const qtdPagas =
+        typeof jsonReg.quantidade_vagas === "number"
+          ? jsonReg.quantidade_vagas
+          : 1;
       setArquivo(null);
       setArquivoPreparado(null);
       setErroArquivo(null);
@@ -508,8 +539,15 @@ export function MinhaInscricaoClient() {
       setTokenValidacao(null);
       setCodigoTransacao("");
       setMostrarCamposManuais(false);
+      setPagarParaOutros(false);
+      setInscricoesAdicionaisIds([]);
+      setBuscaPixConjunto("");
       setToastTipo("sucesso");
-      setToastMsg(PIX_MENSAGENS.sucessoPagamento(tomMensagens));
+      setToastMsg(
+        qtdPagas > 1
+          ? `Pix conjunto confirmado para ${qtdPagas} vagas!`
+          : PIX_MENSAGENS.sucessoPagamento(tomMensagens),
+      );
       await carregar(grupoId);
     } catch (err) {
       setToastTipo("erro");
@@ -532,6 +570,37 @@ export function MinhaInscricaoClient() {
   const fuso = dados?.grupo.fuso || "America/Sao_Paulo";
   const inscricao = dados?.minhaInscricao ?? null;
   const ultimoPag = dados?.ultimoPagamento ?? null;
+  const titularesPendentesElegiveis = (dados?.lista?.titulares ?? []).filter(
+    (t) =>
+      t.id !== inscricao?.id &&
+      t.forma_pagamento === "pix" &&
+      (t.status_pagamento === "pendente" || t.status_pagamento === "contestado"),
+  );
+  const meusConvidadosPendentes = titularesPendentesElegiveis.filter(
+    (t) =>
+      t.eh_convidado &&
+      Boolean(dados?.membro?.id) &&
+      t.convidado_por_membro_id === dados?.membro?.id,
+  );
+  const outrosTitularesPendentes = titularesPendentesElegiveis.filter(
+    (t) =>
+      !(
+        t.eh_convidado &&
+        Boolean(dados?.membro?.id) &&
+        t.convidado_por_membro_id === dados?.membro?.id
+      ),
+  );
+  const termoBusca = buscaPixConjunto.trim().toLowerCase();
+  const outrosTitularesFiltrados = termoBusca
+    ? outrosTitularesPendentes.filter((t) =>
+        t.apelido.toLowerCase().includes(termoBusca),
+      )
+    : outrosTitularesPendentes;
+  const quantidadeVagasPix =
+    1 + (pagarParaOutros ? inscricoesAdicionaisIds.length : 0);
+  const valorTotalEsperadoPix = jogo
+    ? Number((jogo.valor * quantidadeVagasPix).toFixed(2))
+    : 0;
   const codigoNormalizado = normalizarCodigoPix(codigoTransacao);
   const statusCodigoPix =
     codigoNormalizado.length > 0
@@ -666,8 +735,8 @@ export function MinhaInscricaoClient() {
                     inscricao.status_pagamento === "pendente" && (
                       <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                         <p className="font-bold text-red-800">
-                          Você foi movido para o último lugar da lista de
-                          suplentes por não pagamento dentro do prazo.
+                          Não Pagou: você foi movido para o último lugar da lista
+                          de suplentes por não pagamento dentro do prazo.
                         </p>
                       </div>
                     )}
@@ -783,6 +852,162 @@ export function MinhaInscricaoClient() {
                           >
                             Copiar
                           </button>
+                        </div>
+                      )}
+
+                      {titularesPendentesElegiveis.length > 0 && (
+                        <div className="space-y-2.5 rounded-xl border border-[#e2e8f0] bg-white p-3">
+                          <label className="flex cursor-pointer items-start gap-2.5 text-xs font-semibold text-[#1a1a2e]">
+                            <input
+                              type="checkbox"
+                              checked={pagarParaOutros}
+                              disabled={analisandoArquivo || enviandoComprovante}
+                              onChange={(e) => {
+                                const marcado = e.target.checked;
+                                setPagarParaOutros(marcado);
+                                if (!marcado) {
+                                  setInscricoesAdicionaisIds([]);
+                                  setBuscaPixConjunto("");
+                                }
+                              }}
+                              className="mt-0.5 h-4 w-4 rounded border-[#cbd5e1] text-[#0066e6] focus:ring-[#0066e6]"
+                            />
+                            <span>
+                              Este Pix também paga outra(s) vaga(s) da lista
+                              <span className="mt-0.5 block font-normal text-[#5a6270]">
+                                Válido para titulares e seus convidados com Pix
+                                pendente (suplentes pagam após entrar na lista).
+                              </span>
+                            </span>
+                          </label>
+
+                          {pagarParaOutros && (
+                            <div className="space-y-2.5 border-t border-[#e2e8f0] pt-2.5">
+                              {meusConvidadosPendentes.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#0066e6]">
+                                    Seus convidados pendentes
+                                  </p>
+                                  <div className="space-y-1">
+                                    {meusConvidadosPendentes.map((t) => {
+                                      const selecionado =
+                                        inscricoesAdicionaisIds.includes(t.id);
+                                      return (
+                                        <label
+                                          key={t.id}
+                                          className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition ${
+                                            selecionado
+                                              ? "border-[#0066e6] bg-[#e8f4ff] font-semibold text-[#021849]"
+                                              : "border-[#e2e8f0] bg-[#f8fafc] text-[#1a1a2e]"
+                                          }`}
+                                        >
+                                          <span className="flex items-center gap-2">
+                                            <input
+                                              type="checkbox"
+                                              checked={selecionado}
+                                              disabled={
+                                                analisandoArquivo ||
+                                                enviandoComprovante
+                                              }
+                                              onChange={(e) => {
+                                                setInscricoesAdicionaisIds(
+                                                  (atual) =>
+                                                    e.target.checked
+                                                      ? [...atual, t.id]
+                                                      : atual.filter(
+                                                          (id) => id !== t.id,
+                                                        ),
+                                                );
+                                              }}
+                                              className="h-4 w-4 rounded border-[#cbd5e1] text-[#0066e6]"
+                                            />
+                                            <span>{t.apelido}</span>
+                                          </span>
+                                          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#5a6270]">
+                                            Convidado
+                                          </span>
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              {outrosTitularesPendentes.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#5a6270]">
+                                    Membros titulares com Pix pendente
+                                  </p>
+                                  {outrosTitularesPendentes.length > 6 && (
+                                    <input
+                                      type="search"
+                                      value={buscaPixConjunto}
+                                      onChange={(e) =>
+                                        setBuscaPixConjunto(e.target.value)
+                                      }
+                                      placeholder="Buscar jogador pelo apelido..."
+                                      className="w-full rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                                    />
+                                  )}
+                                  <div className="max-h-40 space-y-1 overflow-y-auto pr-0.5">
+                                    {outrosTitularesFiltrados.map((t) => {
+                                      const selecionado =
+                                        inscricoesAdicionaisIds.includes(t.id);
+                                      return (
+                                        <label
+                                          key={t.id}
+                                          className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition ${
+                                            selecionado
+                                              ? "border-[#0066e6] bg-[#e8f4ff] font-semibold text-[#021849]"
+                                              : "border-[#e2e8f0] bg-[#f8fafc] text-[#1a1a2e]"
+                                          }`}
+                                        >
+                                          <span className="flex items-center gap-2">
+                                            <input
+                                              type="checkbox"
+                                              checked={selecionado}
+                                              disabled={
+                                                analisandoArquivo ||
+                                                enviandoComprovante
+                                              }
+                                              onChange={(e) => {
+                                                setInscricoesAdicionaisIds(
+                                                  (atual) =>
+                                                    e.target.checked
+                                                      ? [...atual, t.id]
+                                                      : atual.filter(
+                                                          (id) => id !== t.id,
+                                                        ),
+                                                );
+                                              }}
+                                              className="h-4 w-4 rounded border-[#cbd5e1] text-[#0066e6]"
+                                            />
+                                            <span>{t.apelido}</span>
+                                          </span>
+                                          {t.eh_convidado && (
+                                            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#5a6270]">
+                                              Conv. {t.convidado_por_apelido ?? ""}
+                                            </span>
+                                          )}
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              <div className="rounded-lg bg-[#f4f7fc] px-3 py-2 text-xs text-[#1a1a2e]">
+                                Total esperado no comprovante:{" "}
+                                <strong>
+                                  {quantidadeVagasPix}× R${" "}
+                                  {jogo.valor.toFixed(2).replace(".", ",")} = R${" "}
+                                  {valorTotalEsperadoPix
+                                    .toFixed(2)
+                                    .replace(".", ",")}
+                                </strong>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
 

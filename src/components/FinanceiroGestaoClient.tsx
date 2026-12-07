@@ -28,6 +28,8 @@ interface PagamentoItem {
   comprovante_url: string | null;
   pagador_comprovante?: string | null;
   alerta_adm?: string | null;
+  pix_conjunto_lote_id?: string | null;
+  pix_conjunto_ressalva?: boolean;
   contestado: boolean;
   motivo_contestacao: string | null;
   estornado: boolean;
@@ -625,6 +627,13 @@ export function FinanceiroGestaoClient() {
                           · {real(p.valor)}
                         </span>
                       </p>
+                      {p.pix_conjunto_ressalva && !p.contestado && !p.estornado && (
+                        <p className="mt-1">
+                          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                            Pix conjunto — conferência ADM
+                          </span>
+                        </p>
+                      )}
                       <p className="text-xs text-[#5a6270]">
                         Código:{" "}
                         <code className="rounded bg-[#f4f7fc] px-1.5 py-0.5 font-semibold text-[#1a1a2e]">

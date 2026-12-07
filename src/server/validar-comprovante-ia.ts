@@ -447,6 +447,7 @@ export interface PayloadTokenComprovante {
   codigo_valido_e2e: boolean;
   pagador_nome?: string | null;
   alerta_adm?: string | null;
+  valor_comprovante?: number | null;
   exp: number;
 }
 
@@ -496,6 +497,7 @@ export function gerarTokenValidacaoComprovante(params: {
   codigo_valido_e2e: boolean;
   pagador_nome?: string | null;
   alerta_adm?: string | null;
+  valor_comprovante?: number | null;
 }): string {
   const payload: PayloadTokenComprovante = {
     inscricaoId: params.inscricaoId,
@@ -504,6 +506,7 @@ export function gerarTokenValidacaoComprovante(params: {
     codigo_valido_e2e: params.codigo_valido_e2e,
     pagador_nome: params.pagador_nome ?? null,
     alerta_adm: params.alerta_adm ?? null,
+    valor_comprovante: params.valor_comprovante ?? null,
     exp: Date.now() + 15 * 60 * 1000,
   };
   const data = Buffer.from(JSON.stringify(payload), "utf8").toString(

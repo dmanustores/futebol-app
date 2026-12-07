@@ -41,6 +41,14 @@ export async function POST(
     return jsonErro("Arquivo do comprovante ausente.", 400);
   }
 
+  const qtdRaw = formData.get("quantidade_vagas");
+  const qtdParsed =
+    typeof qtdRaw === "string" ? Number.parseInt(qtdRaw, 10) : 1;
+  const quantidadeVagas =
+    Number.isFinite(qtdParsed) && qtdParsed >= 1 && qtdParsed <= 21
+      ? qtdParsed
+      : 1;
+
   const contentType = arquivo.type as (typeof TIPOS_COMPROVANTE_ACEITOS)[number];
   if (!TIPOS_COMPROVANTE_ACEITOS.includes(contentType)) {
     return jsonErro("Formato não aceito. Envie JPG, PNG ou PDF.", 400);
@@ -107,17 +115,18 @@ export async function POST(
 
   const configGrupo = extrairConfigGrupo(grupoRel?.config);
   const tom = tomDoPlano(configGrupo.plano ?? "pro");
+  const valorEsperado = Number((Number(jogo.valor) * quantidadeVagas).toFixed(2));
 
   try {
     const analise = await analisarComprovanteAutomatico(
       bytes,
       contentType,
-      Number(jogo.valor),
+      valorEsperado,
       tom,
     );
     const avaliacao = avaliarAnaliseComprovante({
       analise,
-      valorEsperado: Number(jogo.valor),
+      valorEsperado,
       chavePixGrupo: configGrupo.chave_pix,
       tom,
     });
@@ -135,7 +144,7 @@ export async function POST(
       nomeJogador,
       apelidoJogador,
       valorComprovante: analise.valor,
-      valorEsperado: Number(jogo.valor),
+      valorEsperado,
     });
 
     const tokenValidacao = gerarTokenValidacaoComprovante({
@@ -145,6 +154,7 @@ export async function POST(
       codigo_valido_e2e: analise.codigo_valido_e2e,
       pagador_nome: analise.pagador_nome,
       alerta_adm: alertaAdm,
+      valor_comprovante: analise.valor,
     });
 
     return jsonOk({

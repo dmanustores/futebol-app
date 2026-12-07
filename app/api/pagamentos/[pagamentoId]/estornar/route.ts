@@ -33,7 +33,7 @@ export async function POST(
   const { data: pag, error } = await db
     .from("pagamentos")
     .select(
-      "id, valor, estornado, inscricoes!inner(jogos!inner(grupo_id))",
+      "id, valor, estornado, pix_conjunto_lote_id, inscricoes!inner(jogos!inner(grupo_id))",
     )
     .eq("id", pagamentoId)
     .maybeSingle();
@@ -60,6 +60,21 @@ export async function POST(
     .eq("id", pagamentoId);
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
+
+  if (pag.pix_conjunto_lote_id) {
+    const { count } = await db
+      .from("pagamentos")
+      .select("id", { count: "exact", head: true })
+      .eq("pix_conjunto_lote_id", pag.pix_conjunto_lote_id)
+      .eq("contestado", false)
+      .eq("estornado", false);
+    if ((count ?? 0) === 0) {
+      await db
+        .from("pagamentos_pix_lotes")
+        .update({ ativo: false })
+        .eq("id", pag.pix_conjunto_lote_id);
+    }
+  }
 
   await registrarLog({
     grupoId: jogo.grupo_id,
