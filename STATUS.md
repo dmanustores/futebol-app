@@ -187,7 +187,7 @@
   - Cards dos 3 times alterados de rolagem horizontal para empilhamento vertical no celular (`grid-cols-1 md:grid-cols-3`).
   - Adicionado botão **Compartilhar no WhatsApp** (abrindo `wa.me/?text=...`) junto ao botão **Copiar**, visível sempre que houver sorteio na tela (incluindo rascunho para ADM/FISCAL).
   - Padronizados os títulos e cores dos cards (e texto do WhatsApp) na tela Times para **Time A**, **Time B** e **Time C**, ignorando nomes/cores de coletes nessa tela.
-  - Para ADM/FISCAL/Superadmin, adicionados cards tipo menu (`Sorteio 1`..`Sorteio 4` e `Sorteio Manual` abaixo, quando houver) para alternar e visualizar os times de cada tentativa diretamente na tela `/times`.
+  - Para ADM/FISCAL/Superadmin, adicionados cards tipo menu (`Sorteio 1`..`Sorteio 4` e `Sorteio Manual` abaixo, quando houver) para alternar e visualizar os times de cada tentativa diretamente na tela `/times`, com botão **Refazer sorteio** (`qtdAutomaticos/limiteAutomaticos`, incluindo **Liberar +2 sorteios**) e botão **Confirmar {Sorteio selecionado}** logo abaixo dos cards.
 - **Seleção de sorteios em cards tipo menu (`app/api/jogos/[jogoId]/sorteio-atual/route.ts`, `src/components/SorteioGestaoClient.tsx`):**
   - `GET /api/jogos/[jogoId]/sorteio-atual` passa a retornar `sorteios` (todos os sorteios do jogo ordenados por versão) e aceita `?sorteioId=...` opcional para gestão visualizar/aprovar qualquer tentativa gerada.
   - Em `/gestao/sorteio`, adicionados cards no padrão de menu para `Sorteio 1`..`Sorteio 4` (e `Sorteio Manual` abaixo, quando existir), destacando o card selecionado e o aprovado e abrindo os 3 times correspondentes ao clicar.

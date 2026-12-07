@@ -4,16 +4,20 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Copy,
   MessageCircle,
+  RefreshCw,
   Shuffle,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
+import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
@@ -45,14 +49,31 @@ interface TimesData {
   fuso: string;
   jogoDataHora: string;
   podeGestao: boolean;
+  sorteioAutomaticoLiberado?: boolean;
+  horarioSorteioAutomatico?: string;
+  qtdAutomaticos?: number;
+  sorteiosAutoExtrasLiberados?: boolean;
+  limiteAutomaticos?: number;
   sorteios?: SorteioResumoItem[];
   sorteio: {
     id: string;
     versao: number;
+    tipo?: "automatico" | "manual";
     status: string;
     confirmado_em: string | null;
   } | null;
   alocacoes: AlocacaoPublica[];
+  validacaoDura?: {
+    valido: boolean;
+    violacoes: Array<{ codigo: string; mensagem: string }>;
+  } | null;
+  repeticao?: {
+    alerta: {
+      nivel: "nenhum" | "amarelo" | "vermelho";
+      mensagem: string | null;
+      exigeJustificativa: boolean;
+    };
+  } | null;
 }
 
 export function TimesClient() {
@@ -65,6 +86,24 @@ export function TimesClient() {
   const [carregando, setCarregando] = useState(true);
 
   const [trocandoSorteio, setTrocandoSorteio] = useState(false);
+  const [processandoAcao, setProcessandoAcao] = useState(false);
+  const [justificativa, setJustificativa] = useState("");
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
+  const [avisoErro, setAvisoErro] = useState<string | null>(null);
+  const fecharToast = useCallback(() => setToastMsg(null), []);
+
+  function mostrarErro(msg: string) {
+    setToastTipo("erro");
+    setToastMsg(msg);
+    setAvisoErro(msg);
+  }
+
+  function mostrarSucesso(msg: string) {
+    setAvisoErro(null);
+    setToastTipo("sucesso");
+    setToastMsg(msg);
+  }
 
   const carregar = useCallback(async (idGrupo: string, sorteioId?: string) => {
     try {
@@ -88,9 +127,16 @@ export function TimesClient() {
         fuso: jsonJogo.grupo?.fuso || "America/Sao_Paulo",
         jogoDataHora: jsonJogo.jogo.data_hora,
         podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
+        sorteioAutomaticoLiberado: jsonSort.sorteioAutomaticoLiberado,
+        horarioSorteioAutomatico: jsonSort.horarioSorteioAutomatico,
+        qtdAutomaticos: jsonSort.qtdAutomaticos,
+        sorteiosAutoExtrasLiberados: jsonSort.sorteiosAutoExtrasLiberados,
+        limiteAutomaticos: jsonSort.limiteAutomaticos,
         sorteios: jsonSort.sorteios ?? undefined,
         sorteio: jsonSort.sorteio ?? null,
         alocacoes: jsonSort.alocacoes ?? [],
+        validacaoDura: jsonSort.validacaoDura ?? null,
+        repeticao: jsonSort.repeticao ?? null,
       });
     } finally {
       setCarregando(false);
@@ -98,10 +144,16 @@ export function TimesClient() {
   }, []);
 
   async function selecionarSorteio(sorteioId: string) {
-    if (!dados?.jogoId || trocandoSorteio || sorteioId === dados.sorteio?.id) {
+    if (
+      !dados?.jogoId ||
+      trocandoSorteio ||
+      processandoAcao ||
+      sorteioId === dados.sorteio?.id
+    ) {
       return;
     }
     setTrocandoSorteio(true);
+    setAvisoErro(null);
     try {
       const resSort = await fetch(
         `/api/jogos/${dados.jogoId}/sorteio-atual?sorteioId=${encodeURIComponent(sorteioId)}`,
@@ -112,14 +164,85 @@ export function TimesClient() {
         prev
           ? {
               ...prev,
+              qtdAutomaticos: jsonSort.qtdAutomaticos ?? prev.qtdAutomaticos,
+              sorteiosAutoExtrasLiberados:
+                jsonSort.sorteiosAutoExtrasLiberados ??
+                prev.sorteiosAutoExtrasLiberados,
+              limiteAutomaticos:
+                jsonSort.limiteAutomaticos ?? prev.limiteAutomaticos,
               sorteios: jsonSort.sorteios ?? prev.sorteios,
               sorteio: jsonSort.sorteio ?? null,
               alocacoes: jsonSort.alocacoes ?? [],
+              validacaoDura: jsonSort.validacaoDura ?? null,
+              repeticao: jsonSort.repeticao ?? null,
             }
           : prev,
       );
     } finally {
       setTrocandoSorteio(false);
+    }
+  }
+
+  async function refazerSorteio() {
+    if (!dados?.jogoId || processandoAcao) return;
+    setProcessandoAcao(true);
+    try {
+      const res = await fetch(`/api/jogos/${dados.jogoId}/sorteios/automatico`, {
+        method: "POST",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        mostrarErro(json.erro || "Não foi possível refazer o sorteio.");
+        await carregar(grupoId);
+        return;
+      }
+      mostrarSucesso("Novo sorteio gerado! Selecione o que preferir para confirmar.");
+      await carregar(grupoId);
+    } finally {
+      setProcessandoAcao(false);
+    }
+  }
+
+  async function liberarMaisDoisSorteios() {
+    if (!dados?.jogoId || processandoAcao) return;
+    setProcessandoAcao(true);
+    try {
+      const res = await fetch(
+        `/api/jogos/${dados.jogoId}/sorteios/liberar-extras`,
+        { method: "POST" },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        mostrarErro(json.erro || "Não foi possível liberar mais 2 sorteios.");
+        return;
+      }
+      mostrarSucesso("Mais 2 sorteios automáticos liberados (limite 4/4)!");
+      await carregar(grupoId, dados.sorteio?.id);
+    } finally {
+      setProcessandoAcao(false);
+    }
+  }
+
+  async function confirmarSorteioSelecionado() {
+    if (!dados?.sorteio?.id || processandoAcao) return;
+    setProcessandoAcao(true);
+    try {
+      const res = await fetch(`/api/sorteios/${dados.sorteio.id}/confirmar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          justificativaRepeticao: justificativa || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        mostrarErro(json.erro || "Não foi possível confirmar o sorteio.");
+        return;
+      }
+      mostrarSucesso("Sorteio confirmado e publicado para todos!");
+      await carregar(grupoId, dados.sorteio.id);
+    } finally {
+      setProcessandoAcao(false);
     }
   }
 
@@ -233,8 +356,31 @@ export function TimesClient() {
     }
   }
 
+  const qtdAutomaticos = dados?.qtdAutomaticos ?? 0;
+  const limiteAutomaticos = dados?.limiteAutomaticos ?? 2;
+  const extrasLiberados = Boolean(dados?.sorteiosAutoExtrasLiberados);
+  const cotaAutomaticoEsgotada = qtdAutomaticos >= limiteAutomaticos;
+  const podeOptarMaisDois = cotaAutomaticoEsgotada && !extrasLiberados;
+
+  const nomeSorteioSelecionado = (() => {
+    if (!dados?.sorteio) return "Sorteio";
+    const lista = dados.sorteios ?? [];
+    const autos = lista.filter((s) => s.tipo === "automatico");
+    const manuais = lista.filter((s) => s.tipo === "manual");
+    const idxAuto = autos.findIndex((s) => s.id === dados.sorteio?.id);
+    if (idxAuto >= 0) return `Sorteio ${idxAuto + 1}`;
+    const idxManual = manuais.findIndex((s) => s.id === dados.sorteio?.id);
+    if (idxManual >= 0) {
+      return manuais.length > 1
+        ? `Sorteio Manual #${idxManual + 1}`
+        : "Sorteio Manual";
+    }
+    return `Sorteio #${dados.sorteio.versao}`;
+  })();
+
   return (
     <PageContainer variante="padrao" className="space-y-5">
+      <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} duracaoMs={8000} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
@@ -349,22 +495,86 @@ export function TimesClient() {
         </div>
       ) : (
         <>
-          {dados.sorteio.status === "rascunho" && dados.podeGestao && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-3 text-xs font-semibold text-[#021849]">
-              <span>
-                Rascunho de sorteio aguardando confirmação. Os jogadores ainda
-                não veem estes times.
-              </span>
-              <Link
-                href={
-                  grupoId
-                    ? `/gestao/sorteio?grupoId=${grupoId}`
-                    : "/gestao/sorteio"
-                }
-                className="inline-flex min-h-9 items-center rounded-lg bg-[#0066e6] px-3 text-xs font-bold text-white transition hover:bg-[#0052bd]"
-              >
-                Revisar e confirmar
-              </Link>
+          {dados.podeGestao && (
+            <div className="space-y-3 rounded-2xl border border-[#bfdbfe] bg-[#e8f4ff] p-4 text-xs text-[#021849]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  {dados.sorteio.status === "confirmado"
+                    ? `${nomeSorteioSelecionado} publicado para todos os jogadores.`
+                    : "Rascunho aguardando confirmação. Os jogadores ainda não veem estes times."}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!cotaAutomaticoEsgotada && (
+                    <button
+                      type="button"
+                      disabled={
+                        processandoAcao ||
+                        trocandoSorteio ||
+                        dados.sorteioAutomaticoLiberado === false
+                      }
+                      onClick={() => void refazerSorteio()}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        className={processandoAcao ? "animate-spin" : ""}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Refazer sorteio ({qtdAutomaticos}/{limiteAutomaticos})
+                      </span>
+                    </button>
+                  )}
+
+                  {podeOptarMaisDois && (
+                    <button
+                      type="button"
+                      disabled={processandoAcao}
+                      onClick={() => void liberarMaisDoisSorteios()}
+                      className="inline-flex min-h-10 items-center rounded-xl bg-[#021849] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50"
+                    >
+                      Liberar +2 sorteios
+                    </button>
+                  )}
+
+                  <Link
+                    href={
+                      grupoId
+                        ? `/gestao/sorteio?grupoId=${grupoId}`
+                        : "/gestao/sorteio"
+                    }
+                    className="inline-flex min-h-10 items-center rounded-xl border border-[#bfdbfe] bg-white px-3 py-2 text-xs font-bold text-[#021849] transition hover:bg-[#f4f7fc]"
+                  >
+                    Ajustar manual
+                  </Link>
+                </div>
+              </div>
+
+              {avisoErro && (
+                <div
+                  role="alert"
+                  className="flex items-start justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertCircle
+                      size={ICON_SIZE.sm}
+                      strokeWidth={ICON_STROKE}
+                      className="mt-0.5 shrink-0 text-red-600"
+                      aria-hidden="true"
+                    />
+                    <span className="font-semibold">{avisoErro}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAvisoErro(null)}
+                    aria-label="Fechar alerta"
+                    className="shrink-0 rounded p-0.5 text-red-700 hover:bg-red-100"
+                  >
+                    <X size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -496,6 +706,66 @@ export function TimesClient() {
                           true,
                         ),
                       )}
+                    </div>
+                  )}
+
+                  {dados.sorteio && dados.sorteio.status !== "confirmado" && (
+                    <div className="space-y-2.5 rounded-2xl border border-[#e2e8f0] bg-white p-4">
+                      {dados.validacaoDura && !dados.validacaoDura.valido && (
+                        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                          {dados.validacaoDura.violacoes[0]?.mensagem ??
+                            "Regras obrigatórias pendentes bloqueiam a confirmação."}
+                        </p>
+                      )}
+
+                      {dados.repeticao?.alerta.mensagem && (
+                        <div
+                          className={`rounded-xl border px-3 py-2 text-xs ${
+                            dados.repeticao.alerta.nivel === "vermelho"
+                              ? "border-red-300 bg-red-50 text-red-800"
+                              : "border-amber-300 bg-amber-50 text-amber-900"
+                          }`}
+                        >
+                          <p className="font-bold">
+                            {dados.repeticao.alerta.mensagem}
+                          </p>
+                          {dados.repeticao.alerta.exigeJustificativa && (
+                            <input
+                              type="text"
+                              placeholder="Informe a justificativa obrigatória para confirmar..."
+                              value={justificativa}
+                              onChange={(e) => setJustificativa(e.target.value)}
+                              className="mt-2 block w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-xs text-[#1a1a2e] outline-none"
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#5a6270]">
+                          Selecionado:{" "}
+                          <strong className="text-[#1a1a2e]">
+                            {nomeSorteioSelecionado}
+                          </strong>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={
+                            processandoAcao ||
+                            trocandoSorteio ||
+                            dados.validacaoDura?.valido === false
+                          }
+                          onClick={() => void confirmarSorteioSelecionado()}
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          <CheckCircle2
+                            size={ICON_SIZE.sm}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                          <span>Confirmar {nomeSorteioSelecionado}</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </section>
