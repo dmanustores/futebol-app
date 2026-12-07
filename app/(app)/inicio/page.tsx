@@ -254,37 +254,57 @@ async function InicioConteudo() {
         </div>
 
         <div className="mt-4 grid grid-cols-4 gap-2">
-          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center">
-            <p className="text-lg font-black text-[#1a1a2e]">
+          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center dark:bg-[#071633]">
+            <p className="font-mono text-lg font-black text-[#1a1a2e] dark:text-[#f1f5f9]">
               {statsTemporada.rodadas}
             </p>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270] dark:text-[#9fb3d1]">
               Rodadas
             </p>
+            {statsTemporada.posicoes?.rodadas && (
+              <p className="mt-0.5 font-mono text-[11px] font-bold text-[#0066e6] dark:text-[#38c6ff]">
+                {statsTemporada.posicoes.rodadas}º
+              </p>
+            )}
           </div>
-          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center">
-            <p className="text-lg font-black text-[#0066e6]">
+          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center dark:bg-[#071633]">
+            <p className="font-mono text-lg font-black text-[#0066e6] dark:text-[#38c6ff]">
               {statsTemporada.gols}
             </p>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270] dark:text-[#9fb3d1]">
               Gols
             </p>
+            {statsTemporada.posicoes?.gols && (
+              <p className="mt-0.5 font-mono text-[11px] font-bold text-[#0066e6] dark:text-[#38c6ff]">
+                {statsTemporada.posicoes.gols}º
+              </p>
+            )}
           </div>
-          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center">
-            <p className="text-lg font-black text-[#1a1a2e]">
+          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center dark:bg-[#071633]">
+            <p className="font-mono text-lg font-black text-[#1a1a2e] dark:text-[#f1f5f9]">
               {statsTemporada.assistencias}
             </p>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270] dark:text-[#9fb3d1]">
               Assist.
             </p>
+            {statsTemporada.posicoes?.assistencias && (
+              <p className="mt-0.5 font-mono text-[11px] font-bold text-[#0066e6] dark:text-[#38c6ff]">
+                {statsTemporada.posicoes.assistencias}º
+              </p>
+            )}
           </div>
-          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center">
-            <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+          <div className="rounded-xl bg-[#f4f7fc] px-2 py-2.5 text-center dark:bg-[#071633]">
+            <p className="font-mono text-lg font-black text-emerald-600 dark:text-emerald-400">
               {statsTemporada.vitorias}
             </p>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5a6270] dark:text-[#9fb3d1]">
               Vitórias
             </p>
+            {statsTemporada.posicoes?.vitorias && (
+              <p className="mt-0.5 font-mono text-[11px] font-bold text-[#0066e6] dark:text-[#38c6ff]">
+                {statsTemporada.posicoes.vitorias}º
+              </p>
+            )}
           </div>
         </div>
 

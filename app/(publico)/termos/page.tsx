@@ -51,6 +51,10 @@ export default function TermosPage() {
               data/hora e valor para conferência. Jogos e registros com mais de
               90 dias, bem como relatos de feedback já resolvidos (e seus prints
               anexados) há mais de 90 dias, são excluídos automaticamente.
+              Estatísticas esportivas agregadas por rodada (partidas, gols,
+              assistências, vitórias/empates/derrotas e posição em campo, sem
+              dados pessoais além do vínculo ao membro) são mantidas para o
+              histórico dos jogadores do grupo.
             </p>
           </section>
 
@@ -59,11 +63,12 @@ export default function TermosPage() {
               4. Direito de exclusão
             </h2>
             <p>
-              Você pode solicitar ao ADM ou superadmin a remoção da sua conta a
-              qualquer momento. Seu nome, telefone e e-mail serão anonimizados e
-              suas sessões revogadas; apenas valores e datas de pagamento
-              permanecem no histórico financeiro até o prazo de retenção de 90
-              dias.
+              Você pode excluir sua própria conta a qualquer momento em Perfil →
+              Privacidade e LGPD (ou solicitar ao ADM/superadmin). Seu nome,
+              telefone e e-mail serão anonimizados e suas sessões revogadas;
+              apenas valores e datas de pagamento permanecem no histórico
+              financeiro até o prazo de retenção de 90 dias, e os números
+              esportivos agregados ficam sem identificação pessoal.
             </p>
           </section>
 

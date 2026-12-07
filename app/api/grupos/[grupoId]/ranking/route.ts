@@ -1,76 +1,72 @@
 import { connection } from "next/server";
+import { z } from "zod";
+import { extrairDataJogoLocal } from "@/src/domain/estatisticas";
 import type { TimeLetra } from "@/src/domain/partidas";
 import {
-  calcularRankingTemporadaGrupo,
-  type EventoRankingSimples,
-  type PartidaSimples,
-} from "@/src/domain/temporada";
+  ABAS_RANKING,
+  agruparEstatisticasPorMembro,
+  calcularRankingAba,
+  obterDataCortePeriodo,
+  type AbaRanking,
+  type PeriodoRanking,
+  type RegistroRodadaEntrada,
+} from "@/src/domain/ranking";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 
+const periodoSchema = z
+  .enum(["temporada", "semestre", "mes", "ultima_rodada", "total"])
+  .default("temporada");
+
+interface MembroInfo {
+  id: string;
+  usuarioId: string;
+  apelido: string;
+  posicao: "linha" | "goleiro";
+  mostrarNoRanking: boolean;
+  numeroCamisa: number | null;
+}
+
 /**
- * GET /api/grupos/[grupoId]/ranking
- * Retorna o ranking da temporada atual (gols, assistências, vitórias, rodadas e aproveitamento)
- * dos membros do grupo. Nunca expõe estrelas nem métricas internas de gestão.
+ * Fallback legado direto das tabelas `jogos` / `partidas` / `partida_eventos`
+ * caso `estatisticas_rodada` ainda não tenha sido populada ou migrada.
  */
-export async function GET(
-  _request: Request,
-  context: { params: Promise<{ grupoId: string }> },
-) {
-  await connection();
-  const { grupoId } = await context.params;
-
-  const auth = await exigirPermissaoGrupo(grupoId, "membro");
-  if (!auth.ok) return auth.resposta;
-
+async function carregarRegistrosLegado(
+  grupoId: string,
+  fuso: string,
+  dataCorte: string | null,
+  apenasUltimaRodada: boolean,
+  membrosMap: Map<string, MembroInfo>,
+): Promise<RegistroRodadaEntrada[]> {
   const db = getDb();
-  const ano = new Date().getFullYear();
-  const inicioAnoIso = `${ano}-01-01T00:00:00.000Z`;
+  let queryJogos = db
+    .from("jogos")
+    .select("id, data_hora")
+    .eq("grupo_id", grupoId)
+    .neq("status", "cancelado")
+    .order("data_hora", { ascending: false });
 
-  const [grupoRes, membrosRes, jogosRes] = await Promise.all([
-    db.from("grupos").select("id, nome").eq("id", grupoId).maybeSingle(),
-    db
-      .from("membros")
-      .select("id, apelido, posicao")
-      .eq("grupo_id", grupoId)
-      .eq("status", "ativo"),
-    db
-      .from("jogos")
-      .select("id")
-      .eq("grupo_id", grupoId)
-      .gte("data_hora", inicioAnoIso),
-  ]);
-
-  if (grupoRes.error || membrosRes.error || jogosRes.error) {
-    return jsonErro("falha_banco", 500);
-  }
-  if (!grupoRes.data) {
-    return jsonErro("grupo_nao_encontrado", 404);
+  if (dataCorte) {
+    queryJogos = queryJogos.gte("data_hora", `${dataCorte}T00:00:00.000Z`);
   }
 
-  const membros = (membrosRes.data ?? []).map((m) => ({
-    id: m.id as string,
-    apelido: m.apelido as string,
-    posicao: (m.posicao === "goleiro" ? "goleiro" : "linha") as
-      | "linha"
-      | "goleiro",
-  }));
+  const { data: jogosRows, error: errJogos } = await queryJogos;
+  if (errJogos || !jogosRows || jogosRows.length === 0) return [];
 
-  const jogoIds = (jogosRes.data ?? []).map((j) => j.id as string);
-  if (jogoIds.length === 0 || membros.length === 0) {
-    return jsonOk({
-      grupo: { id: grupoRes.data.id, nome: grupoRes.data.nome },
-      ano,
-      totalRodadasGrupo: 0,
-      totalPartidasGrupo: 0,
-      ranking: [],
-    });
+  const jogosFiltrados = apenasUltimaRodada ? [jogosRows[0]] : jogosRows;
+  const jogoIds = jogosFiltrados.map((j) => j.id as string);
+  const dataPorJogo = new Map<string, string>();
+  for (const j of jogosFiltrados) {
+    dataPorJogo.set(
+      j.id as string,
+      extrairDataJogoLocal(j.data_hora as string, fuso),
+    );
   }
 
-  const [inscricoesRes, sorteiosRes, partidasRes] = await Promise.all([
+  const [inscRes, sortRes, partRes] = await Promise.all([
     db
       .from("inscricoes")
-      .select("id, membro_id, jogo_id, tipo")
+      .select("id, membro_id, jogo_id, tipo, posicao")
       .in("jogo_id", jogoIds)
       .eq("situacao", "ativa"),
     db
@@ -80,38 +76,17 @@ export async function GET(
       .in("status", ["confirmado", "desatualizado"]),
     db
       .from("partidas")
-      .select("id, jogo_id, time_casa, time_visitante, vencedor")
+      .select(
+        "id, jogo_id, time_casa, time_visitante, gols_casa, gols_visitante, vencedor",
+      )
       .in("jogo_id", jogoIds)
       .eq("status", "encerrada"),
   ]);
 
-  if (inscricoesRes.error || sorteiosRes.error || partidasRes.error) {
-    return jsonErro("falha_banco", 500);
-  }
+  if (inscRes.error || sortRes.error || partRes.error) return [];
 
-  const inscricoes = inscricoesRes.data ?? [];
-  const inscricaoParaMembro = new Map<string, string>();
-  const jogosPorMembro = new Map<string, Set<string>>();
-
-  for (const insc of inscricoes) {
-    const inscId = insc.id as string;
-    const mId = insc.membro_id as string;
-    const jId = insc.jogo_id as string;
-    inscricaoParaMembro.set(inscId, mId);
-
-    if (insc.tipo === "titular") {
-      const set = jogosPorMembro.get(mId) ?? new Set<string>();
-      set.add(jId);
-      jogosPorMembro.set(mId, set);
-    }
-  }
-
-  // Seleciona o sorteio de maior versão por jogo
-  const melhorSorteioPorJogo = new Map<
-    string,
-    { id: string; versao: number }
-  >();
-  for (const s of sorteiosRes.data ?? []) {
+  const melhorSorteioPorJogo = new Map<string, { id: string; versao: number }>();
+  for (const s of sortRes.data ?? []) {
     const jId = s.jogo_id as string;
     const versao = Number(s.versao) || 0;
     const atual = melhorSorteioPorJogo.get(jId);
@@ -126,79 +101,335 @@ export async function GET(
     sorteioParaJogo.set(info.id, jId);
   }
 
-  const partidas = partidasRes.data ?? [];
+  const partidas = partRes.data ?? [];
   const partidaIds = partidas.map((p) => p.id as string);
 
-  const [alocacoesRes, eventosRes] = await Promise.all([
+  const [alocRes, evRes] = await Promise.all([
     sorteioIds.length > 0
       ? db
           .from("sorteio_alocacoes")
-          .select("sorteio_id, inscricao_id, time")
+          .select("sorteio_id, inscricao_id, time, papel")
           .in("sorteio_id", sorteioIds)
       : Promise.resolve({ data: [], error: null }),
     partidaIds.length > 0
       ? db
           .from("partida_eventos")
-          .select("tipo, autor_inscricao_id, assistencia_inscricao_id")
+          .select(
+            "partida_id, tipo, autor_inscricao_id, assistencia_inscricao_id",
+          )
           .in("partida_id", partidaIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
 
-  if (alocacoesRes.error || eventosRes.error) {
+  const inscricaoParaMembroJogo = new Map<
+    string,
+    { membroId: string; jogoId: string }
+  >();
+  for (const i of inscRes.data ?? []) {
+    if (!i.membro_id) continue;
+    inscricaoParaMembroJogo.set(i.id as string, {
+      membroId: i.membro_id as string,
+      jogoId: i.jogo_id as string,
+    });
+  }
+
+  const partidasPorJogo = new Map<
+    string,
+    Array<{
+      timeCasa: TimeLetra;
+      timeVisitante: TimeLetra;
+      golsCasa: number;
+      golsVisitante: number;
+      vencedor: TimeLetra | "empate" | null;
+    }>
+  >();
+  for (const p of partidas) {
+    const jId = p.jogo_id as string;
+    const arr = partidasPorJogo.get(jId) ?? [];
+    arr.push({
+      timeCasa: p.time_casa as TimeLetra,
+      timeVisitante: p.time_visitante as TimeLetra,
+      golsCasa: Number(p.gols_casa) || 0,
+      golsVisitante: Number(p.gols_visitante) || 0,
+      vencedor: (p.vencedor as TimeLetra | "empate" | null) ?? null,
+    });
+    partidasPorJogo.set(jId, arr);
+  }
+
+  const golsPorInsc = new Map<string, number>();
+  const assistPorInsc = new Map<string, number>();
+  for (const e of evRes.data ?? []) {
+    if (e.tipo === "gol" && e.autor_inscricao_id) {
+      golsPorInsc.set(
+        e.autor_inscricao_id as string,
+        (golsPorInsc.get(e.autor_inscricao_id as string) ?? 0) + 1,
+      );
+    }
+    if (e.assistencia_inscricao_id) {
+      assistPorInsc.set(
+        e.assistencia_inscricao_id as string,
+        (assistPorInsc.get(e.assistencia_inscricao_id as string) ?? 0) + 1,
+      );
+    }
+  }
+
+  const registros: RegistroRodadaEntrada[] = [];
+  const jaRegistradoMembroJogo = new Set<string>();
+
+  for (const a of alocRes.data ?? []) {
+    const jId = sorteioParaJogo.get(a.sorteio_id as string);
+    const infoInsc = inscricaoParaMembroJogo.get(a.inscricao_id as string);
+    if (!jId || !infoInsc) continue;
+    const membro = membrosMap.get(infoInsc.membroId);
+    if (!membro || !membro.mostrarNoRanking) continue;
+
+    const papel = a.papel === "goleiro" ? "goleiro" : "linha";
+    const time = a.time as TimeLetra;
+    let qtdPartidas = 0;
+    let vitorias = 0;
+    let empates = 0;
+    let derrotas = 0;
+    let golsSofridos = 0;
+
+    for (const p of partidasPorJogo.get(jId) ?? []) {
+      if (p.timeCasa !== time && p.timeVisitante !== time) continue;
+      qtdPartidas += 1;
+      if (p.vencedor === time) vitorias += 1;
+      else if (p.vencedor === "empate") empates += 1;
+      else if (p.vencedor) derrotas += 1;
+      if (papel === "goleiro") {
+        golsSofridos += p.timeCasa === time ? p.golsVisitante : p.golsCasa;
+      }
+    }
+
+    jaRegistradoMembroJogo.add(`${membro.id}:${jId}`);
+    registros.push({
+      membroId: membro.id,
+      apelido: membro.apelido,
+      posicaoCadastro: membro.posicao,
+      numeroCamisa: membro.numeroCamisa,
+      dataJogo: dataPorJogo.get(jId) ?? "",
+      papel,
+      partidas: qtdPartidas,
+      vitorias,
+      empates,
+      derrotas,
+      gols: golsPorInsc.get(a.inscricao_id as string) ?? 0,
+      assistencias: assistPorInsc.get(a.inscricao_id as string) ?? 0,
+      golsSofridos,
+    });
+  }
+
+  for (const i of inscRes.data ?? []) {
+    if (i.tipo !== "titular" || !i.membro_id) continue;
+    const chave = `${i.membro_id}:${i.jogo_id}`;
+    if (jaRegistradoMembroJogo.has(chave)) continue;
+    const membro = membrosMap.get(i.membro_id as string);
+    if (!membro || !membro.mostrarNoRanking) continue;
+
+    registros.push({
+      membroId: membro.id,
+      apelido: membro.apelido,
+      posicaoCadastro: membro.posicao,
+      numeroCamisa: membro.numeroCamisa,
+      dataJogo: dataPorJogo.get(i.jogo_id as string) ?? "",
+      papel: i.posicao === "goleiro" ? "goleiro" : "linha",
+      partidas: 0,
+      vitorias: 0,
+      empates: 0,
+      derrotas: 0,
+      gols: golsPorInsc.get(i.id as string) ?? 0,
+      assistencias: assistPorInsc.get(i.id as string) ?? 0,
+      golsSofridos: 0,
+    });
+  }
+
+  return registros;
+}
+
+/**
+ * GET /api/grupos/[grupoId]/ranking?periodo=temporada|semestre|mes|ultima_rodada|total
+ * Retorna as estatísticas agregadas dos jogadores do grupo para o Ranking v2.
+ * Nunca expõe telefone, estrelas, advertências, pagamento ou faltas.
+ */
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ grupoId: string }> },
+) {
+  await connection();
+  const { grupoId } = await context.params;
+
+  const auth = await exigirPermissaoGrupo(grupoId, "membro");
+  if (!auth.ok) return auth.resposta;
+
+  const url = new URL(request.url);
+  const periodoParsed = periodoSchema.safeParse(
+    url.searchParams.get("periodo") ?? "temporada",
+  );
+  const periodo: PeriodoRanking = periodoParsed.success
+    ? periodoParsed.data
+    : "temporada";
+
+  const db = getDb();
+
+  const [grupoRes, membrosRes] = await Promise.all([
+    db.from("grupos").select("id, nome, fuso").eq("id", grupoId).maybeSingle(),
+    db
+      .from("membros")
+      .select(
+        "id, usuario_id, apelido, posicao, mostrar_no_ranking, numero_camisa",
+      )
+      .eq("grupo_id", grupoId)
+      .eq("status", "ativo"),
+  ]);
+
+  // Fallback se colunas mostrar_no_ranking/numero_camisa ainda não existirem no banco
+  let membrosRaw = membrosRes.data as Array<Record<string, unknown>> | null;
+  if (membrosRes.error) {
+    const fallbackMembros = await db
+      .from("membros")
+      .select("id, usuario_id, apelido, posicao")
+      .eq("grupo_id", grupoId)
+      .eq("status", "ativo");
+    if (grupoRes.error || fallbackMembros.error) {
+      return jsonErro("falha_banco", 500);
+    }
+    membrosRaw = fallbackMembros.data as Array<Record<string, unknown>> | null;
+  } else if (grupoRes.error) {
     return jsonErro("falha_banco", 500);
   }
 
-  const alocacoesPorMembroJogo = new Map<string, Map<string, TimeLetra>>();
-  for (const a of alocacoesRes.data ?? []) {
-    const jId = sorteioParaJogo.get(a.sorteio_id as string);
-    const mId = inscricaoParaMembro.get(a.inscricao_id as string);
-    if (!jId || !mId) continue;
-
-    const mapJogo =
-      alocacoesPorMembroJogo.get(mId) ?? new Map<string, TimeLetra>();
-    mapJogo.set(jId, a.time as TimeLetra);
-    alocacoesPorMembroJogo.set(mId, mapJogo);
-
-    const set = jogosPorMembro.get(mId) ?? new Set<string>();
-    set.add(jId);
-    jogosPorMembro.set(mId, set);
+  if (!grupoRes.data) {
+    return jsonErro("grupo_nao_encontrado", 404);
   }
 
-  const partidasEncerradas: PartidaSimples[] = partidas.map((p) => ({
-    jogoId: p.jogo_id as string,
-    timeCasa: p.time_casa as TimeLetra,
-    timeVisitante: p.time_visitante as TimeLetra,
-    vencedor: (p.vencedor as TimeLetra | "empate" | null) ?? null,
-  }));
+  const fuso = (grupoRes.data.fuso as string | null) || "America/Sao_Paulo";
+  const ano = new Date().getFullYear();
 
-  const eventos: EventoRankingSimples[] = (eventosRes.data ?? []).map((e) => ({
-    tipo: e.tipo as "gol" | "gol_contra",
-    autorMembroId: e.autor_inscricao_id
-      ? (inscricaoParaMembro.get(e.autor_inscricao_id as string) ?? null)
-      : null,
-    assistenciaMembroId: e.assistencia_inscricao_id
-      ? (inscricaoParaMembro.get(e.assistencia_inscricao_id as string) ?? null)
-      : null,
-  }));
+  const membrosMap = new Map<string, MembroInfo>();
+  let meuMembroId: string | null = null;
+  let meuMostrarNoRanking = true;
 
-  const ranking = calcularRankingTemporadaGrupo({
-    membros,
-    jogosPorMembro,
-    alocacoesPorMembroJogo,
-    partidasEncerradas,
-    eventos,
-  });
+  for (const m of membrosRaw ?? []) {
+    const info: MembroInfo = {
+      id: m.id as string,
+      usuarioId: m.usuario_id as string,
+      apelido: m.apelido as string,
+      posicao: m.posicao === "goleiro" ? "goleiro" : "linha",
+      mostrarNoRanking:
+        typeof m.mostrar_no_ranking === "boolean" ? m.mostrar_no_ranking : true,
+      numeroCamisa:
+        typeof m.numero_camisa === "number" ? m.numero_camisa : null,
+    };
+    membrosMap.set(info.id, info);
+    if (info.usuarioId === auth.dados.usuario.id) {
+      meuMembroId = info.id;
+      meuMostrarNoRanking = info.mostrarNoRanking;
+    }
+  }
 
-  const jogosComPartidaOuInscricao = new Set<string>([
-    ...partidasEncerradas.map((p) => p.jogoId),
-    ...Array.from(melhorSorteioPorJogo.keys()),
-  ]);
+  const dataCorte = obterDataCortePeriodo(periodo, new Date(), fuso);
+  let registros: RegistroRodadaEntrada[] = [];
+  let usouBasePermanente = false;
+
+  // Tenta ler da base permanente `estatisticas_rodada`
+  let queryStats = db
+    .from("estatisticas_rodada")
+    .select(
+      "membro_id, data_jogo, papel, partidas, vitorias, empates, derrotas, gols, assistencias, gols_sofridos",
+    )
+    .eq("grupo_id", grupoId)
+    .order("data_jogo", { ascending: false });
+
+  if (dataCorte) {
+    queryStats = queryStats.gte("data_jogo", dataCorte);
+  }
+
+  const statsRes = await queryStats;
+  if (!statsRes.error && statsRes.data && statsRes.data.length > 0) {
+    usouBasePermanente = true;
+    const ultimaData = statsRes.data[0].data_jogo as string;
+    const linhasFiltradas =
+      periodo === "ultima_rodada"
+        ? statsRes.data.filter((r) => r.data_jogo === ultimaData)
+        : statsRes.data;
+
+    for (const r of linhasFiltradas) {
+      const membro = membrosMap.get(r.membro_id as string);
+      if (!membro || !membro.mostrarNoRanking) continue;
+      registros.push({
+        membroId: membro.id,
+        apelido: membro.apelido,
+        posicaoCadastro: membro.posicao,
+        numeroCamisa: membro.numeroCamisa,
+        dataJogo: r.data_jogo as string,
+        papel: r.papel === "goleiro" ? "goleiro" : "linha",
+        partidas: Number(r.partidas) || 0,
+        vitorias: Number(r.vitorias) || 0,
+        empates: Number(r.empates) || 0,
+        derrotas: Number(r.derrotas) || 0,
+        gols: Number(r.gols) || 0,
+        assistencias: Number(r.assistencias) || 0,
+        golsSofridos: Number(r.gols_sofridos) || 0,
+      });
+    }
+  }
+
+  // Fallback para jogos recentes caso `estatisticas_rodada` ainda esteja vazia
+  if (!usouBasePermanente) {
+    registros = await carregarRegistrosLegado(
+      grupoId,
+      fuso,
+      dataCorte,
+      periodo === "ultima_rodada",
+      membrosMap,
+    );
+  }
+
+  const datasDistintas = Array.from(
+    new Set(registros.map((r) => r.dataJogo).filter(Boolean)),
+  ).sort((a, b) => b.localeCompare(a));
+
+  const ultimaDataJogo = datasDistintas[0] ?? null;
+  const totalRodadasGrupo = datasDistintas.length;
+
+  const jogadores = agruparEstatisticasPorMembro(registros);
+
+  // Calcula posições da rodada anterior (excluindo `ultimaDataJogo`) quando houver >= 2 rodadas
+  const posicoesAnterioresPorAba: Partial<
+    Record<AbaRanking, Record<string, number>>
+  > = {};
+
+  if (datasDistintas.length >= 2 && ultimaDataJogo && periodo !== "ultima_rodada") {
+    const registrosSemUltima = registros.filter(
+      (r) => r.dataJogo !== ultimaDataJogo,
+    );
+    const jogadoresAnt = agruparEstatisticasPorMembro(registrosSemUltima);
+    const rodadasAnt = datasDistintas.length - 1;
+
+    for (const aba of ABAS_RANKING) {
+      const calcAnt = calcularRankingAba({
+        jogadores: jogadoresAnt,
+        aba: aba.id,
+        totalRodadasGrupo: rodadasAnt,
+      });
+      const mapaPos: Record<string, number> = {};
+      for (const item of calcAnt.elegiveis) {
+        mapaPos[item.membroId] = item.posicaoRanking;
+      }
+      posicoesAnterioresPorAba[aba.id] = mapaPos;
+    }
+  }
 
   return jsonOk({
     grupo: { id: grupoRes.data.id, nome: grupoRes.data.nome },
     ano,
-    totalRodadasGrupo: jogosComPartidaOuInscricao.size,
-    totalPartidasGrupo: partidasEncerradas.length,
-    ranking,
+    periodo,
+    ultimaDataJogo,
+    totalRodadasGrupo,
+    meuMembroId,
+    meuMostrarNoRanking,
+    jogadores,
+    posicoesAnterioresPorAba,
   });
 }

@@ -1,0 +1,145 @@
+import type { TimeLetra } from "./partidas.ts";
+import { obterPartesNoFuso } from "./tempo.ts";
+
+export interface AlocacaoRodadaEntrada {
+  inscricaoId: string;
+  membroId: string | null;
+  time: TimeLetra;
+  papel: "linha" | "goleiro";
+}
+
+export interface TitularSemAlocacaoEntrada {
+  inscricaoId: string;
+  membroId: string | null;
+  posicao: "linha" | "goleiro";
+}
+
+export interface PartidaRodadaEntrada {
+  timeCasa: TimeLetra;
+  timeVisitante: TimeLetra;
+  golsCasa: number;
+  golsVisitante: number;
+  vencedor: TimeLetra | "empate" | null;
+}
+
+export interface EventoRodadaEntrada {
+  tipo: "gol" | "gol_contra";
+  autorInscricaoId: string | null;
+  assistenciaInscricaoId: string | null;
+}
+
+export interface EstatisticaRodadaMembro {
+  membroId: string;
+  papel: "linha" | "goleiro";
+  partidas: number;
+  vitorias: number;
+  empates: number;
+  derrotas: number;
+  gols: number;
+  assistencias: number;
+  golsSofridos: number;
+}
+
+/** Extrai a data civil (YYYY-MM-DD) de uma data UTC no fuso informado. */
+export function extrairDataJogoLocal(
+  dataHoraIso: string | Date,
+  fuso = "America/Sao_Paulo",
+): string {
+  const dt = dataHoraIso instanceof Date ? dataHoraIso : new Date(dataHoraIso);
+  const p = obterPartesNoFuso(dt, fuso);
+  const mes = String(p.mes).padStart(2, "0");
+  const dia = String(p.dia).padStart(2, "0");
+  return `${p.ano}-${mes}-${dia}`;
+}
+
+/**
+ * Calcula as estatísticas individuais de cada membro em uma rodada encerrada.
+ * Convidados (`membroId === null`) são ignorados.
+ */
+export function calcularEstatisticasRodadaJogo(params: {
+  alocacoes: AlocacaoRodadaEntrada[];
+  titularesSemAlocacao?: TitularSemAlocacaoEntrada[];
+  partidasEncerradas: PartidaRodadaEntrada[];
+  eventos: EventoRodadaEntrada[];
+}): EstatisticaRodadaMembro[] {
+  const golsPorInscricao = new Map<string, number>();
+  const assistenciasPorInscricao = new Map<string, number>();
+
+  for (const ev of params.eventos) {
+    if (ev.tipo === "gol" && ev.autorInscricaoId) {
+      golsPorInscricao.set(
+        ev.autorInscricaoId,
+        (golsPorInscricao.get(ev.autorInscricaoId) ?? 0) + 1,
+      );
+    }
+    if (ev.assistenciaInscricaoId) {
+      assistenciasPorInscricao.set(
+        ev.assistenciaInscricaoId,
+        (assistenciasPorInscricao.get(ev.assistenciaInscricaoId) ?? 0) + 1,
+      );
+    }
+  }
+
+  const resultadoPorMembro = new Map<string, EstatisticaRodadaMembro>();
+
+  for (const aloc of params.alocacoes) {
+    if (!aloc.membroId) continue;
+
+    let partidas = 0;
+    let vitorias = 0;
+    let empates = 0;
+    let derrotas = 0;
+    let golsSofridos = 0;
+
+    for (const p of params.partidasEncerradas) {
+      if (p.timeCasa !== aloc.time && p.timeVisitante !== aloc.time) continue;
+
+      partidas += 1;
+      if (p.vencedor === aloc.time) {
+        vitorias += 1;
+      } else if (p.vencedor === "empate") {
+        empates += 1;
+      } else if (p.vencedor) {
+        derrotas += 1;
+      }
+
+      if (aloc.papel === "goleiro") {
+        const sofridosNaPartida =
+          p.timeCasa === aloc.time ? p.golsVisitante : p.golsCasa;
+        golsSofridos += Math.max(0, Number(sofridosNaPartida) || 0);
+      }
+    }
+
+    const gols = golsPorInscricao.get(aloc.inscricaoId) ?? 0;
+    const assistencias = assistenciasPorInscricao.get(aloc.inscricaoId) ?? 0;
+
+    resultadoPorMembro.set(aloc.membroId, {
+      membroId: aloc.membroId,
+      papel: aloc.papel,
+      partidas,
+      vitorias,
+      empates,
+      derrotas,
+      gols,
+      assistencias,
+      golsSofridos,
+    });
+  }
+
+  for (const tit of params.titularesSemAlocacao ?? []) {
+    if (!tit.membroId || resultadoPorMembro.has(tit.membroId)) continue;
+    resultadoPorMembro.set(tit.membroId, {
+      membroId: tit.membroId,
+      papel: tit.posicao,
+      partidas: 0,
+      vitorias: 0,
+      empates: 0,
+      derrotas: 0,
+      gols: golsPorInscricao.get(tit.inscricaoId) ?? 0,
+      assistencias: assistenciasPorInscricao.get(tit.inscricaoId) ?? 0,
+      golsSofridos: 0,
+    });
+  }
+
+  return Array.from(resultadoPorMembro.values());
+}

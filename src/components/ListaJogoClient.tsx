@@ -1033,54 +1033,38 @@ export function ListaJogoClient() {
         <>
           {/* Card Hero minimalista do jogo */}
           <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-            {/* Cabeçalho: Grupo em destaque + Data/Hora + Status + Compartilhar discreto */}
+            {/* Cabeçalho: Grupo em destaque + Data/Hora + Ícones compactos */}
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-2xl font-extrabold tracking-tight text-white">
                   {dadosJogo?.grupo.nome || "Próxima rodada"}
                 </p>
                 {infoDataJogo ? (
-                  <>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-bold text-[#c5d5e9]">
-                        {infoDataJogo.diaData} - {infoDataJogo.hora}
-                      </p>
-                      {infoDataJogo.contador && (
-                        <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#dbeafe]">
-                          {infoDataJogo.contador}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      {prazoCompacto && (
-                        <span className="rounded-full border border-[#38c6ff]/35 bg-[#38c6ff]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#dbeafe]">
-                          {prazoCompacto}
-                        </span>
-                      )}
-                      {statusInfo && (
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusInfo.classe}`}
-                        >
-                          {statusInfo.texto}
-                        </span>
-                      )}
-                    </div>
-                  </>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-[#c5d5e9]">
+                      {infoDataJogo.diaData} - {infoDataJogo.hora}
+                    </p>
+                    {infoDataJogo.contador && (
+                      <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#dbeafe]">
+                        {infoDataJogo.contador}
+                      </span>
+                    )}
+                  </div>
                 ) : (
-                  <p className="mt-0.5 text-sm font-bold capitalize text-[#c5d5e9]">
+                  <p className="mt-1 text-sm font-bold capitalize text-[#c5d5e9]">
                     {formatarDataHoraFuso(jogo.data_hora, fuso)}
                   </p>
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {dadosJogo?.grupo.codigo_convite && (
                   <button
                     type="button"
                     onClick={copiarLinkConviteGrupo}
                     title="Copiar link de convite do grupo"
                     aria-label="Copiar link de convite do grupo"
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -1089,7 +1073,7 @@ export function ListaJogoClient() {
                       strokeWidth="2"
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      className="h-4 w-4"
+                      className="h-3.5 w-3.5"
                       aria-hidden="true"
                     >
                       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -1105,7 +1089,7 @@ export function ListaJogoClient() {
                   onClick={copiarListaWhatsApp}
                   title="Copiar lista para WhatsApp"
                   aria-label="Copiar lista para WhatsApp"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -1114,7 +1098,7 @@ export function ListaJogoClient() {
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="h-4 w-4"
+                    className="h-3.5 w-3.5"
                     aria-hidden="true"
                   >
                     <circle cx="18" cy="5" r="3" />
@@ -1126,6 +1110,26 @@ export function ListaJogoClient() {
                 </button>
               </div>
             </div>
+
+            {/* Linha de status: Prazo Pix à esquerda e Status da lista alinhado à direita */}
+            {(prazoCompacto || statusInfo) && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                {prazoCompacto ? (
+                  <span className="rounded-full border border-[#38c6ff]/35 bg-[#38c6ff]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#dbeafe]">
+                    {prazoCompacto}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {statusInfo && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusInfo.classe}`}
+                  >
+                    {statusInfo.texto}
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Linha compacta de informações: Valor + Local (com ícones de mapa) */}
             <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-[#c5d5e9]">

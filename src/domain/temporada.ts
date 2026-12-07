@@ -1,5 +1,24 @@
 import type { TimeLetra } from "@/src/domain/partidas";
 
+export interface FormaRecenteRodada {
+  dataJogo: string;
+  papel: "linha" | "goleiro";
+  partidas: number;
+  vitorias: number;
+  empates: number;
+  derrotas: number;
+  gols: number;
+  assistencias: number;
+  golsSofridos: number;
+}
+
+export interface PosicoesTemporada {
+  rodadas: number | null;
+  gols: number | null;
+  assistencias: number | null;
+  vitorias: number | null;
+}
+
 export interface EstatisticasTemporada {
   ano: number;
   apelido: string;
@@ -14,6 +33,9 @@ export interface EstatisticasTemporada {
   assistencias: number;
   aproveitamento: number;
   participacoesGol: number;
+  numeroCamisa?: number | null;
+  posicoes?: PosicoesTemporada;
+  formaRecente?: FormaRecenteRodada[];
 }
 
 export interface AlocacaoSimples {

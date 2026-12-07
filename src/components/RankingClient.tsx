@@ -1,53 +1,139 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Flame, Goal, Target, Trophy } from "lucide-react";
-import type { LinhaRankingTemporada } from "@/src/domain/temporada";
-import { AppLoader } from "@/src/components/AppLoader";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarCheck,
+  Flame,
+  Goal,
+  ImageDown,
+  Info,
+  Medal,
+  Minus,
+  Percent,
+  Share2,
+  Shield,
+  Target,
+  Trophy,
+} from "lucide-react";
+import {
+  ABAS_RANKING,
+  PERIODOS_RANKING,
+  calcularRankingAba,
+  gerarTextoRankingWhatsapp,
+  type AbaRanking,
+  type ItemRankingOrdenado,
+  type JogadorRankingAgregado,
+  type PeriodoRanking,
+} from "@/src/domain/ranking";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { ColegaPerfilModal } from "@/src/components/ColegaPerfilModal";
 import { PageContainer } from "@/src/components/PageContainer";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { VoltarMaisRodape, VoltarMaisTopo } from "@/src/components/VoltarMais";
+import { compartilharOuBaixarImagem } from "@/src/lib/compartilhar-imagem";
 
 interface GrupoItem {
   id: string;
   nome: string;
 }
 
-interface RankingResponse {
+interface RankingV2Response {
   grupo: { id: string; nome: string };
   ano: number;
+  periodo: PeriodoRanking;
+  ultimaDataJogo: string | null;
   totalRodadasGrupo: number;
-  totalPartidasGrupo: number;
-  ranking: LinhaRankingTemporada[];
+  meuMembroId: string | null;
+  meuMostrarNoRanking: boolean;
+  jogadores: JogadorRankingAgregado[];
+  posicoesAnterioresPorAba: Partial<Record<AbaRanking, Record<string, number>>>;
 }
 
-type FiltroRanking = "gols" | "assistencias" | "vitorias" | "participacoesGol";
-
-const FILTROS: Array<{
-  id: FiltroRanking;
-  label: string;
-  unidade: string;
-  emoji: string;
-}> = [
-  { id: "gols", label: "Artilharia", unidade: "gols", emoji: "⚽" },
-  { id: "assistencias", label: "Garçons", unidade: "assist.", emoji: "🎯" },
-  { id: "vitorias", label: "Vitórias", unidade: "vit.", emoji: "🏆" },
-  { id: "participacoesGol", label: "G + A", unidade: "part.", emoji: "🔥" },
-];
-
-function RankingFiltroIcone({ id }: { id: FiltroRanking }) {
+function RankingAbaIcone({ id }: { id: AbaRanking }) {
+  const props = {
+    size: ICON_SIZE.sm,
+    strokeWidth: ICON_STROKE,
+    "aria-hidden": true as const,
+  };
   switch (id) {
     case "gols":
-      return <Goal size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+      return <Goal {...props} />;
     case "assistencias":
-      return <Target size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+      return <Target {...props} />;
+    case "participacoes":
+      return <Flame {...props} />;
     case "vitorias":
-      return <Trophy size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />;
-    case "participacoesGol":
-      return <Flame size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+      return <Trophy {...props} />;
+    case "aproveitamento":
+      return <Percent {...props} />;
+    case "presenca":
+      return <CalendarCheck {...props} />;
+    case "goleiros":
+      return <Shield {...props} />;
   }
+}
+
+function formatarValorPrincipal(valor: number, aba: AbaRanking): string {
+  if (aba === "goleiros") return valor.toFixed(2).replace(".", ",");
+  if (aba === "aproveitamento") return `${valor}%`;
+  return String(valor);
+}
+
+function VariacaoBadge({ variacao }: { variacao: number | null }) {
+  if (variacao === null) return null;
+  if (variacao > 0) {
+    return (
+      <span
+        title={`Subiu ${variacao} posição(ões)`}
+        className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+      >
+        <ArrowUp size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
+        {variacao}
+      </span>
+    );
+  }
+  if (variacao < 0) {
+    return (
+      <span
+        title={`Caiu ${Math.abs(variacao)} posição(ões)`}
+        className="inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-red-700 dark:bg-red-500/15 dark:text-red-300"
+      >
+        <ArrowDown size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
+        {Math.abs(variacao)}
+      </span>
+    );
+  }
+  return (
+    <span
+      title="Manteve a posição"
+      className="inline-flex items-center rounded-full bg-[#f8fafc] px-1.5 py-0.5 text-[#5a6270] dark:bg-[#071633] dark:text-[#9fb3d1]"
+    >
+      <Minus size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
+    </span>
+  );
+}
+
+function EsqueletoRanking() {
+  return (
+    <div
+      className="space-y-4 motion-reduce:animate-none"
+      aria-busy="true"
+      aria-label="Carregando ranking"
+    >
+      <div className="h-44 animate-pulse rounded-2xl bg-[#e2e8f0] motion-reduce:animate-none dark:bg-[#0d1e3d]" />
+      <div className="space-y-2 rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1e3a6e] dark:bg-[#0d1e3d]">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <div
+            key={n}
+            className="h-14 animate-pulse rounded-xl bg-[#f8fafc] motion-reduce:animate-none dark:bg-[#071633]"
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function RankingClient() {
@@ -56,30 +142,44 @@ export function RankingClient() {
 
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState(grupoIdQuery ?? "");
-  const [dados, setDados] = useState<RankingResponse | null>(null);
-  const [filtro, setFiltro] = useState<FiltroRanking>("gols");
+  const [periodo, setPeriodo] = useState<PeriodoRanking>("temporada");
+  const [aba, setAba] = useState<AbaRanking>("gols");
+  const [dados, setDados] = useState<RankingV2Response | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [colegaSelecionadoId, setColegaSelecionadoId] = useState<string | null>(
+    null,
+  );
+  const [gerandoImagem, setGerandoImagem] = useState(false);
 
-  const carregar = useCallback(async (id: string, signal?: AbortSignal) => {
-    setErro(null);
-    try {
-      const res = await fetch(`/api/grupos/${id}/ranking`, { signal });
-      const json = (await res.json()) as RankingResponse & { erro?: string };
-      if (signal?.aborted) return;
-      if (!res.ok) {
-        setErro(json.erro || "Não foi possível carregar o ranking.");
-        setDados(null);
-        return;
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const carregar = useCallback(
+    async (id: string, per: PeriodoRanking, signal?: AbortSignal) => {
+      try {
+        const res = await fetch(`/api/grupos/${id}/ranking?periodo=${per}`, {
+          signal,
+        });
+        const json = (await res.json()) as RankingV2Response & {
+          erro?: string;
+        };
+        if (signal?.aborted) return;
+        if (!res.ok) {
+          setErro(json.erro || "Não foi possível carregar o ranking.");
+          setDados(null);
+          return;
+        }
+        setErro(null);
+        setDados(json);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setErro("Erro de conexão ao buscar ranking.");
+      } finally {
+        if (!signal?.aborted) setCarregando(false);
       }
-      setDados(json);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      setErro("Erro de conexão ao buscar ranking.");
-    } finally {
-      if (!signal?.aborted) setCarregando(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     let ativo = true;
@@ -112,59 +212,81 @@ export function RankingClient() {
     if (!grupoId) return;
     const controller = new AbortController();
     (async () => {
-      await carregar(grupoId, controller.signal);
+      await carregar(grupoId, periodo, controller.signal);
     })();
     return () => controller.abort();
-  }, [grupoId, carregar]);
+  }, [grupoId, periodo, carregar]);
 
-  const listaOrdenada = useMemo(() => {
-    if (!dados?.ranking) return [];
-    return [...dados.ranking].sort((a, b) => {
-      const diff = b[filtro] - a[filtro];
-      if (diff !== 0) return diff;
-      return (
-        b.gols - a.gols ||
-        b.assistencias - a.assistencias ||
-        b.vitorias - a.vitorias ||
-        b.rodadas - a.rodadas ||
-        a.apelido.localeCompare(b.apelido, "pt-BR")
-      );
+  const resultadoAba = useMemo(() => {
+    if (!dados) {
+      return { minimoRodadas: 1, elegiveis: [], abaixoMinimo: [] };
+    }
+    const mapaRaw = dados.posicoesAnterioresPorAba?.[aba] ?? {};
+    const posicoesAnteriores = new Map<string, number>(
+      Object.entries(mapaRaw),
+    );
+    return calcularRankingAba({
+      jogadores: dados.jogadores,
+      aba,
+      totalRodadasGrupo: dados.totalRodadasGrupo,
+      posicoesAnteriores,
     });
-  }, [dados, filtro]);
+  }, [dados, aba]);
 
-  const filtroInfo = FILTROS.find((f) => f.id === filtro) ?? FILTROS[0];
-  const podio = listaOrdenada.slice(0, 3);
+  const abaMeta = ABAS_RANKING.find((a) => a.id === aba) ?? ABAS_RANKING[0];
+  const periodoMeta =
+    PERIODOS_RANKING.find((p) => p.id === periodo) ?? PERIODOS_RANKING[0];
 
-  function gerarLinkWhatsappRanking(): string {
-    if (!dados) return "#";
-    const medalhas = ["🥇", "🥈", "🥉", "4º", "5º"];
-    const linhas = listaOrdenada.slice(0, 5).map((item, idx) => {
-      const valor = item[filtro];
-      return `${medalhas[idx]} *${item.apelido}* — ${valor} ${filtroInfo.unidade}`;
+  const podio = resultadoAba.elegiveis.slice(0, 3);
+  const minhaLinha: ItemRankingOrdenado | null = useMemo(() => {
+    if (!dados?.meuMembroId) return null;
+    return (
+      resultadoAba.elegiveis.find((j) => j.membroId === dados.meuMembroId) ??
+      resultadoAba.abaixoMinimo.find((j) => j.membroId === dados.meuMembroId) ??
+      null
+    );
+  }, [dados, resultadoAba]);
+
+  const urlWhatsapp = useMemo(() => {
+    if (!dados || resultadoAba.elegiveis.length === 0) return "#";
+    const periodoLabel =
+      periodo === "temporada"
+        ? `Temporada ${dados.ano}`
+        : periodoMeta.label;
+    const texto = gerarTextoRankingWhatsapp({
+      grupoNome: dados.grupo.nome,
+      periodoLabel,
+      aba,
+      itens: resultadoAba.elegiveis,
     });
-    const texto = [
-      `${filtroInfo.emoji} *Ranking ${filtroInfo.label} — ${dados.grupo.nome} (${dados.ano})*`,
-      "",
-      ...linhas,
-      "",
-      "Organizado no Peneira FC ⚽",
-    ].join("\n");
     return `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  }, [dados, resultadoAba.elegiveis, periodo, periodoMeta.label, aba]);
+
+  function onTabKeyDown(idx: number, e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const nextIdx =
+      e.key === "ArrowRight"
+        ? (idx + 1) % ABAS_RANKING.length
+        : (idx - 1 + ABAS_RANKING.length) % ABAS_RANKING.length;
+    setAba(ABAS_RANKING[nextIdx].id);
+    tabRefs.current[nextIdx]?.focus();
   }
 
   return (
-    <PageContainer variante="padrao" className="space-y-5">
+    <PageContainer variante="padrao" className="space-y-4">
       <VoltarMaisTopo />
+
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Ranking da temporada
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e] dark:text-[#f1f5f9]">
+            Ranking dos jogadores
           </h1>
-          <p className="text-xs text-[#5a6270]">
+          <p className="text-xs text-[#5a6270] dark:text-[#9fb3d1]">
             {dados
-              ? `${dados.grupo.nome} · Temporada ${dados.ano}`
-              : "Artilharia, garçons e vitórias do grupo"}
+              ? `${dados.grupo.nome} · ${periodo === "temporada" ? `Temporada ${dados.ano}` : periodoMeta.label}`
+              : "Estatísticas individuais do grupo"}
           </p>
         </div>
 
@@ -172,11 +294,12 @@ export function RankingClient() {
           <select
             value={grupoId}
             onChange={(e) => {
+              setErro(null);
               setCarregando(true);
               setGrupoId(e.target.value);
             }}
             aria-label="Selecionar grupo"
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-semibold text-[#1a1a2e]"
+            className="min-h-11 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#f1f5f9]"
           >
             {grupos.map((g) => (
               <option key={g.id} value={g.id}>
@@ -187,177 +310,374 @@ export function RankingClient() {
         )}
       </div>
 
-      {/* Abas de filtro */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {FILTROS.map((f) => {
-          const ativo = filtro === f.id;
+      {/* Seletor de período */}
+      <div
+        className="flex gap-1.5 overflow-x-auto pb-1"
+        role="group"
+        aria-label="Período do ranking"
+      >
+        {PERIODOS_RANKING.map((p) => {
+          const ativo = periodo === p.id;
           return (
             <button
-              key={f.id}
+              key={p.id}
               type="button"
-              onClick={() => setFiltro(f.id)}
-              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+              onClick={() => {
+                if (p.id === periodo) return;
+                setErro(null);
+                setCarregando(true);
+                setPeriodo(p.id);
+              }}
+              aria-pressed={ativo}
+              className={`min-h-11 shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
                 ativo
-                  ? "bg-[#0066e6] text-white shadow-sm"
-                  : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+                  ? "bg-[#021849] text-white dark:bg-[#0066e6]"
+                  : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#9fb3d1] dark:hover:text-[#f1f5f9]"
               }`}
             >
-              <RankingFiltroIcone id={f.id} />
-              <span>{f.label}</span>
+              {p.label}
             </button>
           );
         })}
       </div>
 
+      {/* Carrossel horizontal de abas acessível por teclado */}
+      <div
+        role="tablist"
+        aria-label="Categorias do ranking"
+        className="flex gap-2 overflow-x-auto pb-1"
+      >
+        {ABAS_RANKING.map((item, idx) => {
+          const ativo = aba === item.id;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
+              role="tab"
+              type="button"
+              aria-selected={ativo}
+              tabIndex={ativo ? 0 : -1}
+              onClick={() => setAba(item.id)}
+              onKeyDown={(e) => onTabKeyDown(idx, e)}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+                ativo
+                  ? "bg-[#0066e6] text-white shadow-xs"
+                  : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#9fb3d1] dark:hover:text-[#f1f5f9]"
+              }`}
+            >
+              <RankingAbaIcone id={item.id} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Fórmula visível ("Como é calculado") */}
+      <div className="flex items-start gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]">
+        <Info
+          size={ICON_SIZE.sm}
+          strokeWidth={ICON_STROKE}
+          className="mt-0.5 shrink-0 text-[#0066e6] dark:text-[#38c6ff]"
+          aria-hidden="true"
+        />
+        <p>{abaMeta.descricaoFormula}</p>
+      </div>
+
+      {dados && !dados.meuMostrarNoRanking && (
+        <div className="rounded-xl border border-[#e2e8f0] bg-white px-4 py-3 text-xs text-[#5a6270] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#9fb3d1]">
+          Você ocultou sua participação no ranking público (configurável em{" "}
+          <span className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+            Perfil
+          </span>
+          ).
+        </div>
+      )}
+
       {carregando ? (
-        <AppLoader mensagem="Carregando ranking da temporada..." />
+        <EsqueletoRanking />
       ) : erro ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-[#fecaca]">
           {erro}
         </div>
-      ) : !dados || listaOrdenada.length === 0 ? (
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center">
-          <p className="text-base font-bold text-[#1a1a2e]">
-            Nenhum dado na temporada {dados?.ano ?? new Date().getFullYear()} ainda
+      ) : !dados ||
+        (resultadoAba.elegiveis.length === 0 &&
+          resultadoAba.abaixoMinimo.length === 0) ? (
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center shadow-xs dark:border-[#1e3a6e] dark:bg-[#0d1e3d]">
+          <p className="text-base font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+            Sem registros para {abaMeta.label} neste período
           </p>
-          <p className="mt-1 text-xs text-[#5a6270]">
-            Assim que as primeiras rodadas e partidas forem registradas, o pódio
-            e a artilharia do grupo aparecerão aqui.
+          <p className="mt-1 text-xs text-[#5a6270] dark:text-[#9fb3d1]">
+            Assim que as rodadas forem encerradas no período selecionado, os
+            números individuais aparecerão aqui.
           </p>
         </div>
       ) : (
         <>
-          {/* Hero com Pódio Top 3 */}
-          <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#38c6ff]">
-                  Top 3 · {filtroInfo.label}
-                </p>
-                <p className="text-xs text-[#c5d5e9]">
-                  {dados.totalRodadasGrupo}{" "}
-                  {dados.totalRodadasGrupo === 1 ? "rodada" : "rodadas"} ·{" "}
-                  {dados.totalPartidasGrupo}{" "}
-                  {dados.totalPartidasGrupo === 1 ? "partida" : "partidas"}
-                </p>
-              </div>
-              <a
-                href={gerarLinkWhatsappRanking()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-600"
-              >
-                Compartilhar Top 5
-              </a>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2.5">
-              {podio.map((item, idx) => {
-                const medalha = idx === 0 ? "🥇" : idx === 1 ? "🥈" : "🥉";
-                const destaque =
-                  idx === 0
-                    ? "border-[#38c6ff]/60 bg-[#0066e6]/30 ring-1 ring-[#38c6ff]/30"
-                    : "border-white/15 bg-white/8";
-                return (
-                  <div
-                    key={item.membroId}
-                    className={`flex flex-col items-center justify-between rounded-2xl border p-3 text-center ${destaque}`}
+          {/* Hero com Pódio Top 3 (azul da marca, sem dourado/âmbar) */}
+          {podio.length > 0 && (
+            <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-xs">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#38c6ff]">
+                    Top 3 · {abaMeta.label}
+                  </p>
+                  <p className="font-mono text-xs text-[#c5d5e9]">
+                    {dados.totalRodadasGrupo}{" "}
+                    {dados.totalRodadasGrupo === 1 ? "rodada" : "rodadas"}
+                    {abaMeta.exigeMinimoTaxa
+                      ? ` · mín. ${resultadoAba.minimoRodadas} rodada(s)`
+                      : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={gerandoImagem}
+                    onClick={async () => {
+                      if (!dados || gerandoImagem) return;
+                      setGerandoImagem(true);
+                      try {
+                        await compartilharOuBaixarImagem(
+                          `/api/grupos/${grupoId}/ranking/imagem?periodo=${periodo}&aba=${aba}`,
+                          `peneira-ranking-${aba}-${periodo}.png`,
+                          `Ranking ${abaMeta.label} — ${dados.grupo.nome}`,
+                        );
+                      } catch {
+                        // ignora silenciosamente
+                      } finally {
+                        setGerandoImagem(false);
+                      }
+                    }}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition-colors hover:bg-white/20 disabled:opacity-60"
                   >
-                    <span className="text-xl leading-none">{medalha}</span>
-                    <p className="mt-2 w-full truncate text-xs font-extrabold text-white">
-                      {item.apelido}
-                    </p>
-                    <p className="mt-1 text-2xl leading-none font-black text-[#38c6ff]">
-                      {item[filtro]}
-                    </p>
-                    <p className="mt-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-[#c5d5e9]">
-                      {filtroInfo.unidade}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                    <ImageDown
+                      size={ICON_SIZE.sm}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                    />
+                    <span>{gerandoImagem ? "Gerando..." : "Imagem"}</span>
+                  </button>
+                  <a
+                    href={urlWhatsapp}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-emerald-700"
+                  >
+                    <Share2
+                      size={ICON_SIZE.sm}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                    />
+                    <span>Texto</span>
+                  </a>
+                </div>
+              </div>
 
-          {/* Classificação completa */}
-          <section className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white">
-            <div className="flex items-center justify-between border-b border-[#e2e8f0] px-4 py-3">
-              <h2 className="text-sm font-extrabold text-[#1a1a2e]">
-                Classificação geral ({listaOrdenada.length})
-              </h2>
-              <span className="text-xs font-semibold text-[#5a6270]">
-                G · A · V · Aprov.
-              </span>
-            </div>
-
-            <ul className="divide-y divide-[#e2e8f0]">
-              {listaOrdenada.map((item, idx) => (
-                <li
-                  key={item.membroId}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
-                        idx === 0
-                          ? "bg-amber-100 text-amber-800"
-                          : idx === 1
-                            ? "bg-slate-200 text-slate-700"
-                            : idx === 2
-                              ? "bg-orange-100 text-orange-800"
-                              : "bg-[#f4f7fc] text-[#5a6270]"
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {podio.map((item) => {
+                  const ehLider = item.posicaoRanking === 1;
+                  return (
+                    <button
+                      key={item.membroId}
+                      type="button"
+                      onClick={() => setColegaSelecionadoId(item.membroId)}
+                      className={`flex min-h-11 flex-col items-center justify-between rounded-2xl border p-3.5 text-center transition-colors hover:bg-white/15 ${
+                        ehLider
+                          ? "border-[#38c6ff]/60 bg-[#0066e6]/30 ring-1 ring-[#38c6ff]/30"
+                          : "border-white/15 bg-white/8"
                       }`}
                     >
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[#1a1a2e]">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#38c6ff]">
+                        {ehLider ? (
+                          <Trophy
+                            size={ICON_SIZE.sm}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Medal
+                            size={ICON_SIZE.sm}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="font-mono">{item.posicaoRanking}º</span>
+                      </div>
+                      <p className="mt-2 break-words text-sm font-extrabold text-white underline-offset-2 hover:underline">
                         {item.apelido}
                       </p>
-                      <p className="text-xs text-[#5a6270]">
-                        {item.posicao === "goleiro" ? "Goleiro" : "Linha"} ·{" "}
-                        {item.rodadas}{" "}
-                        {item.rodadas === 1 ? "rodada" : "rodadas"}
+                      <p className="mt-1 font-mono text-2xl leading-none font-black text-[#38c6ff]">
+                        {formatarValorPrincipal(item.valorPrincipal, aba)}
+                      </p>
+                      <p className="mt-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-[#c5d5e9]">
+                        {item.valorPrincipal === 1
+                          ? abaMeta.unidadeSingular
+                          : abaMeta.unidadePlural}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Lista completa dos elegíveis */}
+          {resultadoAba.elegiveis.length > 0 && (
+            <section className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xs dark:border-[#1e3a6e] dark:bg-[#0d1e3d]">
+              <div className="flex items-center justify-between border-b border-[#e2e8f0] px-4 py-3 dark:border-[#1e3a6e]">
+                <h2 className="text-sm font-extrabold text-[#1a1a2e] dark:text-[#f1f5f9]">
+                  Classificação ({resultadoAba.elegiveis.length})
+                </h2>
+                <span className="font-mono text-xs font-semibold text-[#5a6270] dark:text-[#9fb3d1]">
+                  J · G · A · V
+                </span>
+              </div>
+
+              <ul className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a6e]">
+                {resultadoAba.elegiveis.map((item) => {
+                  const ehMeu = item.membroId === dados.meuMembroId;
+                  const ehLider = item.posicaoRanking === 1;
+                  return (
+                    <li
+                      key={item.membroId}
+                      className={`flex items-center justify-between gap-3 px-4 py-3 ${
+                        ehMeu
+                          ? "bg-[#e8f4ff]/70 dark:bg-[#0066e6]/15"
+                          : ""
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
+                            ehLider
+                              ? "bg-[#0066e6] text-white"
+                              : item.posicaoRanking <= 3
+                                ? "bg-[#e8f4ff] text-[#0066e6] dark:bg-[#0a2a6b] dark:text-[#38c6ff]"
+                                : "bg-[#f8fafc] text-[#5a6270] dark:bg-[#071633] dark:text-[#9fb3d1]"
+                          }`}
+                        >
+                          {item.posicaoRanking}º
+                        </span>
+
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setColegaSelecionadoId(item.membroId)}
+                              className="inline-flex min-h-11 items-center break-words text-left text-sm font-bold text-[#1a1a2e] underline-offset-2 hover:text-[#0066e6] hover:underline dark:text-[#f1f5f9] dark:hover:text-[#38c6ff]"
+                            >
+                              {item.apelido}
+                            </button>
+                            {ehLider && (
+                              <span className="rounded-full bg-[#0066e6] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                                Líder
+                              </span>
+                            )}
+                            {ehMeu && (
+                              <span className="rounded-full bg-[#021849] px-2 py-0.5 text-[10px] font-bold text-[#38c6ff] dark:bg-[#38c6ff]/20">
+                                Você
+                              </span>
+                            )}
+                            <VariacaoBadge variacao={item.variacaoPosicao} />
+                          </div>
+                          <p className="mt-0.5 font-mono text-xs text-[#5a6270] dark:text-[#9fb3d1]">
+                            {item.rodadas}{" "}
+                            {item.rodadas === 1 ? "rod." : "rod."} ·{" "}
+                            {item.partidas}J · {item.gols}G · {item.assistencias}A ·{" "}
+                            {item.vitorias}V
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <span className="font-mono text-lg leading-none font-black text-[#0066e6] dark:text-[#38c6ff]">
+                          {formatarValorPrincipal(item.valorPrincipal, aba)}
+                        </span>
+                        <p className="mt-0.5 text-[11px] font-semibold text-[#5a6270] dark:text-[#9fb3d1]">
+                          {item.valorPrincipal === 1
+                            ? abaMeta.unidadeSingular
+                            : abaMeta.unidadePlural}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {/* Jogadores abaixo do mínimo de rodadas (apenas para rankings de taxa) */}
+          {resultadoAba.abaixoMinimo.length > 0 && (
+            <section className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xs dark:border-[#1e3a6e] dark:bg-[#0d1e3d]">
+              <div className="border-b border-[#e2e8f0] px-4 py-3 dark:border-[#1e3a6e]">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#5a6270] dark:text-[#9fb3d1]">
+                  Abaixo do mínimo ({resultadoAba.minimoRodadas} rodada(s))
+                </h2>
+              </div>
+              <ul className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a6e]">
+                {resultadoAba.abaixoMinimo.map((item) => (
+                  <li
+                    key={item.membroId}
+                    className="flex items-center justify-between gap-3 px-4 py-2.5 opacity-80"
+                  >
+                    <div>
+                      <p className="break-words text-sm font-semibold text-[#1a1a2e] dark:text-[#f1f5f9]">
+                        {item.apelido}
+                      </p>
+                      <p className="font-mono text-xs text-[#5a6270] dark:text-[#9fb3d1]">
+                        {aba === "goleiros"
+                          ? `${item.rodadasGoleiro} rod. como goleiro`
+                          : `${item.rodadas} rod. de ${dados.totalRodadasGrupo}`}
                       </p>
                     </div>
-                  </div>
+                    <span className="font-mono text-sm font-bold text-[#5a6270] dark:text-[#9fb3d1]">
+                      {formatarValorPrincipal(item.valorPrincipal, aba)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-                  <div className="flex shrink-0 items-center gap-2 text-right">
-                    <div className="hidden items-center gap-2.5 text-xs text-[#5a6270] sm:flex">
-                      <span title="Gols" className="inline-flex items-center gap-1">
-                        <Goal size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="text-[#0066e6]" aria-hidden="true" />
-                        <span>{item.gols}</span>
-                      </span>
-                      <span title="Assistências" className="inline-flex items-center gap-1">
-                        <Target size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="text-[#475569]" aria-hidden="true" />
-                        <span>{item.assistencias}</span>
-                      </span>
-                      <span title="Vitórias" className="inline-flex items-center gap-1">
-                        <Trophy size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                        <span>{item.vitorias}</span>
-                      </span>
-                      <span
-                        title="Aproveitamento"
-                        className="rounded-md bg-[#f4f7fc] px-1.5 py-0.5 text-xs font-bold text-[#0066e6]"
-                      >
-                        {item.aproveitamento}%
-                      </span>
-                    </div>
-                    <div className="flex flex-col items-end sm:hidden">
-                      <span className="text-base leading-none font-black text-[#0066e6]">
-                        {item[filtro]}
-                      </span>
-                      <span className="mt-0.5 text-xs font-semibold text-[#5a6270]">
-                        {item.gols}G · {item.assistencias}A · {item.vitorias}V
-                      </span>
-                    </div>
+          {/* Minha posição fixa no rodapé da lista */}
+          {minhaLinha && (
+            <div className="sticky bottom-20 z-10 rounded-2xl border border-[#0066e6]/40 bg-[#021849] px-4 py-3 text-white shadow-lg lg:bottom-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0066e6] font-mono text-xs font-extrabold text-white">
+                    {minhaLinha.posicaoRanking > 0
+                      ? `${minhaLinha.posicaoRanking}º`
+                      : "—"}
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#38c6ff]">
+                      Sua posição · {abaMeta.label}
+                    </p>
+                    <p className="text-sm font-extrabold text-white">
+                      {minhaLinha.apelido}
+                      {minhaLinha.posicaoRanking === 0
+                        ? ` (mín. ${resultadoAba.minimoRodadas} rod.)`
+                        : ""}
+                    </p>
                   </div>
-                </li>
-              ))}
-            </ul>
-          </section>
+                </div>
+                <span className="font-mono text-xl font-black text-[#38c6ff]">
+                  {formatarValorPrincipal(minhaLinha.valorPrincipal, aba)}
+                </span>
+              </div>
+            </div>
+          )}
         </>
       )}
+
+      <ColegaPerfilModal
+        grupoId={grupoId}
+        membroId={colegaSelecionadoId}
+        onFechar={() => setColegaSelecionadoId(null)}
+      />
+
       <VoltarMaisRodape />
     </PageContainer>
   );

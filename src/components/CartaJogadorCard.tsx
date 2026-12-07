@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, MessageCircle } from "lucide-react";
+import { Check, Copy, ImageDown, MessageCircle } from "lucide-react";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
   gerarTextoCartaWhatsapp,
   type EstatisticasTemporada,
 } from "@/src/domain/temporada";
+import { compartilharOuBaixarImagem } from "@/src/lib/compartilhar-imagem";
 
 interface Props {
   nomeUsuario: string;
@@ -15,6 +16,7 @@ interface Props {
 
 export function CartaJogadorCard({ nomeUsuario, stats }: Props) {
   const [copiado, setCopiado] = useState(false);
+  const [gerandoImagem, setGerandoImagem] = useState(false);
   const [erroLogo, setErroLogo] = useState(false);
 
   const textoCompartilhar = gerarTextoCartaWhatsapp(nomeUsuario, stats);
@@ -36,6 +38,22 @@ export function CartaJogadorCard({ nomeUsuario, stats }: Props) {
       window.setTimeout(() => setCopiado(false), 2200);
     } catch {
       // ignora em navegadores sem permissão de clipboard
+    }
+  }
+
+  async function compartilharImagem() {
+    if (gerandoImagem) return;
+    setGerandoImagem(true);
+    try {
+      await compartilharOuBaixarImagem(
+        "/api/me/carta-imagem",
+        `peneira-carta-${stats.ano}.png`,
+        `Carta do Jogador — ${stats.apelido || nomeUsuario}`,
+      );
+    } catch {
+      // ignora erro silenciosamente para não poluir a carta
+    } finally {
+      setGerandoImagem(false);
     }
   }
 
@@ -74,9 +92,16 @@ export function CartaJogadorCard({ nomeUsuario, stats }: Props) {
             </div>
           </div>
 
-          <span className="rounded-xl border border-[#38c6ff]/40 bg-[#0066e6]/30 px-2.5 py-1 text-xs font-extrabold tracking-wider text-[#38c6ff]">
-            {siglaPosicao}
-          </span>
+          <div className="flex items-center gap-1.5">
+            {stats.numeroCamisa !== null && stats.numeroCamisa !== undefined && (
+              <span className="rounded-xl border border-white/20 bg-white/10 px-2.5 py-1 font-mono text-xs font-extrabold text-white">
+                #{stats.numeroCamisa}
+              </span>
+            )}
+            <span className="rounded-xl border border-[#38c6ff]/40 bg-[#0066e6]/30 px-2.5 py-1 text-xs font-extrabold tracking-wider text-[#38c6ff]">
+              {siglaPosicao}
+            </span>
+          </div>
         </div>
 
         {/* Destaque central: Avatar + Aproveitamento + Nome */}
@@ -106,41 +131,61 @@ export function CartaJogadorCard({ nomeUsuario, stats }: Props) {
         {/* Grade de estatísticas da temporada (6 atributos estilo carta) */}
         <div className="relative mt-5 grid grid-cols-3 gap-2">
           <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5 text-center">
-            <p className="text-lg font-black text-white">{stats.rodadas}</p>
+            <p className="font-mono text-lg font-black text-white">{stats.rodadas}</p>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9fb3d1]">
               Rodadas
             </p>
+            {stats.posicoes?.rodadas && (
+              <p className="mt-0.5 font-mono text-[11px] font-bold text-[#38c6ff]">
+                {stats.posicoes.rodadas}º
+              </p>
+            )}
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5 text-center">
-            <p className="text-lg font-black text-[#38c6ff]">{stats.gols}</p>
+            <p className="font-mono text-lg font-black text-[#38c6ff]">{stats.gols}</p>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9fb3d1]">
               Gols
             </p>
+            {stats.posicoes?.gols && (
+              <p className="mt-0.5 font-mono text-[11px] font-bold text-[#38c6ff]">
+                {stats.posicoes.gols}º
+              </p>
+            )}
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5 text-center">
-            <p className="text-lg font-black text-white">
+            <p className="font-mono text-lg font-black text-white">
               {stats.assistencias}
             </p>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9fb3d1]">
               Assist.
             </p>
+            {stats.posicoes?.assistencias && (
+              <p className="mt-0.5 font-mono text-[11px] font-bold text-[#38c6ff]">
+                {stats.posicoes.assistencias}º
+              </p>
+            )}
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5 text-center">
-            <p className="text-lg font-black text-emerald-300">
+            <p className="font-mono text-lg font-black text-emerald-300">
               {stats.vitorias}
             </p>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9fb3d1]">
               Vitórias
             </p>
+            {stats.posicoes?.vitorias && (
+              <p className="mt-0.5 font-mono text-[11px] font-bold text-[#38c6ff]">
+                {stats.posicoes.vitorias}º
+              </p>
+            )}
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5 text-center">
-            <p className="text-lg font-black text-white">{stats.partidas}</p>
+            <p className="font-mono text-lg font-black text-white">{stats.partidas}</p>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9fb3d1]">
               Partidas
             </p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5 text-center">
-            <p className="text-lg font-black text-amber-300">
+            <p className="font-mono text-lg font-black text-[#38c6ff]">
               {stats.participacoesGol}
             </p>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9fb3d1]">
@@ -149,28 +194,68 @@ export function CartaJogadorCard({ nomeUsuario, stats }: Props) {
           </div>
         </div>
 
-        {/* Rodapé de ações: WhatsApp + Copiar */}
-        <div className="relative mt-5 grid grid-cols-2 gap-2.5">
+        {stats.formaRecente && stats.formaRecente.length > 0 && (
+          <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/6 p-3">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#9fb3d1]">
+              Forma recente (últimas {stats.formaRecente.length} rodadas)
+            </p>
+            <div className="space-y-1">
+              {stats.formaRecente.map((r) => {
+                const partes = r.dataJogo.split("-");
+                const dataCurta =
+                  partes.length === 3 ? `${partes[2]}/${partes[1]}` : r.dataJogo;
+                return (
+                  <div
+                    key={r.dataJogo}
+                    className="flex items-center justify-between font-mono text-xs text-[#c5d5e9]"
+                  >
+                    <span className="font-bold text-white">{dataCurta}</span>
+                    <span>
+                      {r.vitorias}V · {r.empates}E · {r.derrotas}D
+                    </span>
+                    <span className="font-bold text-[#38c6ff]">
+                      {r.papel === "goleiro"
+                        ? `${r.golsSofridos} GS`
+                        : `${r.gols}G · ${r.assistencias}A`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Rodapé de ações: WhatsApp + Imagem + Copiar */}
+        <div className="relative mt-5 grid grid-cols-3 gap-2">
           <a
             href={urlWhatsapp}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.98]"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2.5 py-2.5 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-emerald-700"
           >
             <MessageCircle size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
-            <span>WhatsApp</span>
+            <span>Texto</span>
           </a>
           <button
             type="button"
+            disabled={gerandoImagem}
+            onClick={compartilharImagem}
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-2.5 py-2.5 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#0052bd] disabled:opacity-60"
+          >
+            <ImageDown size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
+            <span>{gerandoImagem ? "Gerando..." : "Imagem"}</span>
+          </button>
+          <button
+            type="button"
             onClick={copiarResumo}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 active:scale-[0.98]"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-white/20"
           >
             {copiado ? (
               <Check size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
             ) : (
               <Copy size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
             )}
-            <span>{copiado ? "Copiado!" : "Copiar resumo"}</span>
+            <span>{copiado ? "Copiado!" : "Copiar"}</span>
           </button>
         </div>
       </div>
