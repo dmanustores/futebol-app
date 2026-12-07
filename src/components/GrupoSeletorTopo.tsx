@@ -23,6 +23,16 @@ export function lerGrupoSalvo(): string {
   }
 }
 
+export function limparGrupoSalvo(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignora
+  }
+  window.dispatchEvent(new Event(EVENT_NAME));
+}
+
 function assinarGrupoSalvo(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const handler = () => callback();

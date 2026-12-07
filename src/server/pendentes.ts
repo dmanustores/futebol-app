@@ -1,6 +1,9 @@
 import "server-only";
 import { getDb } from "@/src/server/db";
-import type { UsuarioSessao } from "@/src/server/auth/sessao";
+import {
+  ehModoJogadorSimulado,
+  type UsuarioSessao,
+} from "@/src/server/auth/sessao";
 
 export interface PendenteResumo {
   id: string;
@@ -22,8 +25,15 @@ export interface PendenteResumo {
  * tem permissão de gestão (ADM, fiscal ou superadmin).
  */
 export async function listarPendentesDoUsuario(
-  usuario: Pick<UsuarioSessao, "id" | "is_superadmin">,
+  usuario: Pick<
+    UsuarioSessao,
+    "id" | "is_superadmin" | "is_superadmin_real" | "modo_visualizacao"
+  >,
 ): Promise<PendenteResumo[]> {
+  if (ehModoJogadorSimulado(usuario)) {
+    return [];
+  }
+
   const db = getDb();
 
   let grupoIdsPermitidos: string[] | null = null;

@@ -1,7 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { getDb } from "@/src/server/db";
-import { obterSessao, type UsuarioSessao } from "@/src/server/auth/sessao";
+import {
+  ehModoJogadorSimulado,
+  obterSessao,
+  type UsuarioSessao,
+} from "@/src/server/auth/sessao";
 
 export const HEADERS_SEM_CACHE = { "Cache-Control": "no-store" };
 
@@ -87,19 +91,24 @@ export function verificarPermissaoMembro(
     return { ok: false, resposta: jsonErro("sem_permissao", 403) };
   }
 
-  if (papel === "adm" && !membroTipado.papel_adm) {
+  // Quando Superadmin está em modo "jogador", zera papéis de gestão para não herdar privilégios de ADM/Fiscal.
+  const membroEfetivo: MembroGrupo = ehModoJogadorSimulado(usuario)
+    ? { ...membroTipado, papel_adm: false, papel_fiscal: false }
+    : membroTipado;
+
+  if (papel === "adm" && !membroEfetivo.papel_adm) {
     return { ok: false, resposta: jsonErro("sem_permissao", 403) };
   }
 
   if (
     papel === "fiscal" &&
-    !membroTipado.papel_fiscal &&
-    !membroTipado.papel_adm
+    !membroEfetivo.papel_fiscal &&
+    !membroEfetivo.papel_adm
   ) {
     return { ok: false, resposta: jsonErro("sem_permissao", 403) };
   }
 
-  return { ok: true, dados: { usuario, membro: membroTipado } };
+  return { ok: true, dados: { usuario, membro: membroEfetivo } };
 }
 
 export async function exigirPermissaoGrupo(

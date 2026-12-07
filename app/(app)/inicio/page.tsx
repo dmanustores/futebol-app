@@ -15,7 +15,7 @@ import {
 } from "@/src/schemas/grupos";
 import { obterSaldoPublicoGrupo } from "@/src/server/caixa";
 import { getDb } from "@/src/server/db";
-import { obterSessao } from "@/src/server/auth/sessao";
+import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
 import { obterEstatisticasTemporadaUsuario } from "@/src/server/temporada";
 import { AppLoader } from "@/src/components/AppLoader";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
@@ -61,11 +61,14 @@ async function InicioConteudo() {
           .eq("status", "ativo")
       ).data ?? []).map((m) => {
         const g = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
-        const papeis = [
-          m.papel_adm ? "ADM" : null,
-          !m.papel_adm && m.papel_fiscal ? "FISCAL" : null,
-          "Jogador",
-        ].filter(Boolean);
+        const modoJogadorForcado = ehModoJogadorSimulado(usuario);
+        const papeis = modoJogadorForcado
+          ? ["Jogador"]
+          : [
+              m.papel_adm ? "ADM" : null,
+              !m.papel_adm && m.papel_fiscal ? "FISCAL" : null,
+              "Jogador",
+            ].filter(Boolean);
         return {
           id: g.id,
           nome: g.nome,

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 
@@ -21,17 +22,25 @@ export async function GET() {
     return jsonErro("falha_banco", 500);
   }
 
+  const modoJogadorForcado = ehModoJogadorSimulado(usuario);
+
   return jsonOk({
     usuario,
     membros: (membros ?? []).map((m) => {
       const grupo = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
+      const papelAdm = modoJogadorForcado ? false : m.papel_adm;
+      const papelFiscal = modoJogadorForcado
+        ? false
+        : papelAdm
+          ? false
+          : m.papel_fiscal;
       return {
         id: m.id,
         grupo_id: m.grupo_id,
         apelido: m.apelido,
         posicao: m.posicao,
-        papel_adm: m.papel_adm,
-        papel_fiscal: m.papel_adm ? false : m.papel_fiscal,
+        papel_adm: papelAdm,
+        papel_fiscal: papelFiscal,
         status: m.status,
         grupo: grupo
           ? {
@@ -39,7 +48,7 @@ export async function GET() {
               nome: grupo.nome,
               fuso: grupo.fuso,
               codigo_convite:
-                m.papel_adm || usuario.is_superadmin ? grupo.codigo_convite : undefined,
+                papelAdm || usuario.is_superadmin ? grupo.codigo_convite : undefined,
             }
           : null,
       };

@@ -3,6 +3,7 @@ import {
   criarGrupoComConfigSchema,
   extrairConfigGrupo,
 } from "@/src/schemas/grupos";
+import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
 import { gerarCodigoConvite } from "@/src/server/auth/senha";
 import {
@@ -49,18 +50,26 @@ export async function GET() {
 
   if (error) return jsonErro("falha_banco", 500);
 
+  const modoJogadorForcado = ehModoJogadorSimulado(usuario);
+
   return jsonOk({
     grupos: (data ?? []).map((item) => {
       const g = Array.isArray(item.grupos) ? item.grupos[0] : item.grupos;
+      const papelAdm = modoJogadorForcado ? false : item.papel_adm;
+      const papelFiscal = modoJogadorForcado
+        ? false
+        : papelAdm
+          ? false
+          : item.papel_fiscal;
       return {
         id: g.id,
         nome: g.nome,
         fuso: g.fuso,
         criado_em: g.criado_em,
         config: extrairConfigGrupo(g.config),
-        codigo_convite: item.papel_adm ? g.codigo_convite : undefined,
-        papel_adm: item.papel_adm,
-        papel_fiscal: item.papel_adm ? false : item.papel_fiscal,
+        codigo_convite: papelAdm ? g.codigo_convite : undefined,
+        papel_adm: papelAdm,
+        papel_fiscal: papelFiscal,
         apelido: item.apelido,
         posicao: item.posicao,
       };

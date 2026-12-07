@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getDb } from "@/src/server/db";
-import { obterSessao } from "@/src/server/auth/sessao";
+import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
 import { listarPendentesDoUsuario } from "@/src/server/pendentes";
 import { AppLoader } from "@/src/components/AppLoader";
 import { AppNav } from "@/src/components/AppNav";
@@ -42,7 +42,10 @@ async function AppShell({ children }: { children: React.ReactNode }) {
       .eq("usuario_id", sessao.usuario.id)
       .eq("status", "ativo");
 
-    podeGestao = (membros ?? []).some((m) => m.papel_adm || m.papel_fiscal);
+    const modoJogadorForcado = ehModoJogadorSimulado(sessao.usuario);
+    podeGestao = modoJogadorForcado
+      ? false
+      : (membros ?? []).some((m) => m.papel_adm || m.papel_fiscal);
     gruposNav = (membros ?? []).map((m) => {
       const g = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
       return { id: g.id as string, nome: g.nome as string };

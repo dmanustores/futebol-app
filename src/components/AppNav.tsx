@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   GrupoSeletorTopo,
+  limparGrupoSalvo,
   type GrupoResumoNav,
 } from "@/src/components/GrupoSeletorTopo";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
@@ -250,16 +251,29 @@ export function AppNav({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ modo: novoModo }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setAlternandoModo(false);
+        return;
+      }
 
-      if (
+      // Limpa qualquer estado local de grupo/pendentes para não herdar nada entre modos
+      limparGrupoSalvo();
+      try {
+        window.sessionStorage.removeItem("futebol_app_pendentes_adiados_v1");
+      } catch {
+        // ignora
+      }
+
+      // Navegação completa garante remontagem imediata de todos os Client/Server Components,
+      // sem herdar permissões, dados em memória, cache do router ou ?grupoId= do outro modo.
+      const destino =
         novoModo === "jogador" &&
         (pathname.startsWith("/superadmin") || pathname.startsWith("/gestao"))
-      ) {
-        router.replace("/inicio");
-      }
-      router.refresh();
-    } finally {
+          ? "/inicio"
+          : pathname;
+
+      window.location.assign(destino);
+    } catch {
       setAlternandoModo(false);
     }
   }

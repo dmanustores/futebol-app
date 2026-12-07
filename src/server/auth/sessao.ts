@@ -11,6 +11,16 @@ const DURACAO_SESSAO_SEGUNDOS = 30 * 24 * 60 * 60; // 30 dias
 
 export type ModoVisualizacao = "superadmin" | "jogador";
 
+/**
+ * Retorna true quando uma conta Superadmin está explicitamente no modo "jogador".
+ * Nesse modo, ela não deve herdar nenhum privilégio de Superadmin, ADM ou Fiscal.
+ */
+export function ehModoJogadorSimulado(
+  usuario: Pick<UsuarioSessao, "is_superadmin_real" | "modo_visualizacao">,
+): boolean {
+  return usuario.is_superadmin_real && usuario.modo_visualizacao === "jogador";
+}
+
 export interface UsuarioSessao {
   id: string;
   telefone: string;

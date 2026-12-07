@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getDb } from "@/src/server/db";
-import { obterSessao } from "@/src/server/auth/sessao";
+import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
 import { AppLoader } from "@/src/components/AppLoader";
 import {
   GestaoNavProvider,
@@ -13,6 +13,10 @@ import { PageContainer } from "@/src/components/PageContainer";
 async function GestaoGuard({ children }: { children: React.ReactNode }) {
   const sessao = await obterSessao();
   if (!sessao) redirect("/login");
+
+  if (ehModoJogadorSimulado(sessao.usuario)) {
+    redirect("/inicio");
+  }
 
   if (!sessao.usuario.is_superadmin) {
     const { data: membros } = await getDb()
