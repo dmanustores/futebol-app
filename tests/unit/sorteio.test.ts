@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { podeIniciarSorteioAutomatico } from "../../src/domain/cronograma.ts";
 import { gerarSorteioAutomatico } from "../../src/domain/sorteio/gerar.ts";
+import { alocacaoPatchSchema } from "../../src/schemas/sorteio.ts";
 import { calcularPenalidades } from "../../src/domain/sorteio/penalidades.ts";
 import {
   avaliarAlertaRepeticao,
@@ -374,5 +375,24 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
     });
     assert.equal(horarioPadrao.liberado, true);
     assert.equal(horarioPadrao.antecipado, false);
+  });
+
+  it("valida schema de troca 1x1 direta entre jogadores de times diferentes", () => {
+    const idA = "11111111-1111-4111-8111-111111111111";
+    const idB = "22222222-2222-4222-8222-222222222222";
+
+    const okTroca = alocacaoPatchSchema.safeParse({
+      acao: "trocar",
+      inscricaoIdA: idA,
+      inscricaoIdB: idB,
+    });
+    assert.equal(okTroca.success, true);
+
+    const mesmaPessoa = alocacaoPatchSchema.safeParse({
+      acao: "trocar",
+      inscricaoIdA: idA,
+      inscricaoIdB: idA,
+    });
+    assert.equal(mesmaPessoa.success, false);
   });
 });

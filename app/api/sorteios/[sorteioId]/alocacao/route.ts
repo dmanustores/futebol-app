@@ -1,4 +1,4 @@
-import { moverAlocacaoSchema } from "@/src/schemas/sorteio";
+import { alocacaoPatchSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -9,8 +9,8 @@ import {
 
 /**
  * PATCH /api/sorteios/[sorteioId]/alocacao
- * Move um jogador entre times (A, B, C) ou remove do time (time: null).
- * Nunca duplica: sai de um time e entra no outro, com registro no log.
+ * Move um jogador entre times (A, B, C), remove do time (time: null)
+ * ou realiza troca 1x1 direta entre dois jogadores de times diferentes.
  */
 export async function PATCH(
   request: Request,
@@ -25,7 +25,7 @@ export async function PATCH(
     return jsonErro("json_invalido", 400);
   }
 
-  const parsed = moverAlocacaoSchema.safeParse(body);
+  const parsed = alocacaoPatchSchema.safeParse(body);
   if (!parsed.success) {
     return jsonErro(
       parsed.error.issues[0]?.message ?? "dados_invalidos",
@@ -47,6 +47,79 @@ export async function PATCH(
   const jogo = Array.isArray(sorteio.jogos) ? sorteio.jogos[0] : sorteio.jogos;
   const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
   if (!auth.ok) return auth.resposta;
+
+  if ("acao" in parsed.data) {
+    const { inscricaoIdA, inscricaoIdB } = parsed.data;
+    const { data: alocacoesPar } = await db
+      .from("sorteio_alocacoes")
+      .select("inscricao_id, time, papel")
+      .eq("sorteio_id", sorteioId)
+      .in("inscricao_id", [inscricaoIdA, inscricaoIdB]);
+
+    const alocA = alocacoesPar?.find((a) => a.inscricao_id === inscricaoIdA);
+    const alocB = alocacoesPar?.find((a) => a.inscricao_id === inscricaoIdB);
+
+    if (!alocA || !alocB) {
+      return jsonErro(
+        "Os dois jogadores precisam estar alocados nos times para trocar.",
+        409,
+        "alocacao_incompleta",
+      );
+    }
+    if (alocA.time === alocB.time) {
+      return jsonErro(
+        "Escolha jogadores de times diferentes para trocar.",
+        409,
+        "mesmo_time",
+      );
+    }
+
+    const [resUpA, resUpB] = await Promise.all([
+      db
+        .from("sorteio_alocacoes")
+        .update({ time: alocB.time })
+        .eq("sorteio_id", sorteioId)
+        .eq("inscricao_id", inscricaoIdA),
+      db
+        .from("sorteio_alocacoes")
+        .update({ time: alocA.time })
+        .eq("sorteio_id", sorteioId)
+        .eq("inscricao_id", inscricaoIdB),
+    ]);
+
+    if (resUpA.error || resUpB.error) {
+      return jsonErro("falha_banco", 500);
+    }
+
+    const avaliacaoTroca = await avaliarSorteioCompleto(sorteioId);
+    const nomeA =
+      avaliacaoTroca?.alocacoes.find((a) => a.inscricaoId === inscricaoIdA)
+        ?.apelido ?? inscricaoIdA;
+    const nomeB =
+      avaliacaoTroca?.alocacoes.find((a) => a.inscricaoId === inscricaoIdB)
+        ?.apelido ?? inscricaoIdB;
+
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "sorteio_alocacao_trocada",
+      entidade: "sorteios",
+      entidadeId: sorteioId,
+      antes: {
+        [nomeA]: alocA.time,
+        [nomeB]: alocB.time,
+      },
+      depois: {
+        [nomeA]: alocB.time,
+        [nomeB]: alocA.time,
+        ...(avaliacaoTroca
+          ? { times: montarResumoTimesParaLog(avaliacaoTroca.alocacoes) }
+          : {}),
+      },
+    });
+
+    return jsonOk({ ok: true, ...avaliacaoTroca });
+  }
 
   const { inscricaoId, time, papel } = parsed.data;
 

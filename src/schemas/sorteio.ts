@@ -11,6 +11,21 @@ export const moverAlocacaoSchema = z.object({
   papel: z.enum(["goleiro", "linha"]).optional(),
 });
 
+export const trocarAlocacaoSchema = z
+  .object({
+    acao: z.literal("trocar"),
+    inscricaoIdA: z.string().uuid("Jogador de origem inválido."),
+    inscricaoIdB: z.string().uuid("Jogador de destino inválido."),
+  })
+  .refine((d) => d.inscricaoIdA !== d.inscricaoIdB, {
+    message: "Escolha um jogador diferente para trocar.",
+  });
+
+export const alocacaoPatchSchema = z.union([
+  trocarAlocacaoSchema,
+  moverAlocacaoSchema,
+]);
+
 export const definirGoleirosSchema = z.object({
   goleirosInscricaoIds: z
     .array(z.string().uuid("Inscrição inválida."))

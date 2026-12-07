@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  ArrowLeftRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { CoresColetesCard } from "@/src/components/CoresColetesCard";
+import { EscolherSorteioManualModal } from "@/src/components/EscolherSorteioManualModal";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
@@ -134,6 +136,7 @@ export function SorteioGestaoClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
+  const sorteioIdQuery = searchParams.get("sorteioId");
 
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState("");
@@ -147,6 +150,9 @@ export function SorteioGestaoClient() {
   const [avisoErro, setAvisoErro] = useState<string | null>(null);
   const [coletesAberto, setColetesAberto] = useState(false);
   const [sugerirManual, setSugerirManual] = useState(false);
+  const [modalBaseManualAberto, setModalBaseManualAberto] = useState(false);
+  const [jogadorParaTrocar, setJogadorParaTrocar] =
+    useState<AlocacaoItem | null>(null);
   const fecharToast = useCallback(() => setToastMsg(null), []);
 
   function mostrarErro(msg: string) {
@@ -231,13 +237,13 @@ export function SorteioGestaoClient() {
     if (!grupoId) return;
     let ativo = true;
     (async () => {
-      await carregar(grupoId);
+      await carregar(grupoId, sorteioIdQuery || undefined);
       if (!ativo) return;
     })();
     return () => {
       ativo = false;
     };
-  }, [grupoId, carregar]);
+  }, [grupoId, sorteioIdQuery, carregar]);
 
   async function sortearAutomatico() {
     if (!dados?.jogo.id) return;
@@ -312,13 +318,55 @@ export function SorteioGestaoClient() {
         mostrarErro(json.erro || "Não foi possível abrir montagem manual.");
         return;
       }
+      setModalBaseManualAberto(false);
       setSugerirManual(false);
       mostrarSucesso(
         copiarDeSorteioId
-          ? "Montagem manual aberta com os times atuais!"
-          : "Montagem manual aberta!",
+          ? "Montagem manual aberta com o sorteio selecionado!"
+          : "Montagem manual em branco aberta!",
       );
-      await carregar(grupoId);
+      await carregar(grupoId, json.sorteio?.id);
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  function clicarMontagemManual() {
+    if ((dados?.sorteios?.length ?? 0) > 0) {
+      setModalBaseManualAberto(true);
+      return;
+    }
+    void criarRascunhoManual(false);
+  }
+
+  async function trocarJogadores(inscricaoIdA: string, inscricaoIdB: string) {
+    if (!dados?.sorteio?.id) return;
+    setProcessando(true);
+    try {
+      const res = await fetch(`/api/sorteios/${dados.sorteio.id}/alocacao`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ acao: "trocar", inscricaoIdA, inscricaoIdB }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        mostrarErro(json.erro || "Não foi possível trocar os jogadores.");
+        return;
+      }
+      setAvisoErro(null);
+      setJogadorParaTrocar(null);
+      setDados((prev) =>
+        prev
+          ? {
+              ...prev,
+              sorteio: json.sorteio,
+              alocacoes: json.alocacoes,
+              validacaoDura: json.validacaoDura,
+              penalidades: json.penalidades,
+              repeticao: json.repeticao,
+            }
+          : prev,
+      );
     } finally {
       setProcessando(false);
     }
@@ -343,6 +391,7 @@ export function SorteioGestaoClient() {
         return;
       }
       setAvisoErro(null);
+      setJogadorParaTrocar(null);
       setDados((prev) =>
         prev
           ? {
@@ -452,6 +501,145 @@ export function SorteioGestaoClient() {
         onFechar={fecharToast}
       />
 
+      <EscolherSorteioManualModal
+        aberto={modalBaseManualAberto}
+        sorteios={dados?.sorteios ?? []}
+        sorteioAtualId={dados?.sorteio?.id}
+        processando={processando}
+        onEscolher={(idBase) => void criarRascunhoManual(false, idBase)}
+        onFechar={() => setModalBaseManualAberto(false)}
+      />
+
+      {jogadorParaTrocar && dados && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-modal-troca"
+        >
+          <div className="max-h-[85vh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2
+                  id="titulo-modal-troca"
+                  className="text-base font-extrabold text-[#1a1a2e]"
+                >
+                  Trocar {jogadorParaTrocar.apelido}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#5a6270]">
+                  {obterNomeTime(jogadorParaTrocar.time, dados.nomesTimes)}
+                  {jogadorParaTrocar.papel === "linha" &&
+                  jogadorParaTrocar.estrelas
+                    ? ` · ${jogadorParaTrocar.estrelas}★`
+                    : ` · ${jogadorParaTrocar.papel}`}
+                  {" · "}Toque em quem vai entrar no lugar:
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={processando}
+                onClick={() => setJogadorParaTrocar(null)}
+                aria-label="Fechar"
+                className="rounded-lg p-1.5 text-[#5a6270] hover:bg-[#f1f5f9]"
+              >
+                <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {TIMES.filter((t) => t !== jogadorParaTrocar.time).map((dest) => {
+                const jogadoresDest = dados.alocacoes
+                  .filter((a) => a.time === dest)
+                  .sort((a, b) =>
+                    a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
+                  );
+                const estiloDest = obterEstiloCorTime(dest, dados.nomesTimes);
+                return (
+                  <div
+                    key={dest}
+                    className="overflow-hidden rounded-xl border border-[#e2e8f0]"
+                  >
+                    <div
+                      className="flex items-center justify-between px-3 py-2 text-xs font-extrabold"
+                      style={estiloDest}
+                    >
+                      <span>{obterNomeTime(dest, dados.nomesTimes)}</span>
+                      <span>
+                        {dados.penalidades?.somaPorTime[dest] ?? 0} ★
+                      </span>
+                    </div>
+                    {jogadoresDest.length === 0 ? (
+                      <p className="px-3 py-2 text-xs text-[#5a6270]">
+                        Time vazio
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-[#f1f5f9] bg-white">
+                        {jogadoresDest.map((alvo) => (
+                          <li key={alvo.inscricaoId}>
+                            <button
+                              type="button"
+                              disabled={processando}
+                              onClick={() =>
+                                void trocarJogadores(
+                                  jogadorParaTrocar.inscricaoId,
+                                  alvo.inscricaoId,
+                                )
+                              }
+                              className="flex w-full min-h-11 items-center justify-between gap-2 px-3 py-2 text-left text-xs transition hover:bg-[#e8f4ff] disabled:opacity-50"
+                            >
+                              <span className="font-bold text-[#1a1a2e]">
+                                {alvo.apelido}
+                                {alvo.papel === "linha" && alvo.estrelas
+                                  ? ` (${alvo.estrelas}★)`
+                                  : ""}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-[#e8f4ff] px-2 py-1 text-[0.6875rem] font-bold text-[#0066e6]">
+                                <ArrowLeftRight size={12} aria-hidden="true" />
+                                {alvo.papel === "goleiro" ? "Goleiro" : "Trocar"}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#e2e8f0] pt-3">
+              {TIMES.filter((t) => t !== jogadorParaTrocar.time).map((dest) => (
+                <button
+                  key={dest}
+                  type="button"
+                  disabled={processando}
+                  onClick={() =>
+                    void moverJogador(
+                      jogadorParaTrocar.inscricaoId,
+                      dest,
+                      jogadorParaTrocar.papel,
+                    )
+                  }
+                  className="inline-flex min-h-10 items-center rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#5a6270] hover:bg-[#f1f5f9]"
+                >
+                  Mover → {obterNomeCurtoTime(dest, dados.nomesTimes)}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={processando}
+                onClick={() =>
+                  void moverJogador(jogadorParaTrocar.inscricaoId, null)
+                }
+                className="ml-auto inline-flex min-h-10 items-center rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+              >
+                Tirar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
@@ -528,9 +716,7 @@ export function SorteioGestaoClient() {
               <button
                 type="button"
                 disabled={processando || titulares.length < vagasTitulares}
-                onClick={() =>
-                  void criarRascunhoManual(false, dados.sorteio?.id)
-                }
+                onClick={clicarMontagemManual}
                 className="inline-flex min-h-11 items-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
               >
                 Montagem manual
@@ -1023,13 +1209,29 @@ export function SorteioGestaoClient() {
                                 key={j.inscricaoId}
                                 className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 text-xs"
                               >
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="font-bold text-[#1a1a2e]">
-                                    {j.apelido}
-                                    {j.papel === "linha" && j.estrelas
-                                      ? ` (${j.estrelas}★)`
-                                      : ""}
-                                  </span>
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={processando}
+                                      aria-label={`Trocar ${j.apelido}`}
+                                      title={`Trocar ${j.apelido} com outro time`}
+                                      onClick={() => setJogadorParaTrocar(j)}
+                                      className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
+                                    >
+                                      <ArrowLeftRight
+                                        size={14}
+                                        strokeWidth={ICON_STROKE}
+                                        aria-hidden="true"
+                                      />
+                                    </button>
+                                    <span className="truncate font-bold text-[#1a1a2e]">
+                                      {j.apelido}
+                                      {j.papel === "linha" && j.estrelas
+                                        ? ` (${j.estrelas}★)`
+                                        : ""}
+                                    </span>
+                                  </div>
                                   <button
                                     type="button"
                                     disabled={processando}
@@ -1042,39 +1244,13 @@ export function SorteioGestaoClient() {
                                           : "goleiro",
                                       )
                                     }
-                                    className={`inline-flex min-h-11 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
+                                    className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
                                       j.papel === "goleiro"
                                         ? "bg-amber-200 text-amber-900"
                                         : "bg-[#e2e8f0] text-[#1a1a2e]"
                                     }`}
                                   >
                                     {j.papel}
-                                  </button>
-                                </div>
-                                <div className="mt-2 flex flex-wrap gap-1.5">
-                                  {TIMES.filter((t) => t !== letra).map((dest) => (
-                                    <button
-                                      key={dest}
-                                      type="button"
-                                      disabled={processando}
-                                      aria-label={`Mover para ${obterNomeTime(dest, dados.nomesTimes)}`}
-                                      onClick={() =>
-                                        moverJogador(j.inscricaoId, dest, j.papel)
-                                      }
-                                      className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] bg-white px-3 py-1 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
-                                    >
-                                      → {obterNomeCurtoTime(dest, dados.nomesTimes)}
-                                    </button>
-                                  ))}
-                                  <button
-                                    type="button"
-                                    disabled={processando}
-                                    onClick={() =>
-                                      moverJogador(j.inscricaoId, null)
-                                    }
-                                    className="ml-auto inline-flex min-h-11 items-center rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-600 transition hover:bg-red-50"
-                                  >
-                                    Tirar
                                   </button>
                                 </div>
                               </li>

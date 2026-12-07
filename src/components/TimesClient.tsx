@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   Check,
@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { EscolherSorteioManualModal } from "@/src/components/EscolherSorteioManualModal";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { Toast } from "@/src/components/Toast";
@@ -77,6 +78,7 @@ interface TimesData {
 }
 
 export function TimesClient() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
@@ -87,6 +89,7 @@ export function TimesClient() {
 
   const [trocandoSorteio, setTrocandoSorteio] = useState(false);
   const [processandoAcao, setProcessandoAcao] = useState(false);
+  const [modalManualAberto, setModalManualAberto] = useState(false);
   const [justificativa, setJustificativa] = useState("");
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
@@ -221,6 +224,43 @@ export function TimesClient() {
     } finally {
       setProcessandoAcao(false);
     }
+  }
+
+  async function abrirMontagemManualComBase(copiarDeSorteioId?: string) {
+    if (!dados?.jogoId || processandoAcao) return;
+    setProcessandoAcao(true);
+    try {
+      const res = await fetch(`/api/jogos/${dados.jogoId}/sorteios/rascunho`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          permitirIncompleto: false,
+          copiarDeSorteioId,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.sorteio?.id) {
+        setModalManualAberto(false);
+        mostrarErro(json.erro || "Não foi possível abrir montagem manual.");
+        return;
+      }
+      setModalManualAberto(false);
+      router.push(
+        `/gestao/sorteio?${grupoId ? `grupoId=${encodeURIComponent(grupoId)}&` : ""}sorteioId=${encodeURIComponent(json.sorteio.id)}`,
+      );
+    } finally {
+      setProcessandoAcao(false);
+    }
+  }
+
+  function clicarAjustarManual() {
+    if ((dados?.sorteios?.length ?? 0) > 0) {
+      setModalManualAberto(true);
+      return;
+    }
+    router.push(
+      grupoId ? `/gestao/sorteio?grupoId=${encodeURIComponent(grupoId)}` : "/gestao/sorteio",
+    );
   }
 
   async function confirmarSorteioSelecionado() {
@@ -381,6 +421,14 @@ export function TimesClient() {
   return (
     <PageContainer variante="padrao" className="space-y-5">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} duracaoMs={8000} />
+      <EscolherSorteioManualModal
+        aberto={modalManualAberto}
+        sorteios={dados?.sorteios ?? []}
+        sorteioAtualId={dados?.sorteio?.id}
+        processando={processandoAcao}
+        onEscolher={(idBase) => void abrirMontagemManualComBase(idBase)}
+        onFechar={() => setModalManualAberto(false)}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
@@ -538,16 +586,14 @@ export function TimesClient() {
                     </button>
                   )}
 
-                  <Link
-                    href={
-                      grupoId
-                        ? `/gestao/sorteio?grupoId=${grupoId}`
-                        : "/gestao/sorteio"
-                    }
-                    className="inline-flex min-h-10 items-center rounded-xl border border-[#bfdbfe] bg-white px-3 py-2 text-xs font-bold text-[#021849] transition hover:bg-[#f4f7fc]"
+                  <button
+                    type="button"
+                    disabled={processandoAcao || trocandoSorteio}
+                    onClick={clicarAjustarManual}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-[#bfdbfe] bg-white px-3 py-2 text-xs font-bold text-[#021849] transition hover:bg-[#f4f7fc] disabled:opacity-50"
                   >
                     Ajustar manual
-                  </Link>
+                  </button>
                 </div>
               </div>
 
