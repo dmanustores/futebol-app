@@ -111,6 +111,12 @@
   - `src/schemas/membros.ts`, `app/api/membros/[membroId]/dados/route.ts`, `app/api/membros/[membroId]/inativar/route.ts` e `src/components/MembrosGestaoClient.tsx`: edição completa de dados do membro pelo ADM/Superadmin (**nome de cadastro**, **apelido**, **telefone/WhatsApp** com validação de unicidade e **posição** sincronizada automaticamente com eventual inscrição ativa em jogo não encerrado), além de **inativação de membro no grupo** com confirmação e proteção do último ADM ativo.
   - `app/api/superadmin/usuarios/[usuarioId]/dados/route.ts` e `app/superadmin/usuarios/page.tsx`: edição de **nome de cadastro** e **telefone (WhatsApp)** de qualquer conta ativa pelo Superadmin.
   - `src/schemas/jogos.ts`, `app/api/jogos/[jogoId]/inscricoes/route.ts`, `app/api/inscricoes/[inscricaoId]/forma-pagamento/route.ts` e `src/components/ListaJogoClient.tsx`: permissão para ADM/Superadmin **inscrever manualmente um membro ativo** na lista (com abatimento automático de crédito), **alternar a forma de pagamento (`Pix` ↔ `No local`)** de inscrições não pagas mesmo após o prazo e **aprovar manualmente (dar baixa) no próprio pagamento pendente/contestado** direto na lista, igual aos demais jogadores.
+- **Pix conjunto (1 comprovante para múltiplas vagas titulares):**
+  - `supabase/migrations/0024_pix_conjunto.sql` (**aplicada no Supabase**): criada tabela `pagamentos_pix_lotes` (com unicidade do código E2EID ativo por lote) e colunas `pix_conjunto_lote_id` e `pix_conjunto_ressalva` em `pagamentos`.
+  - `src/schemas/pagamentos.ts`, `src/server/validar-comprovante-ia.ts`, `app/api/inscricoes/[inscricaoId]/comprovante/analisar/route.ts` e `app/api/inscricoes/[inscricaoId]/comprovante/route.ts`: suporte a `inscricoes_adicionais_ids` e `quantidade_vagas` validando o valor somado (`N × valor do jogo`) apenas para titulares/convidados com Pix pendente (bloqueando suplentes), dando baixa automática em todas as vagas selecionadas e registrando `pix_conjunto_ressalva = true`.
+  - `app/api/pagamentos/[pagamentoId]/contestar/route.ts` e `estornar/route.ts`: desativação automática do lote quando todos os pagamentos vinculados são contestados/estornados.
+  - `src/components/MinhaInscricaoClient.tsx`, `app/api/jogos/[jogoId]/financeiro/route.ts` e `src/components/FinanceiroGestaoClient.tsx`: checkbox *"Este Pix também paga outra(s) vaga(s) da lista"* com destaque para os convidados do jogador, lista de titulares pendentes, cálculo automático do total esperado e exibição da etiqueta **"Pix conjunto — conferência ADM"** no Financeiro.
+  - `src/components/ListaJogoClient.tsx`: substituído o link textual *"Ver comprovante"* no card de status `Pago ✓ · Presença confirmada` por ícone compacto de comprovante alinhado ao lado oposto na mesma linha, e adicionado ícone de atalho para `/gestao/sorteio` no canto direito do cabeçalho de **Titulares** (para ADM/Fiscal/Superadmin).
 
 ---
 
@@ -141,7 +147,7 @@
 
 ## Estrutura de Banco e Testes
 
-- **Migrations (`supabase/migrations/`):** 26 arquivos (`0001_base.sql` até `0023_sorteio_extras_e_fila.sql`).
+- **Migrations (`supabase/migrations/`):** 27 arquivos (`0001_base.sql` até `0024_pix_conjunto.sql`).
 - **Base permanente de estatísticas por rodada (Fase 1 — Ranking e Perfil) `[CONCLUÍDO]`** *(migration `0022_estatisticas_rodada.sql` aplicada no Supabase; 0 jogos encerrados pendentes de backfill)*:
   - `supabase/migrations/0022_estatisticas_rodada.sql`: tabela `estatisticas_rodada` (RLS ativo sem políticas, `unique (membro_id, data_jogo)`, sem FK para `jogos` para sobreviver à limpeza de 90 dias) e colunas `mostrar_no_ranking` / `numero_camisa` em `membros`.
   - `src/domain/estatisticas.ts` e `tests/unit/estatisticas.test.ts`: cálculo puro de partidas, vitórias, empates, derrotas, gols, assistências e gols sofridos por goleiro, ignorando convidados.
