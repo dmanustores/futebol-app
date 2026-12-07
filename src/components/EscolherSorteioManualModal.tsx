@@ -45,7 +45,9 @@ export function EscolherSorteioManualModal({
     return {
       ...s,
       rotulo:
-        manuais.length > 1 ? `Sorteio Manual #${idx + 1}` : "Sorteio Manual",
+        manuais.length > 1
+          ? `Time Montagem Manual #${idx + 1}`
+          : "Time Montagem Manual",
       ehManual: true,
     };
   });

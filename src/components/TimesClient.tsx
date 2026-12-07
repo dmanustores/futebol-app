@@ -81,12 +81,16 @@ export function TimesClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
+  const sorteioIdQuery = searchParams.get("sorteioId");
 
   const [grupos, setGrupos] = useState<GrupoItem[]>([]);
   const [grupoId, setGrupoId] = useState("");
   const [dados, setDados] = useState<TimesData | null>(null);
   const [carregando, setCarregando] = useState(true);
 
+  const [cardSelecionadoId, setCardSelecionadoId] = useState<string | null>(
+    sorteioIdQuery,
+  );
   const [trocandoSorteio, setTrocandoSorteio] = useState(false);
   const [processandoAcao, setProcessandoAcao] = useState(false);
   const [modalManualAberto, setModalManualAberto] = useState(false);
@@ -141,18 +145,34 @@ export function TimesClient() {
         validacaoDura: jsonSort.validacaoDura ?? null,
         repeticao: jsonSort.repeticao ?? null,
       });
+
+      const listaSorteios = (jsonSort.sorteios ?? []) as SorteioResumoItem[];
+      const confirmado = listaSorteios.find((s) => s.status === "confirmado");
+      if (sorteioId) {
+        setCardSelecionadoId(jsonSort.sorteio?.id ?? sorteioId);
+      } else if (confirmado) {
+        setCardSelecionadoId(confirmado.id);
+      } else if (jsonSort.permissoes?.podeGestao) {
+        setCardSelecionadoId(null);
+      } else {
+        setCardSelecionadoId(jsonSort.sorteio?.id ?? null);
+      }
     } finally {
       setCarregando(false);
     }
   }, []);
 
   async function selecionarSorteio(sorteioId: string) {
-    if (
-      !dados?.jogoId ||
-      trocandoSorteio ||
-      processandoAcao ||
-      sorteioId === dados.sorteio?.id
-    ) {
+    if (!dados?.jogoId || trocandoSorteio || processandoAcao) {
+      return;
+    }
+    if (cardSelecionadoId === sorteioId) {
+      setCardSelecionadoId(null);
+      return;
+    }
+    if (sorteioId === dados.sorteio?.id) {
+      setCardSelecionadoId(sorteioId);
+      setAvisoErro(null);
       return;
     }
     setTrocandoSorteio(true);
@@ -163,6 +183,7 @@ export function TimesClient() {
       );
       const jsonSort = await resSort.json();
       if (!resSort.ok) return;
+      setCardSelecionadoId(sorteioId);
       setDados((prev) =>
         prev
           ? {
@@ -200,7 +221,7 @@ export function TimesClient() {
         return;
       }
       mostrarSucesso("Novo sorteio gerado! Selecione o que preferir para confirmar.");
-      await carregar(grupoId);
+      await carregar(grupoId, json.sorteio?.id);
     } finally {
       setProcessandoAcao(false);
     }
@@ -317,13 +338,13 @@ export function TimesClient() {
     if (!grupoId) return;
     let ativo = true;
     (async () => {
-      await carregar(grupoId);
+      await carregar(grupoId, sorteioIdQuery || undefined);
       if (!ativo) return;
     })();
     return () => {
       ativo = false;
     };
-  }, [grupoId, carregar]);
+  }, [grupoId, sorteioIdQuery, carregar]);
 
   const times: Array<"A" | "B" | "C"> = ["A", "B", "C"];
   const [copiado, setCopiado] = useState(false);
@@ -412,11 +433,14 @@ export function TimesClient() {
     const idxManual = manuais.findIndex((s) => s.id === dados.sorteio?.id);
     if (idxManual >= 0) {
       return manuais.length > 1
-        ? `Sorteio Manual #${idxManual + 1}`
-        : "Sorteio Manual";
+        ? `Time Montagem Manual #${idxManual + 1}`
+        : "Time Montagem Manual";
     }
     return `Sorteio #${dados.sorteio.versao}`;
   })();
+
+  const mostrarTimes =
+    !dados?.podeGestao || Boolean(cardSelecionadoId && dados?.sorteio);
 
   return (
     <PageContainer variante="padrao" className="space-y-5">
@@ -454,7 +478,7 @@ export function TimesClient() {
             Rodadas anteriores
           </Link>
 
-          {dados?.sorteio && (
+          {dados?.sorteio && mostrarTimes && (
             <>
               <a
                 href={urlWhatsapp}
@@ -661,7 +685,7 @@ export function TimesClient() {
                 titulo: string,
                 ehManual: boolean,
               ) {
-                const selecionado = item.id === dados?.sorteio?.id;
+                const selecionado = item.id === cardSelecionadoId;
                 const aprovado = item.status === "confirmado";
                 return (
                   <button
@@ -747,15 +771,17 @@ export function TimesClient() {
                         renderCardSorteio(
                           item,
                           sorteiosManuais.length > 1
-                            ? `Sorteio Manual #${idx + 1}`
-                            : "Sorteio Manual",
+                            ? `Time Montagem Manual #${idx + 1}`
+                            : "Time Montagem Manual",
                           true,
                         ),
                       )}
                     </div>
                   )}
 
-                  {dados.sorteio && dados.sorteio.status !== "confirmado" && (
+                  {mostrarTimes &&
+                    dados.sorteio &&
+                    dados.sorteio.status !== "confirmado" && (
                     <div className="space-y-2.5">
                       {dados.validacaoDura && !dados.validacaoDura.valido && (
                         <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
@@ -812,7 +838,8 @@ export function TimesClient() {
               );
             })()}
 
-          {/* Empilhados no celular, 3 colunas no computador */}
+          {/* Empilhados no celular, 3 colunas no computador (exibidos apenas quando um card estiver selecionado para gestão) */}
+          {mostrarTimes && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {times.map((letra) => {
               const estilo = ESTILO_TIME[letra];
@@ -864,6 +891,7 @@ export function TimesClient() {
               );
             })}
           </div>
+          )}
         </>
       )}
     </PageContainer>
