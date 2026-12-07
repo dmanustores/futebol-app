@@ -7,6 +7,7 @@ import {
   calcularIndiceRepeticao,
 } from "../../src/domain/sorteio/repeticao.ts";
 import {
+  calcularCotaSorteiosAutomaticos,
   CONFIG_SORTEIO_PADRAO,
   extrairConfigSorteio,
   type AlocacaoSorteio,
@@ -265,5 +266,27 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
         }
       }
     }
+  });
+
+  it("controla cota de 2 + 2 sorteios automáticos antes de exigir montagem manual", () => {
+    const c0 = calcularCotaSorteiosAutomaticos(0, false);
+    assert.equal(c0.podeSortearAutomatico, true);
+    assert.equal(c0.limiteAtual, 2);
+
+    const c2Bloqueado = calcularCotaSorteiosAutomaticos(2, false);
+    assert.equal(c2Bloqueado.podeSortearAutomatico, false);
+    assert.equal(c2Bloqueado.atingiuLimiteInicial, true);
+    assert.equal(c2Bloqueado.atingiuLimiteMaximo, false);
+
+    // Após optar por +2 sorteios automáticos
+    const c2Liberado = calcularCotaSorteiosAutomaticos(2, true);
+    assert.equal(c2Liberado.podeSortearAutomatico, true);
+    assert.equal(c2Liberado.limiteAtual, 4);
+    assert.equal(c2Liberado.restantes, 2);
+
+    const c4Bloqueado = calcularCotaSorteiosAutomaticos(4, true);
+    assert.equal(c4Bloqueado.podeSortearAutomatico, false);
+    assert.equal(c4Bloqueado.atingiuLimiteMaximo, true);
+    assert.equal(c4Bloqueado.restantes, 0);
   });
 });

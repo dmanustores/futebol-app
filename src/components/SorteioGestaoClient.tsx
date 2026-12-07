@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronUp, Shirt } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronUp, Shirt, X } from "lucide-react";
 import { CoresColetesCard } from "@/src/components/CoresColetesCard";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
@@ -62,6 +63,8 @@ interface SorteioGestaoResponse {
   horarioSorteioAutomatico?: string;
   dataHoraSorteioAutomatico?: string;
   qtdAutomaticos?: number;
+  sorteiosAutoExtrasLiberados?: boolean;
+  limiteAutomaticos?: number;
   titulares: TitularItem[];
   suplentesConvidados?: SuplenteConvidadoItem[];
   permissoes: { podeGestao: boolean; podeLiberarIncompleto: boolean };
@@ -111,9 +114,22 @@ export function SorteioGestaoClient() {
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
+  const [avisoErro, setAvisoErro] = useState<string | null>(null);
   const [coletesAberto, setColetesAberto] = useState(false);
   const [sugerirManual, setSugerirManual] = useState(false);
   const fecharToast = useCallback(() => setToastMsg(null), []);
+
+  function mostrarErro(msg: string) {
+    setToastTipo("erro");
+    setToastMsg(msg);
+    setAvisoErro(msg);
+  }
+
+  function mostrarSucesso(msg: string) {
+    setAvisoErro(null);
+    setToastTipo("sucesso");
+    setToastMsg(msg);
+  }
 
   const carregar = useCallback(async (idGrupo: string) => {
     try {
@@ -178,9 +194,9 @@ export function SorteioGestaoClient() {
     };
   }, [grupoId, carregar]);
 
-  async function sortearAutomatico(forcar = false) {
+  async function sortearAutomatico() {
     if (!dados?.jogo.id) return;
-    if (!forcar && (dados.qtdAutomaticos ?? 0) >= 2) {
+    if ((dados.qtdAutomaticos ?? 0) >= (dados.limiteAutomaticos ?? 2)) {
       setSugerirManual(true);
       return;
     }
@@ -191,8 +207,7 @@ export function SorteioGestaoClient() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(json.erro || "Não foi possível sortear automaticamente.");
+        mostrarErro(json.erro || "Não foi possível sortear automaticamente.");
         if (
           json.codigo !== "sorteio_antes_horario" &&
           json.codigo !== "pagamento_irregular" &&
@@ -200,11 +215,32 @@ export function SorteioGestaoClient() {
         ) {
           setSugerirManual(true);
         }
+        await carregar(grupoId);
         return;
       }
       setSugerirManual(false);
-      setToastTipo("sucesso");
-      setToastMsg("Sorteio automático gerado! Aguardando aprovação de ADM ou Fiscal.");
+      mostrarSucesso("Sorteio automático gerado! Aguardando aprovação de ADM ou Fiscal.");
+      await carregar(grupoId);
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  async function liberarMaisDoisSorteios() {
+    if (!dados?.jogo.id) return;
+    setProcessando(true);
+    try {
+      const res = await fetch(
+        `/api/jogos/${dados.jogo.id}/sorteios/liberar-extras`,
+        { method: "POST" },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        mostrarErro(json.erro || "Não foi possível liberar mais 2 sorteios.");
+        return;
+      }
+      setSugerirManual(false);
+      mostrarSucesso("Mais 2 sorteios automáticos liberados (limite 4/4)!");
       await carregar(grupoId);
     } finally {
       setProcessando(false);
@@ -225,13 +261,11 @@ export function SorteioGestaoClient() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(json.erro || "Não foi possível abrir montagem manual.");
+        mostrarErro(json.erro || "Não foi possível abrir montagem manual.");
         return;
       }
       setSugerirManual(false);
-      setToastTipo("sucesso");
-      setToastMsg(
+      mostrarSucesso(
         copiarDeSorteioId
           ? "Montagem manual aberta com os times atuais!"
           : "Montagem manual aberta!",
@@ -257,10 +291,10 @@ export function SorteioGestaoClient() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(json.erro || "Não foi possível mover o jogador.");
+        mostrarErro(json.erro || "Não foi possível mover o jogador.");
         return;
       }
+      setAvisoErro(null);
       setDados((prev) =>
         prev
           ? {
@@ -291,12 +325,10 @@ export function SorteioGestaoClient() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(json.erro || "Não foi possível confirmar o sorteio.");
+        mostrarErro(json.erro || "Não foi possível confirmar o sorteio.");
         return;
       }
-      setToastTipo("sucesso");
-      setToastMsg("Sorteio aprovado e publicado para todos!");
+      mostrarSucesso("Sorteio aprovado e publicado para todos!");
       await carregar(grupoId);
     } finally {
       setProcessando(false);
@@ -316,12 +348,10 @@ export function SorteioGestaoClient() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(json.erro || "Não foi possível salvar as estrelas do convidado.");
+        mostrarErro(json.erro || "Não foi possível salvar as estrelas do convidado.");
         return;
       }
-      setToastTipo("sucesso");
-      setToastMsg(
+      mostrarSucesso(
         estrelas ? `Estrelas do convidado definidas para ${estrelas}★.` : "Estrelas removidas.",
       );
       await carregar(grupoId);
@@ -338,7 +368,15 @@ export function SorteioGestaoClient() {
   const sorteioAutomaticoLiberado = dados?.sorteioAutomaticoLiberado ?? false;
   const horarioSorteioAutomatico = dados?.horarioSorteioAutomatico ?? "16:30";
   const qtdAutomaticos = dados?.qtdAutomaticos ?? 0;
+  const extrasLiberados = Boolean(dados?.sorteiosAutoExtrasLiberados);
+  const limiteAutomaticos = dados?.limiteAutomaticos ?? (extrasLiberados ? 4 : 2);
+  const cotaAutomaticoEsgotada = qtdAutomaticos >= limiteAutomaticos;
+  const podeOptarMaisDois = qtdAutomaticos >= 2 && !extrasLiberados;
+  const limiteMaximoAtingido = qtdAutomaticos >= 4;
   const qtdGoleiros = titulares.filter((t) => t.posicao === "goleiro").length;
+  const titularesPagamentoPendente = titulares.filter(
+    (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+  ).length;
   const convidadosLinhaTitulares = titulares.filter(
     (t) => t.ehConvidado && t.posicao === "linha",
   );
@@ -354,7 +392,12 @@ export function SorteioGestaoClient() {
 
   return (
     <div className="space-y-6">
-      <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
+      <Toast
+        mensagem={toastMsg}
+        tipo={toastTipo}
+        duracaoMs={toastTipo === "erro" ? 10000 : 5000}
+        onFechar={fecharToast}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -402,17 +445,22 @@ export function SorteioGestaoClient() {
                 disabled={
                   processando ||
                   !sorteioAutomaticoLiberado ||
+                  cotaAutomaticoEsgotada ||
                   titulares.length !== vagasTitulares ||
                   qtdGoleiros !== 3
                 }
-                onClick={() => void sortearAutomatico(false)}
+                onClick={() => void sortearAutomatico()}
                 className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
               >
                 {!sorteioAutomaticoLiberado
                   ? `Sorteio automático (libera às ${horarioSorteioAutomatico})`
-                  : dados.sorteio
-                    ? "Gerar novo sorteio"
-                    : "Sortear automaticamente"}
+                  : limiteMaximoAtingido
+                    ? "Automático esgotado (4/4)"
+                    : cotaAutomaticoEsgotada
+                      ? "Limite de 2 sorteios atingido"
+                      : dados.sorteio
+                        ? `Gerar novo sorteio (${qtdAutomaticos}/${limiteAutomaticos})`
+                        : "Realizar sorteio automático"}
               </button>
 
               <button
@@ -472,51 +520,98 @@ export function SorteioGestaoClient() {
                 Automático bloqueado ({qtdGoleiros} goleiros). Use a montagem manual.
               </p>
             )}
+
+            {titularesPagamentoPendente > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
+                <span className="font-semibold">
+                  Há {titularesPagamentoPendente} titular(es) com pagamento pendente ou contestado. Regularize para liberar o sorteio.
+                </span>
+                <Link
+                  href={`/gestao/financeiro${grupoId ? `?grupoId=${grupoId}` : ""}`}
+                  className="font-bold text-red-800 underline hover:text-red-950"
+                >
+                  Ir para Financeiro →
+                </Link>
+              </div>
+            )}
+
+            {avisoErro && (
+              <div
+                role="alert"
+                className="flex items-start justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-900"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertCircle
+                    size={ICON_SIZE.sm}
+                    strokeWidth={ICON_STROKE}
+                    className="mt-0.5 shrink-0 text-red-600"
+                    aria-hidden="true"
+                  />
+                  <span className="font-semibold leading-relaxed">{avisoErro}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAvisoErro(null)}
+                  aria-label="Fechar alerta"
+                  className="shrink-0 rounded-lg p-1 text-red-700 transition hover:bg-red-100"
+                >
+                  <X size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </section>
 
-          {sugerirManual && (
+          {(cotaAutomaticoEsgotada || sugerirManual) && (
             <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
               <div className="space-y-1">
                 <p className="text-sm font-extrabold text-amber-950">
-                  Sugerimos realizar o processo manual
+                  {limiteMaximoAtingido
+                    ? "Limite máximo de 4 sorteios automáticos atingido"
+                    : podeOptarMaisDois
+                      ? "Limite de 2 sorteios automáticos atingido"
+                      : "Sugerimos realizar o processo manual"}
                 </p>
                 <p className="leading-relaxed text-amber-900">
-                  {qtdAutomaticos >= 2
-                    ? `Já foram gerados ${qtdAutomaticos} sorteios automáticos para este jogo. Se o resultado ainda não ficou ideal, recomendamos abrir a montagem manual (mantendo os times atuais para ajustar os jogadores diretamente).`
-                    : "Não foi possível concluir um novo sorteio automático com as restrições atuais. Recomendamos realizar o processo manual."}
+                  {limiteMaximoAtingido
+                    ? "Os 4 sorteios automáticos disponíveis para este jogo já foram utilizados. A partir de agora, faça a inclusão ou ajuste dos times manualmente."
+                    : podeOptarMaisDois
+                      ? "Para evitar sorteios aleatórios em sequência, cada jogo começa com 2 sorteios automáticos. Você pode optar por liberar mais 2 sorteios automáticos ou seguir para a montagem manual."
+                      : "Não foi possível concluir um novo sorteio automático com as restrições atuais. Recomendamos realizar o processo manual."}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={processando || titulares.length < vagasTitulares}
-                  onClick={() =>
-                    void criarRascunhoManual(false, dados.sorteio?.id)
-                  }
-                  className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50"
-                >
-                  Ir para montagem manual (Recomendado)
-                </button>
-                {sorteioAutomaticoLiberado &&
-                  titulares.length === vagasTitulares &&
-                  qtdGoleiros === 3 && (
-                    <button
-                      type="button"
-                      disabled={processando}
-                      onClick={() => void sortearAutomatico(true)}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-amber-400 bg-white px-4 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
-                    >
-                      Gerar outro sorteio automático mesmo assim
-                    </button>
-                  )}
-                <button
-                  type="button"
-                  disabled={processando}
-                  onClick={() => setSugerirManual(false)}
-                  className="inline-flex min-h-11 items-center rounded-xl px-3 py-2 text-xs font-semibold text-amber-800 hover:underline"
-                >
-                  Fechar
-                </button>
+                {podeOptarMaisDois && (
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={() => void liberarMaisDoisSorteios()}
+                    className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
+                  >
+                    Optar por mais 2 sorteios automáticos (+2)
+                  </button>
+                )}
+                {dados.sorteio?.tipo !== "manual" && (
+                  <button
+                    type="button"
+                    disabled={processando || titulares.length < vagasTitulares}
+                    onClick={() =>
+                      void criarRascunhoManual(false, dados.sorteio?.id)
+                    }
+                    className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50"
+                  >
+                    Ir para montagem manual
+                  </button>
+                )}
+                {sugerirManual && !cotaAutomaticoEsgotada && (
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={() => setSugerirManual(false)}
+                    className="inline-flex min-h-11 items-center rounded-xl px-3 py-2 text-xs font-semibold text-amber-800 hover:underline"
+                  >
+                    Fechar
+                  </button>
+                )}
               </div>
             </section>
           )}
@@ -715,7 +810,7 @@ export function SorteioGestaoClient() {
                       : "Aprovar sorteio"}
                   </button>
 
-                  {dados.sorteio.status !== "confirmado" && (
+                  {dados.sorteio.status !== "confirmado" && !cotaAutomaticoEsgotada && (
                     <button
                       type="button"
                       disabled={
@@ -724,10 +819,10 @@ export function SorteioGestaoClient() {
                         titulares.length !== vagasTitulares ||
                         qtdGoleiros !== 3
                       }
-                      onClick={() => void sortearAutomatico(false)}
+                      onClick={() => void sortearAutomatico()}
                       className="inline-flex min-h-11 items-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
                     >
-                      Gerar novo sorteio
+                      Gerar novo sorteio ({qtdAutomaticos}/{limiteAutomaticos})
                     </button>
                   )}
                 </div>

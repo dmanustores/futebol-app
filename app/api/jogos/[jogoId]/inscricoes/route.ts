@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { calcularPrazoPagamentoPromocao } from "@/src/domain/inscricao";
 import {
   calcularLimitesListaGrupo,
   normalizarFormasPagamentoAceitas,
@@ -148,9 +149,17 @@ export async function POST(
   }
 
   const rodada = calcularRodadaAtual(
-    agora,
+    new Date(jogo.data_hora),
     grupo?.config,
     grupo?.fuso || "America/Sao_Paulo",
+  );
+
+  const aposPrazoPagamento =
+    agora.getTime() >= rodada.dataHoraPrazoPagamento.getTime();
+  const prazoPagamentoInscricao = calcularPrazoPagamentoPromocao(
+    agora,
+    rodada.dataHoraPrazoPagamento,
+    rodada.janelaSuplenteMinutos,
   );
 
   // Executa a função SQL transacional com SELECT ... FOR UPDATE na linha do jogo
@@ -158,7 +167,8 @@ export async function POST(
     p_jogo_id: jogoId,
     p_membro_id: membroAlvoId,
     p_forma_pagamento: parsed.data.forma_pagamento,
-    p_prazo_pagamento: rodada.dataHoraPrazoPagamento.toISOString(),
+    p_prazo_pagamento: prazoPagamentoInscricao.toISOString(),
+    p_apos_prazo_pagamento: aposPrazoPagamento,
   });
 
   if (erroRpc || !resultado) {

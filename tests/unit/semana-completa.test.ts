@@ -137,6 +137,21 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
       true,
     );
 
+    // Sem hora_limite_promocao explícita, suplentes concorrem até o horário do sorteio (16:30)
+    const configSemLimiteExpl = {
+      dia_jogo: 1,
+      hora_jogo: "19:00",
+      dia_abertura: 5,
+      hora_abertura: "11:00",
+      hora_prazo_pagamento: "16:00",
+    };
+    const seg1625 = new Date("2026-12-07T19:25:00.000Z");
+    const rodadaPadrao1630 = calcularRodadaAtual(seg1625, configSemLimiteExpl, fuso);
+    assert.equal(
+      rodadaPadrao1630.dataHoraLimitePromocao.toISOString(),
+      rodadaPadrao1630.dataHoraSorteio.toISOString(),
+    );
+
     const titularesFinais = apos1600.inscricoes
       .filter((x) => x.situacao === "ativa" && x.tipo === "titular")
       .map((x, idx) => ({

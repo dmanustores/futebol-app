@@ -2,6 +2,7 @@ import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
 import { normalizarFormasPagamentoAceitas } from "@/src/schemas/grupos";
 import { trocarFormaPagamentoSchema } from "@/src/schemas/pagamentos";
+import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
 import {
   exigirSessao,
@@ -69,7 +70,7 @@ export async function PATCH(
 
   const ehDono = membro.usuario_id === auth.dados.id;
   let ehAdm = auth.dados.is_superadmin;
-  if (!ehAdm) {
+  if (!ehAdm && !ehModoJogadorSimulado(auth.dados)) {
     const membroSolicitante = await obterMembroDoGrupo(
       membro.grupo_id,
       auth.dados.id,

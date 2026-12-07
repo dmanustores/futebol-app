@@ -73,17 +73,17 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
       ? obj.hora_prazo_pagamento.trim()
       : "16:00";
 
-  const horaLimitePromocao =
-    typeof obj.hora_limite_promocao === "string" &&
-    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_limite_promocao.trim())
-      ? obj.hora_limite_promocao.trim()
-      : "16:20";
-
   const horaSorteio =
     typeof obj.hora_sorteio === "string" &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_sorteio.trim())
       ? obj.hora_sorteio.trim()
       : "16:30";
+
+  const horaLimitePromocao =
+    typeof obj.hora_limite_promocao === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_limite_promocao.trim())
+      ? obj.hora_limite_promocao.trim()
+      : horaSorteio;
 
   const janelaSuplenteMinutos =
     typeof obj.janela_suplente_minutos === "number" &&

@@ -1385,8 +1385,8 @@ export function ListaJogoClient() {
 
               {dadosJogo?.minhaInscricao &&
                 dadosJogo.minhaInscricao.status_pagamento === "pago" && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-2.5">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-300">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-2">
+                    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-extrabold text-emerald-300">
                       <span>
                         {dadosJogo.minhaInscricao.pago_com_credito
                           ? "Pago (Crédito) ✓"
@@ -1402,7 +1402,7 @@ export function ListaJogoClient() {
                           type="button"
                           disabled={processandoPresenca}
                           onClick={cancelarNaoVouDireto}
-                          className="tap-target text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
+                          className="tap-target shrink-0 text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
                         >
                           {processandoPresenca ? "Cancelando..." : "Não vou"}
                         </button>
@@ -1410,9 +1410,25 @@ export function ListaJogoClient() {
                     ) : (
                       <Link
                         href={`/minha-inscricao?grupoId=${grupoId}`}
-                        className="tap-target text-xs font-semibold text-[#dbeafe] transition hover:text-white hover:underline"
+                        aria-label="Ver comprovante"
+                        title="Ver comprovante"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-400/15 text-[#dbeafe] transition hover:bg-emerald-400/25 hover:text-white"
                       >
-                        Ver comprovante
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4"
+                          aria-hidden="true"
+                        >
+                          <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+                          <path d="M8 7h8" />
+                          <path d="M8 11h8" />
+                          <path d="M8 15h5" />
+                        </svg>
                       </Link>
                     )}
                   </div>
@@ -1549,25 +1565,55 @@ export function ListaJogoClient() {
 
           {/* Titulares */}
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                  Titulares ({titulares.length}/{vagasTitulares})
-                </h2>
-                <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
-                  {titulares.filter((t) => t.posicao === "goleiro").length} goleiro(s)
-                </span>
+            <div className="mb-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                    Titulares ({titulares.length}/{vagasTitulares})
+                  </h2>
+                  <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
+                    {titulares.filter((t) => t.posicao === "goleiro").length}{" "}
+                    goleiro(s)
+                  </span>
+                </div>
+                {dadosJogo?.permissoes.podeLiberar && (
+                  <Link
+                    href={`/gestao/sorteio?grupoId=${grupoId}`}
+                    aria-label="Ir para o sorteio"
+                    title="Ir para o sorteio"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe]"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    >
+                      <path d="M16 3h5v5" />
+                      <path d="M4 20 21 3" />
+                      <path d="M21 16v5h-5" />
+                      <path d="M15 15 21 21" />
+                      <path d="M4 4l5 5" />
+                    </svg>
+                  </Link>
+                )}
               </div>
               {podeRemoverAdm && dadosJogo?.jogo?.status === "aberto" && (
-                <button
-                  type="button"
-                  onClick={() => void abrirFormInscreverMembro()}
-                  className="inline-flex min-h-9 items-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#dbeafe]"
-                >
-                  {mostrarFormInscreverMembro
-                    ? "Fechar"
-                    : "+ Inscrever membro"}
-                </button>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => void abrirFormInscreverMembro()}
+                    className="inline-flex min-h-9 items-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#dbeafe]"
+                  >
+                    {mostrarFormInscreverMembro
+                      ? "Fechar"
+                      : "+ Inscrever membro"}
+                  </button>
+                </div>
               )}
             </div>
 

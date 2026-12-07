@@ -7,6 +7,7 @@ import {
   type ParReferencia,
 } from "@/src/domain/sorteio/repeticao";
 import {
+  calcularCotaSorteiosAutomaticos,
   extrairConfigSorteio,
   TIMES,
   type AlocacaoSorteio,
@@ -357,10 +358,41 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
   const { jogoId, grupoId, grupoConfig, usuarioId, origem } = params;
   const db = getDb();
 
-  const [titulares, refs] = await Promise.all([
+  const [titulares, refs, jogoCotaRes, qtdAutoRes] = await Promise.all([
     obterTitularesParaSorteio(jogoId),
     obterReferenciasRepeticao(grupoId, jogoId),
+    db
+      .from("jogos")
+      .select("sorteios_auto_extras_liberados")
+      .eq("id", jogoId)
+      .maybeSingle(),
+    db
+      .from("sorteios")
+      .select("id", { count: "exact", head: true })
+      .eq("jogo_id", jogoId)
+      .eq("tipo", "automatico"),
   ]);
+
+  const cota = calcularCotaSorteiosAutomaticos(
+    qtdAutoRes.count ?? 0,
+    Boolean(jogoCotaRes.data?.sorteios_auto_extras_liberados),
+  );
+  if (!cota.podeSortearAutomatico) {
+    if (cota.atingiuLimiteMaximo) {
+      return {
+        ok: false as const,
+        statusHttp: 409,
+        codigo: "limite_maximo_sorteios_atingido",
+        erro: `Limite máximo de ${cota.limiteAtual} sorteios automáticos atingido para este jogo. Utilize a montagem manual.`,
+      };
+    }
+    return {
+      ok: false as const,
+      statusHttp: 409,
+      codigo: "limite_sorteios_atingido",
+      erro: `Limite inicial de ${cota.limiteAtual} sorteios automáticos atingido. Você pode optar por liberar mais 2 sorteios automáticos ou seguir para a montagem manual.`,
+    };
+  }
 
   const irregulares = titulares.filter(
     (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",

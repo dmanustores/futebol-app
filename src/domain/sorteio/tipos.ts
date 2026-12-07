@@ -82,3 +82,40 @@ export function extrairConfigSorteio(raw: unknown): ConfigSorteio {
     pesos: { ...CONFIG_SORTEIO_PADRAO.pesos },
   };
 }
+
+export const LIMITE_SORTEIOS_AUTO_PADRAO = 2;
+export const LIMITE_SORTEIOS_AUTO_MAXIMO = 4;
+
+export interface EstadoCotaSorteiosAuto {
+  qtdAutomaticos: number;
+  extrasLiberados: boolean;
+  limiteAtual: number;
+  restantes: number;
+  atingiuLimiteInicial: boolean;
+  atingiuLimiteMaximo: boolean;
+  podeSortearAutomatico: boolean;
+}
+
+export function calcularCotaSorteiosAutomaticos(
+  qtdAutomaticos: number,
+  extrasLiberados: boolean,
+): EstadoCotaSorteiosAuto {
+  const qtd = Math.max(0, Math.floor(qtdAutomaticos));
+  const limiteAtual = extrasLiberados
+    ? LIMITE_SORTEIOS_AUTO_MAXIMO
+    : LIMITE_SORTEIOS_AUTO_PADRAO;
+  const restantes = Math.max(0, limiteAtual - qtd);
+  const atingiuLimiteInicial =
+    qtd >= LIMITE_SORTEIOS_AUTO_PADRAO && !extrasLiberados;
+  const atingiuLimiteMaximo = qtd >= LIMITE_SORTEIOS_AUTO_MAXIMO;
+
+  return {
+    qtdAutomaticos: qtd,
+    extrasLiberados,
+    limiteAtual,
+    restantes,
+    atingiuLimiteInicial,
+    atingiuLimiteMaximo,
+    podeSortearAutomatico: qtd < limiteAtual,
+  };
+}

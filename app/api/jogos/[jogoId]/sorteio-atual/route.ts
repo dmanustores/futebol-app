@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { extrairNomesTimesJogo } from "@/src/domain/coletes";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { calcularCotaSorteiosAutomaticos } from "@/src/domain/sorteio/tipos";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import {
@@ -34,7 +35,7 @@ export async function GET(
   const [jogoRes, sessaoRes] = await Promise.all([
     db
       .from("jogos")
-      .select("id, grupo_id, data_hora, status, nomes_times, grupos!inner(fuso, config)")
+      .select("id, grupo_id, data_hora, status, nomes_times, sorteios_auto_extras_liberados, grupos!inner(fuso, config)")
       .eq("id", jogoId)
       .maybeSingle(),
     exigirSessao(),
@@ -129,6 +130,11 @@ export async function GET(
       .eq("tipo", "automatico"),
   ]);
 
+  const cota = calcularCotaSorteiosAutomaticos(
+    qtdAutoRes.count ?? 0,
+    Boolean(jogo.sorteios_auto_extras_liberados),
+  );
+
   return jsonOk({
     jogo: jogoPayload,
     nomesTimes,
@@ -136,7 +142,9 @@ export async function GET(
     sorteioAutomaticoLiberado,
     horarioSorteioAutomatico,
     dataHoraSorteioAutomatico,
-    qtdAutomaticos: qtdAutoRes.count ?? 0,
+    qtdAutomaticos: cota.qtdAutomaticos,
+    sorteiosAutoExtrasLiberados: cota.extrasLiberados,
+    limiteAutomaticos: cota.limiteAtual,
     permissoes: { podeGestao, podeLiberarIncompleto },
     titulares: avaliacao?.titulares ?? titulares,
     suplentesConvidados,
