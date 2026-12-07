@@ -153,6 +153,11 @@ function normalizarComando(texto) {
     case "onde":
     case "mapa":
       return "local";
+    case "clima":
+    case "tempo":
+    case "previsao":
+    case "previsaotempo":
+      return "clima";
     case "ajuda":
     case "comandos":
     case "menu":
@@ -360,8 +365,11 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
   }
 
   const lista = alocacoes ?? [];
+  const cabecalho = ehPlanoBoleiro(cfg)
+    ? sortearFraseComando(`${grupo.id}:times`, obterRodapesComando(cfg, "times"))
+    : `🏆 *Times confirmados — ${grupo.nome}*`;
   const linhas = [
-    `🏆 *Times confirmados — ${grupo.nome}*`,
+    cabecalho,
     `📅 ${formatarDataHora(jogo.data_hora, grupo.fuso || "America/Sao_Paulo")}`,
   ];
 
@@ -374,7 +382,7 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
 
     if (jogadores.length === 0) continue;
 
-    linhas.push("", `*Time ${letra}*`);
+    linhas.push("", `*Time ${letra}:*`);
     for (const j of jogadores) {
       const insc = Array.isArray(j.inscricao) ? j.inscricao[0] : j.inscricao;
       const apelido = obterNomeInscricao(insc);
@@ -382,13 +390,6 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
         j.papel === "goleiro" ? `🧤 ${apelido} (Goleiro)` : `• ${apelido}`,
       );
     }
-  }
-
-  if (ehPlanoBoleiro(cfg)) {
-    linhas.push(
-      "",
-      sortearFraseComando(`${grupo.id}:times`, obterRodapesComando(cfg, "times")),
-    );
   }
 
   if (linkTimes) {
@@ -490,6 +491,172 @@ function responderLocal(grupo, cfg) {
   return linhas.join("\n");
 }
 
+function descreverCodigoClima(code) {
+  if (code === 0) return { icone: "☀️", texto: "Céu limpo" };
+  if (code === 1 || code === 2) return { icone: "⛅", texto: "Parcialmente nublado" };
+  if (code === 3) return { icone: "☁️", texto: "Nublado" };
+  if (code === 45 || code === 48) return { icone: "🌫️", texto: "Neblina" };
+  if ([51, 53, 55, 56, 57].includes(code)) return { icone: "🌦️", texto: "Garoa" };
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) {
+    return { icone: "🌧️", texto: "Chuva" };
+  }
+  if ([95, 96, 99].includes(code)) return { icone: "⛈️", texto: "Temporal" };
+  return { icone: "🌤️", texto: "Tempo variável" };
+}
+
+const FRASES_CLIMA_BOLEIRO = {
+  temporal: [
+    "⛈️ Previsão de temporal! Campo vai virar piscina — quem não sabe nadar fica no banco!",
+    "🌧️ Vai ter lama e carrinho voador! Leva chuteira de trava e prepara a resenha.",
+  ],
+  garoa: [
+    "🌦️ Pode cair uma garoa na pelada! Jogo raiz, proibido arregar por causa de chuvinha.",
+    "💧 Chance de campo molhado! Cuidado pra não escorregar e culpar a chuteira.",
+  ],
+  calor: [
+    "🥵 Calor de rachar! Leva água dobrada porque hoje não tem sombra pra fazer cera.",
+    "🔥 Sol forte pro jogo! Quem ficar andando em campo vai tomar bronca.",
+  ],
+  frio: [
+    "🥶 Friozinho de vestiário! Quem chegar atrasado vai aquecer batendo queixo no banco.",
+    "🧥 Tempo gelado! Corre bastante desde o início senão a perna trava.",
+  ],
+  bom: [
+    "☀️ Clima perfeito de estádio! Sem desculpa do São Pedro, só entrar e jogar.",
+    "⚽ Tempo firme pro jogo! Tudo conspirando pra uma pelada de respeito.",
+  ],
+};
+
+function obterPartesIsoNoFuso(iso, fuso) {
+  const dt = new Date(iso);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: fuso,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hour12: false,
+  }).formatToParts(dt);
+  const get = (tipo) => parts.find((p) => p.type === tipo)?.value ?? "00";
+  const horaNum = Number(get("hour"));
+  const hora = String(horaNum === 24 ? 0 : horaNum).padStart(2, "0");
+  return {
+    dataLocal: `${get("year")}-${get("month")}-${get("day")}`,
+    horaLocal: `${hora}:00`,
+  };
+}
+
+async function responderClima(supabase, grupo, cfg) {
+  const lat = cfg?.local_lat;
+  const lng = cfg?.local_lng;
+  if (
+    typeof lat !== "number" ||
+    !Number.isFinite(lat) ||
+    typeof lng !== "number" ||
+    !Number.isFinite(lng)
+  ) {
+    return [
+      `🌦️ *Clima da partida — ${grupo.nome}*`,
+      "Localização no mapa ainda não cadastrada. Peça ao ADM para selecionar o endereço do campo em *Configurações → Dados do Grupo*.",
+    ].join("\n");
+  }
+
+  const jogo = await buscarJogoAtual(supabase, grupo.id);
+  if (!jogo) {
+    return [
+      `🌦️ *Clima da partida — ${grupo.nome}*`,
+      "Nenhuma partida agendada no momento para consultar a previsão.",
+    ].join("\n");
+  }
+
+  const fuso = grupo.fuso || "America/Sao_Paulo";
+  const { dataLocal, horaLocal } = obterPartesIsoNoFuso(jogo.data_hora, fuso);
+  const chaveAlvo = `${dataLocal}T${horaLocal}`;
+
+  let dadosClima = null;
+  try {
+    const url = new URL("https://api.open-meteo.com/v1/forecast");
+    url.searchParams.set("latitude", String(lat));
+    url.searchParams.set("longitude", String(lng));
+    url.searchParams.set(
+      "hourly",
+      "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m",
+    );
+    url.searchParams.set("timezone", fuso);
+    url.searchParams.set("forecast_days", "16");
+
+    const res = await fetch(url.toString(), {
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (res.ok) {
+      dadosClima = await res.json();
+    }
+  } catch (err) {
+    console.error("[bot] Falha ao consultar Open-Meteo:", err);
+  }
+
+  const horarios = dadosClima?.hourly?.time;
+  const idx = Array.isArray(horarios) ? horarios.indexOf(chaveAlvo) : -1;
+
+  if (idx === -1) {
+    return [
+      `🌦️ *Clima da partida — ${grupo.nome}*`,
+      `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
+      "Não foi possível obter a previsão para essa data/horário agora (disponível para os próximos 15 dias).",
+    ].join("\n");
+  }
+
+  const temp = Number(dadosClima.hourly.temperature_2m?.[idx]);
+  const probChuva = Number(dadosClima.hourly.precipitation_probability?.[idx] ?? 0);
+  const chuvaMm = Number(dadosClima.hourly.precipitation?.[idx] ?? 0);
+  const weatherCode = Number(dadosClima.hourly.weather_code?.[idx] ?? 0);
+  const vento = Number(dadosClima.hourly.wind_speed_10m?.[idx] ?? 0);
+
+  const desc = descreverCodigoClima(weatherCode);
+  const localNome =
+    typeof cfg.local_nome === "string" && cfg.local_nome.trim()
+      ? cfg.local_nome.trim()
+      : null;
+
+  const linhas = [
+    `🌦️ *Previsão do tempo — ${grupo.nome}*`,
+    `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
+    ...(localNome ? [`🏟️ Local: *${localNome}*`] : []),
+    "",
+    `${desc.icone} Condição: *${desc.texto}*`,
+    `🌡️ Temperatura: *${Number.isFinite(temp) ? `${Math.round(temp)}°C` : "--"}*`,
+    `💧 Chance de chuva: *${Number.isFinite(probChuva) ? `${Math.round(probChuva)}%` : "0%"}*${chuvaMm > 0 ? ` (${chuvaMm.toFixed(1)} mm)` : ""}`,
+    `💨 Vento: *${Number.isFinite(vento) ? `${Math.round(vento)} km/h` : "--"}*`,
+  ];
+
+  if (ehPlanoBoleiro(cfg)) {
+    const ehChuvaForte =
+      weatherCode >= 95 ||
+      [63, 65, 81, 82].includes(weatherCode) ||
+      chuvaMm >= 3 ||
+      probChuva >= 70;
+    const ehGaroa =
+      [51, 53, 55, 56, 57, 61, 66, 67, 80].includes(weatherCode) ||
+      probChuva >= 40;
+
+    let categoria = "bom";
+    if (ehChuvaForte) categoria = "temporal";
+    else if (ehGaroa) categoria = "garoa";
+    else if (Number.isFinite(temp) && temp >= 29) categoria = "calor";
+    else if (Number.isFinite(temp) && temp <= 16) categoria = "frio";
+
+    linhas.push(
+      "",
+      sortearFraseComando(
+        `${grupo.id}:clima:${categoria}`,
+        FRASES_CLIMA_BOLEIRO[categoria],
+      ),
+    );
+  }
+
+  return linhas.join("\n");
+}
+
 function responderAjuda(grupo, cfg) {
   const boleiro = ehPlanoBoleiro(cfg);
   const { aceitaPix } = obterFormasPagamentoGrupo(cfg);
@@ -502,6 +669,7 @@ function responderAjuda(grupo, cfg) {
     "• *!times* — ver times sorteados da partida",
     ...(aceitaPix ? ["• *!pix* — ver chave Pix e valor"] : []),
     "• *!local* ou *!horario* — ver local, mapa e horário",
+    "• *!clima* — ver previsão do tempo no horário do jogo",
     "• *!ajuda* — mostrar esta lista de comandos",
     ...(boleiro
       ? ["", "🟨 _Usa com moderação, senão toma cartão amarelo do anti-spam!_"]
@@ -588,6 +756,8 @@ export async function tratarComandoGrupo({
       return responderPix(supabase, grupo, cfg, urlLimpa);
     case "local":
       return responderLocal(grupo, cfg);
+    case "clima":
+      return responderClima(supabase, grupo, cfg);
     case "ajuda":
       return responderAjuda(grupo, cfg);
     default:
