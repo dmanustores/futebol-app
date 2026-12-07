@@ -15,6 +15,23 @@ function ehPlanoBoleiro(cfg) {
   return plano === "pro" || plano === "ultra";
 }
 
+function obterFormasPagamentoGrupo(cfg) {
+  const raw = cfg?.formas_pagamento_aceitas;
+  if (!Array.isArray(raw)) {
+    return { aceitaPix: true, aceitaLocal: true };
+  }
+  const validas = raw.filter(
+    (f) => f === "pix" || f === "dinheiro" || f === "cartao",
+  );
+  if (validas.length === 0) {
+    return { aceitaPix: true, aceitaLocal: true };
+  }
+  return {
+    aceitaPix: validas.includes("pix"),
+    aceitaLocal: validas.includes("dinheiro") || validas.includes("cartao"),
+  };
+}
+
 const ultimaFraseComando = new Map();
 
 function sortearFraseComando(chave, lista) {
@@ -261,7 +278,15 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
       });
     }
 
-    linhas.push("", "_Legenda: 🧤 Goleiro · ✅ Pix pago · 💵 No local · ⏳ Pendente_");
+    const { aceitaPix, aceitaLocal } = obterFormasPagamentoGrupo(cfg);
+    const temPago = titulares.some((i) => i.status_pagamento === "pago");
+    const temLocal = titulares.some((i) => i.status_pagamento === "local");
+    const itensLegenda = ["🧤 Goleiro"];
+    if (aceitaPix || temPago) itensLegenda.push("✅ Pix pago");
+    if (aceitaLocal || temLocal) itensLegenda.push("💵 No local");
+    itensLegenda.push("⏳ Pendente");
+
+    linhas.push("", `_Legenda: ${itensLegenda.join(" · ")}_`);
 
     if (ehPlanoBoleiro(cfg)) {
       const temPendente = titulares.some(
@@ -374,6 +399,14 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
 }
 
 async function responderPix(supabase, grupo, cfg, appUrl) {
+  const { aceitaPix } = obterFormasPagamentoGrupo(cfg);
+  if (!aceitaPix) {
+    return [
+      `💳 *Pagamento — ${grupo.nome}*`,
+      "Este grupo está configurado para receber somente no local (sem Pix pelo app).",
+    ].join("\n");
+  }
+
   const jogo = await buscarJogoAtual(supabase, grupo.id);
   const linkInscricao = appUrl
     ? `${appUrl}/minha-inscricao?grupoId=${encodeURIComponent(grupo.id)}`
@@ -459,6 +492,7 @@ function responderLocal(grupo, cfg) {
 
 function responderAjuda(grupo, cfg) {
   const boleiro = ehPlanoBoleiro(cfg);
+  const { aceitaPix } = obterFormasPagamentoGrupo(cfg);
   return [
     boleiro
       ? `🤖 *Manual do Boleiro — ${grupo.nome}*`
@@ -466,7 +500,7 @@ function responderAjuda(grupo, cfg) {
     "",
     "• *!lista* — ver titulares, suplentes e vagas",
     "• *!times* — ver times sorteados da partida",
-    "• *!pix* — ver chave Pix e valor",
+    ...(aceitaPix ? ["• *!pix* — ver chave Pix e valor"] : []),
     "• *!local* ou *!horario* — ver local, mapa e horário",
     "• *!ajuda* — mostrar esta lista de comandos",
     ...(boleiro
