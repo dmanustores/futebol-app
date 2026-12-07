@@ -42,13 +42,28 @@ function criarTitulares(
 }
 
 describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
-  it("bloqueia sorteio automático com 0, 1, 2 ou 4 goleiros", () => {
-    for (const qtdG of [0, 1, 2, 4, 5]) {
-      const estrelas = Array.from({ length: 15 - qtdG }, () => 3);
+  it("gera sorteio automático válido também com 0, 1, 2 ou 4 goleiros (sem bloqueio por quantidade de goleiros)", () => {
+    for (const qtdG of [0, 1, 2, 4]) {
+      const estrelas = Array.from({ length: 15 - qtdG }, (_, i) => (i % 5) + 1);
       const res = gerarSorteioAutomatico(criarTitulares(qtdG, estrelas));
-      assert.equal(res.ok, false);
-      if (!res.ok) {
-        assert.equal(res.codigo, "goleiros_incompativeis");
+      assert.equal(res.ok, true, `Deveria gerar com ${qtdG} goleiro(s)`);
+      if (res.ok) {
+        assert.equal(res.alocacoes.length, 15);
+        const val = validarRegrasDuras(res.alocacoes);
+        assert.equal(
+          val.valido,
+          true,
+          `Violou regras duras com ${qtdG} goleiro(s): ${JSON.stringify(val.violacoes)}`,
+        );
+        for (const t of ["A", "B", "C"] as const) {
+          const porTime: AlocacaoSorteio[] = res.alocacoes.filter(
+            (a) => a.time === t,
+          );
+          assert.equal(porTime.length, 5);
+          assert.ok(porTime.filter((a) => a.papel === "goleiro").length <= 1);
+        }
+        const goleirosAlocados = res.alocacoes.filter((a) => a.papel === "goleiro").length;
+        assert.equal(goleirosAlocados, Math.min(3, qtdG));
       }
     }
   });

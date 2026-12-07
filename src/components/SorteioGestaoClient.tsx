@@ -446,8 +446,7 @@ export function SorteioGestaoClient() {
                   processando ||
                   !sorteioAutomaticoLiberado ||
                   cotaAutomaticoEsgotada ||
-                  titulares.length !== vagasTitulares ||
-                  qtdGoleiros !== 3
+                  titulares.length !== vagasTitulares
                 }
                 onClick={() => void sortearAutomatico()}
                 className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
@@ -516,8 +515,10 @@ export function SorteioGestaoClient() {
             )}
 
             {titulares.length === vagasTitulares && qtdGoleiros !== 3 && (
-              <p className="text-xs font-medium text-amber-700">
-                Automático bloqueado ({qtdGoleiros} goleiros). Use a montagem manual.
+              <p className="text-xs font-medium text-[#5a6270]">
+                {qtdGoleiros < 3
+                  ? `Com ${qtdGoleiros} goleiro(s) fixo(s), o sorteio automático distribui os ${vagasTitulares} titulares nos 3 times (os times sem goleiro fixo ficam sem goleiro definido ou você pode ajustar manualmente).`
+                  : `Com ${qtdGoleiros} goleiros titulares, o sorteio automático escolhe 3 para o gol (1 por time) e coloca os excedentes na linha.`}
               </p>
             )}
 
@@ -816,8 +817,7 @@ export function SorteioGestaoClient() {
                       disabled={
                         processando ||
                         !sorteioAutomaticoLiberado ||
-                        titulares.length !== vagasTitulares ||
-                        qtdGoleiros !== 3
+                        titulares.length !== vagasTitulares
                       }
                       onClick={() => void sortearAutomatico()}
                       className="inline-flex min-h-11 items-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"

@@ -24,11 +24,9 @@ export interface ErroGeracaoAutomatica {
   ok: false;
   codigo:
     | "titulares_insuficientes"
-    | "goleiros_incompativeis"
     | "estrelas_ausentes"
     | "sem_combinacao_valida";
   erro: string;
-  goleirosEncontrados?: number;
 }
 
 function embaralhar<T>(lista: T[]): T[] {
@@ -40,16 +38,26 @@ function embaralhar<T>(lista: T[]): T[] {
   return arr;
 }
 
-function gerarOrdemSnake(totalLinha: number): TimeLetra[] {
+function gerarOrdemSnakePorCapacidade(
+  totalLinha: number,
+  slotsLinhaPorTime: Record<TimeLetra, number>,
+): TimeLetra[] {
+  const restante: Record<TimeLetra, number> = { ...slotsLinhaPorTime };
   const ordem: TimeLetra[] = [];
   let rodada = 0;
   while (ordem.length < totalLinha) {
     const seq: readonly TimeLetra[] =
       rodada % 2 === 0 ? TIMES : [...TIMES].reverse();
+    let adicionou = false;
     for (const t of seq) {
       if (ordem.length >= totalLinha) break;
-      ordem.push(t);
+      if (restante[t] > 0) {
+        ordem.push(t);
+        restante[t] -= 1;
+        adicionou = true;
+      }
     }
+    if (!adicionou) break;
     rodada += 1;
   }
   return ordem;
@@ -61,6 +69,7 @@ function gerarOrdemSnake(totalLinha: number): TimeLetra[] {
  */
 function gerarBaseCompensada(
   linhaOrdenadaDesc: JogadorSorteio[],
+  slotsLinhaPorTime: Record<TimeLetra, number>,
 ): AlocacaoSorteio[] {
   const n = linhaOrdenadaDesc.length;
   const duplas: Array<[JogadorSorteio, JogadorSorteio | null]> = [];
@@ -76,36 +85,58 @@ function gerarBaseCompensada(
     dir -= 1;
   }
 
+  const restante: Record<TimeLetra, number> = { ...slotsLinhaPorTime };
   const alocacoes: AlocacaoSorteio[] = [];
+  const sobras: JogadorSorteio[] = [];
+
+  const adicionar = (j: JogadorSorteio, time: TimeLetra) => {
+    alocacoes.push({
+      inscricaoId: j.inscricaoId,
+      membroId: j.membroId,
+      time,
+      papel: "linha",
+      posicao: j.posicao,
+      estrelas: j.estrelas,
+      ehConvidado: j.ehConvidado,
+    });
+    restante[time] -= 1;
+  };
+
   let rodada = 0;
   let idx = 0;
   while (idx < duplas.length) {
     const seq: readonly TimeLetra[] =
       rodada % 2 === 0 ? TIMES : [...TIMES].reverse();
+    let alocouNaRodada = false;
     for (const time of seq) {
       if (idx >= duplas.length) break;
       const [a, b] = duplas[idx];
-      alocacoes.push({
-        inscricaoId: a.inscricaoId,
-        membroId: a.membroId,
-        time,
-        papel: "linha",
-        estrelas: a.estrelas,
-        ehConvidado: a.ehConvidado,
-      });
-      if (b) {
-        alocacoes.push({
-          inscricaoId: b.inscricaoId,
-          membroId: b.membroId,
-          time,
-          papel: "linha",
-          estrelas: b.estrelas,
-          ehConvidado: b.ehConvidado,
-        });
+      if (b && restante[time] >= 2) {
+        adicionar(a, time);
+        adicionar(b, time);
+        idx += 1;
+        alocouNaRodada = true;
+      } else if (!b && restante[time] >= 1) {
+        adicionar(a, time);
+        idx += 1;
+        alocouNaRodada = true;
       }
+    }
+    if (!alocouNaRodada) {
+      // Sobra para distribuir individualmente quando algum time tem capacidade ímpar
+      const [a, b] = duplas[idx];
+      sobras.push(a);
+      if (b) sobras.push(b);
       idx += 1;
     }
     rodada += 1;
+  }
+
+  for (const jogador of sobras) {
+    const destino = TIMES.find((t) => restante[t] > 0);
+    if (destino) {
+      adicionar(jogador, destino);
+    }
   }
 
   return alocacoes;
@@ -113,8 +144,8 @@ function gerarBaseCompensada(
 
 /**
  * PRD 9.6 — Sorteio automático:
- * 1. Valida titulares (3 * (1 goleiro + jogadoresLinhaPorTime)) e exatamente 3 goleiros.
- * 2. 1 goleiro por time em ordem aleatória.
+ * 1. Valida titulares (3 * (1 goleiro + jogadoresLinhaPorTime)). Funciona com 0, 1, 2, 3 ou mais goleiros.
+ * 2. Aloca até 1 goleiro por time em ordem aleatória (excedentes vão para a linha).
  * 3. Gera sementes (Snake Draft + Draft Compensado 5,4 com 1,2).
  * 4. Gera variações e aplica busca local (trocas entre times) descartando violações de R1..R4.
  * 5. Calcula penalidades E1..E5 + equilíbrio fino e escolhe aleatoriamente entre as melhores empatadas no ótimo.
@@ -131,22 +162,14 @@ export function gerarSorteioAutomatico(
     return {
       ok: false,
       codigo: "titulares_insuficientes",
-      erro: `O sorteio automático exige exatamente ${totalTitularesEsperado} titulares ativos (${TIMES.length} times de 1 goleiro + ${config.jogadoresLinhaPorTime} na linha; atual: ${titulares.length}).`,
+      erro: `O sorteio automático exige exatamente ${totalTitularesEsperado} titulares ativos (${TIMES.length} times de ${jogadoresPorTime} jogadores; atual: ${titulares.length}).`,
     };
   }
 
-  const goleiros = titulares.filter((j) => j.posicao === "goleiro");
-  if (goleiros.length !== 3) {
-    return {
-      ok: false,
-      codigo: "goleiros_incompativeis",
-      erro: `Sorteio automático bloqueado: há ${goleiros.length} goleiro(s) titular(es). O automático exige exatamente 3 goleiros. Use a montagem manual.`,
-      goleirosEncontrados: goleiros.length,
-    };
-  }
+  const goleirosTitulares = titulares.filter((j) => j.posicao === "goleiro");
+  const linhaTitulares = titulares.filter((j) => j.posicao === "linha");
 
-  const linha = titulares.filter((j) => j.posicao === "linha");
-  const semEstrelas = linha.filter(
+  const semEstrelas = linhaTitulares.filter(
     (j) => j.estrelas === null || j.estrelas < 1 || j.estrelas > 5,
   );
   if (semEstrelas.length > 0) {
@@ -157,31 +180,51 @@ export function gerarSorteioAutomatico(
     };
   }
 
-  // 1. Goleiros em ordem aleatória
-  const goleirosEmbaralhados = embaralhar(goleiros);
-  const alocacoesGoleiros: AlocacaoSorteio[] = TIMES.map((time, idx) => ({
-    inscricaoId: goleirosEmbaralhados[idx].inscricaoId,
-    membroId: goleirosEmbaralhados[idx].membroId,
-    time,
+  // 1. Goleiros em ordem aleatória para os times (até 3; se houver menos, times restantes ficam com 0 goleiros fixos; se houver mais, excedentes jogam na linha)
+  const goleirosEmbaralhados = embaralhar(goleirosTitulares);
+  const timesEmbaralhados = embaralhar([...TIMES]);
+  const goleirosAlocados = goleirosEmbaralhados.slice(0, TIMES.length);
+  const goleirosExcedentes = goleirosEmbaralhados.slice(TIMES.length);
+
+  const alocacoesGoleiros: AlocacaoSorteio[] = goleirosAlocados.map((g, idx) => ({
+    inscricaoId: g.inscricaoId,
+    membroId: g.membroId,
+    time: timesEmbaralhados[idx],
     papel: "goleiro",
-    estrelas: goleirosEmbaralhados[idx].estrelas,
-    ehConvidado: goleirosEmbaralhados[idx].ehConvidado,
+    posicao: g.posicao,
+    estrelas: g.estrelas,
+    ehConvidado: g.ehConvidado,
   }));
 
+  const slotsLinhaPorTime: Record<TimeLetra, number> = {
+    A: jogadoresPorTime,
+    B: jogadoresPorTime,
+    C: jogadoresPorTime,
+  };
+  for (const g of alocacoesGoleiros) {
+    slotsLinhaPorTime[g.time] -= 1;
+  }
+
+  const linhaCompleta = [...linhaTitulares, ...goleirosExcedentes];
+
   // 2. Sementes iniciais (Snake Draft + Compensação Alto-Baixo)
-  const ordemSnake = gerarOrdemSnake(linha.length);
-  const linhaOrdenada = embaralhar(linha).sort(
-    (a, b) => (b.estrelas ?? 0) - (a.estrelas ?? 0),
+  const ordemSnake = gerarOrdemSnakePorCapacidade(
+    linhaCompleta.length,
+    slotsLinhaPorTime,
+  );
+  const linhaOrdenada = embaralhar(linhaCompleta).sort(
+    (a, b) => (b.estrelas ?? 3) - (a.estrelas ?? 3),
   );
   const baseSnake: AlocacaoSorteio[] = linhaOrdenada.map((j, idx) => ({
     inscricaoId: j.inscricaoId,
     membroId: j.membroId,
     time: ordemSnake[idx],
     papel: "linha",
+    posicao: j.posicao,
     estrelas: j.estrelas,
     ehConvidado: j.ehConvidado,
   }));
-  const baseCompensada = gerarBaseCompensada(linhaOrdenada);
+  const baseCompensada = gerarBaseCompensada(linhaOrdenada, slotsLinhaPorTime);
 
   interface CandidatoAvaliado {
     alocacoes: AlocacaoSorteio[];

@@ -46,38 +46,37 @@ export function validarRegrasDuras(
   for (const a of alocacoes) {
     porTime[a.time].push(a);
   }
+  const totalGoleiros = alocacoes.filter((a) => a.papel === "goleiro").length;
 
   // R1 e R3 por time
   for (const t of TIMES) {
     const lista = porTime[t];
     const goleiros = lista.filter((a) => a.papel === "goleiro").length;
 
+    if (goleiros > 1) {
+      violacoes.push({
+        codigo: "R1",
+        mensagem: `Time ${t} tem ${goleiros} goleiros (máximo 1 por time).`,
+      });
+    } else if (!permitirIncompleto && totalGoleiros >= TIMES.length && goleiros === 0) {
+      violacoes.push({
+        codigo: "R1",
+        mensagem: `Time ${t} precisa de 1 goleiro (atual: 0).`,
+      });
+    }
+
     if (permitirIncompleto) {
-      if (goleiros > 1) {
-        violacoes.push({
-          codigo: "R1",
-          mensagem: `Time ${t} tem ${goleiros} goleiros (máximo 1 por time).`,
-        });
-      }
       if (lista.length > jogadoresPorTime) {
         violacoes.push({
           codigo: "R3",
           mensagem: `Time ${t} tem ${lista.length} jogadores (máximo ${jogadoresPorTime} por time).`,
         });
       }
-    } else {
-      if (goleiros !== 1) {
-        violacoes.push({
-          codigo: "R1",
-          mensagem: `Time ${t} precisa de exatamente 1 goleiro (atual: ${goleiros}).`,
-        });
-      }
-      if (lista.length !== jogadoresPorTime) {
-        violacoes.push({
-          codigo: "R3",
-          mensagem: `Time ${t} precisa de exatamente ${jogadoresPorTime} jogadores (atual: ${lista.length}).`,
-        });
-      }
+    } else if (lista.length !== jogadoresPorTime) {
+      violacoes.push({
+        codigo: "R3",
+        mensagem: `Time ${t} precisa de exatamente ${jogadoresPorTime} jogadores (atual: ${lista.length}).`,
+      });
     }
   }
 
@@ -109,9 +108,12 @@ export function validarRegrasDuras(
     }
   }
 
-  // PRD 9.5: Quem joga na linha precisa ter estrelas cadastradas (membro pelo ADM; convidado pelo ADM ou Fiscal)
+  // PRD 9.5: Quem joga na linha (cadastrado como linha) precisa ter estrelas cadastradas (membro pelo ADM; convidado pelo ADM ou Fiscal)
   const semEstrelasNaLinha = alocacoes.filter(
-    (a) => a.papel === "linha" && (a.estrelas === null || a.estrelas < 1 || a.estrelas > 5),
+    (a) =>
+      a.papel === "linha" &&
+      a.posicao !== "goleiro" &&
+      (a.estrelas === null || a.estrelas < 1 || a.estrelas > 5),
   );
   if (semEstrelasNaLinha.length > 0) {
     const temConvidadoSemEstrelas = semEstrelasNaLinha.some((a) => a.ehConvidado);

@@ -17,6 +17,7 @@ export interface AlocacaoSorteio {
   membroId: string;
   time: TimeLetra;
   papel: PapelAlocacao;
+  posicao?: PapelAlocacao;
   estrelas: number | null;
   ehConvidado?: boolean;
 }

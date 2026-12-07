@@ -180,6 +180,7 @@ export async function avaliarSorteioCompleto(sorteioId: string) {
         membroId: t.membroId,
         time: a.time as TimeLetra,
         papel: a.papel as "goleiro" | "linha",
+        posicao: t.posicao,
         estrelas: t.estrelas,
         ehConvidado: t.ehConvidado,
       };
