@@ -511,6 +511,34 @@ export function GrupoDadosFields({
             </option>
           </select>
         </div>
+
+        <div className="sm:col-span-2">
+          <label
+            htmlFor={`${idPrefixo}-ordem-inicio`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Ordem da 1ª partida do dia
+          </label>
+          <select
+            id={`${idPrefixo}-ordem-inicio`}
+            disabled={disabled}
+            value={valores.ordem_inicio_partidas ?? "sequencial"}
+            onChange={(e) =>
+              atualizar(
+                "ordem_inicio_partidas",
+                e.target.value as "sequencial" | "aleatorio",
+              )
+            }
+            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+          >
+            <option value="sequencial">
+              Sequencial — sempre iniciar Time A × Time B
+            </option>
+            <option value="aleatorio">
+              Aleatório — sortear o 1º confronto entre A, B e C
+            </option>
+          </select>
+        </div>
           </>
         )}
       </div>

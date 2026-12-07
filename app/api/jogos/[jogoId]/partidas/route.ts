@@ -13,6 +13,7 @@ import {
   decidirProximaPartida,
   extrairConfigPartidas,
   gerarTextoResumoPartidas,
+  sugerirConfrontoInicial,
   type TimeLetra,
 } from "@/src/domain/partidas";
 import { iniciarPartidaSchema } from "@/src/schemas/partidas";
@@ -189,13 +190,17 @@ export async function GET(
     partidas.find((p) => p.status !== "encerrada") ?? null;
 
   // Sugestão para próxima partida
+  const inicial = sugerirConfrontoInicial(
+    configPartidas.ordem_inicio_partidas,
+    jogoId,
+  );
   let sugestaoProxima: {
     time_casa: TimeLetra;
     time_visitante: TimeLetra;
     time_defensor: TimeLetra | null;
   } = {
-    time_casa: "A",
-    time_visitante: "B",
+    time_casa: inicial.time_casa,
+    time_visitante: inicial.time_visitante,
     time_defensor: null,
   };
 
@@ -308,6 +313,24 @@ export async function POST(
       "As partidas do dia foram encerradas. Apenas um ADM pode reabrir.",
       409,
       "partidas_dia_encerradas",
+    );
+  }
+
+  const grupoParaValidacao = Array.isArray(jogo.grupos)
+    ? jogo.grupos[0]
+    : jogo.grupos;
+  const coresAtivasGrupo = extrairCoresColetes(
+    grupoParaValidacao?.config,
+  ).filter((c) => c.ativo);
+  const nomesTimesAtuais = extrairNomesTimesJogo(jogo.nomes_times);
+  if (
+    coresAtivasGrupo.length >= 3 &&
+    (["A", "B", "C"] as const).some((l) => !nomesTimesAtuais[l]?.nome)
+  ) {
+    return jsonErro(
+      "Escolha a cor dos coletes dos times antes de iniciar a partida.",
+      400,
+      "cores_times_pendentes",
     );
   }
 

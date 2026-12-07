@@ -1,3 +1,4 @@
+import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { confirmarSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
@@ -116,28 +117,55 @@ export async function POST(
     },
   });
 
-  const atualizado = await avaliarSorteioCompleto(sorteioId);
+  const [atualizado, jogoRes] = await Promise.all([
+    avaliarSorteioCompleto(sorteioId),
+    db
+      .from("jogos")
+      .select("data_hora, grupos!inner(fuso)")
+      .eq("id", avaliacao.sorteio.jogo_id)
+      .maybeSingle(),
+  ]);
 
   if (atualizado) {
-    const linhasTimes = (["A", "B", "C"] as const).map((letra) => {
+    const jogoRow = jogoRes.data;
+    const grupoRow = jogoRow
+      ? Array.isArray(jogoRow.grupos)
+        ? jogoRow.grupos[0]
+        : jogoRow.grupos
+      : null;
+    const fuso = grupoRow?.fuso || "America/Sao_Paulo";
+
+    const blocosTimes: string[] = [];
+    if (jogoRow?.data_hora) {
+      blocosTimes.push(`📅 ${formatarDataHoraFuso(jogoRow.data_hora, fuso)}`);
+    }
+
+    for (const letra of ["A", "B", "C"] as const) {
       const jogs = atualizado.alocacoes
         .filter((a) => a.time === letra)
         .sort((a, b) =>
           a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
-        )
-        .map((j) => `${j.apelido}${j.papel === "goleiro" ? " (G)" : ""}`)
-        .join(", ");
-      return `Time ${letra}: ${jogs}`;
-    });
+        );
+      if (jogs.length === 0) continue;
+
+      blocosTimes.push("", `*Time ${letra}:*`);
+      for (const j of jogs) {
+        blocosTimes.push(
+          j.papel === "goleiro" ? `🧤 ${j.apelido} (Goleiro)` : `• ${j.apelido}`,
+        );
+      }
+    }
+
+    const blocoTimes = blocosTimes.join("\n").trim();
 
     await criarAvisoENotificar({
       grupoId: avaliacao.sorteio.grupo_id,
       tipo: "times_confirmados",
-      texto: `🏆 Times confirmados para a partida!\n${linhasTimes.join("\n")}`,
+      texto: `🏆 Times confirmados para a partida!\n${blocoTimes}`,
       tituloPush: "Times sorteados!",
       urlPush: "/times",
       variaveisTemplate: {
-        times: linhasTimes.join("\n"),
+        times: blocoTimes,
       },
     });
   }

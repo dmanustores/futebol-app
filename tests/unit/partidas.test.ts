@@ -11,6 +11,7 @@ import {
   decidirProximaPartida,
   gerarTextoResumoPartidas,
   interpretarComandoVoz,
+  sugerirConfrontoInicial,
 } from "../../src/domain/partidas.ts";
 
 describe("Regras de partidas ao vivo, empate e comando de voz", () => {
@@ -164,5 +165,15 @@ describe("Regras de partidas ao vivo, empate e comando de voz", () => {
       nomesTimes,
     });
     assert.ok(resumo.includes("Time Azul: 1V 0E 0D"));
+  });
+
+  it("sugere Time A x Time B no modo sequencial e sorteia par válido no modo aleatório", () => {
+    const seq = sugerirConfrontoInicial("sequencial", "jogo-123");
+    assert.deepEqual(seq, { time_casa: "A", time_visitante: "B" });
+
+    const alea1 = sugerirConfrontoInicial("aleatorio", "jogo-abc");
+    const alea2 = sugerirConfrontoInicial("aleatorio", "jogo-abc");
+    assert.deepEqual(alea1, alea2);
+    assert.notEqual(alea1.time_casa, alea1.time_visitante);
   });
 });

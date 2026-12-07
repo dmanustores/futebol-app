@@ -127,6 +127,7 @@ export interface GrupoConfigDados {
   tempo_partida_minutos?: number;
   limite_gols?: number | null;
   regra_empate?: RegraEmpateGrupo;
+  ordem_inicio_partidas?: "sequencial" | "aleatorio";
   jogadores_linha_por_time?: number;
   vagas_suplentes?: number;
   promover_suplente_antes_prazo?: boolean;
@@ -291,6 +292,10 @@ export const camposConfigGrupoSchema = z.object({
     .enum(["sai_quem_estava_ganhando", "sai_quem_entrou_por_ultimo", "manual"])
     .optional()
     .default("sai_quem_estava_ganhando"),
+  ordem_inicio_partidas: z
+    .enum(["sequencial", "aleatorio"])
+    .optional()
+    .default("sequencial"),
   jogadores_linha_por_time: z
     .number()
     .int("Informe um número inteiro de jogadores de linha por time.")
@@ -483,6 +488,9 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     limiteGols = obj.limite_gols;
   }
 
+  const ordemInicioPartidas: "sequencial" | "aleatorio" =
+    obj.ordem_inicio_partidas === "aleatorio" ? "aleatorio" : "sequencial";
+
   const regraEmpate: RegraEmpateGrupo =
     obj.regra_empate === "sai_quem_estava_ganhando" ||
     obj.regra_empate === "sai_quem_entrou_por_ultimo" ||
@@ -653,6 +661,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     tempo_partida_minutos: tempoPartida,
     limite_gols: limiteGols,
     regra_empate: regraEmpate,
+    ordem_inicio_partidas: ordemInicioPartidas,
     jogadores_linha_por_time: jogadoresLinhaPorTime,
     vagas_suplentes: vagasSuplentes,
     promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,

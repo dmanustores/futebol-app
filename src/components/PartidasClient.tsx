@@ -150,6 +150,14 @@ function BolinhaCor({
   nomesTimes?: NomesTimesJogo | null;
   tamanho?: string;
 }) {
+  if (!nomesTimes?.[letra]?.nome) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`inline-block shrink-0 rounded-full border border-dashed border-[#94a3b8] bg-transparent ${tamanho}`}
+      />
+    );
+  }
   const estilo = obterEstiloCorTime(letra, nomesTimes);
   return (
     <span
@@ -516,6 +524,17 @@ export function PartidasClient() {
       setToastTipo("erro");
       setToastMsg(
         "Confirme o sorteio dos times em Gestão → Sorteio antes de iniciar as partidas.",
+      );
+      return;
+    }
+    const faltamCores =
+      coresAtivas.length >= 3 &&
+      LETRAS_TIMES.some((l) => !dados.nomesTimes?.[l]?.nome);
+    if (faltamCores) {
+      setColetesAberto(true);
+      setToastTipo("erro");
+      setToastMsg(
+        "Escolha a cor dos coletes dos times antes de iniciar a partida.",
       );
       return;
     }
@@ -1594,6 +1613,30 @@ export function PartidasClient() {
                     </span>
                   </button>
                 </div>
+
+                {/* Banner pequeno orientando escolher as cores antes de iniciar */}
+                {coresAtivas.length >= 3 &&
+                  LETRAS_TIMES.some((l) => !nomesTimes?.[l]?.nome) &&
+                  !coletesAberto && (
+                    <button
+                      type="button"
+                      onClick={() => setColetesAberto(true)}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-left text-xs font-semibold text-amber-900 transition hover:bg-amber-100/80 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Shirt
+                          size={ICON_SIZE.sm}
+                          strokeWidth={ICON_STROKE}
+                          className="shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Escolha a cor dos times antes de iniciar.</span>
+                      </span>
+                      <span className="shrink-0 text-[11px] font-extrabold underline">
+                        Definir
+                      </span>
+                    </button>
+                  )}
 
                 {/* Preview visual do confronto com brasões */}
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl border border-[#f1f5f9] bg-[#f8fafc] px-3 py-3">

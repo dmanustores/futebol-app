@@ -5,16 +5,20 @@ export type RegraEmpate =
   | "sai_quem_entrou_por_ultimo"
   | "manual";
 
+export type OrdemInicioPartidas = "sequencial" | "aleatorio";
+
 export interface ConfigPartidas {
   tempo_partida_minutos: number; // padrão 10
   limite_gols: number | null; // padrão 2 (null = sem limite)
   regra_empate: RegraEmpate; // padrão sai_quem_estava_ganhando
+  ordem_inicio_partidas: OrdemInicioPartidas; // padrão sequencial (Time A x Time B)
 }
 
 export const CONFIG_PARTIDAS_PADRAO: ConfigPartidas = {
   tempo_partida_minutos: 10,
   limite_gols: 2,
   regra_empate: "sai_quem_estava_ganhando",
+  ordem_inicio_partidas: "sequencial",
 };
 
 export function extrairConfigPartidas(raw: unknown): ConfigPartidas {
@@ -50,11 +54,40 @@ export function extrairConfigPartidas(raw: unknown): ConfigPartidas {
       ? obj.regra_empate
       : CONFIG_PARTIDAS_PADRAO.regra_empate;
 
+  const ordemInicio: OrdemInicioPartidas =
+    obj.ordem_inicio_partidas === "aleatorio" ? "aleatorio" : "sequencial";
+
   return {
     tempo_partida_minutos: tempo,
     limite_gols: limiteGols,
     regra_empate: regra,
+    ordem_inicio_partidas: ordemInicio,
   };
+}
+
+/**
+ * Define o confronto inicial da 1ª partida do dia:
+ * - 'sequencial': sempre Time A × Time B.
+ * - 'aleatorio': sorteia de forma determinística pelo ID do jogo entre A×B, A×C e B×C.
+ */
+export function sugerirConfrontoInicial(
+  ordem: OrdemInicioPartidas,
+  semente: string,
+): { time_casa: TimeLetra; time_visitante: TimeLetra } {
+  if (ordem !== "aleatorio") {
+    return { time_casa: "A", time_visitante: "B" };
+  }
+  const pares: Array<[TimeLetra, TimeLetra]> = [
+    ["A", "B"],
+    ["A", "C"],
+    ["B", "C"],
+  ];
+  let hash = 0;
+  for (let i = 0; i < semente.length; i += 1) {
+    hash = (hash * 31 + semente.charCodeAt(i)) >>> 0;
+  }
+  const [time_casa, time_visitante] = pares[hash % pares.length];
+  return { time_casa, time_visitante };
 }
 
 export function obterTerceiroTime(a: TimeLetra, b: TimeLetra): TimeLetra {

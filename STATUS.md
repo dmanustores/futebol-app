@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 84/84 testes aprovados em 18 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 85/85 testes aprovados em 18 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (57/57 páginas geradas)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -49,8 +49,9 @@
 - Configuração de tamanho do time (ex.: 1 goleiro + N na linha) e personalização de cores de coletes e nomes dos times (`/api/grupos/[grupoId]/coletes`, `/api/jogos/[jogoId]/times-cores`).
 
 ### 6. Partidas ao Vivo e Comando de Voz `[CONCLUÍDO]`
-- Controle de partidas ao vivo (`/partidas`, `/api/jogos/[jogoId]/partidas`, `/api/partidas/[partidaId]/*`) com cronômetro, placar ao vivo, regra de empate e encerramento do dia.
-- Bloqueio de início de partida quando não há sorteio confirmado.
+- Controle de partidas ao vivo (`/partidas`, `/api/jogos/[jogoId]/partidas`, `/api/partidas/[partidaId]/*`) com cronômetro, placar ao vivo, regra de empate, encerramento automático por tempo/limite de gols, encerramento do dia (com dupla confirmação) e reabertura exclusiva pelo ADM.
+- Bloqueio de início de partida quando não há sorteio confirmado ou quando ainda faltam cores de coletes definidas para os times (`cores_times_pendentes`), exibindo brasões e marcadores neutros até a escolha no local.
+- Configuração da ordem da 1ª partida do dia no grupo (`ordem_inicio_partidas`: `sequencial` — sempre Time A × Time B — ou `aleatorio`).
 - Registro atômico de eventos (`0015_eventos_partida_atomico.sql`): gols, assistências e gol contra.
 - **Gol por voz:** reconhecimento de voz em pt-BR para registrar gol/assistência/cor de colete, restrito ao plano **Pro** (`podeUsarVoz`).
 
@@ -105,6 +106,7 @@
   - `src/components/SorteioGestaoClient.tsx`: ao realizar o sorteio automático (`sortearAutomatico`) ou aprovar (`confirmarSorteio`) em `/gestao/sorteio`, redireciona diretamente para `/times` (com `?grupoId=...`) sem precisar exibir toast; barra de ações simplificada no padrão minimalista de `/times` (exibindo **`Liberar +2 sorteios`** diretamente nos botões, sem card amarelo extenso nem texto longo de goleiros).
   - `src/domain/cronograma.ts`, `src/server/sorteio.ts`, `app/api/jogos/[jogoId]/sorteio-atual/route.ts`, `app/api/jogos/[jogoId]/sorteios/automatico/route.ts`, `src/components/SorteioGestaoClient.tsx` e `tests/unit/sorteio.test.ts`: liberação antecipada opcional para ADM/Fiscal iniciar o sorteio automático antes do horário configurado (`16:30`), logo após o prazo de pagamento (`16:00`), quando a lista titular estiver completa, com todos pagos/no local e sem suplentes elegíveis na fila (`podeIniciarSorteioAutomatico`).
   - `src/components/EscolherSorteioManualModal.tsx`, `src/components/TimesClient.tsx`, `src/components/SorteioGestaoClient.tsx`, `src/schemas/sorteio.ts`, `app/api/sorteios/[sorteioId]/alocacao/route.ts`, `app/api/sorteios/[sorteioId]/finalizar-manual/route.ts`, `app/api/jogos/[jogoId]/sorteio-atual/route.ts`, `supabase/migrations/0025_sorteio_manual_finalizado.sql`, `app/globals.css` e `tests/unit/sorteio.test.ts`: ao entrar na montagem manual (`Ajustar manual` ou `Montagem manual`), pergunta se deseja aproveitar algum sorteio existente (`Sorteio 1`..`4` / `Time Montagem Manual`) ou começar do zero; na edição manual (`modoEdicaoManual`), exibe apenas os 3 times com troca direta 1×1 (`⇄`), rótulo `GOLEIRO` corrigido no modo escuro e botão **`Finalizar Edição Manual`** (acima e abaixo dos times), que marca `manual_finalizado = true`, substitui eventuais rascunhos manuais antigos não confirmados e retorna para `/times`; na tela `/times`, exibe somente os sorteios automáticos (`Sorteio 1`..`4`) e no máximo **um único card `Time Montagem Manual`** somente após finalizar a edição, ocultando os times abaixo enquanto nenhum card estiver selecionado.
+  - `app/api/sorteios/[sorteioId]/confirmar/route.ts` e `bot/src/comandos.mjs`: notificação automática de `times_confirmados` e comando `!times` formatados exatamente no mesmo padrão da lista compartilhada (`📅 data/hora`, `*Time A:*` / `*Time B:*` / `*Time C:*` em tópicos com `🧤 ... (Goleiro)` e `• jogador`), mantendo a frase boleira com zoeira no topo e link ao final.
 - **Isolamento total e troca instantânea entre Superadmin × Jogador:**
   - `src/server/auth/sessao.ts`, `src/server/guards.ts`, `src/server/pendentes.ts`, `app/(app)/layout.tsx`, `app/(app)/gestao/layout.tsx`, `app/(app)/inicio/page.tsx`, `app/api/grupos/route.ts`, `app/api/auth/me/route.ts` e `app/api/inscricoes/[inscricaoId]/forma-pagamento/route.ts`: criado `ehModoJogadorSimulado()` para que, quando uma conta Superadmin alterna para o modo **Jogador**, não herde absolutamente nenhum privilégio de Superadmin, ADM ou Fiscal (mesmo que possua `papel_adm`/`papel_fiscal` na tabela `membros`), bloqueando rotas `/gestao` e `/superadmin` e retornando apenas permissões de jogador comum.
   - `src/components/GrupoSeletorTopo.tsx` e `src/components/AppNav.tsx`: ao alternar o **Modo de acesso**, limpa imediatamente o grupo salvo (`localStorage`), pendências adiadas (`sessionStorage`) e parâmetros `?grupoId=` antigos, realizando navegação completa (`window.location.assign`) para remontar instantaneamente layout, permissões e estado de todos os componentes sem vazamento entre modos.
@@ -144,6 +146,8 @@
   - `src/domain/lembrete-vagas.ts`, `src/schemas/grupos.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `src/server/tick.ts`, `src/components/WhatsappBotConfigCard.tsx`, `src/components/ConfiguracoesGrupoClient.tsx` e `tests/unit/lembrete-vagas.test.ts`: adicionado `whatsapp_lembrete_config` por grupo com opções seguras de tempo parado sem nova inscrição (`2h`, `3h` padrão, `4h`, `6h`) e janelas habilitáveis (`Manhã 08h–13h`, `Tarde 13h–19h`, `Início da noite 19h–21h`, sempre antes do horário do jogo) dentro de **Bot WhatsApp → Eventos**.
 - **Legenda e comandos do bot alinhados às formas de pagamento do grupo:**
   - `bot/src/comandos.mjs`: leitura de `formas_pagamento_aceitas` para exibir dinamicamente na legenda do `!lista` apenas os status aplicáveis (`✅ Pix pago`, `💵 No local`), ocultar `!pix` do `!ajuda` e responder adequadamente em `!pix` quando o grupo recebe apenas no local.
+- **Comando `!clima` (previsão do tempo para a partida):**
+  - `bot/src/comandos.mjs`: adicionado comando `!clima` (também aceita `!tempo`, `!previsao` e `!previsaotempo`) consultando a API gratuita Open-Meteo com `local_lat`/`local_lng` do grupo e o horário exato do próximo jogo no fuso local, exibindo condição, temperatura, chance de chuva, vento e frase boleira contextualizada para o Plano Pro.
 - **Remoção do termo `"racha"` e banner PWA minimalista:**
   - `app/(app)/inicio/page.tsx`, `src/components/AppNav.tsx` e `src/components/NotificacoesPushCard.tsx`: substituídas todas as ocorrências de `"racha"` por `"jogo"` / `"partida"` (`"Seu jogo organizado"`, `"Seu painel do jogo"`, `"avisos da partida"`, `"notificações da partida"`).
   - `src/components/InstalarAppBanner.tsx`: simplificado o banner superior mantendo o destaque âmbar com texto curto e direto (`"Instale o atalho (...)"` / `"Receba avisos da lista e dos times"`), sem encavalar múltiplas linhas no mobile (o passo a passo completo continua no modal **Como instalar**).
@@ -194,3 +198,6 @@
 - **Seleção de sorteios em cards tipo menu (`app/api/jogos/[jogoId]/sorteio-atual/route.ts`, `src/components/SorteioGestaoClient.tsx`):**
   - `GET /api/jogos/[jogoId]/sorteio-atual` passa a retornar `sorteios` (todos os sorteios do jogo ordenados por versão) e aceita `?sorteioId=...` opcional para gestão visualizar/aprovar qualquer tentativa gerada.
   - Em `/gestao/sorteio`, adicionados cards no padrão de menu para `Sorteio 1`..`Sorteio 4` (e `Sorteio Manual` abaixo, quando existir), destacando o card selecionado e o aprovado e abrindo os 3 times correspondentes ao clicar.
+- **Times neutros antes da partida, trava de cores e ordem inicial configurável (`src/components/BrasaoTime.tsx`, `src/domain/coletes.ts`, `src/domain/partidas.ts`, `src/schemas/grupos.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `src/components/PartidasClient.tsx`, `app/api/grupos/[grupoId]/config/route.ts`, `app/api/jogos/[jogoId]/partidas/route.ts`, `tests/unit/partidas.test.ts`):**
+  - Times A, B e C chegam sem cor após o sorteio (brasão neutro cinza-prata e marcador tracejado), com banner pequeno clicável *"Escolha a cor dos times antes de iniciar"* e trava no frontend/API abrindo o seletor de cores caso tentem iniciar sem coletes definidos.
+  - Adicionada configuração `ordem_inicio_partidas` (`sequencial` — sempre Time A × Time B — ou `aleatorio`) em **Gestão → Configurações**, com teste unitário dedicado (`85/85` testes aprovados).

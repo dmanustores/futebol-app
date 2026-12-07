@@ -2,7 +2,6 @@
 
 import { useId } from "react";
 import {
-  COR_HEX_FALLBACK_TIME,
   corHexEhClara,
   normalizarNomeColete,
   type NomesTimesJogo,
@@ -119,6 +118,18 @@ function ajustarLuminosidadeHex(hex: string, fator: number): string {
     .padStart(2, "0")}${ajustar(b).toString(16).padStart(2, "0")}`;
 }
 
+const PALETA_NEUTRA: PaletaBrasao = {
+  fundoTop: "#94a3b8",
+  fundoBot: "#64748b",
+  bordaExterna: "#ffffff",
+  bordaInterna: "#334155",
+  faixa: "#334155",
+  faixaDobra: "#1e293b",
+  faixaBorda: "#e2e8f0",
+  letra: "#ffffff",
+  sombraLetra: "rgba(0,0,0,0.28)",
+};
+
 function obterPaletaBrasao(
   letra: TimeLetra,
   nomesTimes?: NomesTimesJogo | null,
@@ -145,21 +156,8 @@ function obterPaletaBrasao(
     };
   }
 
-  // Fallback padrão para Time A / B / C quando não há colete definido
-  if (letra === "A") return PALETAS_FIXAS.azul;
-  if (letra === "B") return PALETAS_FIXAS.verde;
-  const fallbackHex = COR_HEX_FALLBACK_TIME[letra];
-  return {
-    fundoTop: ajustarLuminosidadeHex(fallbackHex, 0.15),
-    fundoBot: fallbackHex,
-    bordaExterna: "#ffffff",
-    bordaInterna: "#78350f",
-    faixa: "#78350f",
-    faixaDobra: "#451a03",
-    faixaBorda: "#fef3c7",
-    letra: "#ffffff",
-    sombraLetra: "rgba(0,0,0,0.28)",
-  };
+  // Sem cor definida ainda: brasão neutro (cinza-prata) para A, B e C
+  return PALETA_NEUTRA;
 }
 
 interface BrasaoTimeProps {
