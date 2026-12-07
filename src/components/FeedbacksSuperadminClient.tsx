@@ -5,7 +5,9 @@ import {
   Bug,
   Check,
   Copy,
+  ExternalLink,
   HelpCircle,
+  Image as ImageIcon,
   Lightbulb,
   MessageSquare,
   RefreshCw,
@@ -29,6 +31,7 @@ interface FeedbackItem {
   user_agent: string | null;
   viewport: string | null;
   pwa: boolean | null;
+  print_url: string | null;
   status: StatusFeedback;
   nota_interna: string | null;
   criado_em: string;
@@ -106,6 +109,9 @@ function montarTextoAntigravity(item: FeedbackItem): string {
     }`,
   );
   linhas.push(`Data: ${formatarDataBr(item.criado_em)}`);
+  if (item.print_url) {
+    linhas.push("Print: anexado pelo jogador");
+  }
   if (item.nota_interna) {
     linhas.push(`Nota interna: ${item.nota_interna}`);
   }
@@ -410,6 +416,29 @@ export function FeedbacksSuperadminClient() {
                   {item.mensagem}
                 </p>
 
+                {item.print_url && (
+                  <div>
+                    <a
+                      href={item.print_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+                    >
+                      <ImageIcon
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                      <span>Ver print anexado</span>
+                      <ExternalLink
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    </a>
+                  </div>
+                )}
+
                 <details className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270]">
                   <summary className="cursor-pointer font-bold text-[#1a1a2e]">
                     Detalhes técnicos
@@ -480,24 +509,35 @@ export function FeedbacksSuperadminClient() {
                   <button
                     type="button"
                     onClick={() => copiarParaAntigravity(item)}
-                    className={`${BUTTON_BASE} ${BUTTON_VARIANTS.secondary} text-xs`}
+                    aria-label={
+                      copiado
+                        ? "Contexto copiado"
+                        : "Copiar contexto para o Antigravity"
+                    }
+                    title={
+                      copiado
+                        ? "Copiado!"
+                        : "Copiar contexto para o Antigravity"
+                    }
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition active:scale-[0.98] ${
+                      copiado
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                        : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f1f5f9] dark:border-[#274884] dark:bg-[#0d1e3d] dark:text-[#f1f5f9] dark:hover:bg-[#18366b]"
+                    }`}
                   >
                     {copiado ? (
                       <Check
-                        size={ICON_SIZE.sm}
+                        size={ICON_SIZE.md}
                         strokeWidth={ICON_STROKE}
                         aria-hidden="true"
                       />
                     ) : (
                       <Copy
-                        size={ICON_SIZE.sm}
+                        size={ICON_SIZE.md}
                         strokeWidth={ICON_STROKE}
                         aria-hidden="true"
                       />
                     )}
-                    <span>
-                      {copiado ? "Copiado!" : "Copiar para o Antigravity"}
-                    </span>
                   </button>
                 </div>
 

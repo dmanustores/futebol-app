@@ -84,6 +84,11 @@ export async function POST(request: Request) {
   const grupoId = await resolverGrupoDoUsuario(auth.dados.id, dados.grupo_id);
   const userAgentBruto = request.headers.get("user-agent")?.trim() ?? "";
   const userAgent = userAgentBruto ? userAgentBruto.slice(0, 300) : null;
+  const printPath =
+    dados.print_path &&
+    dados.print_path.startsWith(`feedbacks/${auth.dados.id}/`)
+      ? dados.print_path
+      : null;
 
   const { data: inserido, error: insertError } = await db
     .from("feedbacks")
@@ -97,6 +102,7 @@ export async function POST(request: Request) {
       user_agent: userAgent,
       viewport: dados.viewport,
       pwa: dados.pwa,
+      print_path: printPath,
       status: "novo",
     })
     .select("id")

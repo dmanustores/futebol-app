@@ -24,6 +24,7 @@ import {
   type GrupoResumoNav,
 } from "@/src/components/GrupoSeletorTopo";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
+import { FeedbackModal } from "@/src/components/FeedbackCard";
 import { ThemeToggle } from "@/src/components/ThemeToggle";
 import { ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
@@ -129,6 +130,7 @@ export function AppNav({
   const pathname = usePathname();
   const router = useRouter();
   const [menuMaisAberto, setMenuMaisAberto] = useState(false);
+  const [feedbackAberto, setFeedbackAberto] = useState(false);
   const [alternandoModo, setAlternandoModo] = useState(false);
   const [erroIconePartidas, setErroIconePartidas] = useState(false);
   const drawerMaisRef = useRef<HTMLDivElement>(null);
@@ -140,6 +142,13 @@ export function AppNav({
     onFechar: () => setMenuMaisAberto(false),
     containerRef: drawerMaisRef,
   });
+
+  useEffect(() => {
+    if (!menuMaisAberto) return;
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }, [menuMaisAberto]);
 
   useEffect(() => {
     function aoAbrirMais() {
@@ -202,7 +211,7 @@ export function AppNav({
       icon: "historico",
     },
     {
-      href: "/perfil?feedback=1",
+      href: "#feedback",
       label: "Ajuda e sugestões",
       descricao: "Enviar erro ou ideia",
       icon: "feedback",
@@ -292,7 +301,7 @@ export function AppNav({
               Peneira FC
             </p>
             <p className="truncate text-xs font-medium text-[#38c6ff]">
-              {grupos.length === 1 ? grupos[0].nome : "Seu racha organizado"}
+              {grupos.length === 1 ? grupos[0].nome : "Seu jogo organizado"}
             </p>
           </div>
         </Link>
@@ -485,7 +494,7 @@ export function AppNav({
               Peneira FC
             </span>
             <span className="block truncate text-xs text-[#38c6ff]">
-              {grupos.length === 1 ? grupos[0].nome : "Seu racha organizado"}
+              {grupos.length === 1 ? grupos[0].nome : "Seu jogo organizado"}
             </span>
           </div>
         </Link>
@@ -531,12 +540,12 @@ export function AppNav({
             tabIndex={-1}
             aria-label="Fechar menu"
             onClick={() => setMenuMaisAberto(false)}
-            className="absolute inset-0 bg-[#021849]/50 backdrop-blur-[2px]"
+            className="absolute inset-x-0 top-0 -bottom-96 bg-[#021849]/50 backdrop-blur-[2px]"
           />
           <div
             ref={drawerMaisRef}
             tabIndex={-1}
-            className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-5 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47] sm:mx-auto sm:max-w-xl"
+            className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47] sm:mx-auto sm:max-w-xl"
           >
             <div className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#cbd5e1] dark:bg-[#274884]" />
             <div className="mb-3 flex items-center justify-between px-1">
@@ -586,6 +595,34 @@ export function AppNav({
 
             <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 min-[360px]:gap-2.5">
               {itensMaisMobile.map((item) => {
+                if (item.icon === "feedback") {
+                  return (
+                    <button
+                      key={item.href}
+                      type="button"
+                      onClick={() => {
+                        setMenuMaisAberto(false);
+                        setFeedbackAberto(true);
+                      }}
+                      className="relative flex min-h-14 items-start gap-2.5 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-left transition active:bg-[#f1f5f9]"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#021849] ring-1 ring-[#e2e8f0]">
+                        <NavIcon name={item.icon} className="h-4.5 w-4.5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold leading-snug text-[#1a1a2e]">
+                          {item.label}
+                        </p>
+                        {item.descricao && (
+                          <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
+                            {item.descricao}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                }
+
                 const ativo = isAtivo(item.href);
                 const mostrarBadge =
                   item.href === "/gestao" && totalPendentes > 0;
@@ -648,7 +685,7 @@ export function AppNav({
       {/* Navegação inferior fixa no celular/tablet (<1024px) */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-28 after:bg-white dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.6)] dark:after:bg-[#071633] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[50vh] after:bg-white dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.6)] dark:after:bg-[#071633] lg:hidden"
       >
         {abasMobile.map((item) => {
           const ativo = !menuMaisAberto && isAtivo(item.href);
@@ -785,6 +822,11 @@ export function AppNav({
           <span>Mais</span>
         </button>
       </nav>
+
+      <FeedbackModal
+        aberto={feedbackAberto}
+        onFechar={() => setFeedbackAberto(false)}
+      />
     </>
   );
 }

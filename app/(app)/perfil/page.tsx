@@ -8,7 +8,6 @@ import { CartaJogadorCard } from "@/src/components/CartaJogadorCard";
 import { PageContainer } from "@/src/components/PageContainer";
 import { TrocarSenhaForm } from "@/src/components/TrocarSenhaForm";
 import { PosicaoPerfilClient } from "@/src/components/PosicaoPerfilClient";
-import { FeedbackCard } from "@/src/components/FeedbackCard";
 import { TermoPerfilCard } from "@/src/components/TermoPerfilCard";
 import { VoltarMaisRodape, VoltarMaisTopo } from "@/src/components/VoltarMais";
 
@@ -230,8 +229,6 @@ async function PerfilConteudo() {
           </section>
 
           <TermoPerfilCard aceitouEmInicial={aceitouTermoEm} />
-
-          <FeedbackCard />
         </div>
       </div>
       <VoltarMaisRodape />

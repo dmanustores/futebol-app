@@ -378,7 +378,7 @@ Padrão do grupo atual. Todos os dias e horários são configuráveis pelo ADM.
 
 - Quinta às 00:00 (America/Sao_Paulo): o `tick` apaga os arquivos de comprovante do jogo. O campo `comprovante_path` fica vazio e o log registra a remoção.
 - Jogos com mais de 90 dias (inscrições, pagamentos e sorteios) são excluídos por rotina mensal, também executada pelo `tick`.
-- Relatos de feedback (`feedbacks`) com status `resolvido` há mais de 90 dias são excluídos globalmente pelo `tick`.
+- Relatos de feedback (`feedbacks`) com status `resolvido` há mais de 90 dias (e eventuais prints no Storage) são excluídos globalmente pelo `tick`.
 
 ### 12.4 LGPD
 
@@ -473,7 +473,7 @@ Menu Gestão (fiscal, ADM e superadmin):
 | `sessoes` | id, usuario_id, token_hash, expira_em, criado_em | - |
 | `login_tentativas` | id, telefone, sucesso, criado_em | - |
 | `logs` | id, grupo_id (nulo se global), usuario_id, acao, entidade, entidade_id, antes (jsonb), depois (jsonb), criado_em | somente inserção |
-| `feedbacks` | id, usuario_id (set null), grupo_id (nulo ou set null), tipo (bug, sugestao, duvida), mensagem (5–1000), rota, rotas_recentes, user_agent, viewport, pwa, status (novo, em_analise, resolvido), nota_interna, criado_em, atualizado_em | índices `(status, criado_em desc)` e `(usuario_id, criado_em desc)` |
+| `feedbacks` | id, usuario_id (set null), grupo_id (nulo ou set null), tipo (bug, sugestao, duvida), mensagem (5–1000), rota, rotas_recentes, user_agent, viewport, pwa, print_path, status (novo, em_analise, resolvido), nota_interna, criado_em, atualizado_em | índices `(status, criado_em desc)` e `(usuario_id, criado_em desc)` |
 
 - Índices úteis: `inscricoes(jogo_id, situacao, tipo, ordem)`, `sorteio_alocacoes(sorteio_id, time)`, `logs(grupo_id, criado_em)`.
 - Concorrência: a função SQL `inscrever(jogo_id, membro_id)` faz a inscrição com `SELECT ... FOR UPDATE` na linha do jogo e decide titular ou suplente dentro da mesma transação.
@@ -567,7 +567,8 @@ Todas as rotas validam a sessão e a permissão. Erros seguem o formato `{ erro,
 
 ### Feedback dos jogadores
 
-- `POST /api/feedback`: envia relato (`bug`, `sugestao`, `duvida`) com limite de 3 envios por hora por usuário e resolução de grupo no servidor
+- `POST /api/feedback/url-upload`: gera URL assinada para envio de print opcional (JPG ou PNG, máx. 2 MB) ao bucket privado
+- `POST /api/feedback`: envia relato (`bug`, `sugestao`, `duvida`) com print opcional, limite de 3 envios por hora por usuário e resolução de grupo no servidor
 
 ### Sistema
 

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   atualizarFeedbackSchema,
   criarFeedbackSchema,
+  solicitarUploadPrintFeedbackSchema,
 } from "../../src/schemas/feedback.ts";
 
 describe("Schema de feedback dos jogadores", () => {
@@ -88,6 +89,47 @@ describe("Schema de feedback dos jogadores", () => {
       atualizarFeedbackSchema.safeParse({ nota_interna: "Reproduzido no iOS" })
         .success,
       true,
+    );
+  });
+
+  it("aceita print_path válido e descarta caminho inválido sem perder o relato", () => {
+    const valido = criarFeedbackSchema.safeParse({
+      tipo: "bug",
+      mensagem: "Erro visual no card da lista.",
+      print_path:
+        "feedbacks/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.jpg",
+    });
+    assert.equal(valido.success, true);
+    if (valido.success) {
+      assert.equal(
+        valido.data.print_path,
+        "feedbacks/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.jpg",
+      );
+    }
+
+    const invalido = criarFeedbackSchema.safeParse({
+      tipo: "bug",
+      mensagem: "Erro visual no card da lista.",
+      print_path: "../../etc/passwd",
+    });
+    assert.equal(invalido.success, true);
+    if (invalido.success) {
+      assert.equal(invalido.data.print_path, null);
+    }
+
+    assert.equal(
+      solicitarUploadPrintFeedbackSchema.safeParse({
+        contentType: "image/jpeg",
+        tamanhoBytes: 150000,
+      }).success,
+      true,
+    );
+    assert.equal(
+      solicitarUploadPrintFeedbackSchema.safeParse({
+        contentType: "application/pdf",
+        tamanhoBytes: 150000,
+      }).success,
+      false,
     );
   });
 });

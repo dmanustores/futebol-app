@@ -14,7 +14,10 @@ import {
 import { encerrarPartidasExpiradasDoJogo } from "@/src/server/partidas";
 import { executarPromocoesERemocoesJogo } from "@/src/server/promocao";
 import { gerarESalvarSorteioAutomaticoJogo } from "@/src/server/sorteio";
-import { executarLimpezaComprovantesGrupo } from "@/src/server/storage";
+import {
+  BUCKET_COMPROVANTES,
+  executarLimpezaComprovantesGrupo,
+} from "@/src/server/storage";
 
 export interface GrupoTick {
   id: string;
@@ -434,7 +437,7 @@ export async function executarTickTodosGrupos(agora = new Date()) {
     agora.getTime() - 90 * 24 * 60 * 60 * 1000,
   ).toISOString();
 
-  await Promise.all([
+  const [, feedbacksLimpos] = await Promise.all([
     db
       .from("login_tentativas")
       .delete()
@@ -443,8 +446,17 @@ export async function executarTickTodosGrupos(agora = new Date()) {
       .from("feedbacks")
       .delete()
       .eq("status", "resolvido")
-      .lt("atualizado_em", limiteFeedbacks90Dias),
+      .lt("atualizado_em", limiteFeedbacks90Dias)
+      .select("print_path"),
   ]);
+
+  const pathsFeedbacks = (feedbacksLimpos.data ?? [])
+    .map((f) => f.print_path as string | null)
+    .filter((p): p is string => Boolean(p));
+
+  if (pathsFeedbacks.length > 0) {
+    await db.storage.from(BUCKET_COMPROVANTES).remove(pathsFeedbacks);
+  }
 
   const TAMANHO_LOTE = 5;
   const resultados: ResultadoTickGrupo[] = [];

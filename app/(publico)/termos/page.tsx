@@ -21,10 +21,10 @@ export default function TermosPage() {
               nome, apelido, telefone (WhatsApp), posição (linha ou goleiro),
               e-mail opcional, inscrições, registros de pagamento e presença.
               Quando você envia um relato em &ldquo;Ajuda e sugestões&rdquo;,
-              também registramos o tipo e a mensagem junto ao contexto técnico
-              (caminho da tela, últimas telas visitadas no app, tamanho de
-              tela, modo PWA/navegador e identificador do navegador), sem
-              gravar URL completa.
+              também registramos o tipo, a mensagem e um print opcional (JPG ou
+              PNG) junto ao contexto técnico (caminho da tela, últimas telas
+              visitadas no app, tamanho de tela, modo PWA/navegador e
+              identificador do navegador), sem gravar URL completa.
             </p>
           </section>
 
@@ -49,8 +49,8 @@ export default function TermosPage() {
               armazenamento privado e são apagados automaticamente toda
               quarta-feira às 23:59, mantendo apenas o código da transação,
               data/hora e valor para conferência. Jogos e registros com mais de
-              90 dias, bem como relatos de feedback já resolvidos há mais de 90
-              dias, são excluídos automaticamente.
+              90 dias, bem como relatos de feedback já resolvidos (e seus prints
+              anexados) há mais de 90 dias, são excluídos automaticamente.
             </p>
           </section>
 
