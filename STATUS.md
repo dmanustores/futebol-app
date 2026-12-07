@@ -134,7 +134,7 @@
 ## Estrutura de Banco e Testes
 
 - **Migrations (`supabase/migrations/`):** 25 arquivos (`0001_base.sql` até `0022_estatisticas_rodada.sql`).
-- **Base permanente de estatísticas por rodada (Fase 1 — Ranking e Perfil) `[CONCLUÍDO]`** *(migration `0022_estatisticas_rodada.sql` e backfill `scripts/backfill-estatisticas.mjs` pendentes de aplicação manual no Supabase pelo dono)*:
+- **Base permanente de estatísticas por rodada (Fase 1 — Ranking e Perfil) `[CONCLUÍDO]`** *(migration `0022_estatisticas_rodada.sql` aplicada no Supabase; 0 jogos encerrados pendentes de backfill)*:
   - `supabase/migrations/0022_estatisticas_rodada.sql`: tabela `estatisticas_rodada` (RLS ativo sem políticas, `unique (membro_id, data_jogo)`, sem FK para `jogos` para sobreviver à limpeza de 90 dias) e colunas `mostrar_no_ranking` / `numero_camisa` em `membros`.
   - `src/domain/estatisticas.ts` e `tests/unit/estatisticas.test.ts`: cálculo puro de partidas, vitórias, empates, derrotas, gols, assistências e gols sofridos por goleiro, ignorando convidados.
   - `src/server/estatisticas.ts`, `app/api/jogos/[jogoId]/partidas/encerrar-dia/route.ts` e `src/server/tick.ts`: consolidação idempotente (`upsert` + limpeza de obsoletos em caso de reabertura) ao encerrar o dia manualmente e no encerramento automático do jogo no `tick`.
