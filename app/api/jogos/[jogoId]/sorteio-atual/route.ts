@@ -121,16 +121,25 @@ export async function GET(
   const { data: todosSorteios } = await db
     .from("sorteios")
     .select(
-      "id, versao, tipo, status, indice_repeticao, penalidade_total, criado_em, confirmado_em",
+      "id, versao, tipo, status, manual_finalizado, indice_repeticao, penalidade_total, criado_em, confirmado_em",
     )
     .eq("jogo_id", jogoId)
     .order("versao", { ascending: true });
 
   const listaSorteios = todosSorteios ?? [];
+  const listaSorteiosVisiveis = listaSorteios.filter(
+    (s) =>
+      s.tipo === "automatico" ||
+      s.status === "confirmado" ||
+      s.status === "desatualizado" ||
+      (Boolean(s.manual_finalizado) && s.status !== "substituido"),
+  );
   const sorteioAlvo =
     (sorteioIdParam
       ? listaSorteios.find((s) => s.id === sorteioIdParam)
-      : undefined) ?? listaSorteios[listaSorteios.length - 1] ?? null;
+      : undefined) ??
+    listaSorteiosVisiveis[listaSorteiosVisiveis.length - 1] ??
+    null;
 
   const [titulares, suplentesConvidados, avaliacao, suplentesElegiveis] =
     await Promise.all([
@@ -183,7 +192,7 @@ export async function GET(
     permissoes: { podeGestao, podeLiberarIncompleto },
     titulares: titularesLista,
     suplentesConvidados,
-    sorteios: listaSorteios,
+    sorteios: listaSorteiosVisiveis,
     sorteio: avaliacao?.sorteio ?? null,
     alocacoes: avaliacao?.alocacoes ?? [],
     validacaoDura: avaliacao?.validacaoDura ?? null,

@@ -272,7 +272,7 @@ export function SorteioGestaoClient() {
       setSugerirManual(false);
       setAvisoErro(null);
       router.push(
-        `/times?${grupoId ? `grupoId=${encodeURIComponent(grupoId)}&` : ""}${json.sorteio?.id ? `sorteioId=${encodeURIComponent(json.sorteio.id)}` : ""}`.replace(/[?&]$/, ""),
+        grupoId ? `/times?grupoId=${encodeURIComponent(grupoId)}` : "/times",
       );
       return;
     } finally {
@@ -495,11 +495,26 @@ export function SorteioGestaoClient() {
     (t) => !alocadosMap.has(t.inscricaoId),
   );
 
-  function finalizarEdicaoManual() {
+  async function finalizarEdicaoManual() {
     if (!dados?.sorteio?.id) return;
-    router.push(
-      `/times?${grupoId ? `grupoId=${encodeURIComponent(grupoId)}&` : ""}sorteioId=${encodeURIComponent(dados.sorteio.id)}`,
-    );
+    setProcessando(true);
+    try {
+      const res = await fetch(
+        `/api/sorteios/${dados.sorteio.id}/finalizar-manual`,
+        { method: "POST" },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        mostrarErro(json.erro || "Não foi possível finalizar a edição manual.");
+        return;
+      }
+      setAvisoErro(null);
+      router.push(
+        grupoId ? `/times?grupoId=${encodeURIComponent(grupoId)}` : "/times",
+      );
+    } finally {
+      setProcessando(false);
+    }
   }
 
   return (
@@ -694,7 +709,7 @@ export function SorteioGestaoClient() {
                 <button
                   type="button"
                   disabled={processando}
-                  onClick={finalizarEdicaoManual}
+                  onClick={() => void finalizarEdicaoManual()}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
                 >
                   <CheckCircle2
@@ -877,7 +892,7 @@ export function SorteioGestaoClient() {
                 <button
                   type="button"
                   disabled={processando}
-                  onClick={finalizarEdicaoManual}
+                  onClick={() => void finalizarEdicaoManual()}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
                 >
                   <CheckCircle2

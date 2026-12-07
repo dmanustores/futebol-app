@@ -221,7 +221,7 @@ export function TimesClient() {
         return;
       }
       mostrarSucesso("Novo sorteio gerado! Selecione o que preferir para confirmar.");
-      await carregar(grupoId, json.sorteio?.id);
+      await carregar(grupoId);
     } finally {
       setProcessandoAcao(false);
     }
