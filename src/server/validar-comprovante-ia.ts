@@ -6,6 +6,7 @@ import {
   type TomMensagens,
 } from "@/src/domain/mensagens-catalogo";
 import {
+  avaliarIdentificacaoPagador,
   chavePixCompativel,
   normalizarCodigoPix,
   validarCodigoPixE2E,
@@ -21,6 +22,7 @@ const respostaIaSchema = z.object({
   codigo_transacao: z.string().nullable().optional(),
   valor: z.number().nullable().optional(),
   data_hora_iso: z.string().nullable().optional(),
+  pagador_nome: z.string().nullable().optional(),
   destinatario_nome: z.string().nullable().optional(),
   destinatario_chave: z.string().nullable().optional(),
   motivo_rejeicao: z.string().nullable().optional(),
@@ -33,6 +35,7 @@ export interface AnaliseComprovanteIA {
   codigo_valido_e2e: boolean;
   valor: number | null;
   data_hora_iso: string | null;
+  pagador_nome: string | null;
   destinatario_nome: string | null;
   destinatario_chave: string | null;
   motivo_rejeicao: string | null;
@@ -54,6 +57,7 @@ Analise a imagem ou PDF enviado e responda APENAS com um objeto JSON válido (se
   "codigo_transacao": string | null,
   "valor": number | null,
   "data_hora_iso": string | null,
+  "pagador_nome": string | null,
   "destinatario_nome": string | null,
   "destinatario_chave": string | null,
   "motivo_rejeicao": string | null
@@ -65,9 +69,10 @@ Regras obrigatórias:
 3. "codigo_transacao": extraia exatamente o ID da transação / EndToEndId (código de 32 caracteres começando com "E", ex: E18236120202612022003s0123456789) sem espaços ou quebras de linha. Se não aparecer no comprovante, retorne null.
 4. "valor": número decimal em reais (ex: 13.00 para R$ 13,00). Se não for legível, retorne null.
 5. "data_hora_iso": data e hora da transação no formato ISO-8601 com fuso de Brasília -03:00 (ex: "2026-12-02T17:03:00-03:00"). Se só houver data sem hora, use "T12:00:00-03:00". Se não houver, retorne null.
-6. "destinatario_nome": nome de quem recebeu o Pix, se visível.
-7. "destinatario_chave": chave Pix do recebedor exatamente como exibida (se visível), senão null.
-8. Nunca invente dados que não estejam visíveis no arquivo.`;
+6. "pagador_nome": nome completo de quem enviou/pagou o Pix (campo "De", "Pagador", "Origem", "Quem pagou"), se visível no comprovante; senão null.
+7. "destinatario_nome": nome de quem recebeu o Pix, se visível.
+8. "destinatario_chave": chave Pix do recebedor exatamente como exibida (se visível), senão null.
+9. Nunca invente dados que não estejam visíveis no arquivo.`;
 
 const PROMPT_BOLEIRO_EXTRA = `
 9. Estilo especial para "motivo_rejeicao" quando "eh_comprovante_pix" for false: em 1 frase curta, em português, com humor de resenha de pelada (pode zoar, sem palavrão e sem ofender ninguém), explique o que você viu na imagem e por que não é um comprovante Pix.`;
@@ -177,6 +182,7 @@ function normalizarRespostaIa(
     codigo_valido_e2e: codigoValidoE2e,
     valor,
     data_hora_iso: dataHoraIso,
+    pagador_nome: parsed.pagador_nome?.trim() || null,
     destinatario_nome: parsed.destinatario_nome?.trim() || null,
     destinatario_chave: parsed.destinatario_chave?.trim() || null,
     motivo_rejeicao: parsed.motivo_rejeicao?.trim() || null,
@@ -439,7 +445,40 @@ export interface PayloadTokenComprovante {
   sha256: string;
   codigo_transacao: string | null;
   codigo_valido_e2e: boolean;
+  pagador_nome?: string | null;
+  alerta_adm?: string | null;
   exp: number;
+}
+
+export function montarAlertaAdmComprovante(params: {
+  pagadorComprovante: string | null | undefined;
+  nomeJogador: string | null | undefined;
+  apelidoJogador: string | null | undefined;
+  valorComprovante?: number | null;
+  valorEsperado?: number;
+}): string | null {
+  const alertas: string[] = [];
+
+  const checkPagador = avaliarIdentificacaoPagador({
+    pagadorComprovante: params.pagadorComprovante,
+    nomeJogador: params.nomeJogador,
+    apelidoJogador: params.apelidoJogador,
+  });
+  if (checkPagador.alertaAdm) {
+    alertas.push(checkPagador.alertaAdm);
+  }
+
+  if (
+    params.valorComprovante != null &&
+    params.valorEsperado != null &&
+    params.valorComprovante > params.valorEsperado + 0.01
+  ) {
+    const rec = params.valorComprovante.toFixed(2).replace(".", ",");
+    const esp = params.valorEsperado.toFixed(2).replace(".", ",");
+    alertas.push(`Valor no comprovante (R$ ${rec}) acima do jogo (R$ ${esp}).`);
+  }
+
+  return alertas.length > 0 ? alertas.join(" ") : null;
 }
 
 export function calcularSha256Arquivo(bytes: Uint8Array): string {
@@ -455,12 +494,16 @@ export function gerarTokenValidacaoComprovante(params: {
   bytes: Uint8Array;
   codigo_transacao: string | null;
   codigo_valido_e2e: boolean;
+  pagador_nome?: string | null;
+  alerta_adm?: string | null;
 }): string {
   const payload: PayloadTokenComprovante = {
     inscricaoId: params.inscricaoId,
     sha256: calcularSha256Arquivo(params.bytes),
     codigo_transacao: params.codigo_transacao,
     codigo_valido_e2e: params.codigo_valido_e2e,
+    pagador_nome: params.pagador_nome ?? null,
+    alerta_adm: params.alerta_adm ?? null,
     exp: Date.now() + 15 * 60 * 1000,
   };
   const data = Buffer.from(JSON.stringify(payload), "utf8").toString(

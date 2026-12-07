@@ -59,7 +59,7 @@ export async function GET(
       ? await db
           .from("pagamentos")
           .select(
-            "id, inscricao_id, valor, codigo_transacao, data_hora_pix, comprovante_path, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
+            "id, inscricao_id, valor, codigo_transacao, data_hora_pix, comprovante_path, pagador_comprovante, alerta_adm, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
           )
           .in("inscricao_id", inscIds)
           .order("criado_em", { ascending: false })
@@ -97,6 +97,8 @@ export async function GET(
         data_hora_pix: p.data_hora_pix,
         arquivo_disponivel: Boolean(p.comprovante_path),
         comprovante_url: comprovanteUrl,
+        pagador_comprovante: p.pagador_comprovante ?? null,
+        alerta_adm: p.alerta_adm ?? null,
         contestado: Boolean(p.contestado),
         motivo_contestacao: p.motivo_contestacao,
         estornado: Boolean(p.estornado),

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  avaliarIdentificacaoPagador,
   chavePixCompativel,
   interpretarTextoComprovantePix,
   normalizarCodigoPix,
@@ -178,5 +179,34 @@ describe("Validação de Pix (padrão BACEN E2EID e integridade de arquivo)", ()
     `);
     assert.equal(agendado.eh_comprovante_pix, true);
     assert.equal(agendado.status, "agendado");
+  });
+
+  it("gera alerta ao ADM quando comprovante não identifica o pagador ou pagador difere do jogador", () => {
+    // Pagador bate com o nome cadastrado mesmo usando apelido
+    const ok = avaliarIdentificacaoPagador({
+      pagadorComprovante: "GUSTAVO HENRIQUE SILVA",
+      nomeJogador: "Gustavo Silva",
+      apelidoJogador: "Guty",
+    });
+    assert.equal(ok.identificado, true);
+    assert.equal(ok.alertaAdm, null);
+
+    // Comprovante sem nome do pagador (ex.: print cortado)
+    const semPagador = avaliarIdentificacaoPagador({
+      pagadorComprovante: null,
+      nomeJogador: "Gustavo Silva",
+      apelidoJogador: "Guty",
+    });
+    assert.equal(semPagador.identificado, false);
+    assert.match(semPagador.alertaAdm ?? "", /sem nome do pagador/i);
+
+    // Terceiro pagando pelo jogador
+    const terceiro = avaliarIdentificacaoPagador({
+      pagadorComprovante: "MARIA APARECIDA OLIVEIRA",
+      nomeJogador: "Gustavo Silva",
+      apelidoJogador: "Guty",
+    });
+    assert.equal(terceiro.identificado, false);
+    assert.match(terceiro.alertaAdm ?? "", /não corresponde ao jogador/i);
   });
 });

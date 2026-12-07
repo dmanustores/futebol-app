@@ -21,6 +21,7 @@ import {
 import {
   analisarComprovanteAutomatico,
   avaliarAnaliseComprovante,
+  montarAlertaAdmComprovante,
   verificarTokenValidacaoComprovante,
 } from "@/src/server/validar-comprovante-ia";
 
@@ -65,7 +66,7 @@ export async function POST(
   const { data: insc, error } = await db
     .from("inscricoes")
     .select(
-      "id, jogo_id, situacao, eh_convidado, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id), jogos!inner(id, valor, data_hora, grupos!inner(config))",
+      "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, data_hora, grupos!inner(config))",
     )
     .eq("id", inscricaoId)
     .maybeSingle();
@@ -77,6 +78,17 @@ export async function POST(
 
   const membroRaw = insc.eh_convidado ? insc.convidado_por : insc.membro;
   const membro = Array.isArray(membroRaw) ? membroRaw[0] : membroRaw;
+  const usuarioRel = membro?.usuarios
+    ? Array.isArray(membro.usuarios)
+      ? membro.usuarios[0]
+      : membro.usuarios
+    : null;
+  const nomeJogador = insc.eh_convidado
+    ? [insc.convidado_nome, usuarioRel?.nome].filter(Boolean).join(" ")
+    : (usuarioRel?.nome ?? null);
+  const apelidoJogador = insc.eh_convidado
+    ? [insc.convidado_nome, membro?.apelido].filter(Boolean).join(" ")
+    : (membro?.apelido ?? null);
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
   const grupoRel = jogo?.grupos
     ? Array.isArray(jogo.grupos)
@@ -203,6 +215,9 @@ export async function POST(
       })
     : null;
 
+  let pagadorComprovante: string | null = null;
+  let alertaAdm: string | null = null;
+
   if (tokenVerificado) {
     if (
       tokenVerificado.codigo_transacao &&
@@ -219,6 +234,8 @@ export async function POST(
         "comprovante_rejeitado",
       );
     }
+    pagadorComprovante = tokenVerificado.pagador_nome ?? null;
+    alertaAdm = tokenVerificado.alerta_adm ?? null;
   } else {
     try {
       const analise = await analisarComprovanteAutomatico(
@@ -245,6 +262,14 @@ export async function POST(
           "comprovante_rejeitado",
         );
       }
+      pagadorComprovante = analise.pagador_nome ?? null;
+      alertaAdm = montarAlertaAdmComprovante({
+        pagadorComprovante: analise.pagador_nome,
+        nomeJogador,
+        apelidoJogador,
+        valorComprovante: analise.valor,
+        valorEsperado: Number(jogo.valor),
+      });
     } catch (err) {
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(
         () => undefined,
@@ -269,6 +294,8 @@ export async function POST(
       codigo_transacao: validacaoE2e.codigo,
       data_hora_pix: dataHoraPixIso,
       comprovante_path: parsed.data.comprovante_path,
+      pagador_comprovante: pagadorComprovante,
+      alerta_adm: alertaAdm,
       enviado_por: auth.dados.id,
     })
     .select("id, valor, codigo_transacao, data_hora_pix, criado_em")

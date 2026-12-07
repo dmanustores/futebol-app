@@ -11,6 +11,7 @@ import {
   analisarComprovanteAutomatico,
   avaliarAnaliseComprovante,
   gerarTokenValidacaoComprovante,
+  montarAlertaAdmComprovante,
 } from "@/src/server/validar-comprovante-ia";
 
 /**
@@ -62,7 +63,7 @@ export async function POST(
   const { data: insc, error } = await db
     .from("inscricoes")
     .select(
-      "id, jogo_id, situacao, eh_convidado, forma_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id), jogos!inner(id, valor, grupos!inner(config))",
+      "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, grupos!inner(config))",
     )
     .eq("id", inscricaoId)
     .maybeSingle();
@@ -74,6 +75,17 @@ export async function POST(
 
   const membroRaw = insc.eh_convidado ? insc.convidado_por : insc.membro;
   const membro = Array.isArray(membroRaw) ? membroRaw[0] : membroRaw;
+  const usuarioRel = membro?.usuarios
+    ? Array.isArray(membro.usuarios)
+      ? membro.usuarios[0]
+      : membro.usuarios
+    : null;
+  const nomeJogador = insc.eh_convidado
+    ? [insc.convidado_nome, usuarioRel?.nome].filter(Boolean).join(" ")
+    : (usuarioRel?.nome ?? null);
+  const apelidoJogador = insc.eh_convidado
+    ? [insc.convidado_nome, membro?.apelido].filter(Boolean).join(" ")
+    : (membro?.apelido ?? null);
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
   const grupoRel = jogo?.grupos
     ? Array.isArray(jogo.grupos)
@@ -118,11 +130,21 @@ export async function POST(
       );
     }
 
+    const alertaAdm = montarAlertaAdmComprovante({
+      pagadorComprovante: analise.pagador_nome,
+      nomeJogador,
+      apelidoJogador,
+      valorComprovante: analise.valor,
+      valorEsperado: Number(jogo.valor),
+    });
+
     const tokenValidacao = gerarTokenValidacaoComprovante({
       inscricaoId,
       bytes,
       codigo_transacao: analise.codigo_transacao,
       codigo_valido_e2e: analise.codigo_valido_e2e,
+      pagador_nome: analise.pagador_nome,
+      alerta_adm: alertaAdm,
     });
 
     return jsonOk({

@@ -253,6 +253,77 @@ export function chavePixCompativel(
   return false;
 }
 
+const PREPOSICOES_NOME = new Set(["da", "de", "do", "dos", "das", "e"]);
+
+function extrairTokensNome(texto: string | null | undefined): string[] {
+  if (!texto) return [];
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 3 && !PREPOSICOES_NOME.has(t));
+}
+
+export interface ResultadoIdentificacaoPagador {
+  identificado: boolean;
+  alertaAdm: string | null;
+}
+
+/**
+ * Compara o nome do pagador extraído do comprovante Pix com o nome/apelido do jogador.
+ * Nunca bloqueia o envio (pois terceiros podem pagar pelo jogador), mas gera um alerta
+ * claro para o ADM conferir no Financeiro quando não houver vínculo evidente.
+ */
+export function avaliarIdentificacaoPagador(params: {
+  pagadorComprovante: string | null | undefined;
+  nomeJogador: string | null | undefined;
+  apelidoJogador: string | null | undefined;
+}): ResultadoIdentificacaoPagador {
+  const rotuloJogador =
+    params.apelidoJogador?.trim() || params.nomeJogador?.trim() || "este jogador";
+  const pagador = params.pagadorComprovante?.trim();
+
+  if (!pagador) {
+    return {
+      identificado: false,
+      alertaAdm: `Comprovante sem nome do pagador — conferir se o Pix pertence a ${rotuloJogador}.`,
+    };
+  }
+
+  const tokensPagador = extrairTokensNome(pagador);
+  const tokensJogador = [
+    ...extrairTokensNome(params.nomeJogador),
+    ...extrairTokensNome(params.apelidoJogador),
+  ];
+
+  if (tokensPagador.length === 0 || tokensJogador.length === 0) {
+    return {
+      identificado: false,
+      alertaAdm: `Não foi possível confirmar o pagador ("${pagador}") para ${rotuloJogador} — conferir.`,
+    };
+  }
+
+  const algumMatch = tokensJogador.some((tj) =>
+    tokensPagador.some(
+      (tp) =>
+        tp === tj ||
+        (tj.length >= 4 && tp.startsWith(tj)) ||
+        (tp.length >= 4 && tj.startsWith(tp)),
+    ),
+  );
+
+  if (algumMatch) {
+    return { identificado: true, alertaAdm: null };
+  }
+
+  return {
+    identificado: false,
+    alertaAdm: `Pagador no comprovante ("${pagador}") não corresponde ao jogador (${rotuloJogador}) — conferir.`,
+  };
+}
+
 export interface ResultadoInterpretacaoTextoPix {
   eh_comprovante_pix: boolean;
   status: "concluido" | "agendado" | "pendente" | "cancelado" | "desconhecido";

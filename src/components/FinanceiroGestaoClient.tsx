@@ -26,6 +26,8 @@ interface PagamentoItem {
   data_hora_pix: string;
   arquivo_disponivel: boolean;
   comprovante_url: string | null;
+  pagador_comprovante?: string | null;
+  alerta_adm?: string | null;
   contestado: boolean;
   motivo_contestacao: string | null;
   estornado: boolean;
@@ -630,6 +632,11 @@ export function FinanceiroGestaoClient() {
                         </code>{" "}
                         · {formatarDataHoraFuso(p.data_hora_pix, fuso)}
                       </p>
+                      {p.alerta_adm && !p.contestado && !p.estornado && (
+                        <p className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900">
+                          ⚠️ {p.alerta_adm}
+                        </p>
+                      )}
                       {p.contestado && (
                         <p className="text-xs font-semibold text-red-700">
                           Contestado: {p.motivo_contestacao}
@@ -716,6 +723,14 @@ export function FinanceiroGestaoClient() {
                 <p className="mt-0.5 truncate font-mono text-xs text-[#5a6270]">
                   {comprovanteAberto.codigo_transacao}
                 </p>
+                {comprovanteAberto.pagador_comprovante && (
+                  <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+                    Pagador lido:{" "}
+                    <strong className="text-[#1a1a2e]">
+                      {comprovanteAberto.pagador_comprovante}
+                    </strong>
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -726,6 +741,14 @@ export function FinanceiroGestaoClient() {
                 <X size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
               </button>
             </div>
+
+            {comprovanteAberto.alerta_adm &&
+              !comprovanteAberto.contestado &&
+              !comprovanteAberto.estornado && (
+                <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">
+                  ⚠️ {comprovanteAberto.alerta_adm}
+                </div>
+              )}
 
             <div className="flex flex-1 items-center justify-center overflow-auto bg-[#f8fafc] p-3">
               {urlEhPdf(comprovanteAberto.comprovante_url) ? (

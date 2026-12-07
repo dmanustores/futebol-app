@@ -42,6 +42,7 @@ export async function analisarComprovantePdfLocal(
     codigo_valido_e2e: parsed.codigo_valido_e2e,
     valor: valorSelecionado,
     data_hora_iso: parsed.data_hora_iso,
+    pagador_nome: null,
     destinatario_nome: parsed.destinatario_nome,
     destinatario_chave: parsed.destinatario_chave,
     motivo_rejeicao: parsed.motivo_rejeicao,
