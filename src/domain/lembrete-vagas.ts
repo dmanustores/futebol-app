@@ -225,3 +225,146 @@ export function avaliarLembreteVagasAbertas(
     vagasRestantes,
   };
 }
+
+export interface EntradaAvaliacaoListaCompletaDiaJogo {
+  agora: Date;
+  fuso: string;
+  statusJogo: string;
+  dataHoraJogo: Date;
+  dataHoraPrazoPagamento: Date;
+  titularesAtivos: number;
+  maxTitulares: number;
+  ultimoAvisoListaCompletaEm: Date | null;
+}
+
+export interface ResultadoAvaliacaoListaCompletaDiaJogo {
+  deveEnviar: boolean;
+  motivo?: string;
+}
+
+/**
+ * Avalia se deve enviar o aviso matinal no dia do jogo informando que a lista
+ * está completa, mas que podem abrir vagas caso haja inadimplentes até o prazo (ex.: 16:00).
+ */
+export function avaliarAvisoListaCompletaDiaJogo(
+  entrada: EntradaAvaliacaoListaCompletaDiaJogo,
+): ResultadoAvaliacaoListaCompletaDiaJogo {
+  const {
+    agora,
+    fuso,
+    statusJogo,
+    dataHoraJogo,
+    dataHoraPrazoPagamento,
+    titularesAtivos,
+    maxTitulares,
+    ultimoAvisoListaCompletaEm,
+  } = entrada;
+
+  if (statusJogo !== "aberto") {
+    return { deveEnviar: false, motivo: "jogo_nao_aberto" };
+  }
+
+  if (titularesAtivos < maxTitulares) {
+    return { deveEnviar: false, motivo: "lista_incompleta" };
+  }
+
+  if (agora.getTime() >= dataHoraPrazoPagamento.getTime()) {
+    return { deveEnviar: false, motivo: "apos_prazo_pagamento" };
+  }
+
+  const infoAgora = obterChavePeriodoLocal(agora, fuso);
+  const infoJogo = obterChavePeriodoLocal(dataHoraJogo, fuso);
+
+  if (infoAgora.dataLocal !== infoJogo.dataLocal) {
+    return { deveEnviar: false, motivo: "nao_eh_dia_do_jogo" };
+  }
+
+  if (infoAgora.periodo !== "manha") {
+    return { deveEnviar: false, motivo: "fora_janela_manha" };
+  }
+
+  if (ultimoAvisoListaCompletaEm) {
+    const infoUltimo = obterChavePeriodoLocal(ultimoAvisoListaCompletaEm, fuso);
+    if (infoUltimo.dataLocal === infoAgora.dataLocal) {
+      return { deveEnviar: false, motivo: "ja_enviado_hoje" };
+    }
+  }
+
+  return { deveEnviar: true };
+}
+
+export type TipoAvisoPreAbertura =
+  | "aquecimento_vespera"
+  | "pre_abertura_hoje";
+
+export interface EntradaAvaliacaoPreAbertura {
+  agora: Date;
+  fuso: string;
+  statusJogo: string;
+  dataHoraAbertura: Date;
+  ultimoAquecimentoEm: Date | null;
+  ultimoPreAberturaEm: Date | null;
+}
+
+export interface ResultadoAvaliacaoPreAbertura {
+  tipo: TipoAvisoPreAbertura | null;
+  motivo?: string;
+}
+
+/**
+ * Avalia se deve enviar o aquecimento na véspera da abertura (ex.: quinta)
+ * ou a pré-animação no dia da abertura antes do horário configurado (ex.: sexta antes das 11h).
+ */
+export function avaliarAquecimentoOuPreAbertura(
+  entrada: EntradaAvaliacaoPreAbertura,
+): ResultadoAvaliacaoPreAbertura {
+  const {
+    agora,
+    fuso,
+    statusJogo,
+    dataHoraAbertura,
+    ultimoAquecimentoEm,
+    ultimoPreAberturaEm,
+  } = entrada;
+
+  if (statusJogo !== "agendado") {
+    return { tipo: null, motivo: "jogo_nao_agendado" };
+  }
+
+  if (agora.getTime() >= dataHoraAbertura.getTime()) {
+    return { tipo: null, motivo: "apos_abertura" };
+  }
+
+  const infoAgora = obterChavePeriodoLocal(agora, fuso);
+  if (infoAgora.horaLocal < 8 || infoAgora.horaLocal >= 21) {
+    return { tipo: null, motivo: "fora_horario_permitido" };
+  }
+
+  const infoAbertura = obterChavePeriodoLocal(dataHoraAbertura, fuso);
+
+  // Dia da abertura, antes da hora configurada -> pré-animação
+  if (infoAgora.dataLocal === infoAbertura.dataLocal) {
+    if (ultimoPreAberturaEm) {
+      const infoUltimo = obterChavePeriodoLocal(ultimoPreAberturaEm, fuso);
+      if (infoUltimo.dataLocal === infoAgora.dataLocal) {
+        return { tipo: null, motivo: "pre_abertura_ja_enviada_hoje" };
+      }
+    }
+    return { tipo: "pre_abertura_hoje" };
+  }
+
+  // Véspera da abertura (1 dia antes) -> aquecimento
+  const vespera = new Date(dataHoraAbertura.getTime() - 24 * 60 * 60 * 1000);
+  const infoVespera = obterChavePeriodoLocal(vespera, fuso);
+  if (infoAgora.dataLocal === infoVespera.dataLocal) {
+    if (ultimoAquecimentoEm) {
+      const infoUltimo = obterChavePeriodoLocal(ultimoAquecimentoEm, fuso);
+      if (infoUltimo.dataLocal === infoAgora.dataLocal) {
+        return { tipo: null, motivo: "aquecimento_ja_enviado_hoje" };
+      }
+    }
+    return { tipo: "aquecimento_vespera" };
+  }
+
+  return { tipo: null, motivo: "fora_janela_pre_abertura" };
+}

@@ -1,11 +1,17 @@
 import "server-only";
 import {
   calcularRodadaAtual,
+  extrairConfigCronograma,
   TOLERANCIA_ENCERRAMENTO_JOGO_MS,
 } from "@/src/domain/cronograma";
-import { avaliarLembreteVagasAbertas } from "@/src/domain/lembrete-vagas";
+import {
+  avaliarAquecimentoOuPreAbertura,
+  avaliarAvisoListaCompletaDiaJogo,
+  avaliarLembreteVagasAbertas,
+} from "@/src/domain/lembrete-vagas";
 import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
+import { consolidarEstatisticasJogo } from "@/src/server/estatisticas";
 import { registrarLog } from "@/src/server/logs";
 import {
   criarAvisoENotificar,
@@ -91,6 +97,11 @@ async function executarManutencaoGrupo(
         .lt("data_hora", limite90Dias)
         .select("id"),
     ]);
+
+  const encerradosIds = (encerradosRes.data ?? []).map((j) => j.id as string);
+  for (const jogoEncerradoId of encerradosIds) {
+    await consolidarEstatisticasJogo(jogoEncerradoId);
+  }
 
   const jogosAntigos = jogosAntigosRes.data;
   if (jogosAntigos && jogosAntigos.length > 0) {
@@ -321,32 +332,96 @@ export async function executarTickGrupo(
   // Encerra automaticamente partidas em andamento cujo tempo limite já expirou
   await encerrarPartidasExpiradasDoJogo(jogo.id, grupoId, grupo.config, agora);
 
-  // Lembrete automático de vagas abertas (2x/dia: manhã e tarde, após 2h da abertura e 3h+ sem inscrição)
+  // Aquecimento na véspera (quinta) ou pré-animação no dia da abertura antes do horário
+  if (opcoes?.forcarManutencao && statusFinal === "agendado") {
+    const [ultimoAquecRes, ultimoPreAbRes] = await Promise.all([
+      db
+        .from("avisos")
+        .select("criado_em")
+        .eq("grupo_id", grupoId)
+        .eq("tipo", "aquecimento_vespera")
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      db
+        .from("avisos")
+        .select("criado_em")
+        .eq("grupo_id", grupoId)
+        .eq("tipo", "pre_abertura_hoje")
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    const avaliacaoPre = avaliarAquecimentoOuPreAbertura({
+      agora,
+      fuso,
+      statusJogo: statusFinal,
+      dataHoraAbertura: rodada.dataHoraAbertura,
+      ultimoAquecimentoEm: ultimoAquecRes.data?.criado_em
+        ? new Date(ultimoAquecRes.data.criado_em)
+        : null,
+      ultimoPreAberturaEm: ultimoPreAbRes.data?.criado_em
+        ? new Date(ultimoPreAbRes.data.criado_em)
+        : null,
+    });
+
+    if (avaliacaoPre.tipo) {
+      const horaAbertura =
+        extrairConfigCronograma(grupo.config).hora_abertura;
+      await criarAvisoENotificar({
+        grupoId,
+        tipo: avaliacaoPre.tipo,
+        tituloPush:
+          avaliacaoPre.tipo === "aquecimento_vespera"
+            ? `Amanhã abre a lista (${horaAbertura})!`
+            : `Hoje abre a lista às ${horaAbertura}!`,
+        texto:
+          avaliacaoPre.tipo === "aquecimento_vespera"
+            ? `Amanhã às ${horaAbertura} abre a lista!`
+            : `Hoje às ${horaAbertura} abre a lista!`,
+        urlPush: `/lista?grupoId=${grupoId}`,
+        variaveisTemplate: {
+          hora_abertura: horaAbertura,
+        },
+      });
+    }
+  }
+
+  // Lembrete automático de vagas abertas e aviso matinal de lista completa no dia do jogo
   if (opcoes?.forcarManutencao && statusFinal === "aberto") {
     const cfgGrupo = extrairConfigGrupo(grupo.config);
-    if (
-      cfgGrupo.whatsapp_bot_ativo &&
-      cfgGrupo.whatsapp_grupo_jid &&
-      cfgGrupo.whatsapp_eventos?.lembrete_vagas !== false
-    ) {
+    const eventoLembreteAtivo =
+      cfgGrupo.whatsapp_eventos?.lembrete_vagas !== false;
+
+    if (eventoLembreteAtivo) {
       const linhaPorTime = cfgGrupo.jogadores_linha_por_time ?? 4;
       const maxTitulares = linhaPorTime * 3 + 3;
 
-      const [inscRes, ultimoLembreteRes] = await Promise.all([
-        db
-          .from("inscricoes")
-          .select("tipo, posicao, criado_em")
-          .eq("jogo_id", jogo.id)
-          .eq("situacao", "ativa"),
-        db
-          .from("avisos")
-          .select("criado_em")
-          .eq("grupo_id", grupoId)
-          .eq("tipo", "lembrete_vagas")
-          .order("criado_em", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ]);
+      const [inscRes, ultimoLembreteRes, ultimoListaCompletaRes] =
+        await Promise.all([
+          db
+            .from("inscricoes")
+            .select("tipo, posicao, criado_em")
+            .eq("jogo_id", jogo.id)
+            .eq("situacao", "ativa"),
+          db
+            .from("avisos")
+            .select("criado_em")
+            .eq("grupo_id", grupoId)
+            .eq("tipo", "lembrete_vagas")
+            .order("criado_em", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          db
+            .from("avisos")
+            .select("criado_em")
+            .eq("grupo_id", grupoId)
+            .eq("tipo", "lista_completa_dia_jogo")
+            .order("criado_em", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        ]);
 
       const inscricoesAtivas = inscRes.data ?? [];
       const titularesAtivos = inscricoesAtivas.filter(
@@ -373,34 +448,70 @@ export async function executarTickGrupo(
       const ultimoLembreteEm = ultimoLembreteRes.data?.criado_em
         ? new Date(ultimoLembreteRes.data.criado_em)
         : null;
+      const ultimoListaCompletaEm = ultimoListaCompletaRes.data?.criado_em
+        ? new Date(ultimoListaCompletaRes.data.criado_em)
+        : null;
 
-      const avaliacao = avaliarLembreteVagasAbertas({
-        agora,
-        fuso,
-        statusJogo: statusFinal,
-        dataHoraJogo: new Date(jogo.data_hora),
-        abertoEm,
-        ultimaInscricaoEm,
-        titularesAtivos: titularesAtivos.length,
-        maxTitulares,
-        ultimoLembreteEnviadoEm: ultimoLembreteEm,
-        config: cfgGrupo.whatsapp_lembrete_config,
-      });
-
-      if (avaliacao.deveEnviar) {
-        await criarAvisoENotificar({
-          grupoId,
-          tipo: "lembrete_vagas",
-          tituloPush: `Ainda há ${avaliacao.vagasRestantes} vaga(s) aberta(s)!`,
-          texto: `📢 Ainda temos ${avaliacao.vagasRestantes} vaga(s) aberta(s) para a partida! (${titularesAtivos.length}/${maxTitulares} confirmados · 🧤 ${qtdGoleiros} goleiro(s)). Garanta sua vaga na lista!`,
-          urlPush: `/lista?grupoId=${grupoId}`,
-          variaveisTemplate: {
-            vagas: String(avaliacao.vagasRestantes),
-            titulares: String(titularesAtivos.length),
-            max_titulares: String(maxTitulares),
-            goleiros: String(qtdGoleiros),
-          },
+      if (
+        titularesAtivos.length < maxTitulares &&
+        cfgGrupo.whatsapp_bot_ativo &&
+        cfgGrupo.whatsapp_grupo_jid
+      ) {
+        const avaliacao = avaliarLembreteVagasAbertas({
+          agora,
+          fuso,
+          statusJogo: statusFinal,
+          dataHoraJogo: new Date(jogo.data_hora),
+          abertoEm,
+          ultimaInscricaoEm,
+          titularesAtivos: titularesAtivos.length,
+          maxTitulares,
+          ultimoLembreteEnviadoEm: ultimoLembreteEm,
+          config: cfgGrupo.whatsapp_lembrete_config,
         });
+
+        if (avaliacao.deveEnviar) {
+          await criarAvisoENotificar({
+            grupoId,
+            tipo: "lembrete_vagas",
+            tituloPush: `Ainda há ${avaliacao.vagasRestantes} vaga(s) aberta(s)!`,
+            texto: `📢 Ainda temos ${avaliacao.vagasRestantes} vaga(s) aberta(s) para a partida! (${titularesAtivos.length}/${maxTitulares} confirmados · 🧤 ${qtdGoleiros} goleiro(s)). Garanta sua vaga na lista!`,
+            urlPush: `/lista?grupoId=${grupoId}`,
+            variaveisTemplate: {
+              vagas: String(avaliacao.vagasRestantes),
+              titulares: String(titularesAtivos.length),
+              max_titulares: String(maxTitulares),
+              goleiros: String(qtdGoleiros),
+            },
+          });
+        }
+      } else if (titularesAtivos.length >= maxTitulares) {
+        const avaliacaoCompleta = avaliarAvisoListaCompletaDiaJogo({
+          agora,
+          fuso,
+          statusJogo: statusFinal,
+          dataHoraJogo: new Date(jogo.data_hora),
+          dataHoraPrazoPagamento: rodada.dataHoraPrazoPagamento,
+          titularesAtivos: titularesAtivos.length,
+          maxTitulares,
+          ultimoAvisoListaCompletaEm: ultimoListaCompletaEm,
+        });
+
+        if (avaliacaoCompleta.deveEnviar) {
+          const horaPrazo = extrairConfigCronograma(grupo.config).hora_prazo_pagamento;
+          await criarAvisoENotificar({
+            grupoId,
+            tipo: "lista_completa_dia_jogo",
+            tituloPush: "Lista completa para o jogo de hoje!",
+            texto: `✅ Lista completa para o jogo de hoje (${titularesAtivos.length}/${maxTitulares} confirmados)! Caso haja inadimplentes até as ${horaPrazo}, novas vagas poderão ser liberadas para a suplência.`,
+            urlPush: `/lista?grupoId=${grupoId}`,
+            variaveisTemplate: {
+              titulares: String(titularesAtivos.length),
+              max_titulares: String(maxTitulares),
+              hora_prazo: horaPrazo,
+            },
+          });
+        }
       }
     }
   }

@@ -2,6 +2,7 @@ import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
 import {
   BOT_MENSAGENS_BOLEIRAS,
+  MENSAGENS_PLANO_SEMANAL,
   planoPermiteBotWhatsapp,
   planoPermiteEditarMensagensBot,
   planoUsaMensagensBoleiras,
@@ -10,6 +11,7 @@ import {
   STATUS_PAGAMENTO_PROMOCAO,
   tomDoPlano,
   type EventoBotWhatsapp,
+  type EventoPlanoSemanal,
 } from "@/src/domain/mensagens-catalogo";
 import {
   extrairConfigGrupo,
@@ -55,8 +57,11 @@ export function obterBaseUrlRequisicao(request?: Request): string {
 export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
   const qs = grupoId ? `?grupoId=${encodeURIComponent(grupoId)}` : "";
   switch (tipo) {
+    case "aquecimento_vespera":
+    case "pre_abertura_hoje":
     case "lista_aberta":
     case "lembrete_vagas":
+    case "lista_completa_dia_jogo":
       return `/lista${qs}`;
     case "times_confirmados":
       return `/times${qs}`;
@@ -137,6 +142,13 @@ const EVENTOS_WHATSAPP_CONFIGURAVEIS = new Set<
   "sorteio_desatualizado",
 ]);
 
+const EVENTOS_PLANO_SEMANAL = new Set<EventoPlanoSemanal>([
+  "aquecimento_vespera",
+  "pre_abertura_hoje",
+  "lista_completa_dia_jogo",
+  "partidas_resumo",
+]);
+
 /**
  * Grava o aviso no mural do grupo, dispara no grupo do WhatsApp (se o bot Baileys
  * estiver configurado e ativo para o grupo) e dispara Web Push (VAPID) se configurado.
@@ -208,6 +220,33 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
     } else {
       // Free / Basic: frase padrão do sistema
       textoResolvido = renderizarMensagemWhatsapp(msgPadrao, varsBase);
+    }
+  } else if (
+    EVENTOS_PLANO_SEMANAL.has(params.tipo as EventoPlanoSemanal) &&
+    params.variaveisTemplate
+  ) {
+    const eventoSemanal = params.tipo as EventoPlanoSemanal;
+    const variantesSemanal = MENSAGENS_PLANO_SEMANAL[eventoSemanal][tom];
+
+    if (usaBoleiro && variantesSemanal.length > 1) {
+      const { data: ultimoAviso } = await db
+        .from("avisos")
+        .select("texto")
+        .eq("grupo_id", params.grupoId)
+        .eq("tipo", params.tipo)
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const renderizadas = variantesSemanal.map((v) =>
+        renderizarMensagemWhatsapp(v, varsBase),
+      );
+      textoResolvido = sortearVarianteSemRepetir(
+        renderizadas,
+        ultimoAviso?.texto,
+      );
+    } else {
+      textoResolvido = renderizarMensagemWhatsapp(variantesSemanal[0], varsBase);
     }
   }
 

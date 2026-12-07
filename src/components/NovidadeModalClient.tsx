@@ -4,20 +4,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
+import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface ComunicadoPendente {
   id: string;
   titulo: string;
   mensagem: string;
   versao: string | null;
+  criado_em?: string;
 }
 
 /**
- * Exibe um modal discreto (sem layout shift) apenas quando o Superadmin
- * publica uma novidade grande e o usuário ainda não a visualizou.
+ * Exibe um modal único agrupando as novidades recentes do sistema
+ * que o usuário ainda não visualizou.
  */
 export function NovidadeModalClient() {
-  const [comunicado, setComunicado] = useState<ComunicadoPendente | null>(null);
+  const [comunicados, setComunicados] = useState<ComunicadoPendente[]>([]);
   const [fechando, setFechando] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
   const cancelarRef = useRef<HTMLButtonElement>(null);
@@ -27,8 +29,13 @@ export function NovidadeModalClient() {
     fetch("/api/me/comunicado-pendente")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!ativo || !data?.comunicado) return;
-        setComunicado(data.comunicado);
+        if (!ativo || !data) return;
+        const lista: ComunicadoPendente[] = Array.isArray(data.comunicados)
+          ? data.comunicados
+          : data.comunicado
+            ? [data.comunicado]
+            : [];
+        setComunicados(lista);
       })
       .catch(() => {});
     return () => {
@@ -38,41 +45,46 @@ export function NovidadeModalClient() {
 
   const confirmarEAtualizar = useCallback(
     async (recarregar: boolean) => {
-      if (!comunicado || fechando) return;
+      if (comunicados.length === 0 || fechando) return;
       setFechando(true);
       try {
         await fetch("/api/me/comunicado-pendente", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ comunicadoId: comunicado.id }),
+          body: JSON.stringify({
+            comunicadoIds: comunicados.map((c) => c.id),
+          }),
         });
       } catch {
         // Mesmo em falha de rede, libera a tela para o usuário
       }
-      setComunicado(null);
+      setComunicados([]);
       setFechando(false);
       if (recarregar) {
         window.location.reload();
       }
     },
-    [comunicado, fechando],
+    [comunicados, fechando],
   );
 
   useDialogA11y({
-    aberto: Boolean(comunicado),
+    aberto: comunicados.length > 0,
     onFechar: () => void confirmarEAtualizar(false),
     containerRef: modalRef,
     initialFocusRef: cancelarRef,
     bloquearFechar: fechando,
   });
 
-  if (!comunicado) return null;
+  if (comunicados.length === 0) return null;
+
+  const varias = comunicados.length > 1;
+  const unica = comunicados[0];
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Novidade no aplicativo"
+      aria-label="Novidades do sistema"
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#021849]/60 p-4 backdrop-blur-[2px] sm:items-center"
     >
       <div
@@ -80,26 +92,62 @@ export function NovidadeModalClient() {
         tabIndex={-1}
         className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0d1e3d]"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f4ff] px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
-            <Sparkles size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} />
-            Novidade no app
+            <Sparkles size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+            {varias ? "Novidades do sistema" : "Novidade no app"}
           </span>
-          {comunicado.versao && (
+          {varias ? (
             <span className="text-xs font-semibold text-[#475569] dark:text-[#9fb3d1]">
-              {comunicado.versao}
+              {comunicados.length} atualizações
             </span>
+          ) : (
+            unica.versao && (
+              <span className="text-xs font-semibold text-[#475569] dark:text-[#9fb3d1]">
+                {unica.versao}
+              </span>
+            )
           )}
         </div>
 
-        <div>
-          <h2 className="text-lg font-bold text-[#021849]">
-            {comunicado.titulo}
-          </h2>
-          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#475569]">
-            {comunicado.mensagem}
-          </p>
-        </div>
+        {varias ? (
+          <ul className="max-h-[52vh] space-y-3 overflow-y-auto pr-1">
+            {comunicados.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#09162e]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-[#021849] dark:text-white">
+                    {item.titulo}
+                  </h2>
+                  {item.versao && (
+                    <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
+                      {item.versao}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
+                  {item.mensagem}
+                </p>
+                {item.criado_em && (
+                  <p className="mt-1.5 text-[11px] capitalize text-[#64748b] dark:text-[#94a3b8]">
+                    {formatarDataHoraFuso(item.criado_em)}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div>
+            <h2 className="text-lg font-bold text-[#021849] dark:text-white">
+              {unica.titulo}
+            </h2>
+            <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
+              {unica.mensagem}
+            </p>
+          </div>
+        )}
 
         <div className="flex flex-col gap-2 pt-1 sm:flex-row-reverse">
           <button
@@ -108,14 +156,18 @@ export function NovidadeModalClient() {
             onClick={() => void confirmarEAtualizar(true)}
             className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
           >
-            {fechando ? "Atualizando..." : "Atualizar e ver novidade"}
+            {fechando
+              ? "Atualizando..."
+              : varias
+                ? "Atualizar e ver novidades"
+                : "Atualizar e ver novidade"}
           </button>
           <button
             ref={cancelarRef}
             type="button"
             disabled={fechando}
             onClick={() => void confirmarEAtualizar(false)}
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#cbd5e1] px-4 py-2.5 text-sm font-medium text-[#1a1a2e] transition hover:bg-[#f8fafc] disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#cbd5e1] px-4 py-2.5 text-sm font-medium text-[#1a1a2e] transition hover:bg-[#f8fafc] disabled:opacity-60 dark:border-[#334155] dark:text-[#e2e8f0] dark:hover:bg-[#1e293b]"
           >
             Agora não
           </button>

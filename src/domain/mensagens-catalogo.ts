@@ -174,6 +174,61 @@ export const PUSH_MENSAGENS_BOLEIRAS = {
   },
 } as const;
 
+export type EventoPlanoSemanal =
+  | "aquecimento_vespera"
+  | "pre_abertura_hoje"
+  | "lista_completa_dia_jogo"
+  | "partidas_resumo";
+
+/**
+ * Mensagens do Plano Semanal do Mural e Envios (Padrão vs. Boleiro sem palavrão).
+ */
+export const MENSAGENS_PLANO_SEMANAL: Record<
+  EventoPlanoSemanal,
+  Record<TomMensagens, readonly string[]>
+> = {
+  aquecimento_vespera: {
+    padrao: [
+      "⚽ Amanhã às {hora_abertura} abre a lista de {grupo}! Fiquem atentos para garantir a vaga.",
+    ],
+    boleiro: [
+      "🔥 Amanhã às {hora_abertura} abre a lista! Já vai separando a chuteira e para de inventar dor no joelho — quem dormir no ponto vai assistir do alambrado.",
+      "⚽ Alerta de pelada: amanhã às {hora_abertura} a lista tá na pista. Os fominhas já estão aquecendo o dedo!",
+      "👟 Aviso pro bando de enrolado: amanhã às {hora_abertura} libera a lista de {grupo}. Quem piscar vai pra suplência!",
+    ],
+  },
+  pre_abertura_hoje: {
+    padrao: [
+      "⏰ Hoje às {hora_abertura} abre a lista de {grupo}! Fique pronto para confirmar sua vaga.",
+    ],
+    boleiro: [
+      "⏰ É hoje! Às {hora_abertura} libera a lista. Fica esperto no app porque piscou, virou suplente!",
+      "🚨 Contagem regressiva: hoje às {hora_abertura} abre a lista de {grupo}. Deixa o dedo no gatilho que os fominhas não perdoam!",
+      "⚡ Dia de abertura da lista! Às {hora_abertura} tá liberado — quem chegar atrasado vai só torcer!",
+    ],
+  },
+  lista_completa_dia_jogo: {
+    padrao: [
+      "✅ Lista completa para o jogo de hoje ({titulares}/{max_titulares} confirmados)! Caso haja inadimplentes até as {hora_prazo}, novas vagas poderão ser liberadas para a suplência.",
+    ],
+    boleiro: [
+      "🏟️ Casa cheia pra hoje ({titulares}/{max_titulares})! Mas não desanima na suplência: se algum enrolado esquecer o Pix até as {hora_prazo}, a vaga cai no teu colo.",
+      "🔒 Lista lotada pra pelada de hoje ({titulares}/{max_titulares})! Só que o jogo só fecha às {hora_prazo} — quem tá na fila fica ligado que sempre tem quem pipoca no Pix.",
+      "✅ Tudo lotado pra hoje ({titulares}/{max_titulares})! Mas o relógio tá correndo até as {hora_prazo}: vacilou no pagamento, a vaga roda!",
+    ],
+  },
+  partidas_resumo: {
+    padrao: [
+      "🏆 Fim de jogo em {grupo}! {resumo_campeao} ({total_partidas} partida(s) disputada(s)).",
+    ],
+    boleiro: [
+      "🏆 Apito final em {grupo}! {resumo_campeao} ({total_partidas} partida(s)). Quem perdeu já pode ir alongando pra semana que vem!",
+      "⚽ Encerrado o expediente em {grupo}! {resumo_campeao} ({total_partidas} partida(s)). O resto agora é resenha!",
+      "🥇 Fim de pelada! {resumo_campeao} ({total_partidas} partida(s)). Sem choro, semana que vem tem revanche!",
+    ],
+  },
+};
+
 /**
  * Sorteia uma variante da lista evitando repetir a última mensagem enviada.
  */

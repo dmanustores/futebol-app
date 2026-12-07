@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { avaliarLembreteVagasAbertas } from "../../src/domain/lembrete-vagas.ts";
+import {
+  avaliarAquecimentoOuPreAbertura,
+  avaliarAvisoListaCompletaDiaJogo,
+  avaliarLembreteVagasAbertas,
+} from "../../src/domain/lembrete-vagas.ts";
 
 const FUSO = "America/Sao_Paulo";
 const JOGO_SEGUNDA_19H = new Date("2026-12-07T19:00:00-03:00");
@@ -192,5 +196,114 @@ describe("Regras do lembrete automático de vagas abertas", () => {
     });
     assert.equal(noiteLigada.deveEnviar, true);
     assert.equal(noiteLigada.periodo, "noite");
+  });
+});
+
+describe("Aviso matinal de lista completa no dia do jogo", () => {
+  const PRAZO_16H = new Date("2026-12-07T16:00:00-03:00");
+
+  it("dispara na manhã do dia do jogo quando a lista está completa e antes das 16h", () => {
+    const res = avaliarAvisoListaCompletaDiaJogo({
+      agora: new Date("2026-12-07T08:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      dataHoraPrazoPagamento: PRAZO_16H,
+      titularesAtivos: 15,
+      maxTitulares: 15,
+      ultimoAvisoListaCompletaEm: null,
+    });
+    assert.equal(res.deveEnviar, true);
+  });
+
+  it("não dispara antes do dia do jogo, à tarde ou se já enviou hoje", () => {
+    const vespera = avaliarAvisoListaCompletaDiaJogo({
+      agora: new Date("2026-12-06T09:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      dataHoraPrazoPagamento: PRAZO_16H,
+      titularesAtivos: 15,
+      maxTitulares: 15,
+      ultimoAvisoListaCompletaEm: null,
+    });
+    assert.equal(vespera.deveEnviar, false);
+    assert.equal(vespera.motivo, "nao_eh_dia_do_jogo");
+
+    const tarde = avaliarAvisoListaCompletaDiaJogo({
+      agora: new Date("2026-12-07T14:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      dataHoraPrazoPagamento: PRAZO_16H,
+      titularesAtivos: 15,
+      maxTitulares: 15,
+      ultimoAvisoListaCompletaEm: null,
+    });
+    assert.equal(tarde.deveEnviar, false);
+    assert.equal(tarde.motivo, "fora_janela_manha");
+
+    const repetido = avaliarAvisoListaCompletaDiaJogo({
+      agora: new Date("2026-12-07T10:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      dataHoraPrazoPagamento: PRAZO_16H,
+      titularesAtivos: 15,
+      maxTitulares: 15,
+      ultimoAvisoListaCompletaEm: new Date("2026-12-07T08:15:00-03:00"),
+    });
+    assert.equal(repetido.deveEnviar, false);
+    assert.equal(repetido.motivo, "ja_enviado_hoje");
+  });
+});
+
+describe("Aquecimento na véspera e pré-abertura da lista", () => {
+  const ABERTURA_SEXTA_11H = new Date("2026-12-04T11:00:00-03:00");
+
+  it("dispara aquecimento na quinta-feira e pré-abertura na sexta antes das 11h", () => {
+    const quinta = avaliarAquecimentoOuPreAbertura({
+      agora: new Date("2026-12-03T10:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "agendado",
+      dataHoraAbertura: ABERTURA_SEXTA_11H,
+      ultimoAquecimentoEm: null,
+      ultimoPreAberturaEm: null,
+    });
+    assert.equal(quinta.tipo, "aquecimento_vespera");
+
+    const sextaManha = avaliarAquecimentoOuPreAbertura({
+      agora: new Date("2026-12-04T09:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "agendado",
+      dataHoraAbertura: ABERTURA_SEXTA_11H,
+      ultimoAquecimentoEm: new Date("2026-12-03T10:00:00-03:00"),
+      ultimoPreAberturaEm: null,
+    });
+    assert.equal(sextaManha.tipo, "pre_abertura_hoje");
+  });
+
+  it("não repete no mesmo dia e bloqueia após a hora de abertura", () => {
+    const repetido = avaliarAquecimentoOuPreAbertura({
+      agora: new Date("2026-12-04T10:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "agendado",
+      dataHoraAbertura: ABERTURA_SEXTA_11H,
+      ultimoAquecimentoEm: null,
+      ultimoPreAberturaEm: new Date("2026-12-04T08:30:00-03:00"),
+    });
+    assert.equal(repetido.tipo, null);
+    assert.equal(repetido.motivo, "pre_abertura_ja_enviada_hoje");
+
+    const aposAbertura = avaliarAquecimentoOuPreAbertura({
+      agora: new Date("2026-12-04T11:05:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "agendado",
+      dataHoraAbertura: ABERTURA_SEXTA_11H,
+      ultimoAquecimentoEm: null,
+      ultimoPreAberturaEm: null,
+    });
+    assert.equal(aposAbertura.tipo, null);
+    assert.equal(aposAbertura.motivo, "apos_abertura");
   });
 });

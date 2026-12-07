@@ -3,13 +3,25 @@ import { z } from "zod";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 
-const marcarLidoSchema = z.object({
-  comunicadoId: z.string().uuid("Comunicado inválido."),
-});
+const JANELA_NOVIDADES_DIAS = 30;
+const LIMITE_NOVIDADES_MODAL = 10;
+
+const marcarLidoSchema = z
+  .object({
+    comunicadoId: z.string().uuid("Comunicado inválido.").optional(),
+    comunicadoIds: z
+      .array(z.string().uuid("Comunicado inválido."))
+      .min(1)
+      .max(20)
+      .optional(),
+  })
+  .refine((d) => Boolean(d.comunicadoId || (d.comunicadoIds && d.comunicadoIds.length > 0)), {
+    message: "Informe ao menos um comunicado.",
+  });
 
 /**
  * GET /api/me/comunicado-pendente
- * Retorna o comunicado ativo mais recente que o usuário ainda não marcou como lido.
+ * Retorna os comunicados ativos dos últimos 30 dias que o usuário ainda não marcou como lidos.
  */
 export async function GET() {
   await connection();
@@ -17,35 +29,41 @@ export async function GET() {
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();
-  const { data: ativo, error } = await db
+  const limiteData = new Date(
+    Date.now() - JANELA_NOVIDADES_DIAS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const { data: ativos, error } = await db
     .from("comunicados_sistema")
     .select("id, titulo, mensagem, versao, criado_em")
     .eq("ativo", true)
+    .gte("criado_em", limiteData)
     .order("criado_em", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(LIMITE_NOVIDADES_MODAL);
 
-  if (error || !ativo) {
-    return jsonOk({ comunicado: null });
+  if (error || !ativos || ativos.length === 0) {
+    return jsonOk({ comunicados: [], comunicado: null });
   }
 
-  const { data: jaLeu } = await db
+  const ids = ativos.map((c) => c.id);
+  const { data: lidos } = await db
     .from("comunicados_lidos")
     .select("comunicado_id")
-    .eq("comunicado_id", ativo.id)
     .eq("usuario_id", auth.dados.id)
-    .maybeSingle();
+    .in("comunicado_id", ids);
 
-  if (jaLeu) {
-    return jsonOk({ comunicado: null });
-  }
+  const lidosSet = new Set((lidos ?? []).map((l) => l.comunicado_id));
+  const naoLidos = ativos.filter((c) => !lidosSet.has(c.id));
 
-  return jsonOk({ comunicado: ativo });
+  return jsonOk({
+    comunicados: naoLidos,
+    comunicado: naoLidos[0] ?? null,
+  });
 }
 
 /**
  * POST /api/me/comunicado-pendente
- * Marca o comunicado como lido pelo usuário atual (não aparece novamente).
+ * Marca um ou mais comunicados como lidos pelo usuário atual (não aparecem novamente).
  */
 export async function POST(request: Request) {
   const auth = await exigirSessao();
@@ -63,16 +81,23 @@ export async function POST(request: Request) {
     return jsonErro("dados_invalidos", 400, "validacao");
   }
 
+  const ids = Array.from(
+    new Set([
+      ...(parsed.data.comunicadoId ? [parsed.data.comunicadoId] : []),
+      ...(parsed.data.comunicadoIds ?? []),
+    ]),
+  );
+
+  const agoraIso = new Date().toISOString();
+  const registros = ids.map((id) => ({
+    comunicado_id: id,
+    usuario_id: auth.dados.id,
+    lido_em: agoraIso,
+  }));
+
   const { error } = await getDb()
     .from("comunicados_lidos")
-    .upsert(
-      {
-        comunicado_id: parsed.data.comunicadoId,
-        usuario_id: auth.dados.id,
-        lido_em: new Date().toISOString(),
-      },
-      { onConflict: "comunicado_id,usuario_id" },
-    );
+    .upsert(registros, { onConflict: "comunicado_id,usuario_id" });
 
   if (error) return jsonErro("falha_banco", 500);
   return jsonOk({ ok: true });

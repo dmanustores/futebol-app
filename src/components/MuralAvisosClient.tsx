@@ -81,7 +81,7 @@ export function MuralAvisosClient({
         <AppLoader mensagem="Carregando avisos..." compacto />
       ) : avisos.length === 0 ? (
         <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-xs text-[#5a6270]">
-          Nenhum aviso publicado neste grupo ainda.
+          Nenhum aviso ativo para o jogo atual.
         </p>
       ) : (
         <ul className="divide-y divide-[#f1f5f9]">

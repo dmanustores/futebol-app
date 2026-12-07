@@ -98,12 +98,6 @@ export async function POST(request: Request) {
   const db = getDb();
   const { titulo, mensagem, versao } = parsed.data;
 
-  // Encerra comunicados anteriores ativos para evitar empilhar avisos antigos
-  await db
-    .from("comunicados_sistema")
-    .update({ ativo: false })
-    .eq("ativo", true);
-
   const { data: criado, error } = await db
     .from("comunicados_sistema")
     .insert({
