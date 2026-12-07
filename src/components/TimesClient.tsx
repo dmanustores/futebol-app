@@ -3,15 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Check, Copy, MessageCircle } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
-import {
-  corHexEhClara,
-  obterEstiloCorTime,
-  obterNomeTime,
-  type NomesTimesJogo,
-} from "@/src/domain/coletes";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface GrupoItem {
@@ -31,7 +27,6 @@ interface TimesData {
   grupoNome: string;
   fuso: string;
   jogoDataHora: string;
-  nomesTimes: NomesTimesJogo;
   podeGestao: boolean;
   sorteio: {
     id: string;
@@ -66,7 +61,6 @@ export function TimesClient() {
         grupoNome: jsonJogo.grupo?.nome ?? "",
         fuso: jsonJogo.grupo?.fuso || "America/Sao_Paulo",
         jogoDataHora: jsonJogo.jogo.data_hora,
-        nomesTimes: jsonSort.nomesTimes ?? {},
         podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
         sorteio: jsonSort.sorteio ?? null,
         alocacoes: jsonSort.alocacoes ?? [],
@@ -139,8 +133,8 @@ export function TimesClient() {
     },
   };
 
-  async function compartilharTimesWhatsApp() {
-    if (!dados?.sorteio) return;
+  function montarTextoTimesWhatsapp(): string {
+    if (!dados?.sorteio) return "";
     const linhas: string[] = [
       `⚽ *TIMES SORTEADOS — ${dados.grupoNome}*`,
       `📅 ${formatarDataHoraFuso(dados.jogoDataHora, dados.fuso)}`,
@@ -152,7 +146,7 @@ export function TimesClient() {
         .sort((a, b) =>
           a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
         );
-      linhas.push("", `*${obterNomeTime(letra, dados.nomesTimes)}:*`);
+      linhas.push("", `*Time ${letra}:*`);
       jogadores.forEach((j) => {
         linhas.push(
           j.papel === "goleiro" ? `🧤 ${j.apelido} (Goleiro)` : `• ${j.apelido}`,
@@ -160,21 +154,29 @@ export function TimesClient() {
       });
     }
 
-    if (grupoId) {
-      linhas.push("", `🔗 ${window.location.origin}/times?grupoId=${encodeURIComponent(grupoId)}`);
+    if (grupoId && typeof window !== "undefined") {
+      linhas.push(
+        "",
+        `🔗 ${window.location.origin}/times?grupoId=${encodeURIComponent(grupoId)}`,
+      );
     }
 
-    const texto = linhas.join("\n");
+    return linhas.join("\n");
+  }
+
+  const textoWhatsapp = dados?.sorteio ? montarTextoTimesWhatsapp() : "";
+  const urlWhatsapp = textoWhatsapp
+    ? `https://wa.me/?text=${encodeURIComponent(textoWhatsapp)}`
+    : "#";
+
+  async function copiarTimesTexto() {
+    if (!textoWhatsapp) return;
     try {
-      await navigator.clipboard.writeText(texto);
+      await navigator.clipboard.writeText(textoWhatsapp);
       setCopiado(true);
       setTimeout(() => setCopiado(false), 2500);
     } catch {
-      window.open(
-        `https://wa.me/?text=${encodeURIComponent(texto)}`,
-        "_blank",
-        "noopener,noreferrer",
-      );
+      window.open(urlWhatsapp, "_blank", "noopener,noreferrer");
     }
   }
 
@@ -205,14 +207,45 @@ export function TimesClient() {
             Rodadas anteriores
           </Link>
 
-          {dados?.sorteio && dados.sorteio.status !== "rascunho" && (
-            <button
-              type="button"
-              onClick={compartilharTimesWhatsApp}
-              className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
-            >
-              {copiado ? "✓ Copiado!" : "Copiar p/ WhatsApp"}
-            </button>
+          {dados?.sorteio && (
+            <>
+              <a
+                href={urlWhatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+              >
+                <MessageCircle
+                  size={ICON_SIZE.sm}
+                  strokeWidth={ICON_STROKE}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
+                <span>Compartilhar no WhatsApp</span>
+              </a>
+              <button
+                type="button"
+                onClick={copiarTimesTexto}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+              >
+                {copiado ? (
+                  <Check
+                    size={ICON_SIZE.sm}
+                    strokeWidth={ICON_STROKE}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Copy
+                    size={ICON_SIZE.sm}
+                    strokeWidth={ICON_STROKE}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{copiado ? "Copiado!" : "Copiar"}</span>
+              </button>
+            </>
           )}
 
           {grupos.length > 1 && (
@@ -303,15 +336,10 @@ export function TimesClient() {
             </div>
           )}
 
-          {/* Rolagem horizontal no celular, 3 colunas no computador */}
-          <div className="flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible">
+          {/* Empilhados no celular, 3 colunas no computador */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {times.map((letra) => {
               const estilo = ESTILO_TIME[letra];
-              const custom = dados.nomesTimes?.[letra];
-              const corHeader = custom
-                ? obterEstiloCorTime(letra, dados.nomesTimes)
-                : null;
-              const ehClara = custom ? corHexEhClara(custom.cor_hex) : false;
               const jogadores = dados.alocacoes
                 .filter((a) => a.time === letra)
                 .sort((a, b) =>
@@ -321,32 +349,16 @@ export function TimesClient() {
               return (
                 <section
                   key={letra}
-                  className="min-w-[15.625rem] flex-1 overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm"
+                  className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm"
                 >
                   <div
-                    style={
-                      corHeader
-                        ? {
-                            backgroundColor: corHeader.backgroundColor,
-                            color: corHeader.color,
-                          }
-                        : undefined
-                    }
-                    className={`flex items-center justify-between px-4 py-3 ${
-                      corHeader ? "" : estilo.header
-                    }`}
+                    className={`flex items-center justify-between px-4 py-3 ${estilo.header}`}
                   >
                     <h2 className="text-base font-extrabold tracking-tight">
-                      {obterNomeTime(letra, dados.nomesTimes)}
+                      {estilo.label}
                     </h2>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        corHeader
-                          ? ehClara
-                            ? "bg-black/10 text-[#1a1a2e]"
-                            : "bg-white/20 text-white"
-                          : estilo.badge
-                      }`}
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${estilo.badge}`}
                     >
                       {jogadores.length} jogadores
                     </span>

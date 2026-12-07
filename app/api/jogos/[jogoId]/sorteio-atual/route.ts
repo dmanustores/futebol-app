@@ -25,11 +25,12 @@ import { executarTickGrupo } from "@/src/server/tick";
  * - Fiscal/ADM/Superadmin recebe o último rascunho/confirmado + titulares com estrelas.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
   await connection();
   const { jogoId } = await context.params;
+  const sorteioIdParam = new URL(request.url).searchParams.get("sorteioId");
   const db = getDb();
 
   const [jogoRes, sessaoRes] = await Promise.all([
@@ -85,20 +86,16 @@ export async function GET(
   const podeLiberarIncompleto =
     auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
 
-  let query = db
-    .from("sorteios")
-    .select("id, status")
-    .eq("jogo_id", jogoId)
-    .order("versao", { ascending: false })
-    .limit(1);
-
   if (!podeGestao) {
-    query = query.in("status", ["confirmado", "desatualizado"]);
-  }
+    const { data: ultimo } = await db
+      .from("sorteios")
+      .select("id, status")
+      .eq("jogo_id", jogoId)
+      .in("status", ["confirmado", "desatualizado"])
+      .order("versao", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  const { data: ultimo } = await query.maybeSingle();
-
-  if (!podeGestao) {
     if (!ultimo) {
       return jsonOk({ jogo: jogoPayload, nomesTimes, limites, sorteio: null, alocacoes: [] });
     }
@@ -119,19 +116,32 @@ export async function GET(
     });
   }
 
-  const [titulares, suplentesConvidados, avaliacao, qtdAutoRes] = await Promise.all([
+  const { data: todosSorteios } = await db
+    .from("sorteios")
+    .select(
+      "id, versao, tipo, status, indice_repeticao, penalidade_total, criado_em, confirmado_em",
+    )
+    .eq("jogo_id", jogoId)
+    .order("versao", { ascending: true });
+
+  const listaSorteios = todosSorteios ?? [];
+  const sorteioAlvo =
+    (sorteioIdParam
+      ? listaSorteios.find((s) => s.id === sorteioIdParam)
+      : undefined) ?? listaSorteios[listaSorteios.length - 1] ?? null;
+
+  const [titulares, suplentesConvidados, avaliacao] = await Promise.all([
     obterTitularesParaSorteio(jogoId),
     obterSuplentesConvidadosParaSorteio(jogoId),
-    ultimo ? avaliarSorteioCompleto(ultimo.id) : Promise.resolve(null),
-    db
-      .from("sorteios")
-      .select("id", { count: "exact", head: true })
-      .eq("jogo_id", jogoId)
-      .eq("tipo", "automatico"),
+    sorteioAlvo ? avaliarSorteioCompleto(sorteioAlvo.id) : Promise.resolve(null),
   ]);
 
+  const qtdAutomaticos = listaSorteios.filter(
+    (s) => s.tipo === "automatico",
+  ).length;
+
   const cota = calcularCotaSorteiosAutomaticos(
-    qtdAutoRes.count ?? 0,
+    qtdAutomaticos,
     Boolean(jogo.sorteios_auto_extras_liberados),
   );
 
@@ -148,6 +158,7 @@ export async function GET(
     permissoes: { podeGestao, podeLiberarIncompleto },
     titulares: avaliacao?.titulares ?? titulares,
     suplentesConvidados,
+    sorteios: listaSorteios,
     sorteio: avaliacao?.sorteio ?? null,
     alocacoes: avaliacao?.alocacoes ?? [],
     validacaoDura: avaliacao?.validacaoDura ?? null,
