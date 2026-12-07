@@ -25,6 +25,7 @@ export interface RodadaCalculada {
   dataHoraPrazoPagamento: Date;
   dataHoraLimitePromocao: Date;
   dataHoraSorteio: Date;
+  horaPrazoPagamentoConfigurada: string;
   horaSorteioConfigurada: string;
   janelaSuplenteMinutos: number;
   deveEstarAberto: boolean;
@@ -252,10 +253,68 @@ export function calcularRodadaAtual(
     dataHoraPrazoPagamento,
     dataHoraLimitePromocao,
     dataHoraSorteio,
+    horaPrazoPagamentoConfigurada: cfg.hora_prazo_pagamento,
     horaSorteioConfigurada: cfg.hora_sorteio,
     janelaSuplenteMinutos: cfg.janela_suplente_minutos,
     deveEstarAberto,
     sorteioAutomaticoLiberado,
     valor: cfg.valor,
   };
+}
+
+/**
+ * Permite ao ADM/Fiscal escolher iniciar o sorteio antes da hora automática (ex.: 16:30)
+ * logo após o prazo de pagamento (ex.: 16:00), desde que a lista titular esteja completa,
+ * sem pagamentos pendentes/contestados e sem suplentes elegíveis aguardando na fila.
+ */
+export function podeIniciarSorteioAutomatico(params: {
+  agora: Date;
+  dataHoraPrazoPagamento: Date;
+  dataHoraSorteio: Date;
+  titularesAtivos: number;
+  vagasTitulares: number;
+  titularesIrregulares: number;
+  suplentesElegiveis: number;
+}): {
+  liberado: boolean;
+  antecipado: boolean;
+  motivoBloqueio?:
+    | "antes_prazo_pagamento"
+    | "lista_incompleta"
+    | "pagamento_pendente"
+    | "suplentes_na_fila";
+} {
+  const agoraMs = params.agora.getTime();
+  if (agoraMs >= params.dataHoraSorteio.getTime()) {
+    return { liberado: true, antecipado: false };
+  }
+  if (agoraMs < params.dataHoraPrazoPagamento.getTime()) {
+    return {
+      liberado: false,
+      antecipado: false,
+      motivoBloqueio: "antes_prazo_pagamento",
+    };
+  }
+  if (params.titularesAtivos !== params.vagasTitulares) {
+    return {
+      liberado: false,
+      antecipado: false,
+      motivoBloqueio: "lista_incompleta",
+    };
+  }
+  if (params.titularesIrregulares > 0) {
+    return {
+      liberado: false,
+      antecipado: false,
+      motivoBloqueio: "pagamento_pendente",
+    };
+  }
+  if (params.suplentesElegiveis > 0) {
+    return {
+      liberado: false,
+      antecipado: false,
+      motivoBloqueio: "suplentes_na_fila",
+    };
+  }
+  return { liberado: true, antecipado: true };
 }

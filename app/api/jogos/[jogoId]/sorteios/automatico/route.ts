@@ -1,5 +1,9 @@
-import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import {
+  calcularRodadaAtual,
+  podeIniciarSorteioAutomatico,
+} from "@/src/domain/cronograma";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import {
   exigirSessao,
@@ -8,7 +12,11 @@ import {
   obterMembroDoGrupo,
   verificarPermissaoMembro,
 } from "@/src/server/guards";
-import { gerarESalvarSorteioAutomaticoJogo } from "@/src/server/sorteio";
+import {
+  contarSuplentesElegiveisParaSorteio,
+  gerarESalvarSorteioAutomaticoJogo,
+  obterTitularesParaSorteio,
+} from "@/src/server/sorteio";
 import { executarTickGrupo } from "@/src/server/tick";
 
 export async function POST(
@@ -53,11 +61,46 @@ export async function POST(
     !auth.dados.usuario.is_superadmin &&
     agora.getTime() < rodada.dataHoraSorteio.getTime()
   ) {
-    return jsonErro(
-      `O sorteio automático só é liberado às ${rodada.horaSorteioConfigurada} do dia do jogo (a partir de ${formatarDataHoraFuso(rodada.dataHoraSorteio.toISOString(), fuso)}).`,
-      409,
-      "sorteio_antes_horario",
-    );
+    if (agora.getTime() < rodada.dataHoraPrazoPagamento.getTime()) {
+      return jsonErro(
+        `O sorteio automático só é liberado às ${rodada.horaSorteioConfigurada} (ou após ${rodada.horaPrazoPagamentoConfigurada} se a lista estiver completa, sem suplentes e com todos pagos).`,
+        409,
+        "sorteio_antes_horario",
+      );
+    }
+
+    const limites = calcularLimitesListaGrupo(grupo?.config);
+    const [titulares, suplentesElegiveis] = await Promise.all([
+      obterTitularesParaSorteio(jogoId),
+      contarSuplentesElegiveisParaSorteio(jogoId),
+    ]);
+    const titularesIrregulares = titulares.filter(
+      (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+    ).length;
+
+    const estadoHorario = podeIniciarSorteioAutomatico({
+      agora,
+      dataHoraPrazoPagamento: rodada.dataHoraPrazoPagamento,
+      dataHoraSorteio: rodada.dataHoraSorteio,
+      titularesAtivos: titulares.length,
+      vagasTitulares: limites.vagasTitulares,
+      titularesIrregulares,
+      suplentesElegiveis,
+    });
+
+    if (!estadoHorario.liberado) {
+      const detalhe =
+        estadoHorario.motivoBloqueio === "pagamento_pendente"
+          ? "há titulares com pagamento pendente ou contestado"
+          : estadoHorario.motivoBloqueio === "suplentes_na_fila"
+            ? `há ${suplentesElegiveis} suplente(s) na fila aguardando`
+            : "a lista titular ainda não está completa";
+      return jsonErro(
+        `Antes das ${rodada.horaSorteioConfigurada}, o sorteio automático só é liberado após ${rodada.horaPrazoPagamentoConfigurada} sem pendências (${detalhe}; horário padrão: ${formatarDataHoraFuso(rodada.dataHoraSorteio.toISOString(), fuso)}).`,
+        409,
+        "sorteio_antes_horario",
+      );
+    }
   }
 
   const res = await gerarESalvarSorteioAutomaticoJogo({

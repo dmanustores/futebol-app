@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
@@ -80,6 +80,14 @@ interface SorteioGestaoResponse {
     vagasTotais: number;
   };
   sorteioAutomaticoLiberado?: boolean;
+  sorteioAntecipadoLiberado?: boolean;
+  motivoBloqueioHorario?:
+    | "antes_prazo_pagamento"
+    | "lista_incompleta"
+    | "pagamento_pendente"
+    | "suplentes_na_fila"
+    | null;
+  horarioPrazoPagamento?: string;
   horarioSorteioAutomatico?: string;
   dataHoraSorteioAutomatico?: string;
   qtdAutomaticos?: number;
@@ -123,6 +131,7 @@ interface SorteioGestaoResponse {
 const TIMES: Array<"A" | "B" | "C"> = ["A", "B", "C"];
 
 export function SorteioGestaoClient() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
@@ -255,8 +264,11 @@ export function SorteioGestaoClient() {
         return;
       }
       setSugerirManual(false);
-      mostrarSucesso("Sorteio automático gerado! Aguardando aprovação de ADM ou FISCAL.");
-      await carregar(grupoId);
+      setAvisoErro(null);
+      router.push(
+        grupoId ? `/times?grupoId=${encodeURIComponent(grupoId)}` : "/times",
+      );
+      return;
     } finally {
       setProcessando(false);
     }
@@ -364,8 +376,11 @@ export function SorteioGestaoClient() {
         mostrarErro(json.erro || "Não foi possível confirmar o sorteio.");
         return;
       }
-      mostrarSucesso("Sorteio aprovado e publicado para todos!");
-      await carregar(grupoId, dados.sorteio.id);
+      setAvisoErro(null);
+      router.push(
+        grupoId ? `/times?grupoId=${encodeURIComponent(grupoId)}` : "/times",
+      );
+      return;
     } finally {
       setProcessando(false);
     }
@@ -402,13 +417,15 @@ export function SorteioGestaoClient() {
   const jogadoresPorTime = dados?.limites?.jogadoresPorTime ?? 5;
   const jogadoresLinhaPorTime = dados?.limites?.jogadoresLinhaPorTime ?? 4;
   const sorteioAutomaticoLiberado = dados?.sorteioAutomaticoLiberado ?? false;
+  const sorteioAntecipadoLiberado = Boolean(dados?.sorteioAntecipadoLiberado);
+  const motivoBloqueioHorario = dados?.motivoBloqueioHorario ?? null;
+  const horarioPrazoPagamento = dados?.horarioPrazoPagamento ?? "16:00";
   const horarioSorteioAutomatico = dados?.horarioSorteioAutomatico ?? "16:30";
   const qtdAutomaticos = dados?.qtdAutomaticos ?? 0;
   const extrasLiberados = Boolean(dados?.sorteiosAutoExtrasLiberados);
   const limiteAutomaticos = dados?.limiteAutomaticos ?? (extrasLiberados ? 4 : 2);
   const cotaAutomaticoEsgotada = qtdAutomaticos >= limiteAutomaticos;
   const podeOptarMaisDois = qtdAutomaticos >= 2 && !extrasLiberados;
-  const limiteMaximoAtingido = qtdAutomaticos >= 4;
   const qtdGoleiros = titulares.filter((t) => t.posicao === "goleiro").length;
   const titularesPagamentoPendente = titulares.filter(
     (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
@@ -476,27 +493,37 @@ export function SorteioGestaoClient() {
           {/* Barra de ações */}
           <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                disabled={
-                  processando ||
-                  !sorteioAutomaticoLiberado ||
-                  cotaAutomaticoEsgotada ||
-                  titulares.length !== vagasTitulares
-                }
-                onClick={() => void sortearAutomatico()}
-                className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
-              >
-                {!sorteioAutomaticoLiberado
-                  ? `Sorteio automático (libera às ${horarioSorteioAutomatico})`
-                  : limiteMaximoAtingido
-                    ? "Automático esgotado (4/4)"
-                    : cotaAutomaticoEsgotada
-                      ? "Limite de 2 sorteios atingido"
-                      : dados.sorteio
-                        ? `Gerar novo sorteio (${qtdAutomaticos}/${limiteAutomaticos})`
-                        : "Realizar sorteio automático"}
-              </button>
+              {!cotaAutomaticoEsgotada ? (
+                <button
+                  type="button"
+                  disabled={
+                    processando ||
+                    !sorteioAutomaticoLiberado ||
+                    titulares.length !== vagasTitulares
+                  }
+                  onClick={() => void sortearAutomatico()}
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
+                >
+                  {!sorteioAutomaticoLiberado
+                    ? `Sorteio automático (${horarioSorteioAutomatico})`
+                    : dados.sorteio
+                      ? `Gerar novo sorteio (${qtdAutomaticos}/${limiteAutomaticos})`
+                      : "Realizar sorteio automático"}
+                </button>
+              ) : podeOptarMaisDois ? (
+                <button
+                  type="button"
+                  disabled={processando}
+                  onClick={() => void liberarMaisDoisSorteios()}
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50"
+                >
+                  Liberar +2 sorteios
+                </button>
+              ) : (
+                <span className="inline-flex min-h-11 items-center rounded-xl bg-[#f1f5f9] px-3.5 py-2 text-xs font-bold text-[#5a6270]">
+                  Automático esgotado (4/4)
+                </span>
+              )}
 
               <button
                 type="button"
@@ -543,31 +570,50 @@ export function SorteioGestaoClient() {
             </div>
 
             {!sorteioAutomaticoLiberado && (
-              <p className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-medium text-[#021849]">
-                O sorteio automático é realizado apenas às{" "}
-                <strong>{horarioSorteioAutomatico}</strong> do dia do jogo e
-                ficará aguardando aprovação de ADM ou Fiscal.
+              <p className="text-xs font-medium text-[#5a6270]">
+                {motivoBloqueioHorario === "suplentes_na_fila"
+                  ? `Libera às ${horarioSorteioAutomatico} (há suplentes na fila).`
+                  : motivoBloqueioHorario === "pagamento_pendente"
+                    ? `Libera às ${horarioSorteioAutomatico} (há pagamentos pendentes).`
+                    : motivoBloqueioHorario === "lista_incompleta"
+                      ? `Libera às ${horarioSorteioAutomatico} (lista incompleta).`
+                      : `Libera às ${horarioSorteioAutomatico} (ou após ${horarioPrazoPagamento} sem suplentes e todos pagos).`}
               </p>
             )}
 
-            {titulares.length === vagasTitulares && qtdGoleiros !== 3 && (
-              <p className="text-xs font-medium text-[#5a6270]">
-                {qtdGoleiros < 3
-                  ? `Com ${qtdGoleiros} goleiro(s) fixo(s), o sorteio automático distribui os ${vagasTitulares} titulares nos 3 times (os times sem goleiro fixo ficam sem goleiro definido ou você pode ajustar manualmente).`
-                  : `Com ${qtdGoleiros} goleiros titulares, o sorteio automático escolhe 3 para o gol (1 por time) e coloca os excedentes na linha.`}
+            {sorteioAntecipadoLiberado && !cotaAutomaticoEsgotada && (
+              <p className="text-xs font-medium text-emerald-700">
+                Liberado antecipadamente (todos pagos, sem suplentes).
               </p>
+            )}
+
+            {sugerirManual && !cotaAutomaticoEsgotada && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-950">
+                <span className="font-semibold">
+                  Use a montagem manual para concluir.
+                </span>
+                <button
+                  type="button"
+                  disabled={processando}
+                  onClick={() => setSugerirManual(false)}
+                  aria-label="Fechar"
+                  className="rounded p-1 text-amber-800 hover:bg-amber-100"
+                >
+                  <X size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                </button>
+              </div>
             )}
 
             {titularesPagamentoPendente > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
                 <span className="font-semibold">
-                  Há {titularesPagamentoPendente} titular(es) com pagamento pendente ou contestado. Regularize para liberar o sorteio.
+                  Há {titularesPagamentoPendente} titular(es) com pagamento pendente ou contestado.
                 </span>
                 <Link
                   href={`/gestao/financeiro${grupoId ? `?grupoId=${grupoId}` : ""}`}
                   className="font-bold text-red-800 underline hover:text-red-950"
                 >
-                  Ir para Financeiro →
+                  Financeiro →
                 </Link>
               </div>
             )}
@@ -597,61 +643,6 @@ export function SorteioGestaoClient() {
               </div>
             )}
           </section>
-
-          {(cotaAutomaticoEsgotada || sugerirManual) && (
-            <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
-              <div className="space-y-1">
-                <p className="text-sm font-extrabold text-amber-950">
-                  {limiteMaximoAtingido
-                    ? "Limite máximo de 4 sorteios automáticos atingido"
-                    : podeOptarMaisDois
-                      ? "Limite de 2 sorteios automáticos atingido"
-                      : "Sugerimos realizar o processo manual"}
-                </p>
-                <p className="leading-relaxed text-amber-900">
-                  {limiteMaximoAtingido
-                    ? "Os 4 sorteios automáticos disponíveis para este jogo já foram utilizados. A partir de agora, faça a inclusão ou ajuste dos times manualmente."
-                    : podeOptarMaisDois
-                      ? "Para evitar sorteios aleatórios em sequência, cada jogo começa com 2 sorteios automáticos. Você pode optar por liberar mais 2 sorteios automáticos ou seguir para a montagem manual."
-                      : "Não foi possível concluir um novo sorteio automático com as restrições atuais. Recomendamos realizar o processo manual."}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {podeOptarMaisDois && (
-                  <button
-                    type="button"
-                    disabled={processando}
-                    onClick={() => void liberarMaisDoisSorteios()}
-                    className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
-                  >
-                    Optar por mais 2 sorteios automáticos (+2)
-                  </button>
-                )}
-                {dados.sorteio?.tipo !== "manual" && (
-                  <button
-                    type="button"
-                    disabled={processando || titulares.length < vagasTitulares}
-                    onClick={() =>
-                      void criarRascunhoManual(false, dados.sorteio?.id)
-                    }
-                    className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50"
-                  >
-                    Ir para montagem manual
-                  </button>
-                )}
-                {sugerirManual && !cotaAutomaticoEsgotada && (
-                  <button
-                    type="button"
-                    disabled={processando}
-                    onClick={() => setSugerirManual(false)}
-                    className="inline-flex min-h-11 items-center rounded-xl px-3 py-2 text-xs font-semibold text-amber-800 hover:underline"
-                  >
-                    Fechar
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
 
           {coletesAberto && grupoId && (
             <CoresColetesCard

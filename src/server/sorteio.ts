@@ -1,4 +1,5 @@
 import "server-only";
+import { ehSuplenteRebaixadoNaoPago } from "@/src/domain/inscricao";
 import { gerarSorteioAutomatico } from "@/src/domain/sorteio/gerar";
 import { calcularPenalidades } from "@/src/domain/sorteio/penalidades";
 import {
@@ -109,6 +110,25 @@ export async function obterTitularesParaSorteio(jogoId: string) {
       status_pagamento: r.status_pagamento as string,
     };
   });
+}
+
+export async function contarSuplentesElegiveisParaSorteio(jogoId: string) {
+  const { data } = await getDb()
+    .from("inscricoes")
+    .select("prazo_pagamento, status_pagamento")
+    .eq("jogo_id", jogoId)
+    .eq("situacao", "ativa")
+    .eq("tipo", "suplente");
+
+  return (data ?? []).filter(
+    (s) =>
+      !ehSuplenteRebaixadoNaoPago({
+        prazo_pagamento: (s.prazo_pagamento as string | null) ?? null,
+        status_pagamento:
+          (s.status_pagamento as "pendente" | "pago" | "local" | "contestado") ??
+          "pendente",
+      }),
+  ).length;
 }
 
 /**

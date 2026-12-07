@@ -710,7 +710,7 @@ export function TimesClient() {
                   )}
 
                   {dados.sorteio && dados.sorteio.status !== "confirmado" && (
-                    <div className="space-y-2.5 rounded-2xl border border-[#e2e8f0] bg-white p-4">
+                    <div className="space-y-2.5">
                       {dados.validacaoDura && !dados.validacaoDura.valido && (
                         <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
                           {dados.validacaoDura.violacoes[0]?.mensagem ??
@@ -741,13 +741,7 @@ export function TimesClient() {
                         </div>
                       )}
 
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#5a6270]">
-                          Selecionado:{" "}
-                          <strong className="text-[#1a1a2e]">
-                            {nomeSorteioSelecionado}
-                          </strong>
-                        </span>
+                      <div className="flex justify-center pt-1">
                         <button
                           type="button"
                           disabled={
@@ -756,7 +750,7 @@ export function TimesClient() {
                             dados.validacaoDura?.valido === false
                           }
                           onClick={() => void confirmarSorteioSelecionado()}
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
                         >
                           <CheckCircle2
                             size={ICON_SIZE.sm}

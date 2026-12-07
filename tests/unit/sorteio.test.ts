@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { podeIniciarSorteioAutomatico } from "../../src/domain/cronograma.ts";
 import { gerarSorteioAutomatico } from "../../src/domain/sorteio/gerar.ts";
 import { calcularPenalidades } from "../../src/domain/sorteio/penalidades.ts";
 import {
@@ -303,5 +304,75 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
     assert.equal(c4Bloqueado.podeSortearAutomatico, false);
     assert.equal(c4Bloqueado.atingiuLimiteMaximo, true);
     assert.equal(c4Bloqueado.restantes, 0);
+  });
+
+  it("permite antecipar sorteio entre 16:00 e 16:30 quando lista está completa, paga e sem suplentes", () => {
+    const prazo16 = new Date("2026-12-07T19:00:00Z"); // 16:00 BRT
+    const sorteio1630 = new Date("2026-12-07T19:30:00Z"); // 16:30 BRT
+
+    // 15:50 -> antes das 16:00 bloqueia sempre
+    const antes16 = podeIniciarSorteioAutomatico({
+      agora: new Date("2026-12-07T18:50:00Z"),
+      dataHoraPrazoPagamento: prazo16,
+      dataHoraSorteio: sorteio1630,
+      titularesAtivos: 15,
+      vagasTitulares: 15,
+      titularesIrregulares: 0,
+      suplentesElegiveis: 0,
+    });
+    assert.equal(antes16.liberado, false);
+    assert.equal(antes16.motivoBloqueio, "antes_prazo_pagamento");
+
+    // 16:05 -> lista completa, todos pagos, 0 suplentes -> libera antecipado!
+    const antecipado = podeIniciarSorteioAutomatico({
+      agora: new Date("2026-12-07T19:05:00Z"),
+      dataHoraPrazoPagamento: prazo16,
+      dataHoraSorteio: sorteio1630,
+      titularesAtivos: 15,
+      vagasTitulares: 15,
+      titularesIrregulares: 0,
+      suplentesElegiveis: 0,
+    });
+    assert.equal(antecipado.liberado, true);
+    assert.equal(antecipado.antecipado, true);
+
+    // 16:05 -> com suplente na fila -> aguarda 16:30
+    const comSuplente = podeIniciarSorteioAutomatico({
+      agora: new Date("2026-12-07T19:05:00Z"),
+      dataHoraPrazoPagamento: prazo16,
+      dataHoraSorteio: sorteio1630,
+      titularesAtivos: 15,
+      vagasTitulares: 15,
+      titularesIrregulares: 0,
+      suplentesElegiveis: 1,
+    });
+    assert.equal(comSuplente.liberado, false);
+    assert.equal(comSuplente.motivoBloqueio, "suplentes_na_fila");
+
+    // 16:05 -> com pagamento pendente -> aguarda regularizar ou 16:30
+    const comPendencia = podeIniciarSorteioAutomatico({
+      agora: new Date("2026-12-07T19:05:00Z"),
+      dataHoraPrazoPagamento: prazo16,
+      dataHoraSorteio: sorteio1630,
+      titularesAtivos: 15,
+      vagasTitulares: 15,
+      titularesIrregulares: 2,
+      suplentesElegiveis: 0,
+    });
+    assert.equal(comPendencia.liberado, false);
+    assert.equal(comPendencia.motivoBloqueio, "pagamento_pendente");
+
+    // 16:30 -> horário padrão libera sempre
+    const horarioPadrao = podeIniciarSorteioAutomatico({
+      agora: new Date("2026-12-07T19:30:00Z"),
+      dataHoraPrazoPagamento: prazo16,
+      dataHoraSorteio: sorteio1630,
+      titularesAtivos: 15,
+      vagasTitulares: 15,
+      titularesIrregulares: 0,
+      suplentesElegiveis: 2,
+    });
+    assert.equal(horarioPadrao.liberado, true);
+    assert.equal(horarioPadrao.antecipado, false);
   });
 });
