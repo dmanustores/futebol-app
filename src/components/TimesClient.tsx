@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Copy, MessageCircle } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  MessageCircle,
+  Shuffle,
+  SlidersHorizontal,
+} from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
@@ -23,11 +30,22 @@ interface AlocacaoPublica {
   papel: "goleiro" | "linha";
 }
 
+interface SorteioResumoItem {
+  id: string;
+  versao: number;
+  tipo: "automatico" | "manual";
+  status: "rascunho" | "confirmado" | "desatualizado" | "substituido";
+  indice_repeticao: number;
+  penalidade_total: number;
+}
+
 interface TimesData {
+  jogoId: string;
   grupoNome: string;
   fuso: string;
   jogoDataHora: string;
   podeGestao: boolean;
+  sorteios?: SorteioResumoItem[];
   sorteio: {
     id: string;
     versao: number;
@@ -46,7 +64,9 @@ export function TimesClient() {
   const [dados, setDados] = useState<TimesData | null>(null);
   const [carregando, setCarregando] = useState(true);
 
-  const carregar = useCallback(async (idGrupo: string) => {
+  const [trocandoSorteio, setTrocandoSorteio] = useState(false);
+
+  const carregar = useCallback(async (idGrupo: string, sorteioId?: string) => {
     try {
       const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`);
       const jsonJogo = await resJogo.json();
@@ -55,13 +75,20 @@ export function TimesClient() {
         return;
       }
 
-      const resSort = await fetch(`/api/jogos/${jsonJogo.jogo.id}/sorteio-atual`);
+      const querySort = sorteioId
+        ? `?sorteioId=${encodeURIComponent(sorteioId)}`
+        : "";
+      const resSort = await fetch(
+        `/api/jogos/${jsonJogo.jogo.id}/sorteio-atual${querySort}`,
+      );
       const jsonSort = await resSort.json();
       setDados({
+        jogoId: jsonJogo.jogo.id,
         grupoNome: jsonJogo.grupo?.nome ?? "",
         fuso: jsonJogo.grupo?.fuso || "America/Sao_Paulo",
         jogoDataHora: jsonJogo.jogo.data_hora,
         podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
+        sorteios: jsonSort.sorteios ?? undefined,
         sorteio: jsonSort.sorteio ?? null,
         alocacoes: jsonSort.alocacoes ?? [],
       });
@@ -69,6 +96,32 @@ export function TimesClient() {
       setCarregando(false);
     }
   }, []);
+
+  async function selecionarSorteio(sorteioId: string) {
+    if (!dados?.jogoId || trocandoSorteio || sorteioId === dados.sorteio?.id) {
+      return;
+    }
+    setTrocandoSorteio(true);
+    try {
+      const resSort = await fetch(
+        `/api/jogos/${dados.jogoId}/sorteio-atual?sorteioId=${encodeURIComponent(sorteioId)}`,
+      );
+      const jsonSort = await resSort.json();
+      if (!resSort.ok) return;
+      setDados((prev) =>
+        prev
+          ? {
+              ...prev,
+              sorteios: jsonSort.sorteios ?? prev.sorteios,
+              sorteio: jsonSort.sorteio ?? null,
+              alocacoes: jsonSort.alocacoes ?? [],
+            }
+          : prev,
+      );
+    } finally {
+      setTrocandoSorteio(false);
+    }
+  }
 
   useEffect(() => {
     let ativo = true;
@@ -335,6 +388,119 @@ export function TimesClient() {
               )}
             </div>
           )}
+
+          {dados.podeGestao &&
+            dados.sorteios &&
+            dados.sorteios.length > 0 &&
+            (() => {
+              const sorteiosAuto = dados.sorteios.filter(
+                (s) => s.tipo === "automatico",
+              );
+              const sorteiosManuais = dados.sorteios.filter(
+                (s) => s.tipo === "manual",
+              );
+
+              function renderCardSorteio(
+                item: SorteioResumoItem,
+                titulo: string,
+                ehManual: boolean,
+              ) {
+                const selecionado = item.id === dados?.sorteio?.id;
+                const aprovado = item.status === "confirmado";
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={trocandoSorteio}
+                    onClick={() => void selecionarSorteio(item.id)}
+                    aria-pressed={selecionado}
+                    className={`group relative flex flex-col justify-between gap-3 rounded-2xl border p-4 text-left transition active:scale-[0.98] disabled:opacity-60 ${
+                      selecionado
+                        ? "border-[#0066e6] bg-[#e8f4ff]/70 ring-2 ring-[#0066e6]/25 dark:bg-[#0066e6]/15"
+                        : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
+                    }`}
+                  >
+                    <div className="flex w-full items-start justify-between gap-2">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                          selecionado
+                            ? "bg-[#0066e6] text-white"
+                            : ehManual
+                              ? "bg-[#f1f5f9] text-[#021849]"
+                              : "bg-[#e8f4ff] text-[#0066e6]"
+                        }`}
+                      >
+                        {ehManual ? (
+                          <SlidersHorizontal
+                            size={ICON_SIZE.md}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Shuffle
+                            size={ICON_SIZE.md}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </span>
+
+                      {aprovado ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[0.6875rem] font-bold text-emerald-800">
+                          <CheckCircle2 size={12} aria-hidden="true" />
+                          Aprovado
+                        </span>
+                      ) : selecionado ? (
+                        <span className="rounded-full bg-[#0066e6] px-2 py-0.5 text-[0.6875rem] font-bold text-white">
+                          Selecionado
+                        </span>
+                      ) : (
+                        <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                          →
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
+                        {titulo}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
+                        {aprovado
+                          ? "Sorteio publicado"
+                          : "Toque para ver os times"}
+                      </p>
+                    </div>
+                  </button>
+                );
+              }
+
+              return (
+                <section className="space-y-3">
+                  {sorteiosAuto.length > 0 && (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {sorteiosAuto.map((item, idx) =>
+                        renderCardSorteio(item, `Sorteio ${idx + 1}`, false),
+                      )}
+                    </div>
+                  )}
+
+                  {sorteiosManuais.length > 0 && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {sorteiosManuais.map((item, idx) =>
+                        renderCardSorteio(
+                          item,
+                          sorteiosManuais.length > 1
+                            ? `Sorteio Manual #${idx + 1}`
+                            : "Sorteio Manual",
+                          true,
+                        ),
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
           {/* Empilhados no celular, 3 colunas no computador */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

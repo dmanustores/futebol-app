@@ -836,7 +836,7 @@ export function SorteioGestaoClient() {
                 {sorteiosAuto.length > 0 && (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {sorteiosAuto.map((item, idx) =>
-                      renderCardSorteio(item, `${idx + 1}º Sorteio`, false),
+                      renderCardSorteio(item, `Sorteio ${idx + 1}`, false),
                     )}
                   </div>
                 )}
