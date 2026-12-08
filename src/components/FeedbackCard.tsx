@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   Bug,
@@ -21,6 +21,10 @@ import {
 } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
 import { prepararComprovanteParaUpload } from "@/src/lib/comprimir-imagem";
+import type {
+  FeedbackInicialPayload,
+  PrintFeedbackArquivo,
+} from "@/src/lib/feedback-evento";
 import type { TipoFeedback } from "@/src/schemas/feedback";
 
 const OPCOES_TIPO: {
@@ -64,22 +68,21 @@ function TipoIcone({ tipo }: { tipo: TipoFeedback }) {
 export function FeedbackModal({
   aberto,
   onFechar,
+  dadosIniciais,
 }: {
   aberto: boolean;
   onFechar: () => void;
+  dadosIniciais?: FeedbackInicialPayload | null;
 }) {
   const pathname = usePathname();
   const tituloId = useId();
   const textareaId = useId();
 
-  const [tipo, setTipo] = useState<TipoFeedback>("bug");
-  const [mensagem, setMensagem] = useState("");
-  const [printArquivo, setPrintArquivo] = useState<{
-    nome: string;
-    blob: Blob;
-    contentType: "image/jpeg" | "image/png";
-    tamanhoBytes: number;
-  } | null>(null);
+  const [tipo, setTipo] = useState<TipoFeedback>(dadosIniciais?.tipo ?? "bug");
+  const [mensagem, setMensagem] = useState(dadosIniciais?.mensagem ?? "");
+  const [printArquivo, setPrintArquivo] = useState<PrintFeedbackArquivo | null>(
+    dadosIniciais?.printArquivo ?? null,
+  );
   const [preparandoPrint, setPreparandoPrint] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -88,6 +91,24 @@ export function FeedbackModal({
   const modalRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const previewPrintUrl = useMemo(
+    () => (printArquivo ? URL.createObjectURL(printArquivo.blob) : null),
+    [printArquivo],
+  );
+
+  useEffect(() => {
+    if (!previewPrintUrl) return;
+    return () => URL.revokeObjectURL(previewPrintUrl);
+  }, [previewPrintUrl]);
+
+  useEffect(() => {
+    if (!aberto || !dadosIniciais?.mensagem) return;
+    const el = textareaRef.current;
+    if (!el) return;
+    const pos = el.value.length;
+    el.setSelectionRange(pos, pos);
+  }, [aberto, dadosIniciais?.mensagem]);
 
   const fecharModal = useCallback(() => {
     if (enviando) return;
@@ -390,10 +411,25 @@ export function FeedbackModal({
                 className="sr-only"
               />
               {printArquivo ? (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-2 text-xs text-[#0066e6]">
-                  <span className="truncate font-semibold">
-                    Print anexado: {printArquivo.nome}
-                  </span>
+                <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] p-2.5 text-xs text-[#0066e6]">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {previewPrintUrl && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={previewPrintUrl}
+                        alt="Prévia do print anexado"
+                        className="h-12 w-12 shrink-0 rounded-lg border border-[#bfdbfe] object-cover object-top"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">
+                        Print anexado: {printArquivo.nome}
+                      </p>
+                      <p className="text-[11px] opacity-80">
+                        {Math.max(1, Math.round(printArquivo.tamanhoBytes / 1024))} KB
+                      </p>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     disabled={enviando}

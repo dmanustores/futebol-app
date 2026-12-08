@@ -17,6 +17,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const statusParam = searchParams.get("status") || undefined;
   const tipoParam = searchParams.get("tipo") || undefined;
+  const apenasAtivos = searchParams.get("ativos") === "1";
 
   const parsed = listarFeedbacksQuerySchema.safeParse({
     status: statusParam,
@@ -38,21 +39,30 @@ export async function GET(request: Request) {
 
   if (parsed.data.status) {
     query = query.eq("status", parsed.data.status);
+  } else if (apenasAtivos) {
+    query = query.in("status", ["novo", "em_analise"]);
   }
   if (parsed.data.tipo) {
     query = query.eq("tipo", parsed.data.tipo);
   }
 
-  const [{ data: rows, error }, { count: novosCount, error: countError }] =
-    await Promise.all([
-      query,
-      db
-        .from("feedbacks")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "novo"),
-    ]);
+  const [
+    { data: rows, error },
+    { count: novosCount, error: countError },
+    { count: resolvidosCount, error: resolvidosError },
+  ] = await Promise.all([
+    query,
+    db
+      .from("feedbacks")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "novo"),
+    db
+      .from("feedbacks")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "resolvido"),
+  ]);
 
-  if (error || countError) {
+  if (error || countError || resolvidosError) {
     return jsonErro("Falha ao listar relatos.", 500, "falha_banco");
   }
 
@@ -93,5 +103,6 @@ export async function GET(request: Request) {
   return jsonOk({
     feedbacks,
     novosCount: novosCount ?? 0,
+    resolvidosCount: resolvidosCount ?? 0,
   });
 }

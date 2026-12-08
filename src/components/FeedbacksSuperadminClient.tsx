@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Activity,
   Bug,
   Check,
   Copy,
@@ -121,11 +120,16 @@ function montarTextoAntigravity(item: FeedbackItem): string {
 }
 
 export function FeedbacksSuperadminClient() {
-  const [abaAtiva, setAbaAtiva] = useState<"relatos" | "radar">("relatos");
+  const [abaAtiva, setAbaAtiva] = useState<"relatos" | "radar" | "historico">(
+    "relatos",
+  );
   const [errosNovosCount, setErrosNovosCount] = useState(0);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [novosCount, setNovosCount] = useState(0);
-  const [filtroStatus, setFiltroStatus] = useState<"" | StatusFeedback>("");
+  const [resolvidosCount, setResolvidosCount] = useState(0);
+  const [filtroStatus, setFiltroStatus] = useState<"" | "novo" | "em_analise">(
+    "",
+  );
   const [filtroTipo, setFiltroTipo] = useState<"" | TipoFeedback>("");
   const [carregando, setCarregando] = useState(true);
   const [salvandoId, setSalvandoId] = useState<string | null>(null);
@@ -141,12 +145,19 @@ export function FeedbacksSuperadminClient() {
   const fecharToast = useCallback(() => setToastMsg(null), []);
 
   useEffect(() => {
+    if (abaAtiva === "radar") return;
     let cancelado = false;
 
     async function buscarFeedbacks() {
       try {
         const params = new URLSearchParams();
-        if (filtroStatus) params.set("status", filtroStatus);
+        if (abaAtiva === "historico") {
+          params.set("status", "resolvido");
+        } else if (filtroStatus) {
+          params.set("status", filtroStatus);
+        } else {
+          params.set("ativos", "1");
+        }
         if (filtroTipo) params.set("tipo", filtroTipo);
         const query = params.toString();
 
@@ -157,6 +168,7 @@ export function FeedbacksSuperadminClient() {
         const json = (await res.json().catch(() => ({}))) as {
           feedbacks?: FeedbackItem[];
           novosCount?: number;
+          resolvidosCount?: number;
           erro?: string;
         };
 
@@ -171,6 +183,7 @@ export function FeedbacksSuperadminClient() {
         const lista = json.feedbacks ?? [];
         setFeedbacks(lista);
         setNovosCount(json.novosCount ?? 0);
+        setResolvidosCount(json.resolvidosCount ?? 0);
         setNotasEditadas((prev) => {
           const prox = { ...prev };
           for (const f of lista) {
@@ -196,7 +209,7 @@ export function FeedbacksSuperadminClient() {
     return () => {
       cancelado = true;
     };
-  }, [filtroStatus, filtroTipo, recarregarSeq]);
+  }, [abaAtiva, filtroStatus, filtroTipo, recarregarSeq]);
 
   useEffect(() => {
     let cancelado = false;
@@ -257,7 +270,25 @@ export function FeedbacksSuperadminClient() {
           } else if (antigo.status !== "novo" && atualizado.status === "novo") {
             setNovosCount((c) => c + 1);
           }
+
+          if (antigo.status !== "resolvido" && atualizado.status === "resolvido") {
+            setResolvidosCount((c) => c + 1);
+          } else if (
+            antigo.status === "resolvido" &&
+            atualizado.status !== "resolvido"
+          ) {
+            setResolvidosCount((c) => Math.max(0, c - 1));
+          }
         }
+
+        const deveSairDaAba =
+          (abaAtiva === "relatos" && atualizado.status === "resolvido") ||
+          (abaAtiva === "historico" && atualizado.status !== "resolvido");
+
+        if (deveSairDaAba) {
+          return prev.filter((f) => f.id !== feedbackId);
+        }
+
         return prev.map((f) =>
           f.id === feedbackId
             ? {
@@ -300,71 +331,72 @@ export function FeedbacksSuperadminClient() {
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
       <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#38c6ff]">
-              Superadmin · Relatos dos jogadores
-            </p>
-            <h1 className="mt-1 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-white">
-              <MessageSquare
-                size={ICON_SIZE.lg}
+        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-white">
+          <MessageSquare
+            size={ICON_SIZE.lg}
+            strokeWidth={ICON_STROKE}
+            aria-hidden="true"
+          />
+          <span>Feedbacks</span>
+        </h1>
+        <p className="mt-1 text-xs text-[#c5d5e9]">
+          Acompanhe erros, sugestões e dúvidas enviados pelo app (até 100 mais
+          recentes).
+        </p>
+
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <span className="inline-flex min-h-9 items-center rounded-full border border-[#38c6ff]/35 bg-[#0066e6]/30 px-3.5 py-1 text-xs font-bold text-[#38c6ff]">
+            {abaAtiva === "relatos"
+              ? `${novosCount} ${novosCount === 1 ? "novo" : "novos"}`
+              : abaAtiva === "radar"
+                ? `${errosNovosCount} ${errosNovosCount === 1 ? "erro novo" : "erros novos"}`
+                : `${resolvidosCount} ${resolvidosCount === 1 ? "resolvido" : "resolvidos"}`}
+          </span>
+
+          {abaAtiva !== "radar" && (
+            <button
+              type="button"
+              onClick={recarregarLista}
+              disabled={carregando}
+              aria-label="Atualizar lista de feedbacks"
+              className="tap-target inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#38c6ff]/35 bg-[#0066e6]/30 px-3.5 py-1 text-xs font-bold text-[#38c6ff] transition hover:bg-[#0066e6]/45 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={ICON_SIZE.sm}
                 strokeWidth={ICON_STROKE}
                 aria-hidden="true"
               />
-              <span>Feedbacks</span>
-            </h1>
-            <p className="mt-1 text-xs text-[#c5d5e9]">
-              Acompanhe erros, sugestões e dúvidas enviados pelo app (até 100
-              mais recentes).
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full border border-[#38c6ff]/35 bg-[#0066e6]/30 px-3 py-1 text-xs font-bold text-[#38c6ff]">
-              {abaAtiva === "relatos"
-                ? `${novosCount} ${novosCount === 1 ? "novo" : "novos"}`
-                : `${errosNovosCount} ${errosNovosCount === 1 ? "erro novo" : "erros novos"}`}
-            </span>
-            {abaAtiva === "relatos" && (
-              <button
-                type="button"
-                onClick={recarregarLista}
-                disabled={carregando}
-                aria-label="Atualizar lista de feedbacks"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
-              >
-                <RefreshCw
-                  size={ICON_SIZE.sm}
-                  strokeWidth={ICON_STROKE}
-                  aria-hidden="true"
-                />
-                <span>Atualizar</span>
-              </button>
-            )}
-          </div>
+              <span>Atualizar</span>
+            </button>
+          )}
         </div>
       </section>
 
-      {/* Abas: Relatos dos jogadores vs Radar automático de erros */}
+      {/* Abas: Relatos dos jogadores, Radar automático de erros e Histórico */}
       <div
         role="tablist"
         aria-label="Visualizações de feedbacks e erros"
-        className="grid grid-cols-2 gap-2 rounded-2xl border border-[#e2e8f0] bg-white p-1.5"
+        className="flex items-center gap-1 rounded-2xl border border-[#e2e8f0] bg-white p-1.5"
       >
         <button
           type="button"
           role="tab"
           aria-selected={abaAtiva === "relatos"}
-          onClick={() => setAbaAtiva("relatos")}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+          onClick={() => {
+            if (abaAtiva !== "relatos") {
+              setCarregando(true);
+              setAbaAtiva("relatos");
+            }
+          }}
+          className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold whitespace-nowrap transition ${
             abaAtiva === "relatos"
               ? "bg-[#0066e6] text-white shadow-xs"
               : "text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
           }`}
         >
-          <MessageSquare size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
           <span>Relatos</span>
           <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
               abaAtiva === "relatos"
                 ? "bg-white/20 text-white"
                 : "bg-[#f1f5f9] text-[#5a6270]"
@@ -379,16 +411,15 @@ export function FeedbacksSuperadminClient() {
           role="tab"
           aria-selected={abaAtiva === "radar"}
           onClick={() => setAbaAtiva("radar")}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+          className={`inline-flex min-h-11 flex-[1.25] items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold whitespace-nowrap transition ${
             abaAtiva === "radar"
               ? "bg-[#0066e6] text-white shadow-xs"
               : "text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
           }`}
         >
-          <Activity size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
           <span>Radar de erros</span>
           <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
               abaAtiva === "radar"
                 ? "bg-white/20 text-white"
                 : errosNovosCount > 0
@@ -399,6 +430,34 @@ export function FeedbacksSuperadminClient() {
             {errosNovosCount}
           </span>
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={abaAtiva === "historico"}
+          onClick={() => {
+            if (abaAtiva !== "historico") {
+              setCarregando(true);
+              setAbaAtiva("historico");
+            }
+          }}
+          className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold whitespace-nowrap transition ${
+            abaAtiva === "historico"
+              ? "bg-[#0066e6] text-white shadow-xs"
+              : "text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+          }`}
+        >
+          <span>Histórico</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+              abaAtiva === "historico"
+                ? "bg-white/20 text-white"
+                : "bg-[#f1f5f9] text-[#5a6270]"
+            }`}
+          >
+            {resolvidosCount}
+          </span>
+        </button>
       </div>
 
       {abaAtiva === "radar" ? (
@@ -407,29 +466,36 @@ export function FeedbacksSuperadminClient() {
         <>
           {/* Filtros */}
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="filtro-status-feedback"
-              className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
-            >
-              Status
-            </label>
-            <select
-              id="filtro-status-feedback"
-              value={filtroStatus}
-              onChange={(e) => {
-                setCarregando(true);
-                setFiltroStatus(e.target.value as "" | StatusFeedback);
-              }}
-              className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm font-medium text-[#1a1a2e]"
-            >
-              <option value="">Todos os status</option>
-              <option value="novo">Novo</option>
-              <option value="em_analise">Em análise</option>
-              <option value="resolvido">Resolvido</option>
-            </select>
-          </div>
+        <div
+          className={`grid grid-cols-1 gap-3 ${
+            abaAtiva === "relatos" ? "sm:grid-cols-2" : ""
+          }`}
+        >
+          {abaAtiva === "relatos" && (
+            <div>
+              <label
+                htmlFor="filtro-status-feedback"
+                className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
+              >
+                Status
+              </label>
+              <select
+                id="filtro-status-feedback"
+                value={filtroStatus}
+                onChange={(e) => {
+                  setCarregando(true);
+                  setFiltroStatus(
+                    e.target.value as "" | "novo" | "em_analise",
+                  );
+                }}
+                className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm font-medium text-[#1a1a2e]"
+              >
+                <option value="">Todos os ativos</option>
+                <option value="novo">Novo</option>
+                <option value="em_analise">Em análise</option>
+              </select>
+            </div>
+          )}
           <div>
             <label
               htmlFor="filtro-tipo-feedback"
@@ -460,11 +526,14 @@ export function FeedbacksSuperadminClient() {
       ) : feedbacks.length === 0 ? (
         <section className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center">
           <p className="text-sm font-semibold text-[#1a1a2e]">
-            Nenhum relato encontrado para os filtros selecionados.
+            {abaAtiva === "historico"
+              ? "Nenhum relato resolvido no histórico."
+              : "Nenhum relato ativo encontrado para os filtros selecionados."}
           </p>
           <p className="mt-1 text-xs text-[#5a6270]">
-            Quando os jogadores enviarem erros, sugestões ou dúvidas pelo
-            Perfil, eles aparecerão aqui.
+            {abaAtiva === "historico"
+              ? "Os casos marcados como Resolvido aparecem aqui por até 90 dias."
+              : "Quando os jogadores enviarem erros, sugestões ou dúvidas pelo menu Mais, eles aparecerão aqui."}
           </p>
         </section>
       ) : (
@@ -480,22 +549,24 @@ export function FeedbacksSuperadminClient() {
                 key={item.id}
                 className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <TipoBadge tipo={item.tipo} />
                     <span className="text-xs font-bold text-[#1a1a2e]">
                       {item.usuario_nome}
                     </span>
-                    <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-medium text-[#5a6270]">
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-medium text-[#5a6270]">
                       {item.grupo_nome || "Sem grupo"}
                     </span>
+                    <time
+                      dateTime={item.criado_em}
+                      className="shrink-0 text-xs font-medium text-[#5a6270]"
+                    >
+                      {formatarDataBr(item.criado_em)}
+                    </time>
                   </div>
-                  <time
-                    dateTime={item.criado_em}
-                    className="text-xs font-medium text-[#5a6270]"
-                  >
-                    {formatarDataBr(item.criado_em)}
-                  </time>
                 </div>
 
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a2e]">

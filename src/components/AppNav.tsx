@@ -29,6 +29,10 @@ import { FeedbackModal } from "@/src/components/FeedbackCard";
 import { ThemeToggle } from "@/src/components/ThemeToggle";
 import { ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
+import {
+  NOME_EVENTO_ABRIR_FEEDBACK,
+  type FeedbackInicialPayload,
+} from "@/src/lib/feedback-evento";
 
 interface Props {
   nomeUsuario: string;
@@ -132,6 +136,9 @@ export function AppNav({
   const router = useRouter();
   const [menuMaisAberto, setMenuMaisAberto] = useState(false);
   const [feedbackAberto, setFeedbackAberto] = useState(false);
+  const [feedbackChave, setFeedbackChave] = useState(0);
+  const [feedbackInicial, setFeedbackInicial] =
+    useState<FeedbackInicialPayload | null>(null);
   const [alternandoModo, setAlternandoModo] = useState(false);
   const [erroIconePartidas, setErroIconePartidas] = useState(false);
   const drawerMaisRef = useRef<HTMLDivElement>(null);
@@ -155,8 +162,19 @@ export function AppNav({
     function aoAbrirMais() {
       setMenuMaisAberto(true);
     }
+    function aoAbrirFeedback(event: Event) {
+      const custom = event as CustomEvent<FeedbackInicialPayload>;
+      setMenuMaisAberto(false);
+      setFeedbackInicial(custom.detail ?? null);
+      setFeedbackChave((k) => k + 1);
+      setFeedbackAberto(true);
+    }
     window.addEventListener("app:abrir-mais", aoAbrirMais);
-    return () => window.removeEventListener("app:abrir-mais", aoAbrirMais);
+    window.addEventListener(NOME_EVENTO_ABRIR_FEEDBACK, aoAbrirFeedback);
+    return () => {
+      window.removeEventListener("app:abrir-mais", aoAbrirMais);
+      window.removeEventListener(NOME_EVENTO_ABRIR_FEEDBACK, aoAbrirFeedback);
+    };
   }, []);
 
   const itensPrincipaisDesktop: NavItem[] = [
@@ -616,6 +634,8 @@ export function AppNav({
                       type="button"
                       onClick={() => {
                         setMenuMaisAberto(false);
+                        setFeedbackInicial(null);
+                        setFeedbackChave((k) => k + 1);
                         setFeedbackAberto(true);
                       }}
                       className="relative flex min-h-14 items-start gap-2.5 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-left transition active:bg-[#f1f5f9]"
@@ -838,8 +858,13 @@ export function AppNav({
       </nav>
 
       <FeedbackModal
+        key={feedbackChave}
         aberto={feedbackAberto}
-        onFechar={() => setFeedbackAberto(false)}
+        dadosIniciais={feedbackInicial}
+        onFechar={() => {
+          setFeedbackAberto(false);
+          setFeedbackInicial(null);
+        }}
       />
     </>
   );
