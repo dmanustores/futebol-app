@@ -344,9 +344,62 @@ export function interpretarComandoVoz(
   const trechoGol = partes[0] ?? "";
   const trechoAssist = partes[1] ?? "";
 
+  const normalizarFonetico = (texto: string): string =>
+    normalizarTextoVoz(texto)
+      .replace(/ph/g, "f")
+      .replace(/y/g, "i")
+      .replace(/w/g, "v")
+      .replace(/ch/g, "x")
+      .replace(/\bh/g, "")
+      .replace(/(.)\1+/g, "$1");
+
+  const distanciaEdicao = (a: string, b: string): number => {
+    if (a === b) return 0;
+    const m = a.length;
+    const n = b.length;
+    if (m === 0) return n;
+    if (n === 0) return m;
+    const prev = Array.from({ length: n + 1 }, (_, j) => j);
+    const curr = new Array<number>(n + 1).fill(0);
+    for (let i = 1; i <= m; i += 1) {
+      curr[0] = i;
+      for (let j = 1; j <= n; j += 1) {
+        const custo = a[i - 1] === b[j - 1] ? 0 : 1;
+        curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + custo);
+      }
+      for (let j = 0; j <= n; j += 1) prev[j] = curr[j];
+    }
+    return prev[n];
+  };
+
+  const PALAVRAS_IGNORADAS = new Set([
+    "gol",
+    "gols",
+    "contra",
+    "do",
+    "da",
+    "de",
+    "dos",
+    "das",
+    "pro",
+    "pra",
+    "para",
+    "o",
+    "a",
+    "no",
+    "na",
+    "com",
+    "time",
+    "assistencia",
+    "passe",
+    "foi",
+    "marcou",
+    "fez",
+  ]);
+
   const encontrarJogador = (trecho: string) => {
     if (!trecho) return null;
-    // Prioriza apelidos mais longos para evitar falso positivo em nomes curtos
+    // 1) Prioriza match exato (apelidos mais longos primeiro)
     const ordenados = [...jogadoresEmQuadra].sort(
       (a, b) => b.apelido.length - a.apelido.length,
     );
@@ -356,7 +409,56 @@ export function interpretarComandoVoz(
         return j;
       }
     }
-    return null;
+
+    // 2) Normalização fonética (ex.: "mago" -> "Magoo", "rafa" -> "Rapha")
+    const trechoFon = normalizarFonetico(trecho);
+    for (const j of ordenados) {
+      const apFon = normalizarFonetico(j.apelido);
+      if (apFon.length >= 3 && trechoFon.includes(apFon)) {
+        return j;
+      }
+    }
+
+    // 3) Matching aproximado por distância de edição sem ambiguidade
+    //    (ex.: reconhecimento do iPhone ouvindo "mano" para "Magoo" ou "chiva" para "Chiba")
+    const tokensFalados = trechoFon
+      .split(" ")
+      .filter((t) => t.length >= 3 && !PALAVRAS_IGNORADAS.has(t));
+    if (tokensFalados.length === 0) return null;
+
+    let melhor: (typeof jogadoresEmQuadra)[number] | null = null;
+    let melhorDist = Number.POSITIVE_INFINITY;
+    let empate = false;
+
+    for (const j of ordenados) {
+      const partesApelido = normalizarFonetico(j.apelido)
+        .split(" ")
+        .filter((p) => p.length >= 3);
+      if (partesApelido.length === 0) continue;
+
+      let distMinJogador = Number.POSITIVE_INFINITY;
+      for (const tok of tokensFalados) {
+        for (const parte of partesApelido) {
+          const maxLen = Math.max(tok.length, parte.length);
+          const limite = maxLen >= 7 ? 2 : maxLen >= 4 ? 1 : 0;
+          if (limite === 0) continue;
+          const d = distanciaEdicao(tok, parte);
+          if (d <= limite && d < distMinJogador) {
+            distMinJogador = d;
+          }
+        }
+      }
+
+      if (distMinJogador < melhorDist) {
+        melhorDist = distMinJogador;
+        melhor = j;
+        empate = false;
+      } else if (distMinJogador === melhorDist && melhor !== null) {
+        empate = true;
+      }
+    }
+
+    return empate ? null : melhor;
   };
 
   const autor = encontrarJogador(trechoGol);

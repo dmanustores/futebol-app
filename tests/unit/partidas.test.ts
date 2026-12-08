@@ -116,6 +116,43 @@ describe("Regras de partidas ao vivo, empate e comando de voz", () => {
     assert.ok(contra);
     assert.equal(contra.tipo, "gol_contra");
     assert.equal(contra.timeBeneficiado, "A");
+
+    // Tolerância fonética e de transcrição do microfone (ex.: iOS ouvindo "mano" ou "mago" para "Magoo", "rafa" para "Rapha")
+    const jogadoresVoz = [
+      { inscricaoId: "i1", apelido: "Magoo", time: "A" as const },
+      { inscricaoId: "i2", apelido: "Rapha", time: "B" as const },
+      { inscricaoId: "i3", apelido: "Chiba", time: "B" as const },
+    ];
+    const fonetico = interpretarComandoVoz(
+      "Gol do rafa",
+      jogadoresVoz,
+      "A",
+      "B",
+    );
+    assert.equal(fonetico?.autorInscricaoId, "i2");
+    assert.equal(fonetico?.timeBeneficiado, "B");
+
+    const aproximado = interpretarComandoVoz(
+      "Gol do mano",
+      jogadoresVoz,
+      "A",
+      "B",
+    );
+    assert.equal(aproximado?.autorInscricaoId, "i1");
+    assert.equal(aproximado?.timeBeneficiado, "A");
+
+    // Se houver ambiguidade entre dois nomes igualmente próximos, não chuta
+    const ambiguo = interpretarComandoVoz(
+      "Gol do mano",
+      [
+        { inscricaoId: "a1", apelido: "Mago", time: "A" as const },
+        { inscricaoId: "a2", apelido: "Manu", time: "B" as const },
+      ],
+      "A",
+      "B",
+    );
+    assert.equal(ambiguo?.autorInscricaoId, null);
+    assert.equal(ambiguo?.timeBeneficiado, null);
   });
 
   it("fornece as 6 cores de coletes padrão ativas e reconhece no comando de voz e resumo", () => {

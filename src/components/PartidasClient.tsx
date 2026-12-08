@@ -9,6 +9,7 @@ import {
   Goal,
   Lock,
   Mic,
+  Pause,
   Play,
   Shirt,
   Sun,
@@ -16,7 +17,6 @@ import {
   Trophy,
   Unlock,
   Volume2,
-  VolumeX,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
@@ -208,7 +208,7 @@ export function PartidasClient() {
   const [agoraMs, setAgoraMs] = useState(() => Date.now());
   const [ouvindoVoz, setOuvindoVoz] = useState(false);
   const [somAtivo, setSomAtivo] = useState(true);
-  const [telaAtiva, setTelaAtiva] = useState(false);
+  const [manterTelaAtiva, setManterTelaAtiva] = useState(true);
   const [alertaFimVisual, setAlertaFimVisual] = useState<string | null>(null);
   const partidaExpiradaTratadaRef = useRef<string | null>(null);
 
@@ -341,7 +341,7 @@ export function PartidasClient() {
   // Mantém a tela acesa automaticamente (Android e iOS 16.4+) enquanto a partida estiver em andamento
   const emAndamento = dados?.partidaAtiva?.status === "em_andamento";
   useEffect(() => {
-    if (!emAndamento) return;
+    if (!emAndamento || !manterTelaAtiva) return;
     if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
 
     let cancelado = false;
@@ -356,12 +356,8 @@ export function PartidasClient() {
           return;
         }
         sentinel = wl;
-        setTelaAtiva(true);
-        wl.addEventListener("release", () => {
-          if (!cancelado) setTelaAtiva(false);
-        });
       } catch {
-        if (!cancelado) setTelaAtiva(false);
+        // Ignora silenciosamente se o navegador/dispositivo recusar wakeLock
       }
     };
 
@@ -381,9 +377,8 @@ export function PartidasClient() {
         void sentinel.release().catch(() => {});
         sentinel = null;
       }
-      setTelaAtiva(false);
     };
-  }, [emAndamento]);
+  }, [emAndamento, manterTelaAtiva]);
 
   // Apita e encerra automaticamente quando o tempo determinado chega ao fim
   const partidaAtivaId = dados?.partidaAtiva?.id ?? null;
@@ -908,7 +903,7 @@ export function PartidasClient() {
           </div>
 
           {abaAtiva === "hoje" && partidaAtiva && (
-            <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5 text-[0.7rem] text-[#475569] sm:flex-row sm:items-center sm:gap-2.5 sm:text-xs">
+            <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -921,40 +916,66 @@ export function PartidasClient() {
                 }}
                 title={
                   somAtivo
-                    ? "Sinal sonoro ativo (clique para silenciar)"
-                    : "Som silenciado (clique para ativar)"
+                    ? "Som ativo (clique para silenciar)"
+                    : "Som desativado (clique para ativar)"
                 }
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#e2e8f0] bg-white px-2 py-1 font-medium text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                aria-label={
+                  somAtivo
+                    ? "Som ativo — tocar para silenciar"
+                    : "Som desativado — tocar para ativar"
+                }
+                aria-pressed={somAtivo}
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                  somAtivo
+                    ? "border-[#e2e8f0] bg-white text-[#475569] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                    : "border-red-300 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-400"
+                }`}
               >
-                {somAtivo ? (
-                  <Volume2
-                    size={13}
-                    strokeWidth={ICON_STROKE}
+                <Volume2
+                  size={17}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+                {!somAtivo && (
+                  <span
                     aria-hidden="true"
-                  />
-                ) : (
-                  <VolumeX
-                    size={13}
-                    strokeWidth={ICON_STROKE}
-                    aria-hidden="true"
+                    className="pointer-events-none absolute h-[2px] w-6 -rotate-45 rounded-full bg-current"
                   />
                 )}
-                <span>{somAtivo ? "Som ativo" : "Som silenciado"}</span>
               </button>
-              {telaAtiva && partidaAtiva.status === "em_andamento" && (
-                <span
-                  title="A tela permanecerá acesa enquanto a partida estiver ao vivo"
-                  className="inline-flex items-center gap-1 px-1 font-medium text-[#475569]"
-                >
-                  <Sun
-                    size={13}
-                    strokeWidth={ICON_STROKE}
-                    className="text-amber-500"
+
+              <button
+                type="button"
+                onClick={() => setManterTelaAtiva((atual) => !atual)}
+                title={
+                  manterTelaAtiva
+                    ? "Tela ativa (clique para desativar)"
+                    : "Tela ativa desativada (clique para ativar)"
+                }
+                aria-label={
+                  manterTelaAtiva
+                    ? "Tela ativa — tocar para desativar"
+                    : "Tela ativa desativada — tocar para ativar"
+                }
+                aria-pressed={manterTelaAtiva}
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                  manterTelaAtiva
+                    ? "border-[#e2e8f0] bg-white text-amber-500 hover:bg-[#f1f5f9]"
+                    : "border-red-300 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-400"
+                }`}
+              >
+                <Sun
+                  size={17}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+                {!manterTelaAtiva && (
+                  <span
                     aria-hidden="true"
+                    className="pointer-events-none absolute h-[2px] w-6 -rotate-45 rounded-full bg-current"
                   />
-                  <span>Tela ativa</span>
-                </span>
-              )}
+                )}
+              </button>
             </div>
           )}
         </div>
@@ -1038,7 +1059,13 @@ export function PartidasClient() {
 
           {/* Card da Partida Ao Vivo */}
           {partidaAtiva ? (
-            <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
+            <section
+              className={`space-y-4 rounded-2xl border bg-white p-4 shadow-sm transition sm:p-5 ${
+                partidaAtiva.status === "pausada"
+                  ? "border-amber-300 ring-1 ring-amber-300/60 dark:border-amber-400/50 dark:ring-amber-400/30"
+                  : "border-[#e2e8f0]"
+              }`}
+            >
               {/* Placar simétrico com brasões e espaço amplo para os nomes sem cortar palavras */}
               <div className="space-y-1.5 pt-1">
                 <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
@@ -1087,6 +1114,7 @@ export function PartidasClient() {
                 const ultimoMinuto =
                   !tempoEsgotado && segundosRestantes <= 60;
                 const retaFinal = !tempoEsgotado && segundosRestantes <= 15;
+                const pausada = partidaAtiva.status === "pausada";
 
                 return (
                   <div className="space-y-2">
@@ -1094,11 +1122,13 @@ export function PartidasClient() {
                       className={`rounded-2xl border px-4 py-3.5 transition ${
                         tempoEsgotado
                           ? "border-red-300 bg-red-50/70"
-                          : retaFinal
-                            ? "border-red-200 bg-red-50/40"
-                            : ultimoMinuto
-                              ? "border-amber-200 bg-amber-50/40"
-                              : "border-[#e2e8f0] bg-[#f8fafc]"
+                          : pausada
+                            ? "border-amber-300 bg-amber-50 dark:border-amber-400/50 dark:bg-amber-500/15"
+                            : retaFinal
+                              ? "border-red-200 bg-red-50/40"
+                              : ultimoMinuto
+                                ? "border-amber-200 bg-amber-50/40"
+                                : "border-[#e2e8f0] bg-[#f8fafc]"
                       }`}
                     >
                       {/* Apenas o badge de status no topo, bem limpo */}
@@ -1107,31 +1137,35 @@ export function PartidasClient() {
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider ${
                             tempoEsgotado
                               ? "bg-red-600 text-white"
-                              : partidaAtiva.status === "em_andamento"
-                                ? "bg-red-600 text-white"
-                                : "bg-[#e2e8f0] text-[#475569]"
+                              : pausada
+                                ? "bg-amber-400 text-slate-950"
+                                : "bg-red-600 text-white"
                           }`}
                         >
-                          {partidaAtiva.status === "em_andamento" &&
-                            !tempoEsgotado && (
-                              <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                            )}
+                          {!pausada && !tempoEsgotado && (
+                            <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                          )}
+                          {pausada && !tempoEsgotado && (
+                            <Pause size={11} strokeWidth={2.5} aria-hidden="true" />
+                          )}
                           {tempoEsgotado
                             ? "Tempo esgotado"
-                            : partidaAtiva.status === "em_andamento"
-                              ? "Ao vivo"
-                              : "Pausada"}
+                            : pausada
+                              ? "Pausada"
+                              : "Ao vivo"}
                         </span>
                       </div>
 
                       <div className="mt-3 flex flex-col items-center justify-center text-center">
                         <span
                           className={`font-mono text-5xl font-black leading-none tracking-tight tabular-nums sm:text-6xl ${
-                            tempoEsgotado || retaFinal
+                            tempoEsgotado || (!pausada && retaFinal)
                               ? "text-red-600"
-                              : ultimoMinuto
-                                ? "text-amber-600"
-                                : "text-[#021849]"
+                              : pausada
+                                ? "text-amber-700 dark:text-amber-300"
+                                : ultimoMinuto
+                                  ? "text-amber-600"
+                                  : "text-[#021849]"
                           }`}
                         >
                           {formatarMinSeg(segundosAtuais)}
@@ -1139,12 +1173,13 @@ export function PartidasClient() {
                         {!tempoEsgotado && (
                           <p
                             className={`mt-2 text-xs font-bold tracking-wide ${
-                              ultimoMinuto
+                              pausada || ultimoMinuto
                                 ? "text-amber-700"
                                 : "text-[#5a6270]"
                             }`}
                           >
                             Faltam {formatarMinSeg(segundosRestantes)}
+                            {pausada ? " · cronômetro pausado" : ""}
                           </p>
                         )}
                       </div>
@@ -1153,10 +1188,10 @@ export function PartidasClient() {
                         <div
                           style={{ width: `${progressoPct}%` }}
                           className={`h-full rounded-full transition-all duration-500 ${
-                            tempoEsgotado || retaFinal
+                            tempoEsgotado || (!pausada && retaFinal)
                               ? "bg-red-600"
-                              : ultimoMinuto
-                                ? "bg-amber-500"
+                              : pausada || ultimoMinuto
+                                ? "bg-amber-400"
                                 : "bg-[#0066e6]"
                           }`}
                         />
@@ -1377,11 +1412,23 @@ export function PartidasClient() {
                             : "retomar",
                         )
                       }
-                      className="min-h-11 rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f8fafc]"
+                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs transition ${
+                        partidaAtiva.status === "pausada"
+                          ? "border-amber-400 bg-amber-400 font-extrabold text-slate-950 shadow-sm hover:bg-amber-300"
+                          : "border-[#cbd5e1] bg-white font-semibold text-[#1a1a2e] hover:bg-[#f8fafc]"
+                      }`}
                     >
-                      {partidaAtiva.status === "em_andamento"
-                        ? "Pausar"
-                        : "Retomar"}
+                      {partidaAtiva.status === "em_andamento" ? (
+                        <>
+                          <Pause size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                          <span>Pausar</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                          <span>Retomar</span>
+                        </>
+                      )}
                     </button>
 
                     {empatadoAgora &&
