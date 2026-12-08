@@ -546,20 +546,150 @@ function obterPartesIsoNoFuso(iso, fuso) {
   };
 }
 
-async function responderClima(supabase, grupo, cfg) {
-  const lat = cfg?.local_lat;
-  const lng = cfg?.local_lng;
+function extrairCoordsDeUrl(urlStr) {
+  if (!urlStr || typeof urlStr !== "string") return null;
+  const padroes = [
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+  ];
+  for (const regex of padroes) {
+    const match = urlStr.match(regex);
+    if (match) {
+      const lat = Number(match[1]);
+      const lng = Number(match[2]);
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180
+      ) {
+        return { lat, lng };
+      }
+    }
+  }
+  return null;
+}
+
+function isDominioMapaPermitido(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+    const h = u.hostname.toLowerCase();
+    return (
+      h === "maps.app.goo.gl" ||
+      h === "goo.gl" ||
+      h === "maps.google.com" ||
+      h === "www.google.com" ||
+      h === "google.com" ||
+      h === "www.google.com.br" ||
+      h === "google.com.br"
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function resolverCoordenadasGrupo(supabase, grupo, cfg) {
+  const latSalva = cfg?.local_lat;
+  const lngSalva = cfg?.local_lng;
   if (
-    typeof lat !== "number" ||
-    !Number.isFinite(lat) ||
-    typeof lng !== "number" ||
-    !Number.isFinite(lng)
+    typeof latSalva === "number" &&
+    Number.isFinite(latSalva) &&
+    typeof lngSalva === "number" &&
+    Number.isFinite(lngSalva)
   ) {
+    return { lat: latSalva, lng: lngSalva };
+  }
+
+  let encontradas = null;
+  const localUrl = typeof cfg?.local_url === "string" ? cfg.local_url.trim() : "";
+
+  if (localUrl) {
+    encontradas = extrairCoordsDeUrl(localUrl);
+    if (!encontradas && isDominioMapaPermitido(localUrl)) {
+      try {
+        const res = await fetch(localUrl, {
+          method: "GET",
+          redirect: "follow",
+          headers: {
+            "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
+          },
+          signal: AbortSignal.timeout(5_000),
+        });
+        encontradas = extrairCoordsDeUrl(res.url);
+        if (!encontradas) {
+          const html = await res.text();
+          encontradas = extrairCoordsDeUrl(html);
+        }
+      } catch {
+        // ignora erro ao expandir link curto
+      }
+    }
+  }
+
+  const localNome =
+    typeof cfg?.local_nome === "string" ? cfg.local_nome.trim() : "";
+  if (!encontradas && localNome.length >= 3) {
+    try {
+      const geoUrl = new URL("https://nominatim.openstreetmap.org/search");
+      geoUrl.searchParams.set("q", localNome);
+      geoUrl.searchParams.set("format", "jsonv2");
+      geoUrl.searchParams.set("countrycodes", "br");
+      geoUrl.searchParams.set("limit", "1");
+      const res = await fetch(geoUrl.toString(), {
+        headers: {
+          "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
+          "Accept-Language": "pt-BR,pt;q=0.9",
+        },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (res.ok) {
+        const lista = await res.json();
+        const primeiro = Array.isArray(lista) ? lista[0] : null;
+        const lat = Number(primeiro?.lat);
+        const lng = Number(primeiro?.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          encontradas = { lat, lng };
+        }
+      }
+    } catch {
+      // ignora erro no Nominatim
+    }
+  }
+
+  if (encontradas) {
+    // Persiste no grupo para evitar novas consultas nas próximas chamadas
+    try {
+      await supabase
+        .from("grupos")
+        .update({
+          config: {
+            ...(cfg && typeof cfg === "object" ? cfg : {}),
+            local_lat: encontradas.lat,
+            local_lng: encontradas.lng,
+          },
+        })
+        .eq("id", grupo.id);
+    } catch {
+      // não impede a resposta caso falhe o cache
+    }
+  }
+
+  return encontradas;
+}
+
+async function responderClima(supabase, grupo, cfg) {
+  const coords = await resolverCoordenadasGrupo(supabase, grupo, cfg);
+  if (!coords) {
     return [
       `🌦️ *Clima da partida — ${grupo.nome}*`,
       "Localização no mapa ainda não cadastrada. Peça ao ADM para selecionar o endereço do campo em *Configurações → Dados do Grupo*.",
     ].join("\n");
   }
+  const { lat, lng } = coords;
 
   const jogo = await buscarJogoAtual(supabase, grupo.id);
   if (!jogo) {

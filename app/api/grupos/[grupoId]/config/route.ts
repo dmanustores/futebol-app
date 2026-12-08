@@ -13,6 +13,68 @@ import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { botWhatsappEstaConfigurado } from "@/src/server/whatsapp-bot";
 
+function extrairCoordsDeUrl(urlStr: string): { lat: number; lng: number } | null {
+  const padroes = [
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+  ];
+  for (const regex of padroes) {
+    const match = urlStr.match(regex);
+    if (match) {
+      const lat = Number(match[1]);
+      const lng = Number(match[2]);
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180
+      ) {
+        return { lat, lng };
+      }
+    }
+  }
+  return null;
+}
+
+async function resolverCoordsDeLinkMapa(
+  rawUrl: string,
+): Promise<{ lat: number; lng: number } | null> {
+  const diretas = extrairCoordsDeUrl(rawUrl);
+  if (diretas) return diretas;
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    const h = u.hostname.toLowerCase();
+    const permitido =
+      h === "maps.app.goo.gl" ||
+      h === "goo.gl" ||
+      h === "maps.google.com" ||
+      h === "www.google.com" ||
+      h === "google.com" ||
+      h === "www.google.com.br" ||
+      h === "google.com.br";
+    if (!permitido) return null;
+
+    const res = await fetch(rawUrl, {
+      method: "GET",
+      redirect: "follow",
+      headers: {
+        "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    const daUrl = extrairCoordsDeUrl(res.url);
+    if (daUrl) return daUrl;
+    const html = await res.text();
+    return extrairCoordsDeUrl(html);
+  } catch {
+    return null;
+  }
+}
+
 /** GET /api/grupos/[grupoId]/config: dados e configurações do grupo. */
 export async function GET(
   _request: Request,
@@ -150,6 +212,16 @@ export async function PATCH(
     );
   }
 
+  let latFinal = local_lat;
+  let lngFinal = local_lng;
+  if (local_url && (latFinal === null || lngFinal === null)) {
+    const resolvidas = await resolverCoordsDeLinkMapa(local_url);
+    if (resolvidas) {
+      latFinal = resolvidas.lat;
+      lngFinal = resolvidas.lng;
+    }
+  }
+
   const novaConfigBruta: Record<string, unknown> = {
     ...configAtualBruta,
     chave_pix,
@@ -159,8 +231,8 @@ export async function PATCH(
     hora_sorteio,
     local_nome,
     local_url,
-    local_lat,
-    local_lng,
+    local_lat: latFinal,
+    local_lng: lngFinal,
     tempo_partida_minutos,
     limite_gols,
     regra_empate,
