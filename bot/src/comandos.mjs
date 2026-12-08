@@ -703,26 +703,63 @@ async function responderClima(supabase, grupo, cfg) {
   const { dataLocal, horaLocal } = obterPartesIsoNoFuso(jogo.data_hora, fuso);
   const chaveAlvo = `${dataLocal}T${horaLocal}`;
 
-  let dadosClima = null;
-  try {
-    const url = new URL("https://api.open-meteo.com/v1/forecast");
-    url.searchParams.set("latitude", String(lat));
-    url.searchParams.set("longitude", String(lng));
-    url.searchParams.set(
-      "hourly",
-      "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m",
-    );
-    url.searchParams.set("timezone", fuso);
-    url.searchParams.set("forecast_days", "16");
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.searchParams.set("latitude", String(lat));
+  url.searchParams.set("longitude", String(lng));
+  url.searchParams.set(
+    "hourly",
+    "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m",
+  );
+  url.searchParams.set("timezone", fuso);
+  url.searchParams.set("start_date", dataLocal);
+  url.searchParams.set("end_date", dataLocal);
 
-    const res = await fetch(url.toString(), {
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (res.ok) {
-      dadosClima = await res.json();
+  let dadosClima = null;
+  let foraDoAlcance = false;
+
+  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
+    try {
+      const res = await fetch(url.toString(), {
+        headers: {
+          "User-Agent": "PeneiraFC-Bot/1.0 (https://futebol-app-kappa.vercel.app)",
+        },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (res.ok) {
+        dadosClima = await res.json();
+        break;
+      }
+      const corpo = await res.text().catch(() => "");
+      console.error("[bot] Open-Meteo HTTP", res.status, corpo.slice(0, 200));
+      if (res.status === 400 && /range|date/i.test(corpo)) {
+        foraDoAlcance = true;
+        break;
+      }
+      if (res.status < 500 && res.status !== 429) {
+        break;
+      }
+    } catch (err) {
+      console.error(`[bot] Falha ao consultar Open-Meteo (tentativa ${tentativa + 1}):`, err);
     }
-  } catch (err) {
-    console.error("[bot] Falha ao consultar Open-Meteo:", err);
+    if (tentativa === 0) {
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+
+  if (foraDoAlcance) {
+    return [
+      `🌦️ *Clima da partida — ${grupo.nome}*`,
+      `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
+      "Previsão disponível apenas para partidas nos próximos 15 dias.",
+    ].join("\n");
+  }
+
+  if (!dadosClima) {
+    return [
+      `🌦️ *Clima da partida — ${grupo.nome}*`,
+      `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
+      "Não foi possível consultar o serviço de previsão do tempo agora. Tente novamente em instantes!",
+    ].join("\n");
   }
 
   const horarios = dadosClima?.hourly?.time;
@@ -732,7 +769,7 @@ async function responderClima(supabase, grupo, cfg) {
     return [
       `🌦️ *Clima da partida — ${grupo.nome}*`,
       `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
-      "Não foi possível obter a previsão para essa data/horário agora (disponível para os próximos 15 dias).",
+      "Previsão horária indisponível para essa data/horário (disponível para os próximos 15 dias).",
     ].join("\n");
   }
 
