@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import { Check, Search, X } from "lucide-react";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
@@ -52,6 +53,46 @@ export function MembrosGestaoClient() {
     apelido: string;
     senha: string;
   } | null>(null);
+  const [buscaNome, setBuscaNome] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState<
+    "todos" | "adm" | "fiscal" | "goleiro" | "linha"
+  >("todos");
+  const [filtroEstrelas, setFiltroEstrelas] = useState<string>("todas");
+
+  const membrosFiltrados = useMemo(() => {
+    const termo = buscaNome.trim().toLowerCase();
+    return membros.filter((m) => {
+      if (termo) {
+        const nomeMatch = m.usuario.nome.toLowerCase().includes(termo);
+        const apelidoMatch = m.apelido.toLowerCase().includes(termo);
+        if (!nomeMatch && !apelidoMatch) return false;
+      }
+
+      if (filtroStatus === "adm" && !m.papel_adm) return false;
+      if (filtroStatus === "fiscal" && (m.papel_adm || !m.papel_fiscal))
+        return false;
+      if (filtroStatus === "goleiro" && m.posicao !== "goleiro") return false;
+      if (filtroStatus === "linha" && m.posicao !== "linha") return false;
+
+      if (podeVerEstrelas && filtroEstrelas !== "todas") {
+        if (filtroEstrelas === "sem_nota") {
+          if (m.posicao === "goleiro" || m.estrelas != null) return false;
+        } else {
+          const alvoEstrelas = Number(filtroEstrelas);
+          if (m.posicao === "goleiro" || m.estrelas !== alvoEstrelas) {
+            return false;
+          }
+        }
+      }
+
+      return true;
+    });
+  }, [membros, buscaNome, filtroStatus, filtroEstrelas, podeVerEstrelas]);
+
+  const temFiltroAtivo =
+    buscaNome.trim() !== "" ||
+    filtroStatus !== "todos" ||
+    (podeVerEstrelas && filtroEstrelas !== "todas");
 
   useEffect(() => {
     let ativo = true;
@@ -436,16 +477,123 @@ export function MembrosGestaoClient() {
         </div>
       )}
 
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5 dark:border-[#1e3a6e] dark:bg-[#0d1e3d]">
         {carregando ? (
           <AppLoader mensagem="Carregando membros..." />
         ) : membros.length === 0 ? (
-          <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
+          <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270] dark:bg-[#071633] dark:text-[#9fb3d1]">
             Nenhum membro ativo neste grupo ainda.
           </p>
         ) : (
-          <ul className="divide-y divide-[#f1f5f9]">
-            {membros.map((m) => (
+          <>
+            <div className="mb-4 space-y-2.5 border-b border-[#f1f5f9] pb-4 dark:border-[#1e3a6e]">
+              <div
+                className={`grid grid-cols-1 gap-2.5 ${
+                  podeVerEstrelas
+                    ? "sm:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem]"
+                    : "sm:grid-cols-[minmax(0,1fr)_10.5rem]"
+                }`}
+              >
+                <div className="relative">
+                  <Search
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#5a6270] dark:text-[#9fb3d1]"
+                  />
+                  <input
+                    type="search"
+                    value={buscaNome}
+                    onChange={(e) => setBuscaNome(e.target.value)}
+                    placeholder="Buscar por nome ou apelido..."
+                    aria-label="Pesquisar membro por nome ou apelido"
+                    className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] py-2 pr-9 pl-9 text-sm text-[#1a1a2e] placeholder:text-[#5a6270] outline-none transition-colors focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:placeholder:text-[#9fb3d1] dark:focus:border-[#38c6ff]"
+                  />
+                  {buscaNome && (
+                    <button
+                      type="button"
+                      onClick={() => setBuscaNome("")}
+                      aria-label="Limpar busca por nome"
+                      className="tap-target absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1 text-[#5a6270] hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:text-white"
+                    >
+                      <X size={15} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <div
+                  className={`grid gap-2.5 ${
+                    podeVerEstrelas ? "grid-cols-2 sm:contents" : "grid-cols-1 sm:contents"
+                  }`}
+                >
+                  <select
+                    value={filtroStatus}
+                    onChange={(e) =>
+                      setFiltroStatus(
+                        e.target.value as
+                          | "todos"
+                          | "adm"
+                          | "fiscal"
+                          | "goleiro"
+                          | "linha",
+                      )
+                    }
+                    aria-label="Filtrar por status"
+                    className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#1a1a2e] outline-none transition-colors focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
+                  >
+                    <option value="todos">Status: Todos</option>
+                    <option value="adm">ADM</option>
+                    <option value="fiscal">Fiscal</option>
+                    <option value="goleiro">Goleiro</option>
+                    <option value="linha">Linha</option>
+                  </select>
+
+                  {podeVerEstrelas && (
+                    <select
+                      value={filtroEstrelas}
+                      onChange={(e) => setFiltroEstrelas(e.target.value)}
+                      aria-label="Filtrar por estrelas"
+                      className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#1a1a2e] outline-none transition-colors focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
+                    >
+                      <option value="todas">Estrelas: Todas</option>
+                      <option value="5">5 ★</option>
+                      <option value="4">4 ★</option>
+                      <option value="3">3 ★</option>
+                      <option value="2">2 ★</option>
+                      <option value="1">1 ★</option>
+                      <option value="sem_nota">Sem nota</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              {temFiltroAtivo && (
+                <div className="flex items-center justify-between text-xs text-[#5a6270] dark:text-[#9fb3d1]">
+                  <span>
+                    Exibindo {membrosFiltrados.length} de {membros.length} membros
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBuscaNome("");
+                      setFiltroStatus("todos");
+                      setFiltroEstrelas("todas");
+                    }}
+                    className="font-semibold text-[#0066e6] hover:underline dark:text-[#38c6ff]"
+                  >
+                    Limpar filtros
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {membrosFiltrados.length === 0 ? (
+              <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270] dark:bg-[#071633] dark:text-[#9fb3d1]">
+                Nenhum membro encontrado para os filtros selecionados.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a6e]">
+                {membrosFiltrados.map((m) => (
               <li
                 key={m.id}
                 className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6"
@@ -641,49 +789,76 @@ export function MembrosGestaoClient() {
                     ))}
 
                   {podeEditar && (
-                    <div className="flex flex-wrap items-center gap-2 lg:w-[20.5rem] lg:flex-nowrap lg:justify-end">
+                    <div
+                      role="group"
+                      aria-label={`Ações de ${m.apelido}`}
+                      className="inline-flex w-full sm:w-auto flex-nowrap items-stretch divide-x divide-[#cbd5e1] overflow-hidden rounded-xl border border-[#cbd5e1] bg-[#f8fafc] dark:divide-[#1e3a6e] dark:border-[#1e3a6e] dark:bg-[#071633]"
+                    >
                       {!m.papel_adm && (
                         <button
                           type="button"
                           disabled={salvandoId === m.id}
+                          aria-pressed={m.papel_fiscal}
+                          title={
+                            m.papel_fiscal ? "Remover Fiscal" : "Tornar Fiscal"
+                          }
                           onClick={() => alternarPapel(m, "papel_fiscal")}
-                          className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                          className={`inline-flex min-h-10 flex-1 sm:flex-initial items-center justify-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-55 ${
                             m.papel_fiscal
-                              ? "border-[#021849]/30 bg-[#e0ecff] text-[#021849] dark:border-[#38c6ff]/50 dark:bg-[#0066e6]/30 dark:text-white"
-                              : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
+                              ? "bg-[#e0ecff] text-[#021849] dark:bg-[#0066e6]/30 dark:text-white"
+                              : "text-[#1a1a2e] hover:bg-[#f1f5f9] dark:text-[#f1f5f9] dark:hover:bg-[#132952]"
                           }`}
                         >
-                          {m.papel_fiscal ? "Remover FISCAL" : "Tornar FISCAL"}
+                          {m.papel_fiscal && (
+                            <Check
+                              size={13}
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>Fiscal</span>
                         </button>
                       )}
 
                       <button
                         type="button"
                         disabled={salvandoId === m.id}
+                        aria-pressed={m.papel_adm}
+                        title={m.papel_adm ? "Remover Admin" : "Tornar Admin"}
                         onClick={() => alternarPapel(m, "papel_adm")}
-                        className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        className={`inline-flex min-h-10 flex-1 sm:flex-initial items-center justify-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-55 ${
                           m.papel_adm
-                            ? "border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] dark:border-[#38c6ff]/50 dark:bg-[#0066e6]/30 dark:text-[#7cc4ff]"
-                            : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
+                            ? "bg-[#e8f4ff] text-[#0066e6] dark:bg-[#0066e6]/30 dark:text-[#7cc4ff]"
+                            : "text-[#1a1a2e] hover:bg-[#f1f5f9] dark:text-[#f1f5f9] dark:hover:bg-[#132952]"
                         }`}
                       >
-                        {m.papel_adm ? "Remover ADM" : "Tornar ADM"}
+                        {m.papel_adm && (
+                          <Check
+                            size={13}
+                            strokeWidth={2.5}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>Admin</span>
                       </button>
 
                       <button
                         type="button"
                         disabled={salvandoId === m.id}
+                        title="Resetar senha"
                         onClick={() => resetarSenha(m)}
-                        className="inline-flex min-h-11 items-center whitespace-nowrap rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
+                        className="inline-flex min-h-10 flex-1 sm:flex-initial items-center justify-center whitespace-nowrap px-2.5 py-1.5 text-xs font-semibold text-[#5a6270] transition-colors hover:bg-[#f1f5f9] hover:text-[#1a1a2e] disabled:opacity-55 dark:text-[#cbd5e1] dark:hover:bg-[#132952] dark:hover:text-white"
                       >
-                        Resetar senha
+                        Reset Senha
                       </button>
                     </div>
                   )}
                 </div>
               </li>
-            ))}
-          </ul>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </section>
 
