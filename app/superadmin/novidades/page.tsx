@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { Toast } from "@/src/components/Toast";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 
 interface ComunicadoItem {
   id: string;
@@ -250,9 +251,10 @@ export default function SuperadminNovidadesPage() {
                     href={c.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
                   >
-                    WhatsApp ↗
+                    <WhatsappIcon className="h-4.5 w-4.5 shrink-0" />
+                    <span>WhatsApp</span>
                   </a>
                   <button
                     type="button"

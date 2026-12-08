@@ -42,7 +42,7 @@ export async function GET() {
     .limit(LIMITE_NOVIDADES_MODAL);
 
   if (error || !ativos || ativos.length === 0) {
-    return jsonOk({ comunicados: [], comunicado: null });
+    return jsonOk({ comunicados: [], ativos: [], comunicado: null });
   }
 
   const ids = ativos.map((c) => c.id);
@@ -57,6 +57,7 @@ export async function GET() {
 
   return jsonOk({
     comunicados: naoLidos,
+    ativos,
     comunicado: naoLidos[0] ?? null,
   });
 }
