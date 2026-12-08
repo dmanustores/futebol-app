@@ -8,7 +8,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  MessageCircle,
   RefreshCw,
   Shuffle,
   SlidersHorizontal,
@@ -19,6 +18,7 @@ import { EscolherSorteioManualModal } from "@/src/components/EscolherSorteioManu
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { Toast } from "@/src/components/Toast";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
@@ -466,7 +466,7 @@ export function TimesClient() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Link
             href={
               grupoId
@@ -477,47 +477,6 @@ export function TimesClient() {
           >
             Rodadas anteriores
           </Link>
-
-          {dados?.sorteio && mostrarTimes && (
-            <>
-              <a
-                href={urlWhatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
-              >
-                <MessageCircle
-                  size={ICON_SIZE.sm}
-                  strokeWidth={ICON_STROKE}
-                  className="shrink-0"
-                  aria-hidden="true"
-                />
-                <span>Compartilhar no WhatsApp</span>
-              </a>
-              <button
-                type="button"
-                onClick={copiarTimesTexto}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
-              >
-                {copiado ? (
-                  <Check
-                    size={ICON_SIZE.sm}
-                    strokeWidth={ICON_STROKE}
-                    className="shrink-0"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Copy
-                    size={ICON_SIZE.sm}
-                    strokeWidth={ICON_STROKE}
-                    className="shrink-0"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{copiado ? "Copiado!" : "Copiar"}</span>
-              </button>
-            </>
-          )}
 
           {grupos.length > 1 && (
             <select
@@ -534,6 +493,50 @@ export function TimesClient() {
                 </option>
               ))}
             </select>
+          )}
+
+          {dados?.sorteio && mostrarTimes && (
+            <div className="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={copiarTimesTexto}
+                title={copiado ? "Copiado!" : "Copiar times"}
+                aria-label={copiado ? "Times copiados" : "Copiar times"}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full transition hover:scale-105"
+              >
+                <span
+                  className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                    copiado
+                      ? "border-emerald-400 bg-emerald-50 text-emerald-700"
+                      : "border-[#cbd5e1] bg-white/80 text-[#475569] hover:border-[#94a3b8] hover:text-[#1a1a2e] dark:border-white/25 dark:bg-white/10 dark:text-white"
+                  }`}
+                >
+                  {copiado ? (
+                    <Check
+                      size={14}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Copy
+                      size={14}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+              </button>
+              <a
+                href={urlWhatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Compartilhar no WhatsApp"
+                aria-label="Compartilhar no WhatsApp"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
+              >
+                <WhatsappIcon className="h-7 w-7" />
+              </a>
+            </div>
           )}
         </div>
       </div>

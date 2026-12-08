@@ -19,9 +19,9 @@ import {
   Volume2,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
-import { VoltarMaisRodape, VoltarMaisTopo } from "@/src/components/VoltarMais";
 import {
   obterEstiloCorTime,
   obterNomeCurtoTime,
@@ -874,7 +874,6 @@ export function PartidasClient() {
 
   return (
     <PageContainer variante="padrao" className="space-y-4 sm:space-y-5">
-      {abaAtiva === "historico" && <VoltarMaisTopo />}
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
       {/* Cabeçalho padronizado */}
@@ -897,7 +896,7 @@ export function PartidasClient() {
               </p>
             ) : abaAtiva === "historico" ? (
               <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
-                Rodadas encerradas dos últimos 90 dias (somente leitura)
+                Jogos em andamento e rodadas encerradas dos últimos 90 dias
               </p>
             ) : null}
           </div>
@@ -1025,7 +1024,85 @@ export function PartidasClient() {
       </div>
 
       {abaAtiva === "historico" ? (
-        <HistoricoClient embutido grupoIdExterno={grupoId || undefined} />
+        <div className="space-y-4 sm:space-y-5">
+          {dados &&
+            (encerradas.length > 0 || dados.partidasDiaEncerradas) && (
+              <div className="space-y-3">
+                <div className="flex justify-center">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider ${
+                      dados.partidasDiaEncerradas
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
+                        : "bg-[#0066e6] text-white"
+                    }`}
+                  >
+                    {!dados.partidasDiaEncerradas && (
+                      <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                    )}
+                    {dados.partidasDiaEncerradas
+                      ? "Rodada de hoje · Encerrada"
+                      : "Jogos em Andamento"}
+                  </span>
+                </div>
+
+                {/* Histórico de partidas do dia */}
+                {encerradas.length > 0 && (
+                  <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
+                    <h2 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#1a1a2e] sm:text-sm">
+                      Histórico do dia
+                    </h2>
+                    <ul className="divide-y divide-[#f1f5f9] text-xs">
+                      {encerradas.map((p) => (
+                        <li
+                          key={p.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                        >
+                          <span className="flex flex-wrap items-center gap-1.5 font-semibold text-[#1a1a2e]">
+                            <span className="text-[#475569]">#{p.numero}</span>
+                            <BolinhaCor
+                              letra={p.time_casa}
+                              nomesTimes={nomesTimes}
+                              tamanho="h-2 w-2"
+                            />
+                            <span>
+                              {obterNomeCurtoTime(p.time_casa, nomesTimes)}
+                            </span>
+                            <strong className="rounded-md bg-[#f1f5f9] px-1.5 py-0.5 font-extrabold text-[#1a1a2e]">
+                              {p.gols_casa} × {p.gols_visitante}
+                            </strong>
+                            <BolinhaCor
+                              letra={p.time_visitante}
+                              nomesTimes={nomesTimes}
+                              tamanho="h-2 w-2"
+                            />
+                            <span>
+                              {obterNomeCurtoTime(p.time_visitante, nomesTimes)}
+                            </span>
+                          </span>
+                          <span className="rounded-full bg-[#f8fafc] px-2.5 py-0.5 text-xs font-semibold text-[#5a6270]">
+                            {p.vencedor === "empate"
+                              ? `Empate (saiu ${
+                                  p.proximo_fora
+                                    ? obterNomeCurtoTime(
+                                        p.proximo_fora,
+                                        nomesTimes,
+                                      )
+                                    : "-"
+                                })`
+                              : p.vencedor
+                                ? `Vitória ${obterNomeCurtoTime(p.vencedor, nomesTimes)}`
+                                : "Encerrada"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </div>
+            )}
+
+          <HistoricoClient embutido grupoIdExterno={grupoId || undefined} />
+        </div>
       ) : carregando ? (
         <AppLoader mensagem="Carregando partidas..." />
       ) : !dados ? (
@@ -1564,9 +1641,10 @@ export function PartidasClient() {
                     href={dados.whatsappResumoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                   >
-                    Enviar resultado no WhatsApp ↗
+                    <WhatsappIcon className="h-5 w-5 shrink-0" />
+                    <span>Enviar resultado no WhatsApp</span>
                   </a>
                 )}
 
@@ -1825,65 +1903,68 @@ export function PartidasClient() {
             )
           )}
 
-          {/* Classificação final do dia */}
+          {/* Classificação do dia */}
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
-            {encerradas.length > 0 && (() => {
-              const ultima = encerradas[encerradas.length - 1];
-              const vencedorLetra: TimeLetra | null =
-                ultima.vencedor === "A" ||
-                ultima.vencedor === "B" ||
-                ultima.vencedor === "C"
-                  ? ultima.vencedor
-                  : null;
-              return (
-                <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/60 px-3 py-2 text-[0.7rem] sm:text-xs">
-                  <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-extrabold text-[#1a1a2e]">
-                    <span className="uppercase tracking-wider text-[#0066e6]">
-                      Última #{ultima.numero}:
+            {encerradas.length > 0 &&
+              (() => {
+                const ultima = encerradas[encerradas.length - 1];
+                const vencedorLetra: TimeLetra | null =
+                  ultima.vencedor === "A" ||
+                  ultima.vencedor === "B" ||
+                  ultima.vencedor === "C"
+                    ? ultima.vencedor
+                    : null;
+                return (
+                  <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/60 px-3 py-2 text-[0.7rem] sm:text-xs">
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-extrabold text-[#1a1a2e]">
+                      <span className="uppercase tracking-wider text-[#0066e6]">
+                        Última #{ultima.numero}:
+                      </span>
+                      <span>
+                        {obterNomeCurtoTime(ultima.time_casa, nomesTimes)}
+                      </span>
+                      <span className="rounded bg-white px-1.5 py-0.5 font-black tabular-nums">
+                        {ultima.gols_casa} × {ultima.gols_visitante}
+                      </span>
+                      <span>
+                        {obterNomeCurtoTime(ultima.time_visitante, nomesTimes)}
+                      </span>
                     </span>
-                    <span>
-                      {obterNomeCurtoTime(ultima.time_casa, nomesTimes)}
-                    </span>
-                    <span className="rounded bg-white px-1.5 py-0.5 font-black tabular-nums">
-                      {ultima.gols_casa} × {ultima.gols_visitante}
-                    </span>
-                    <span>
-                      {obterNomeCurtoTime(ultima.time_visitante, nomesTimes)}
-                    </span>
-                  </span>
-                  {vencedorLetra ? (
-                    <span
-                      title={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
-                      aria-label={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
-                      className="inline-flex shrink-0 items-center gap-1.5"
-                    >
-                      <Trophy
-                        size={14}
-                        strokeWidth={ICON_STROKE}
-                        className="text-amber-400"
-                        aria-hidden="true"
-                      />
-                      <BolinhaCor
-                        letra={vencedorLetra}
-                        nomesTimes={nomesTimes}
-                        tamanho="h-3 w-3"
-                      />
-                    </span>
-                  ) : ultima.vencedor === "empate" ? (
-                    <span
-                      title="Empate"
-                      className="shrink-0 text-[0.7rem] font-semibold text-[#5a6270]"
-                    >
-                      Empate
-                    </span>
-                  ) : null}
-                </div>
-              );
-            })()}
+                    {vencedorLetra ? (
+                      <span
+                        title={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
+                        aria-label={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
+                        className="inline-flex shrink-0 items-center gap-1.5"
+                      >
+                        <Trophy
+                          size={14}
+                          strokeWidth={ICON_STROKE}
+                          className="text-amber-400"
+                          aria-hidden="true"
+                        />
+                        <BolinhaCor
+                          letra={vencedorLetra}
+                          nomesTimes={nomesTimes}
+                          tamanho="h-3 w-3"
+                        />
+                      </span>
+                    ) : ultima.vencedor === "empate" ? (
+                      <span
+                        title="Empate"
+                        className="shrink-0 text-[0.7rem] font-semibold text-[#5a6270]"
+                      >
+                        Empate
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })()}
 
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#1a1a2e] sm:text-sm">
-                Classificação do dia ({encerradas.length} encerradas)
+                {dados.partidasDiaEncerradas
+                  ? `Classificação do dia (${encerradas.length} encerradas)`
+                  : `Classificação do dia rolando (${encerradas.length} encerradas)`}
               </h2>
               {encerradas.length > 0 && (
                 <a
@@ -1910,21 +1991,9 @@ export function PartidasClient() {
                   }}
                   title="Copiar resultado e abrir no WhatsApp"
                   aria-label="Copiar resultado e abrir no WhatsApp"
-                  className="inline-flex shrink-0 items-center justify-center rounded-full p-1 text-[#16a34a] transition hover:bg-[#25D366]/15 dark:text-[#4ade80] dark:hover:bg-[#25D366]/20"
+                  className="inline-flex shrink-0 items-center justify-center rounded-full p-1 transition hover:scale-105 hover:opacity-90"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-5 w-5"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
-                    <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
-                  </svg>
+                  <WhatsappIcon className="h-7 w-7" />
                 </a>
               )}
             </div>
@@ -2002,55 +2071,6 @@ export function PartidasClient() {
                       {j.assistencias > 0
                         ? ` · ${j.assistencias} assist.`
                         : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Histórico de partidas do dia */}
-          {encerradas.length > 0 && (
-            <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
-              <h2 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#1a1a2e] sm:text-sm">
-                Histórico do dia
-              </h2>
-              <ul className="divide-y divide-[#f1f5f9] text-xs">
-                {encerradas.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <span className="flex flex-wrap items-center gap-1.5 font-semibold text-[#1a1a2e]">
-                      <span className="text-[#475569]">#{p.numero}</span>
-                      <BolinhaCor
-                        letra={p.time_casa}
-                        nomesTimes={nomesTimes}
-                        tamanho="h-2 w-2"
-                      />
-                      <span>{obterNomeCurtoTime(p.time_casa, nomesTimes)}</span>
-                      <strong className="rounded-md bg-[#f1f5f9] px-1.5 py-0.5 font-extrabold text-[#1a1a2e]">
-                        {p.gols_casa} × {p.gols_visitante}
-                      </strong>
-                      <BolinhaCor
-                        letra={p.time_visitante}
-                        nomesTimes={nomesTimes}
-                        tamanho="h-2 w-2"
-                      />
-                      <span>
-                        {obterNomeCurtoTime(p.time_visitante, nomesTimes)}
-                      </span>
-                    </span>
-                    <span className="rounded-full bg-[#f8fafc] px-2.5 py-0.5 text-xs font-semibold text-[#5a6270]">
-                      {p.vencedor === "empate"
-                        ? `Empate (saiu ${
-                            p.proximo_fora
-                              ? obterNomeCurtoTime(p.proximo_fora, nomesTimes)
-                              : "-"
-                          })`
-                        : p.vencedor
-                          ? `Vitória ${obterNomeCurtoTime(p.vencedor, nomesTimes)}`
-                          : "Encerrada"}
                     </span>
                   </li>
                 ))}
@@ -2206,7 +2226,6 @@ export function PartidasClient() {
           </div>
         </div>
       )}
-      {abaAtiva === "historico" && <VoltarMaisRodape />}
     </PageContainer>
   );
 }

@@ -13,11 +13,11 @@ import {
   Medal,
   Minus,
   Percent,
-  Share2,
   Shield,
   Target,
   Trophy,
 } from "lucide-react";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import {
   ABAS_RANKING,
   PERIODOS_RANKING,
@@ -312,7 +312,7 @@ export function RankingClient() {
 
       {/* Seletor de período */}
       <div
-        className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"
+        className="flex flex-wrap gap-1.5"
         role="group"
         aria-label="Período do ranking"
       >
@@ -329,7 +329,7 @@ export function RankingClient() {
                 setPeriodo(p.id);
               }}
               aria-pressed={ativo}
-              className={`min-h-11 shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`min-h-11 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
                 ativo
                   ? "bg-[#021849] text-white dark:bg-[#0066e6]"
                   : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#9fb3d1] dark:hover:text-[#f1f5f9]"
@@ -341,11 +341,11 @@ export function RankingClient() {
         })}
       </div>
 
-      {/* Carrossel horizontal de abas acessível por teclado */}
+      {/* Abas de categorias acessíveis por teclado */}
       <div
         role="tablist"
         aria-label="Categorias do ranking"
-        className="no-scrollbar flex gap-2 overflow-x-auto pb-1"
+        className="flex flex-wrap gap-1.5"
       >
         {ABAS_RANKING.map((item, idx) => {
           const ativo = aba === item.id;
@@ -361,7 +361,7 @@ export function RankingClient() {
               tabIndex={ativo ? 0 : -1}
               onClick={() => setAba(item.id)}
               onKeyDown={(e) => onTabKeyDown(idx, e)}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
                 ativo
                   ? "bg-[#0066e6] text-white shadow-xs"
                   : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#9fb3d1] dark:hover:text-[#f1f5f9]"
@@ -465,11 +465,7 @@ export function RankingClient() {
                     rel="noopener noreferrer"
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-emerald-700"
                   >
-                    <Share2
-                      size={ICON_SIZE.sm}
-                      strokeWidth={ICON_STROKE}
-                      aria-hidden="true"
-                    />
+                    <WhatsappIcon className="h-5 w-5 shrink-0 rounded-full ring-1 ring-white/35" />
                     <span>Texto</span>
                   </a>
                 </div>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ImageDown, MessageCircle } from "lucide-react";
+import { Check, Copy, ImageDown } from "lucide-react";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import {
   gerarTextoCartaWhatsapp,
   type EstatisticasTemporada,
@@ -233,7 +234,7 @@ export function CartaJogadorCard({ nomeUsuario, stats }: Props) {
             rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2.5 py-2.5 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-emerald-700"
           >
-            <MessageCircle size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
+            <WhatsappIcon className="h-5 w-5 shrink-0 rounded-full ring-1 ring-white/35" />
             <span>Texto</span>
           </a>
           <button

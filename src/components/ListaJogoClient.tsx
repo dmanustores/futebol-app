@@ -17,6 +17,7 @@ import {
 } from "@/src/components/StatusPagamentoBadge";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 
 interface GrupoItem {
   id: string;
@@ -932,16 +933,10 @@ export function ListaJogoClient() {
     }
 
     const texto = linhas.join("\n");
-    try {
-      await navigator.clipboard.writeText(texto);
-      setToastTipo("sucesso");
-      setToastMsg("Lista copiada! Cole no grupo do WhatsApp.");
-    } catch {
-      window.open(
-        `https://wa.me/?text=${encodeURIComponent(texto)}`,
-        "_blank",
-        "noopener,noreferrer",
-      );
+    const urlWhatsapp = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+    const janela = window.open(urlWhatsapp, "_blank", "noopener,noreferrer");
+    if (!janela) {
+      window.location.assign(urlWhatsapp);
     }
   }
 
@@ -1141,26 +1136,11 @@ export function ListaJogoClient() {
                 <button
                   type="button"
                   onClick={copiarListaWhatsApp}
-                  title="Copiar lista para WhatsApp"
-                  aria-label="Copiar lista para WhatsApp"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
+                  title="Enviar lista no WhatsApp"
+                  aria-label="Enviar lista no WhatsApp"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-3.5 w-3.5"
-                    aria-hidden="true"
-                  >
-                    <circle cx="18" cy="5" r="3" />
-                    <circle cx="6" cy="12" r="3" />
-                    <circle cx="18" cy="19" r="3" />
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                  </svg>
+                  <WhatsappIcon className="h-7 w-7" />
                 </button>
               </div>
             </div>
