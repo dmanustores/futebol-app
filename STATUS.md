@@ -1,6 +1,6 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 07/12/2026  
+**Última atualização:** 08/12/2026  
 **Último commit de referência:** `8ed9979` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
@@ -9,9 +9,9 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 85/85 testes aprovados em 18 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 90/90 testes aprovados em 19 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
-- **Build de produção (`npm run build`):** aprovado (57/57 páginas geradas)
+- **Build de produção (`npm run build`):** aprovado (59/59 páginas geradas)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
 
 ---
@@ -148,16 +148,17 @@
   - `bot/src/comandos.mjs`: leitura de `formas_pagamento_aceitas` para exibir dinamicamente na legenda do `!lista` apenas os status aplicáveis (`✅ Pix pago`, `💵 No local`), ocultar `!pix` do `!ajuda` e responder adequadamente em `!pix` quando o grupo recebe apenas no local.
 - **Comando `!clima` (previsão do tempo para a partida):**
   - `bot/src/comandos.mjs`: adicionado comando `!clima` (também aceita `!tempo`, `!previsao` e `!previsaotempo`) consultando a API gratuita Open-Meteo com `local_lat`/`local_lng` do grupo e o horário exato do próximo jogo no fuso local, exibindo condição, temperatura, chance de chuva, vento e frase boleira contextualizada para o Plano Pro.
+  - **Correção de localização sem coordenadas salvas:** `bot/src/comandos.mjs` (`resolverCoordenadasGrupo`) e `app/api/grupos/[grupoId]/config/route.ts` (`resolverCoordsDeLinkMapa`) agora extraem automaticamente `local_lat` e `local_lng` de links do Google Maps (inclusive links curtos `maps.app.goo.gl`) ou do nome do local via Nominatim, persistindo em `grupos.config` para as próximas consultas.
 - **Remoção do termo `"racha"` e banner PWA minimalista:**
   - `app/(app)/inicio/page.tsx`, `src/components/AppNav.tsx` e `src/components/NotificacoesPushCard.tsx`: substituídas todas as ocorrências de `"racha"` por `"jogo"` / `"partida"` (`"Seu jogo organizado"`, `"Seu painel do jogo"`, `"avisos da partida"`, `"notificações da partida"`).
   - `src/components/InstalarAppBanner.tsx`: simplificado o banner superior mantendo o destaque âmbar com texto curto e direto (`"Instale o atalho (...)"` / `"Receba avisos da lista e dos times"`), sem encavalar múltiplas linhas no mobile (o passo a passo completo continua no modal **Como instalar**).
-- **Validação pós-edição:** `npx tsc --noEmit` (0 erros), `npx eslint app src` (0 erros) e `npm run build` (54/54 páginas geradas) aprovados.
+- **Validação pós-edição:** `node --check bot/src/comandos.mjs` e `npx eslint app/api/grupos/[grupoId]/config/route.ts` aprovados (0 erros).
 
 ---
 
 ## Estrutura de Banco e Testes
 
-- **Migrations (`supabase/migrations/`):** 28 arquivos (`0001_base.sql` até `0025_sorteio_manual_finalizado.sql`).
+- **Migrations (`supabase/migrations/`):** 29 arquivos (`0001_base.sql` até `0026_erros_sistema.sql`).
 - **Base permanente de estatísticas por rodada (Fase 1 — Ranking e Perfil) `[CONCLUÍDO]`** *(migration `0022_estatisticas_rodada.sql` aplicada no Supabase; 0 jogos encerrados pendentes de backfill)*:
   - `supabase/migrations/0022_estatisticas_rodada.sql`: tabela `estatisticas_rodada` (RLS ativo sem políticas, `unique (membro_id, data_jogo)`, sem FK para `jogos` para sobreviver à limpeza de 90 dias) e colunas `mostrar_no_ranking` / `numero_camisa` em `membros`.
   - `src/domain/estatisticas.ts` e `tests/unit/estatisticas.test.ts`: cálculo puro de partidas, vitórias, empates, derrotas, gols, assistências e gols sofridos por goleiro, ignorando convidados.
@@ -179,7 +180,13 @@
   - Fase 2: `app/api/superadmin/feedbacks/route.ts` (`GET` sem telefone), `app/api/superadmin/feedbacks/[feedbackId]/route.ts` (`PATCH` com `registrarLog`), `src/components/FeedbacksSuperadminClient.tsx` (com botão de cópia em ícone compacto), `app/superadmin/feedbacks/page.tsx` e atalhos em `app/(app)/inicio/page.tsx`, `app/superadmin/page.tsx` e `src/components/SuperadminNav.tsx`.
   - Fase 3: limpeza global de relatos `resolvido` (> 90 dias) em `executarTickTodosGrupos` (`src/server/tick.ts`), atualização do Termo LGPD em `app/(publico)/termos/page.tsx` e documentação em `docs/PRD.md`.
   - Print opcional (Fase 4): `supabase/migrations/0020_feedbacks_print.sql` (`print_path`), `app/api/feedback/url-upload/route.ts` (URL assinada no bucket privado `comprovantes/feedbacks/...`), compressão no navegador (`src/lib/comprimir-imagem.ts`) em `FeedbackModal`, visualização por URL assinada em `FeedbacksSuperadminClient.tsx` e remoção automática dos arquivos no Storage ao limpar relatos resolvidos (`src/server/tick.ts`).
-- **Testes unitários (`tests/unit/`):** 18 suítes (84 testes aprovados) cobrindo caixa, estatísticas por rodada, feedback, lembrete de vagas, catálogo de mensagens/planos, mural, pagamento, partidas, perfil/ranking schema, Pix, presença, promoção, ranking v2, semana completa, sorteio e temporada.
+- **Radar automático de erros do sistema `[CONCLUÍDO]`** *(migration `0026_erros_sistema.sql` aplicada no Supabase)*:
+  - `supabase/migrations/0026_erros_sistema.sql`: tabela `erros_sistema` (RLS ativo sem políticas públicas, índice único parcial por `assinatura` enquanto `status in ('novo', 'em_analise', 'ignorado')`) e função RPC atômica `registrar_erro_sistema` para agrupar ocorrências repetidas em uma única linha com contador e reabrir linha nova em regressões após `resolvido`.
+  - `src/schemas/erros-sistema.ts` e `tests/unit/erros-sistema.test.ts`: validação Zod, mascaramento de tokens/JWTs/chaves e normalização de rotas/mensagens com UUIDs (`90/90` testes aprovados).
+  - `src/server/radar-erros.ts`, `src/server/auth/sessao.ts`, `src/server/guards.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts`, `app/api/jogos/[jogoId]/lista/route.ts` e `src/server/tick.ts`: captura automática em `after()` de respostas `>= 500` em `jsonErro` (com cabeçalho `x-radar-erro-registrado` para evitar duplicidade) e limpeza automática de erros `resolvido`/`ignorado` com mais de 90 dias em `executarTickTodosGrupos`.
+  - `app/api/radar-erros/route.ts`, `src/components/RadarErrosClient.tsx`, `app/error.tsx`, `app/global-error.tsx` e `app/layout.tsx`: endpoint público com rate limit por IP, interceptação global de erros JS/promises não tratadas e `fetch` 5xx não registrados no servidor, e Error Boundaries de página/global com envio automático.
+  - `app/api/superadmin/erros/route.ts`, `app/api/superadmin/erros/[erroId]/route.ts`, `src/components/RadarErrosTab.tsx`, `src/components/FeedbacksSuperadminClient.tsx` e `app/superadmin/page.tsx`: aba **Radar de erros** dentro de `/superadmin/feedbacks` com tabela em linhas (desktop) e cards (mobile), filtros por status/origem, detalhes técnicos expansíveis, nota interna, troca de status com auditoria e botão **Copiar** formatado para análise.
+- **Testes unitários (`tests/unit/`):** 19 suítes (90 testes aprovados) cobrindo caixa, radar de erros, estatísticas por rodada, feedback, lembrete de vagas, catálogo de mensagens/planos, mural, pagamento, partidas, perfil/ranking schema, Pix, presença, promoção, ranking v2, semana completa, sorteio e temporada.
 - **Skills do agente (`.agent/skills/`):** adicionadas as skills `tdd`, `code-review` e `diagnosing-bugs` adaptadas de `mattpocock/skills` (`.agent/skills/tdd/SKILL.md`, `.agent/skills/code-review/SKILL.md` e `.agent/skills/diagnosing-bugs/SKILL.md`), além da skill `qa-seguranca` (`.agent/skills/qa-seguranca/SKILL.md`) e do reforço de trava de segurança em `.agent/rules/validacao-projeto.md` para prevenção de ações destrutivas, QA sistemático em fluxos críticos e atualização obrigatória do `STATUS.md`.
 - **Auditoria de layout (`.agent/skills/impeccable/`, `.agent/skills/hallmark/`, `.agents/hooks.json`, `.gitignore`, `eslint.config.mjs`, `PRODUCT.md`, `DESIGN.md`):** instalados o **Impeccable** (motor `v0.1.36`) e o **Hallmark** em versão enxuta; `eslint.config.mjs` atualizado para ignorar `.agent/**` e `.agents/**`; criados `PRODUCT.md` e `DESIGN.md` na raiz consolidando as regras do `docs/PRD.md`, tokens de `app/globals.css`, navegação de `AppNav.tsx` e os critérios validados na auditoria.
 - **Correções P1/P2 e auditoria visual ao vivo (`app/layout.tsx`, `app/(publico)/login/page.tsx`, `app/(publico)/termos/page.tsx`, `src/components/AppLoader.tsx`, `src/components/PendentesNotificacaoProvider.tsx`, `src/components/AppNav.tsx`, `src/components/PartidasClient.tsx`, `src/components/MapaLinksIcones.tsx`, `src/components/ListaJogoClient.tsx`):** liberado zoom em mobile (remoção de `maximumScale: 1`), corrigido contraste de placeholder em `/login` (`3.3:1` → aprovado no `impeccable detect`), ampliado alvo de toque do link de retorno em `/termos` (`min-h-11`), adicionados `aria-hidden="true"` e `motion-reduce:animate-none` em ícones/spinners, substituído `transition-all` por `transition-colors`/`transition-transform` em `AppNav.tsx`, adicionado contorno `ring-1 ring-black/15 dark:ring-white/35` no marcador de cor dos times em `PartidasClient.tsx` (visibilidade do Time Preto no modo escuro), ampliados alvos de toque na barra superior/drawer de `AppNav.tsx` e `MapaLinksIcones.tsx`, e reformulados os itens de Titulares e Suplentes em `ListaJogoClient.tsx` para cards individuais em pílulas arredondadas (`rounded-full`, `h-7`/`h-8` uniformes): linha superior com posição + `nome` completo e `Trash2` circular na extremidade direita; linha inferior com posição (`Linha`/`Goleiro`) + convidado (`Conv. ...`) à esquerda e pagamento (`Pago`/`Pendente`/`No local`) + troca (`Repeat`) circular à direita abaixo da lixeira. Concluída inspeção visual ao vivo (claro/escuro, mobile `390×844` e desktop `1280×800`) em `/login`, `/termos`, `/inicio`, `/lista`, `/partidas` e `/gestao`.
