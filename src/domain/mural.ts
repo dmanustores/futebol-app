@@ -1,4 +1,7 @@
-import type { RodadaCalculada } from "./cronograma.ts";
+import {
+  TOLERANCIA_ENCERRAMENTO_JOGO_MS,
+  type RodadaCalculada,
+} from "./cronograma.ts";
 import { obterPartesNoFuso } from "./tempo.ts";
 
 export interface AvisoMuralBase {
@@ -79,8 +82,11 @@ export function filtrarAvisosMural<T extends AvisoMuralBase>(
     statusJogoAtual != null &&
     statusJogoAtual !== "aberto" &&
     statusJogoAtual !== "agendado";
+  const sorteioJaConfirmado = statusJogoAtual === "sorteado";
   const jogoEncerradoOuCancelado =
-    statusJogoAtual === "encerrado" || statusJogoAtual === "cancelado";
+    statusJogoAtual === "encerrado" ||
+    statusJogoAtual === "cancelado" ||
+    agoraMs > rodada.dataHoraJogo.getTime() + TOLERANCIA_ENCERRAMENTO_JOGO_MS;
 
   const tiposVistos = new Set<string>();
 
@@ -109,6 +115,10 @@ export function filtrarAvisosMural<T extends AvisoMuralBase>(
       (ehDiaDoJogo || listaNaoEstaMaisAberta) &&
       TIPOS_CAPTACAO_LISTA.has(aviso.tipo)
     ) {
+      return false;
+    }
+
+    if (sorteioJaConfirmado && aviso.tipo === "lista_completa_dia_jogo") {
       return false;
     }
 

@@ -201,4 +201,44 @@ describe("Filtro do mural de avisos por ciclo e dia do jogo", () => {
     });
     assert.deepEqual(naQuarta, []);
   });
+
+  it("oculta lista_completa_dia_jogo após sorteio confirmado e oculta sorteio após o dia do jogo", () => {
+    const agoraJogo = new Date("2026-12-07T17:00:00-03:00");
+    const rodada = calcularRodadaAtual(agoraJogo, CONFIG_PADRAO, FUSO);
+
+    const avisos = [
+      {
+        id: "completa",
+        tipo: "lista_completa_dia_jogo",
+        texto: "Casa cheia!",
+        criado_em: "2026-12-07T09:00:00-03:00",
+      },
+      {
+        id: "times",
+        tipo: "times_confirmados",
+        texto: "Times sorteados!",
+        criado_em: "2026-12-07T16:35:00-03:00",
+      },
+    ];
+
+    const duranteDiaSorteado = filtrarAvisosMural(avisos, {
+      agora: agoraJogo,
+      fuso: FUSO,
+      rodada,
+      statusJogoAtual: "sorteado",
+    });
+    assert.deepEqual(
+      duranteDiaSorteado.map((a) => a.id),
+      ["times"],
+    );
+
+    const aposJogo = new Date("2026-12-07T22:00:00-03:00");
+    const depoisDoJogo = filtrarAvisosMural(avisos, {
+      agora: aposJogo,
+      fuso: FUSO,
+      rodada,
+      statusJogoAtual: "sorteado",
+    });
+    assert.deepEqual(depoisDoJogo, []);
+  });
 });

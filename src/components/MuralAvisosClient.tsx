@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
+import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface AvisoItem {
@@ -11,6 +14,14 @@ interface AvisoItem {
   criado_em: string;
   caminhoDestino?: string;
   whatsappUrl: string;
+}
+
+interface NovidadeAtiva {
+  id: string;
+  titulo: string;
+  mensagem: string;
+  versao: string | null;
+  criado_em: string;
 }
 
 function montarWhatsappNoCliente(aviso: AvisoItem): string {
@@ -25,6 +36,51 @@ function montarWhatsappNoCliente(aviso: AvisoItem): string {
   return `https://wa.me/?text=${encodeURIComponent(textoFinal)}`;
 }
 
+/**
+ * Renderiza o texto do aviso com formatação segura em negrito para:
+ * - Trechos entre asteriscos (*Time A:*) usados no padrão WhatsApp
+ * - Prefixos de times no início da linha (Time A:, TIME B:, Time Azul:, etc.)
+ */
+function renderizarTextoAviso(texto: string) {
+  const linhas = texto.split("\n");
+  return linhas.map((linha, idxLinha) => {
+    const partes = linha.split(/(\*[^*\n]+\*)/g);
+    const conteudoLinha = partes.map((parte, idxParte) => {
+      if (parte.startsWith("*") && parte.endsWith("*") && parte.length > 2) {
+        return (
+          <strong
+            key={`${idxLinha}-${idxParte}`}
+            className="font-bold text-[#021849] dark:text-white"
+          >
+            {parte.slice(1, -1)}
+          </strong>
+        );
+      }
+
+      const matchTime = parte.match(/^(\s*Time\s+[^:\n]{1,25}:)(.*)$/i);
+      if (idxParte === 0 && matchTime) {
+        return (
+          <Fragment key={`${idxLinha}-${idxParte}`}>
+            <strong className="font-bold text-[#021849] dark:text-white">
+              {matchTime[1]}
+            </strong>
+            {matchTime[2]}
+          </Fragment>
+        );
+      }
+
+      return <Fragment key={`${idxLinha}-${idxParte}`}>{parte}</Fragment>;
+    });
+
+    return (
+      <Fragment key={idxLinha}>
+        {conteudoLinha}
+        {idxLinha < linhas.length - 1 && <br />}
+      </Fragment>
+    );
+  });
+}
+
 export function MuralAvisosClient({
   grupos,
 }: {
@@ -32,7 +88,23 @@ export function MuralAvisosClient({
 }) {
   const [grupoId, setGrupoId] = useState(grupos[0]?.id ?? "");
   const [avisos, setAvisos] = useState<AvisoItem[]>([]);
+  const [novidades, setNovidades] = useState<NovidadeAtiva[]>([]);
   const [carregando, setCarregando] = useState(Boolean(grupos[0]?.id));
+
+  useEffect(() => {
+    let ativo = true;
+    fetch("/api/me/comunicado-pendente")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!ativo || !data) return;
+        const lista = Array.isArray(data.ativos) ? data.ativos : [];
+        setNovidades(lista);
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!grupoId) return;
@@ -77,6 +149,46 @@ export function MuralAvisosClient({
         )}
       </div>
 
+      {novidades.length > 0 && (
+        <div className="mb-4 rounded-xl border border-[#bfdbfe] bg-[#eef6ff] p-3.5 dark:border-[#1e3a6e] dark:bg-[#0d2147]">
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-[#0066e6] dark:text-[#7cc4ff]">
+              <Sparkles
+                size={ICON_SIZE.sm}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
+              Novidades do sistema
+            </span>
+            {novidades.length > 1 && (
+              <span className="rounded-full bg-[#0066e6] px-2 py-0.5 text-[10px] font-bold text-white">
+                {novidades.length}
+              </span>
+            )}
+          </div>
+
+          <ul className="mt-2 space-y-2">
+            {novidades.map((n) => (
+              <li key={n.id}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-[#021849] dark:text-white">
+                    {n.titulo}
+                  </p>
+                  {n.versao && (
+                    <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#0066e6] dark:bg-[#09162e] dark:text-[#7cc4ff]">
+                      {n.versao}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
+                  {n.mensagem}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {carregando ? (
         <AppLoader mensagem="Carregando avisos..." compacto />
       ) : avisos.length === 0 ? (
@@ -88,11 +200,11 @@ export function MuralAvisosClient({
           {avisos.slice(0, 10).map((a) => (
             <li
               key={a.id}
-              className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
+              className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="whitespace-pre-line text-sm text-[#1a1a2e]">
-                  {a.texto}
+                  {renderizarTextoAviso(a.texto)}
                 </p>
                 <p className="mt-1 text-xs capitalize text-[#5a6270]">
                   {formatarDataHoraFuso(a.criado_em)}
@@ -102,9 +214,11 @@ export function MuralAvisosClient({
                 href={montarWhatsappNoCliente(a)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 shrink-0 items-center self-start rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+                title="Compartilhar no WhatsApp"
+                aria-label="Compartilhar aviso no WhatsApp"
+                className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
               >
-                WhatsApp ↗
+                <WhatsappIcon className="h-7 w-7" />
               </a>
             </li>
           ))}
