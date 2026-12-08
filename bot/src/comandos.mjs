@@ -387,7 +387,7 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
       const insc = Array.isArray(j.inscricao) ? j.inscricao[0] : j.inscricao;
       const apelido = obterNomeInscricao(insc);
       linhas.push(
-        j.papel === "goleiro" ? `🧤 ${apelido} (Goleiro)` : `• ${apelido}`,
+        j.papel === "goleiro" ? `• ${apelido} 🧤 (Goleiro)` : `• ${apelido}`,
       );
     }
   }
