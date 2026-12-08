@@ -104,7 +104,7 @@ export async function GET(
     ]);
 
     const { data: inscricoes, error: erroLista } = inscricoesRes;
-    if (erroLista) return jsonErro("falha_banco", 500);
+    if (erroLista) return jsonErro("falha_banco", 500, undefined, erroLista);
 
     const creditosDisp = creditosRes.data ?? [];
     const meuCreditoDisponivel =

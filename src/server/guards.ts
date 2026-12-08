@@ -6,6 +6,7 @@ import {
   obterSessao,
   type UsuarioSessao,
 } from "@/src/server/auth/sessao";
+import { agendarRegistroErroApi } from "@/src/server/radar-erros";
 
 export const HEADERS_SEM_CACHE = { "Cache-Control": "no-store" };
 
@@ -13,10 +14,28 @@ export function jsonOk(dados: unknown, status = 200): Response {
   return Response.json(dados, { status, headers: HEADERS_SEM_CACHE });
 }
 
-export function jsonErro(erro: string, status: number, codigo?: string): Response {
+export function jsonErro(
+  erro: string,
+  status: number,
+  codigo?: string,
+  detalhe?: unknown,
+): Response {
+  const headers: Record<string, string> = { ...HEADERS_SEM_CACHE };
+
+  if (status >= 500) {
+    headers["x-radar-erro-registrado"] = "1";
+    const stack = new Error(erro).stack;
+    agendarRegistroErroApi({
+      erro,
+      codigo: codigo ?? String(status),
+      detalhe,
+      stack,
+    });
+  }
+
   return Response.json(
     { erro, codigo: codigo ?? String(status) },
-    { status, headers: HEADERS_SEM_CACHE },
+    { status, headers },
   );
 }
 

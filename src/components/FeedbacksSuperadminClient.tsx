@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  Activity,
   Bug,
   Check,
   Copy,
@@ -13,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { RadarErrosTab } from "@/src/components/RadarErrosTab";
 import { Toast } from "@/src/components/Toast";
 import {
   BUTTON_BASE,
@@ -119,6 +121,8 @@ function montarTextoAntigravity(item: FeedbackItem): string {
 }
 
 export function FeedbacksSuperadminClient() {
+  const [abaAtiva, setAbaAtiva] = useState<"relatos" | "radar">("relatos");
+  const [errosNovosCount, setErrosNovosCount] = useState(0);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [novosCount, setNovosCount] = useState(0);
   const [filtroStatus, setFiltroStatus] = useState<"" | StatusFeedback>("");
@@ -193,6 +197,23 @@ export function FeedbacksSuperadminClient() {
       cancelado = true;
     };
   }, [filtroStatus, filtroTipo, recarregarSeq]);
+
+  useEffect(() => {
+    let cancelado = false;
+    fetch("/api/superadmin/erros?status=novo", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json: { novosCount?: number }) => {
+        if (!cancelado && typeof json.novosCount === "number") {
+          setErrosNovosCount(json.novosCount);
+        }
+      })
+      .catch(() => {
+        // Ignora falha silenciosa na pré-contagem
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   function recarregarLista() {
     setCarregando(true);
@@ -299,27 +320,92 @@ export function FeedbacksSuperadminClient() {
           </div>
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-[#38c6ff]/35 bg-[#0066e6]/30 px-3 py-1 text-xs font-bold text-[#38c6ff]">
-              {novosCount} {novosCount === 1 ? "novo" : "novos"}
+              {abaAtiva === "relatos"
+                ? `${novosCount} ${novosCount === 1 ? "novo" : "novos"}`
+                : `${errosNovosCount} ${errosNovosCount === 1 ? "erro novo" : "erros novos"}`}
             </span>
-            <button
-              type="button"
-              onClick={recarregarLista}
-              disabled={carregando}
-              aria-label="Atualizar lista de feedbacks"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={ICON_SIZE.sm}
-                strokeWidth={ICON_STROKE}
-                aria-hidden="true"
-              />
-              <span>Atualizar</span>
-            </button>
+            {abaAtiva === "relatos" && (
+              <button
+                type="button"
+                onClick={recarregarLista}
+                disabled={carregando}
+                aria-label="Atualizar lista de feedbacks"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={ICON_SIZE.sm}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+                <span>Atualizar</span>
+              </button>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Filtros */}
+      {/* Abas: Relatos dos jogadores vs Radar automático de erros */}
+      <div
+        role="tablist"
+        aria-label="Visualizações de feedbacks e erros"
+        className="grid grid-cols-2 gap-2 rounded-2xl border border-[#e2e8f0] bg-white p-1.5"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={abaAtiva === "relatos"}
+          onClick={() => setAbaAtiva("relatos")}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+            abaAtiva === "relatos"
+              ? "bg-[#0066e6] text-white shadow-xs"
+              : "text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+          }`}
+        >
+          <MessageSquare size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+          <span>Relatos</span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+              abaAtiva === "relatos"
+                ? "bg-white/20 text-white"
+                : "bg-[#f1f5f9] text-[#5a6270]"
+            }`}
+          >
+            {novosCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={abaAtiva === "radar"}
+          onClick={() => setAbaAtiva("radar")}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+            abaAtiva === "radar"
+              ? "bg-[#0066e6] text-white shadow-xs"
+              : "text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+          }`}
+        >
+          <Activity size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+          <span>Radar de erros</span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+              abaAtiva === "radar"
+                ? "bg-white/20 text-white"
+                : errosNovosCount > 0
+                  ? "bg-red-50 text-red-700"
+                  : "bg-[#f1f5f9] text-[#5a6270]"
+            }`}
+          >
+            {errosNovosCount}
+          </span>
+        </button>
+      </div>
+
+      {abaAtiva === "radar" ? (
+        <RadarErrosTab onNovosCountChange={setErrosNovosCount} />
+      ) : (
+        <>
+          {/* Filtros */}
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
@@ -584,6 +670,8 @@ export function FeedbacksSuperadminClient() {
             );
           })}
         </section>
+      )}
+        </>
       )}
     </div>
   );

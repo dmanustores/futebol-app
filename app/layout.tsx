@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
+import { RadarErrosClient } from "@/src/components/RadarErrosClient";
 import "./globals.css";
 
 const inter = Inter({
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-[#f4f7fc] text-[#1a1a2e] transition-colors duration-200 dark:bg-[#040b18] dark:text-[#f1f5f9]">
+        <RadarErrosClient />
         {children}
       </body>
     </html>

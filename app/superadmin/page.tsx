@@ -26,7 +26,7 @@ const CARDS_SUPERADMIN = [
   {
     href: "/superadmin/feedbacks",
     label: "Feedbacks",
-    descricao: "Erros e sugestões",
+    descricao: "Relatos e radar de erros",
     icon: "feedbacks" as const,
   },
 ];

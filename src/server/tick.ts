@@ -559,6 +559,11 @@ export async function executarTickTodosGrupos(agora = new Date()) {
       .eq("status", "resolvido")
       .lt("atualizado_em", limiteFeedbacks90Dias)
       .select("print_path"),
+    db
+      .from("erros_sistema")
+      .delete()
+      .in("status", ["resolvido", "ignorado"])
+      .lt("atualizado_em", limiteFeedbacks90Dias),
   ]);
 
   const pathsFeedbacks = (feedbacksLimpos.data ?? [])

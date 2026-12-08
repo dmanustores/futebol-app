@@ -160,3 +160,27 @@ export async function obterSessao(): Promise<SessaoAtiva | null> {
     },
   };
 }
+
+/**
+ * Leitura leve de usuário apenas para telemetria/radar dentro de `after()` ou rotas sem `connection()`.
+ * Nunca lança exceção nem bloqueia fluxo principal.
+ */
+export async function obterUsuarioIdSessaoSilencioso(): Promise<string | null> {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(NOME_COOKIE_SESSAO)?.value;
+    if (!token) return null;
+
+    const tokenHash = hashToken(token);
+    const sessao = await buscarSessaoPorTokenHash(tokenHash);
+    if (!sessao) return null;
+
+    const usuarioBruto = Array.isArray(sessao.usuarios)
+      ? sessao.usuarios[0]
+      : sessao.usuarios;
+
+    return (usuarioBruto as { id?: string } | null)?.id ?? null;
+  } catch {
+    return null;
+  }
+}

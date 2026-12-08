@@ -35,7 +35,7 @@ export async function GET(
 
   if (!sessaoRes.ok) return sessaoRes.resposta;
   const { data: jogo, error } = jogoRes;
-  if (error) return jsonErro("falha_banco", 500);
+  if (error) return jsonErro("falha_banco", 500, undefined, error);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
   const [membro, tick] = await Promise.all([
@@ -74,7 +74,7 @@ export async function GET(
     .in("situacao", ["ativa", "removida_nao_pago"])
     .order("ordem", { ascending: true });
 
-  if (erroLista) return jsonErro("falha_banco", 500);
+  if (erroLista) return jsonErro("falha_banco", 500, undefined, erroLista);
 
   const formatar = (item: (typeof inscricoes)[number]) => {
     const m = Array.isArray(item.membro) ? item.membro[0] : item.membro;
