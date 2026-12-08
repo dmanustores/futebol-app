@@ -159,7 +159,7 @@
 
 ## Estrutura de Banco e Testes
 
-- **Migrations (`supabase/migrations/`):** 29 arquivos (`0001_base.sql` até `0026_erros_sistema.sql`).
+- **Migrations (`supabase/migrations/`):** 30 arquivos (`0001_base.sql` até `0027_seguranca_rls_e_rpc.sql`).
 - **Base permanente de estatísticas por rodada (Fase 1 — Ranking e Perfil) `[CONCLUÍDO]`** *(migration `0022_estatisticas_rodada.sql` aplicada no Supabase; 0 jogos encerrados pendentes de backfill)*:
   - `supabase/migrations/0022_estatisticas_rodada.sql`: tabela `estatisticas_rodada` (RLS ativo sem políticas, `unique (membro_id, data_jogo)`, sem FK para `jogos` para sobreviver à limpeza de 90 dias) e colunas `mostrar_no_ranking` / `numero_camisa` em `membros`.
   - `src/domain/estatisticas.ts` e `tests/unit/estatisticas.test.ts`: cálculo puro de partidas, vitórias, empates, derrotas, gols, assistências e gols sofridos por goleiro, ignorando convidados.
@@ -221,4 +221,4 @@
   - Configurados cabeçalhos de segurança em `next.config.ts` (`Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` e `poweredByHeader: false`).
   - Adicionado rate limit por IP/usuário em `src/server/auth/ip-rate-limit.ts` aplicado a `/api/auth/login`, `/api/auth/cadastro`, `/api/auth/trocar-senha`, `/api/convites/[codigoConvite]` e `/api/inscricoes/[inscricaoId]/comprovante/analisar`, além de log estruturado `[SEGURANCA]` para tentativas suspeitas e bloqueios.
   - Revogação de sessões antigas ao trocar senha (`/api/auth/trocar-senha`), trava impedindo ADM de resetar senha de Superadmin (`/api/grupos/[grupoId]/membros/[membroId]/resetar-senha`) e comparação em tempo constante (`timingSafeEqual`) do `BOT_SECRET` em `bot/src/index.mjs`.
-  - Criada migration `supabase/migrations/0027_seguranca_rls_e_rpc.sql` (aguardando aplicação no Supabase) para habilitar RLS em `pagamentos_pix_lotes`, restringir `EXECUTE` das RPCs `SECURITY DEFINER` (`inscrever`, `inscrever_convidado`, `registrar_erro_sistema`) para `service_role` e adicionar `senha_temporaria_expira_em` em `usuarios`.
+  - Criada e aplicada no Supabase a migration `supabase/migrations/0027_seguranca_rls_e_rpc.sql` para habilitar RLS em `pagamentos_pix_lotes`, restringir `EXECUTE` das RPCs `SECURITY DEFINER` (`inscrever`, `inscrever_convidado`, `registrar_erro_sistema`) para `service_role` e ativar expiração de 24h para senhas temporárias (`senha_temporaria_expira_em` em `usuarios`, validada em `/api/auth/login` e limpa em `/api/auth/trocar-senha`).
