@@ -443,7 +443,10 @@ async function responderPix(supabase, grupo, cfg, appUrl) {
   return linhas.join("\n");
 }
 
-function responderLocal(grupo, cfg) {
+async function responderLocal(supabase, grupo, cfg) {
+  const jogo = await buscarJogoAtual(supabase, grupo.id);
+  const fuso = grupo.fuso || "America/Sao_Paulo";
+
   const diaNum =
     typeof cfg.dia_jogo === "number" && cfg.dia_jogo >= 0 && cfg.dia_jogo <= 6
       ? cfg.dia_jogo
@@ -464,7 +467,9 @@ function responderLocal(grupo, cfg) {
 
   const linhas = [`📍 *Local e horário — ${grupo.nome}*`];
 
-  if (diaTexto || horaTexto) {
+  if (jogo?.data_hora) {
+    linhas.push(`🗓️ Próximo jogo: *${formatarDataHora(jogo.data_hora, fuso)}*`);
+  } else if (diaTexto || horaTexto) {
     const horario = [diaTexto, horaTexto ? `às ${horaTexto}` : null]
       .filter(Boolean)
       .join(" ");
@@ -681,6 +686,257 @@ async function resolverCoordenadasGrupo(supabase, grupo, cfg) {
   return encontradas;
 }
 
+const CACHE_CLIMA_TTL_MS = 20 * 60 * 1000;
+const cacheClima = new Map();
+
+function classificarCategoriaClima(temp, chuvaMm, probChuva, ehTemporal, ehGaroa) {
+  if (ehTemporal) return "temporal";
+  if (ehGaroa) return "garoa";
+  if (Number.isFinite(temp) && temp >= 29) return "calor";
+  if (Number.isFinite(temp) && temp <= 16) return "frio";
+  return "bom";
+}
+
+function descreverSimboloMetNorway(symbolCode, chuvaMm) {
+  const base = String(symbolCode || "").replace(/_(day|night|polartwilight)$/i, "");
+  if (base.includes("thunder")) {
+    return { icone: "⛈️", texto: "Temporal", temporal: true, garoa: false };
+  }
+  if (base.includes("heavyrain")) {
+    return { icone: "🌧️", texto: "Chuva forte", temporal: true, garoa: false };
+  }
+  if (base.includes("lightrain")) {
+    return { icone: "🌦️", texto: "Garoa", temporal: false, garoa: true };
+  }
+  if (base.includes("rain") || base.includes("sleet")) {
+    const forte = chuvaMm >= 3;
+    return { icone: "🌧️", texto: forte ? "Chuva forte" : "Chuva", temporal: forte, garoa: !forte };
+  }
+  if (base.includes("fog")) {
+    return { icone: "🌫️", texto: "Neblina", temporal: false, garoa: false };
+  }
+  if (base.includes("cloudy") && !base.includes("partly")) {
+    return { icone: "☁️", texto: "Nublado", temporal: false, garoa: false };
+  }
+  if (base.includes("partlycloudy")) {
+    return { icone: "⛅", texto: "Parcialmente nublado", temporal: false, garoa: false };
+  }
+  if (base.includes("fair") || base.includes("clearsky")) {
+    return { icone: "☀️", texto: "Céu limpo", temporal: false, garoa: false };
+  }
+  return { icone: "🌤️", texto: "Tempo variável", temporal: false, garoa: false };
+}
+
+async function consultarMetNorway(lat, lng, jogoDataHoraIso) {
+  try {
+    const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lng.toFixed(4)}`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
+      },
+      signal: AbortSignal.timeout(7_000),
+    });
+    if (!res.ok) {
+      console.error("[bot] MET Norway HTTP", res.status);
+      return null;
+    }
+    const json = await res.json();
+    const series = json?.properties?.timeseries;
+    if (!Array.isArray(series) || series.length === 0) return null;
+
+    const alvoMs = new Date(jogoDataHoraIso).getTime();
+    let melhor = null;
+    let menorDiff = Infinity;
+    for (const item of series) {
+      const ms = new Date(item?.time).getTime();
+      if (!Number.isFinite(ms)) continue;
+      const diff = Math.abs(ms - alvoMs);
+      if (diff < menorDiff) {
+        menorDiff = diff;
+        melhor = item;
+      }
+    }
+    if (!melhor || menorDiff > 3 * 60 * 60 * 1000) return null;
+
+    const instant = melhor.data?.instant?.details ?? {};
+    const prox =
+      melhor.data?.next_1_hours ||
+      melhor.data?.next_6_hours ||
+      melhor.data?.next_12_hours ||
+      {};
+    const temp = Number(instant.air_temperature);
+    const ventoKmh = Number(instant.wind_speed ?? 0) * 3.6;
+    const chuvaMm = Number(prox?.details?.precipitation_amount ?? 0);
+    const desc = descreverSimboloMetNorway(prox?.summary?.symbol_code, chuvaMm);
+
+    const ehTemporal = desc.temporal || chuvaMm >= 3;
+    const ehGaroa = !ehTemporal && (desc.garoa || chuvaMm >= 0.3);
+
+    return {
+      temp,
+      probChuva: null,
+      chuvaMm,
+      ventoKmh,
+      icone: desc.icone,
+      texto: desc.texto,
+      categoria: classificarCategoriaClima(temp, chuvaMm, null, ehTemporal, ehGaroa),
+    };
+  } catch (err) {
+    console.error("[bot] Falha MET Norway:", err?.message || err);
+    return null;
+  }
+}
+
+async function consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo) {
+  try {
+    const url = new URL("https://api.open-meteo.com/v1/forecast");
+    url.searchParams.set("latitude", String(lat));
+    url.searchParams.set("longitude", String(lng));
+    url.searchParams.set(
+      "hourly",
+      "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m",
+    );
+    url.searchParams.set("timezone", fuso);
+    url.searchParams.set("start_date", dataLocal);
+    url.searchParams.set("end_date", dataLocal);
+
+    const res = await fetch(url.toString(), {
+      headers: {
+        "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
+      },
+      signal: AbortSignal.timeout(6_000),
+    });
+    if (!res.ok) {
+      const corpo = await res.text().catch(() => "");
+      console.error("[bot] Open-Meteo HTTP", res.status, corpo.slice(0, 160));
+      return {
+        foraDoAlcance: res.status === 400 && /range|date/i.test(corpo),
+        dados: null,
+      };
+    }
+
+    const json = await res.json();
+    const horarios = json?.hourly?.time;
+    const idx = Array.isArray(horarios) ? horarios.indexOf(chaveAlvo) : -1;
+    if (idx === -1) return { foraDoAlcance: false, dados: null };
+
+    const temp = Number(json.hourly.temperature_2m?.[idx]);
+    const probChuva = Number(json.hourly.precipitation_probability?.[idx] ?? 0);
+    const chuvaMm = Number(json.hourly.precipitation?.[idx] ?? 0);
+    const weatherCode = Number(json.hourly.weather_code?.[idx] ?? 0);
+    const ventoKmh = Number(json.hourly.wind_speed_10m?.[idx] ?? 0);
+    const desc = descreverCodigoClima(weatherCode);
+
+    const ehTemporal =
+      weatherCode >= 95 ||
+      [63, 65, 81, 82].includes(weatherCode) ||
+      chuvaMm >= 3 ||
+      probChuva >= 70;
+    const ehGaroa =
+      !ehTemporal &&
+      ([51, 53, 55, 56, 57, 61, 66, 67, 80].includes(weatherCode) ||
+        probChuva >= 40 ||
+        chuvaMm >= 0.3);
+
+    return {
+      foraDoAlcance: false,
+      dados: {
+        temp,
+        probChuva,
+        chuvaMm,
+        ventoKmh,
+        icone: desc.icone,
+        texto: desc.texto,
+        categoria: classificarCategoriaClima(temp, chuvaMm, probChuva, ehTemporal, ehGaroa),
+      },
+    };
+  } catch (err) {
+    console.error("[bot] Falha Open-Meteo:", err?.message || err);
+    return { foraDoAlcance: false, dados: null };
+  }
+}
+
+async function consultarWttrIn(lat, lng, dataLocal, horaLocal) {
+  try {
+    const url = `https://wttr.in/${lat.toFixed(4)},${lng.toFixed(4)}?format=j1`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "PeneiraFC-Bot/1.0",
+      },
+      signal: AbortSignal.timeout(7_000),
+    });
+    if (!res.ok) {
+      console.error("[bot] wttr.in HTTP", res.status);
+      return null;
+    }
+    const json = await res.json();
+    const dia = Array.isArray(json?.weather)
+      ? json.weather.find((d) => d?.date === dataLocal)
+      : null;
+    const slots = dia?.hourly;
+    if (!Array.isArray(slots) || slots.length === 0) return null;
+
+    const horaAlvo = Number(horaLocal.slice(0, 2)) * 100;
+    let melhor = slots[0];
+    let menorDiff = Infinity;
+    for (const s of slots) {
+      const diff = Math.abs(Number(s?.time ?? 0) - horaAlvo);
+      if (diff < menorDiff) {
+        menorDiff = diff;
+        melhor = s;
+      }
+    }
+
+    const temp = Number(melhor.tempC);
+    const probChuva = Number(melhor.chanceofrain ?? 0);
+    const chuvaMm = Number(melhor.precipMM ?? 0);
+    const ventoKmh = Number(melhor.windspeedKmph ?? 0);
+    const wwo = Number(melhor.weatherCode ?? 113);
+
+    let icone = "🌤️";
+    let texto = "Tempo variável";
+    let ehTemporal = false;
+    let ehGaroa = false;
+
+    if (wwo === 200 || wwo >= 386) {
+      icone = "⛈️";
+      texto = "Temporal";
+      ehTemporal = true;
+    } else if ([302, 305, 308, 356, 359].includes(wwo) || chuvaMm >= 3 || probChuva >= 70) {
+      icone = "🌧️";
+      texto = "Chuva";
+      ehTemporal = chuvaMm >= 3 || probChuva >= 70;
+      ehGaroa = !ehTemporal;
+    } else if (wwo >= 263 || probChuva >= 40 || chuvaMm >= 0.3) {
+      icone = "🌦️";
+      texto = "Garoa";
+      ehGaroa = true;
+    } else if (wwo === 113) {
+      icone = "☀️";
+      texto = "Céu limpo";
+    } else if (wwo === 116) {
+      icone = "⛅";
+      texto = "Parcialmente nublado";
+    } else if (wwo === 119 || wwo === 122) {
+      icone = "☁️";
+      texto = "Nublado";
+    }
+
+    return {
+      temp,
+      probChuva,
+      chuvaMm,
+      ventoKmh,
+      icone,
+      texto,
+      categoria: classificarCategoriaClima(temp, chuvaMm, probChuva, ehTemporal, ehGaroa),
+    };
+  } catch (err) {
+    console.error("[bot] Falha wttr.in:", err?.message || err);
+    return null;
+  }
+}
+
 async function responderClima(supabase, grupo, cfg) {
   const coords = await resolverCoordenadasGrupo(supabase, grupo, cfg);
   if (!coords) {
@@ -702,47 +958,33 @@ async function responderClima(supabase, grupo, cfg) {
   const fuso = grupo.fuso || "America/Sao_Paulo";
   const { dataLocal, horaLocal } = obterPartesIsoNoFuso(jogo.data_hora, fuso);
   const chaveAlvo = `${dataLocal}T${horaLocal}`;
+  const chaveCache = `${grupo.id}:${chaveAlvo}`;
 
-  const url = new URL("https://api.open-meteo.com/v1/forecast");
-  url.searchParams.set("latitude", String(lat));
-  url.searchParams.set("longitude", String(lng));
-  url.searchParams.set(
-    "hourly",
-    "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m",
-  );
-  url.searchParams.set("timezone", fuso);
-  url.searchParams.set("start_date", dataLocal);
-  url.searchParams.set("end_date", dataLocal);
+  let clima = null;
+  const emCache = cacheClima.get(chaveCache);
+  if (emCache && Date.now() - emCache.ts < CACHE_CLIMA_TTL_MS) {
+    clima = emCache.dados;
+  }
 
-  let dadosClima = null;
   let foraDoAlcance = false;
+  if (!clima) {
+    // 1. Primário: MET Norway (muito estável em nuvem, até ~9 dias)
+    clima = await consultarMetNorway(lat, lng, jogo.data_hora);
 
-  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
-    try {
-      const res = await fetch(url.toString(), {
-        headers: {
-          "User-Agent": "PeneiraFC-Bot/1.0 (https://futebol-app-kappa.vercel.app)",
-        },
-        signal: AbortSignal.timeout(8_000),
-      });
-      if (res.ok) {
-        dadosClima = await res.json();
-        break;
-      }
-      const corpo = await res.text().catch(() => "");
-      console.error("[bot] Open-Meteo HTTP", res.status, corpo.slice(0, 200));
-      if (res.status === 400 && /range|date/i.test(corpo)) {
-        foraDoAlcance = true;
-        break;
-      }
-      if (res.status < 500 && res.status !== 429) {
-        break;
-      }
-    } catch (err) {
-      console.error(`[bot] Falha ao consultar Open-Meteo (tentativa ${tentativa + 1}):`, err);
+    // 2. Fallback: Open-Meteo (cobre até 15 dias)
+    if (!clima) {
+      const om = await consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo);
+      foraDoAlcance = om.foraDoAlcance;
+      clima = om.dados;
     }
-    if (tentativa === 0) {
-      await new Promise((r) => setTimeout(r, 700));
+
+    // 3. Fallback: wttr.in (cobre próximos 3 dias)
+    if (!clima && !foraDoAlcance) {
+      clima = await consultarWttrIn(lat, lng, dataLocal, horaLocal);
+    }
+
+    if (clima) {
+      cacheClima.set(chaveCache, { ts: Date.now(), dados: clima });
     }
   }
 
@@ -754,69 +996,44 @@ async function responderClima(supabase, grupo, cfg) {
     ].join("\n");
   }
 
-  if (!dadosClima) {
+  if (!clima) {
     return [
       `🌦️ *Clima da partida — ${grupo.nome}*`,
       `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
-      "Não foi possível consultar o serviço de previsão do tempo agora. Tente novamente em instantes!",
+      "Não foi possível consultar os serviços de previsão do tempo agora. Tente novamente em instantes!",
     ].join("\n");
   }
 
-  const horarios = dadosClima?.hourly?.time;
-  const idx = Array.isArray(horarios) ? horarios.indexOf(chaveAlvo) : -1;
-
-  if (idx === -1) {
-    return [
-      `🌦️ *Clima da partida — ${grupo.nome}*`,
-      `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
-      "Previsão horária indisponível para essa data/horário (disponível para os próximos 15 dias).",
-    ].join("\n");
-  }
-
-  const temp = Number(dadosClima.hourly.temperature_2m?.[idx]);
-  const probChuva = Number(dadosClima.hourly.precipitation_probability?.[idx] ?? 0);
-  const chuvaMm = Number(dadosClima.hourly.precipitation?.[idx] ?? 0);
-  const weatherCode = Number(dadosClima.hourly.weather_code?.[idx] ?? 0);
-  const vento = Number(dadosClima.hourly.wind_speed_10m?.[idx] ?? 0);
-
-  const desc = descreverCodigoClima(weatherCode);
   const localNome =
     typeof cfg.local_nome === "string" && cfg.local_nome.trim()
       ? cfg.local_nome.trim()
       : null;
+
+  const sufixoMm = clima.chuvaMm > 0 ? ` (${clima.chuvaMm.toFixed(1)} mm)` : "";
+  const linhaChuva =
+    clima.probChuva !== null
+      ? `💧 Chance de chuva: *${Math.round(clima.probChuva)}%*${sufixoMm}`
+      : clima.chuvaMm > 0
+        ? `💧 Chuva prevista: *${clima.chuvaMm.toFixed(1)} mm*`
+        : "💧 Chuva prevista: *Sem chuva (0 mm)*";
 
   const linhas = [
     `🌦️ *Previsão do tempo — ${grupo.nome}*`,
     `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
     ...(localNome ? [`🏟️ Local: *${localNome}*`] : []),
     "",
-    `${desc.icone} Condição: *${desc.texto}*`,
-    `🌡️ Temperatura: *${Number.isFinite(temp) ? `${Math.round(temp)}°C` : "--"}*`,
-    `💧 Chance de chuva: *${Number.isFinite(probChuva) ? `${Math.round(probChuva)}%` : "0%"}*${chuvaMm > 0 ? ` (${chuvaMm.toFixed(1)} mm)` : ""}`,
-    `💨 Vento: *${Number.isFinite(vento) ? `${Math.round(vento)} km/h` : "--"}*`,
+    `${clima.icone} Condição: *${clima.texto}*`,
+    `🌡️ Temperatura: *${Number.isFinite(clima.temp) ? `${Math.round(clima.temp)}°C` : "--"}*`,
+    linhaChuva,
+    `💨 Vento: *${Number.isFinite(clima.ventoKmh) ? `${Math.round(clima.ventoKmh)} km/h` : "--"}*`,
   ];
 
   if (ehPlanoBoleiro(cfg)) {
-    const ehChuvaForte =
-      weatherCode >= 95 ||
-      [63, 65, 81, 82].includes(weatherCode) ||
-      chuvaMm >= 3 ||
-      probChuva >= 70;
-    const ehGaroa =
-      [51, 53, 55, 56, 57, 61, 66, 67, 80].includes(weatherCode) ||
-      probChuva >= 40;
-
-    let categoria = "bom";
-    if (ehChuvaForte) categoria = "temporal";
-    else if (ehGaroa) categoria = "garoa";
-    else if (Number.isFinite(temp) && temp >= 29) categoria = "calor";
-    else if (Number.isFinite(temp) && temp <= 16) categoria = "frio";
-
     linhas.push(
       "",
       sortearFraseComando(
-        `${grupo.id}:clima:${categoria}`,
-        FRASES_CLIMA_BOLEIRO[categoria],
+        `${grupo.id}:clima:${clima.categoria}`,
+        FRASES_CLIMA_BOLEIRO[clima.categoria],
       ),
     );
   }
@@ -922,7 +1139,7 @@ export async function tratarComandoGrupo({
     case "pix":
       return responderPix(supabase, grupo, cfg, urlLimpa);
     case "local":
-      return responderLocal(grupo, cfg);
+      return responderLocal(supabase, grupo, cfg);
     case "clima":
       return responderClima(supabase, grupo, cfg);
     case "ajuda":
