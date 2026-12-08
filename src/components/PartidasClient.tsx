@@ -13,6 +13,7 @@ import {
   Shirt,
   Sun,
   Timer,
+  Trophy,
   Unlock,
   Volume2,
   VolumeX,
@@ -883,23 +884,79 @@ export function PartidasClient() {
 
       {/* Cabeçalho padronizado */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            {abaAtiva === "hoje" ? "Partidas do dia" : "Histórico de partidas"}
-          </h1>
-          {dados && abaAtiva === "hoje" ? (
-            <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
-              {dados.grupo.nome} · {dados.configPartidas.tempo_partida_minutos}{" "}
-              min
-              {dados.configPartidas.limite_gols
-                ? ` ou ${dados.configPartidas.limite_gols} gols`
-                : ""}
-            </p>
-          ) : abaAtiva === "historico" ? (
-            <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
-              Rodadas encerradas dos últimos 90 dias (somente leitura)
-            </p>
-          ) : null}
+        <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+              {abaAtiva === "hoje" ? "Partidas do dia" : "Histórico de partidas"}
+            </h1>
+            {dados && abaAtiva === "hoje" ? (
+              <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
+                Tempo de partida:{" "}
+                {partidaAtiva
+                  ? Math.max(1, Math.round(partidaAtiva.duracao_segundos / 60))
+                  : dados.configPartidas.tempo_partida_minutos}{" "}
+                min
+                {dados.configPartidas.limite_gols
+                  ? ` ou ${dados.configPartidas.limite_gols} gols`
+                  : ""}
+              </p>
+            ) : abaAtiva === "historico" ? (
+              <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
+                Rodadas encerradas dos últimos 90 dias (somente leitura)
+              </p>
+            ) : null}
+          </div>
+
+          {abaAtiva === "hoje" && partidaAtiva && (
+            <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5 text-[0.7rem] text-[#475569] sm:flex-row sm:items-center sm:gap-2.5 sm:text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  desbloquearAudio();
+                  setSomAtivo((atual) => {
+                    const proximo = !atual;
+                    if (proximo) tocarApitoCurto();
+                    return proximo;
+                  });
+                }}
+                title={
+                  somAtivo
+                    ? "Sinal sonoro ativo (clique para silenciar)"
+                    : "Som silenciado (clique para ativar)"
+                }
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#e2e8f0] bg-white px-2 py-1 font-medium text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+              >
+                {somAtivo ? (
+                  <Volume2
+                    size={13}
+                    strokeWidth={ICON_STROKE}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <VolumeX
+                    size={13}
+                    strokeWidth={ICON_STROKE}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{somAtivo ? "Som ativo" : "Som silenciado"}</span>
+              </button>
+              {telaAtiva && partidaAtiva.status === "em_andamento" && (
+                <span
+                  title="A tela permanecerá acesa enquanto a partida estiver ao vivo"
+                  className="inline-flex items-center gap-1 px-1 font-medium text-[#475569]"
+                >
+                  <Sun
+                    size={13}
+                    strokeWidth={ICON_STROKE}
+                    className="text-amber-500"
+                    aria-hidden="true"
+                  />
+                  <span>Tela ativa</span>
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {grupos.length > 1 && (
@@ -1017,17 +1074,6 @@ export function PartidasClient() {
                     </span>
                   </div>
                 </div>
-
-                <p className="text-center text-xs font-medium text-[#64748b]">
-                  Tempo de partida:{" "}
-                  {Math.max(1, Math.round(partidaAtiva.duracao_segundos / 60))}{" "}
-                  {Math.max(
-                    1,
-                    Math.round(partidaAtiva.duracao_segundos / 60),
-                  ) === 1
-                    ? "minuto"
-                    : "minutos"}
-                </p>
               </div>
 
               {/* Cronômetro em destaque abaixo do placar */}
@@ -1154,44 +1200,6 @@ export function PartidasClient() {
                           );
                         })()}
                       </div>
-                    </div>
-
-                    {/* Botão de som discreto abaixo da janela de tempo */}
-                    <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[#475569]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          desbloquearAudio();
-                          setSomAtivo((atual) => {
-                            const proximo = !atual;
-                            if (proximo) tocarApitoCurto();
-                            return proximo;
-                          });
-                        }}
-                        title={
-                          somAtivo
-                            ? "Sinal sonoro ativo (clique para silenciar)"
-                            : "Som silenciado (clique para ativar)"
-                        }
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
-                      >
-                        {somAtivo ? (
-                          <Volume2 size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                        ) : (
-                          <VolumeX size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                        )}
-                        <span>{somAtivo ? "Som ativo" : "Som silenciado"}</span>
-                      </button>
-                      {telaAtiva && partidaAtiva.status === "em_andamento" && (
-                        <span
-                          title="A tela permanecerá acesa enquanto a partida estiver ao vivo"
-                          className="inline-flex items-center gap-1.5 font-medium text-[#475569]"
-                        >
-                          <span>·</span>
-                          <Sun size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="text-amber-500" aria-hidden="true" />
-                          <span>Tela ativa</span>
-                        </span>
-                      )}
                     </div>
                   </div>
                 );
@@ -1562,60 +1570,29 @@ export function PartidasClient() {
             /* Iniciar próxima partida (fluxo contínuo após encerramento) */
             dados.permissoes.podeControlar && (
               <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
-                {/* Resumo da última partida encerrada para não "sumir" da tela */}
-                {encerradas.length > 0 && (() => {
-                  const ultima = encerradas[encerradas.length - 1];
-                  return (
-                    <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/60 px-3.5 py-2.5 text-center">
-                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#0066e6]">
-                        Última partida encerrada (#{ultima.numero})
-                      </p>
-                      <p className="mt-0.5 text-xs font-extrabold text-[#1a1a2e]">
-                        {obterNomeTime(ultima.time_casa, nomesTimes)}{" "}
-                        <span className="rounded bg-white px-1.5 py-0.5 font-black">
-                          {ultima.gols_casa} × {ultima.gols_visitante}
-                        </span>{" "}
-                        {obterNomeTime(ultima.time_visitante, nomesTimes)}
-                        <span className="ml-1.5 font-semibold text-[#5a6270]">
-                          ·{" "}
-                          {ultima.vencedor === "empate"
-                            ? `Empate (saiu ${
-                                ultima.proximo_fora
-                                  ? obterNomeCurtoTime(
-                                      ultima.proximo_fora,
-                                      nomesTimes,
-                                    )
-                                  : "-"
-                              })`
-                            : ultima.vencedor
-                              ? `Vitória ${obterNomeCurtoTime(ultima.vencedor, nomesTimes)}`
-                              : "Encerrada"}
-                        </span>
-                      </p>
-                    </div>
-                  );
-                })()}
-
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-extrabold text-[#1a1a2e]">
                     {encerradas.length > 0
                       ? `Próxima Partida #${dados.partidas.length + 1}`
                       : `Iniciar Partida #${dados.partidas.length + 1}`}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setColetesAberto((v) => !v)}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-bold text-[#021849] transition hover:bg-[#f1f5f9]"
-                  >
-                    <Shirt size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                    <span>
-                      {coletesAberto ? "Ocultar cores" : "Cores dos times"}
-                    </span>
-                  </button>
+                  {dados.partidas.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setColetesAberto((v) => !v)}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-bold text-[#021849] transition hover:bg-[#f1f5f9]"
+                    >
+                      <Shirt size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      <span>
+                        {coletesAberto ? "Ocultar cores" : "Cores dos times"}
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Banner pequeno orientando escolher as cores antes de iniciar */}
-                {coresAtivas.length >= 3 &&
+                {dados.partidas.length === 0 &&
+                  coresAtivas.length >= 3 &&
                   LETRAS_TIMES.some((l) => !nomesTimes?.[l]?.nome) &&
                   !coletesAberto && (
                     <button
@@ -1666,7 +1643,7 @@ export function PartidasClient() {
                 </div>
 
                 {/* Seletor de coletes coloridos antes de iniciar a partida */}
-                {coletesAberto && (
+                {dados.partidas.length === 0 && coletesAberto && (
                   <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-bold text-[#1a1a2e]">
@@ -1742,29 +1719,33 @@ export function PartidasClient() {
                     <select
                       aria-label="Time da casa"
                       value={casaNova}
-                      onChange={(e) => setCasaNova(e.target.value as TimeLetra)}
-                      className="h-11 min-w-0 w-full rounded-xl border border-[#cbd5e1] bg-white px-2.5 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      onChange={(e) =>
+                        setCasaNova(e.target.value as TimeLetra)
+                      }
+                      className="h-11 min-w-0 w-full rounded-xl border border-[#cbd5e1] bg-white px-2 text-xs font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:px-3 sm:text-sm"
                     >
                       {LETRAS_TIMES.map((letra) => (
                         <option key={letra} value={letra}>
-                          {obterNomeTime(letra, nomesTimes)}
+                          Time {letra}
                         </option>
                       ))}
                     </select>
+
                     <span className="px-1 text-center text-xs font-extrabold uppercase text-[#475569]">
                       vs
                     </span>
+
                     <select
                       aria-label="Time visitante"
                       value={visitanteNova}
                       onChange={(e) =>
                         setVisitanteNova(e.target.value as TimeLetra)
                       }
-                      className="h-11 min-w-0 w-full rounded-xl border border-[#cbd5e1] bg-white px-2.5 text-sm font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      className="h-11 min-w-0 w-full rounded-xl border border-[#cbd5e1] bg-white px-2 text-xs font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:px-3 sm:text-sm"
                     >
                       {LETRAS_TIMES.map((letra) => (
                         <option key={letra} value={letra}>
-                          {obterNomeTime(letra, nomesTimes)}
+                          Time {letra}
                         </option>
                       ))}
                     </select>
@@ -1793,30 +1774,67 @@ export function PartidasClient() {
                     os nomes dos jogadores nos gols e usar o comando de voz.
                   </p>
                 )}
-
-                {encerradas.length > 0 && (
-                  <div className="border-t border-[#f1f5f9] pt-3">
-                    <button
-                      type="button"
-                      disabled={processando}
-                      onClick={() => {
-                        setConfirmouEncerrarDia(false);
-                        setModalEncerrarDiaAberto(true);
-                      }}
-                      className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50/70 px-4 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-400/50 dark:bg-red-500/20 dark:text-red-200 dark:hover:bg-red-500/30"
-                    >
-                      <Flag size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                      <span>Encerrar partidas do dia</span>
-                    </button>
-                  </div>
-                )}
               </section>
             )
           )}
 
           {/* Classificação final do dia */}
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
-            <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            {encerradas.length > 0 && (() => {
+              const ultima = encerradas[encerradas.length - 1];
+              const vencedorLetra: TimeLetra | null =
+                ultima.vencedor === "A" ||
+                ultima.vencedor === "B" ||
+                ultima.vencedor === "C"
+                  ? ultima.vencedor
+                  : null;
+              return (
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/60 px-3 py-2 text-[0.7rem] sm:text-xs">
+                  <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-extrabold text-[#1a1a2e]">
+                    <span className="uppercase tracking-wider text-[#0066e6]">
+                      Última #{ultima.numero}:
+                    </span>
+                    <span>
+                      {obterNomeCurtoTime(ultima.time_casa, nomesTimes)}
+                    </span>
+                    <span className="rounded bg-white px-1.5 py-0.5 font-black tabular-nums">
+                      {ultima.gols_casa} × {ultima.gols_visitante}
+                    </span>
+                    <span>
+                      {obterNomeCurtoTime(ultima.time_visitante, nomesTimes)}
+                    </span>
+                  </span>
+                  {vencedorLetra ? (
+                    <span
+                      title={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
+                      aria-label={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
+                      className="inline-flex shrink-0 items-center gap-1.5"
+                    >
+                      <Trophy
+                        size={14}
+                        strokeWidth={ICON_STROKE}
+                        className="text-amber-400"
+                        aria-hidden="true"
+                      />
+                      <BolinhaCor
+                        letra={vencedorLetra}
+                        nomesTimes={nomesTimes}
+                        tamanho="h-3 w-3"
+                      />
+                    </span>
+                  ) : ultima.vencedor === "empate" ? (
+                    <span
+                      title="Empate"
+                      className="shrink-0 text-[0.7rem] font-semibold text-[#5a6270]"
+                    >
+                      Empate
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })()}
+
+            <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#1a1a2e] sm:text-sm">
                 Classificação do dia ({encerradas.length} encerradas)
               </h2>
@@ -1825,9 +1843,41 @@ export function PartidasClient() {
                   href={dados.whatsappResumoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] sm:w-auto"
+                  onClick={() => {
+                    try {
+                      const texto = new URL(
+                        dados.whatsappResumoUrl,
+                      ).searchParams.get("text");
+                      if (texto && navigator.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(texto).then(
+                          () => {
+                            setToastTipo("sucesso");
+                            setToastMsg("Resumo copiado! Abrindo WhatsApp...");
+                          },
+                          () => {},
+                        );
+                      }
+                    } catch {
+                      // Segue abrindo o link do WhatsApp normalmente
+                    }
+                  }}
+                  title="Copiar resultado e abrir no WhatsApp"
+                  aria-label="Copiar resultado e abrir no WhatsApp"
+                  className="inline-flex shrink-0 items-center justify-center rounded-full p-1 text-[#16a34a] transition hover:bg-[#25D366]/15 dark:text-[#4ade80] dark:hover:bg-[#25D366]/20"
                 >
-                  Enviar resultado no WhatsApp ↗
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
+                    <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+                  </svg>
                 </a>
               )}
             </div>
@@ -1870,7 +1920,13 @@ export function PartidasClient() {
               </table>
             </div>
             <p className="mt-2.5 text-xs text-[#475569]">
-              Empate não contabiliza vitória. Critério: Vitórias.
+              Empate não contabiliza vitória —{" "}
+              {dados.configPartidas.regra_empate === "manual"
+                ? "ADM/Fiscal define quem sai."
+                : dados.configPartidas.regra_empate ===
+                    "sai_quem_entrou_por_ultimo"
+                  ? "sai quem entrou por último."
+                  : "sai o vencedor anterior."}
             </p>
           </section>
 
@@ -1954,6 +2010,27 @@ export function PartidasClient() {
               </ul>
             </section>
           )}
+
+          {/* Encerrar partidas do dia posicionado no final da tela para evitar toque acidental */}
+          {!partidaAtiva &&
+            !dados.partidasDiaEncerradas &&
+            dados.permissoes.podeControlar &&
+            encerradas.length > 0 && (
+              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
+                <button
+                  type="button"
+                  disabled={processando}
+                  onClick={() => {
+                    setConfirmouEncerrarDia(false);
+                    setModalEncerrarDiaAberto(true);
+                  }}
+                  className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50/70 px-4 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-400/50 dark:bg-red-500/20 dark:text-red-200 dark:hover:bg-red-500/30"
+                >
+                  <Flag size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  <span>Encerrar partidas do dia</span>
+                </button>
+              </section>
+            )}
         </>
       )}
 

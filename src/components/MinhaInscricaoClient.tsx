@@ -693,13 +693,13 @@ export function MinhaInscricaoClient() {
                         : `Suplente #${inscricao.ordem}`}
                     </span>
                   </p>
-                  <p className="mt-1 text-xs text-[#1a1a2e]/80">
+                  <p className="mt-1 text-xs text-[#334155] dark:text-[#cbd5e1]">
                     Posição travada:{" "}
-                    <span className="font-bold capitalize text-[#1a1a2e]">
+                    <span className="font-bold capitalize text-[#1a1a2e] dark:text-white">
                       {inscricao.posicao}
                     </span>{" "}
                     · Pagamento:{" "}
-                    <span className="font-bold uppercase text-[#1a1a2e]">
+                    <span className="font-bold uppercase text-[#1a1a2e] dark:text-white">
                       {inscricao.forma_pagamento}
                     </span>{" "}
                     (
@@ -1262,7 +1262,7 @@ export function MinhaInscricaoClient() {
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <Link
                     href={`/lista?grupoId=${grupoId}`}
-                    className="text-xs font-bold text-[#0066e6] hover:underline"
+                    className="tap-target text-xs font-bold text-[#0066e6] hover:underline"
                   >
                     Ver lista completa →
                   </Link>
@@ -1272,7 +1272,7 @@ export function MinhaInscricaoClient() {
                       type="button"
                       disabled={enviando}
                       onClick={cancelarInscricao}
-                      className="rounded-xl border border-red-200 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                      className="min-h-11 rounded-xl border border-red-200 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
                     >
                       {enviando ? "Cancelando..." : "Cancelar minha inscrição"}
                     </button>

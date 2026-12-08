@@ -312,7 +312,7 @@ export function RankingClient() {
 
       {/* Seletor de período */}
       <div
-        className="flex gap-1.5 overflow-x-auto pb-1"
+        className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"
         role="group"
         aria-label="Período do ranking"
       >
@@ -345,7 +345,7 @@ export function RankingClient() {
       <div
         role="tablist"
         aria-label="Categorias do ranking"
-        className="flex gap-2 overflow-x-auto pb-1"
+        className="no-scrollbar flex gap-2 overflow-x-auto pb-1"
       >
         {ABAS_RANKING.map((item, idx) => {
           const ativo = aba === item.id;
@@ -643,7 +643,7 @@ export function RankingClient() {
 
           {/* Minha posição fixa no rodapé da lista */}
           {minhaLinha && (
-            <div className="sticky bottom-20 z-10 rounded-2xl border border-[#0066e6]/40 bg-[#021849] px-4 py-3 text-white shadow-lg lg:bottom-4">
+            <div className="sticky bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-10 rounded-2xl border border-[#0066e6]/40 bg-[#021849] px-4 py-3 text-white shadow-lg lg:static">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0066e6] font-mono text-xs font-extrabold text-white">

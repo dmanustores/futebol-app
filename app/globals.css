@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f4f7fc;
+  --background: #e8eef7;
   --foreground: #1a1a2e;
   --brand-navy: #021849;
   --brand-navy-elevated: #0a2a6b;
@@ -10,7 +10,7 @@
   --brand-primary-hover: #0052bd;
   --brand-mint: #38c6ff;
   --surface-card: #ffffff;
-  --surface-border: #e2e8f0;
+  --surface-border: #cbd5e1;
   color-scheme: light;
 }
 
@@ -298,4 +298,26 @@ body {
 .dark input::placeholder,
 .dark textarea::placeholder {
   color: #6b84ad;
+}
+
+/* Reforço de contraste entre fundo, cartões, caixas internas e bordas no modo claro */
+html:not(.dark) .bg-\[\#f4f7fc\] {
+  background-color: #e8eef7;
+}
+html:not(.dark) .bg-\[\#f8fafc\] {
+  background-color: #eff4fb;
+}
+html:not(.dark) .bg-\[\#f1f5f9\] {
+  background-color: #e2eaf4;
+}
+html:not(.dark) .border-\[\#e2e8f0\] {
+  border-color: #cbd5e1;
+}
+html:not(.dark) .border-\[\#cbd5e1\] {
+  border-color: #94a3b8;
+}
+html:not(.dark) .border-\[\#f1f5f9\],
+html:not(.dark) .divide-\[\#f1f5f9\] > :not(:last-child),
+html:not(.dark) .divide-\[\#e2e8f0\] > :not(:last-child) {
+  border-color: #d5deea;
 }

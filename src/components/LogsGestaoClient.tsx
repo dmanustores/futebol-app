@@ -263,13 +263,13 @@ export function LogsGestaoClient() {
             </ul>
 
             {/* Tabela completa em desktop (>=1024px) */}
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full text-left text-xs">
+            <div className="hidden lg:block">
+              <table className="w-full table-fixed text-left text-xs">
                 <thead className="border-b border-[#e2e8f0] bg-[#f4f7fc] text-xs font-bold uppercase tracking-wider text-[#475569]">
                   <tr>
-                    <th className="px-4 py-3">Data/Hora</th>
-                    <th className="px-4 py-3">Usuário</th>
-                    <th className="px-4 py-3">Ação</th>
+                    <th className="w-40 px-4 py-3">Data/Hora</th>
+                    <th className="w-40 px-4 py-3">Usuário</th>
+                    <th className="w-44 px-4 py-3">Ação</th>
                     <th className="px-4 py-3">Detalhes</th>
                   </tr>
                 </thead>
@@ -279,15 +279,15 @@ export function LogsGestaoClient() {
                       <td className="whitespace-nowrap px-4 py-2.5 capitalize text-[#475569]">
                         {formatarDataHoraFuso(l.criado_em)}
                       </td>
-                      <td className="px-4 py-2.5 font-semibold text-[#1a1a2e]">
+                      <td className="break-words px-4 py-2.5 font-semibold text-[#1a1a2e]">
                         {l.usuario_nome}
                       </td>
                       <td className="px-4 py-2.5">
-                        <code className="rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold text-[#021849]">
+                        <code className="inline-block max-w-full break-all rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold text-[#021849]">
                           {l.acao}
                         </code>
                       </td>
-                      <td className="max-w-md break-words px-4 py-2.5 text-[#475569]">
+                      <td className="px-4 py-2.5 text-[#475569] [overflow-wrap:anywhere]">
                         {formatarDetalhesLog(l)}
                       </td>
                     </tr>

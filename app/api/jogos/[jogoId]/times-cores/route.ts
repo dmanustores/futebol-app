@@ -32,6 +32,22 @@ export async function PATCH(
   const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
   if (!auth.ok) return auth.resposta;
 
+  const { data: partidaExistente, error: erroPartida } = await db
+    .from("partidas")
+    .select("id")
+    .eq("jogo_id", jogoId)
+    .limit(1)
+    .maybeSingle();
+
+  if (erroPartida) return jsonErro("falha_banco", 500);
+  if (partidaExistente) {
+    return jsonErro(
+      "As cores dos times não podem mais ser alteradas após o início da primeira partida.",
+      409,
+      "cores_bloqueadas_partida_iniciada",
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
