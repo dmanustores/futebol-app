@@ -25,11 +25,14 @@ export async function POST(
   const senhaTemporaria = gerarSenhaTemporaria();
   const senhaHash = await hashSenha(senhaTemporaria);
 
+  const expiraEm = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
   const { error: erroUpdate } = await db
     .from("usuarios")
     .update({
       senha_hash: senhaHash,
       senha_temporaria: true,
+      senha_temporaria_expira_em: expiraEm,
     })
     .eq("id", usuarioId);
 

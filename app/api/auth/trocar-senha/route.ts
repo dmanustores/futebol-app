@@ -1,12 +1,34 @@
 import { trocarSenhaSchema } from "@/src/schemas/auth";
 import { getDb } from "@/src/server/db";
 import { hashSenha, verificarSenha } from "@/src/server/auth/senha";
+import {
+  criarSessao,
+  revogarSessoesUsuario,
+} from "@/src/server/auth/sessao";
+import {
+  extrairIpRequisicao,
+  verificarRateLimitMemoria,
+} from "@/src/server/auth/ip-rate-limit";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 export async function POST(request: Request) {
   const res = await exigirSessao({ permitirSenhaTemporaria: true });
   if (!res.ok) return res.resposta;
+
+  const ip = extrairIpRequisicao(request);
+  const rl = verificarRateLimitMemoria({
+    chave: `trocar-senha:${res.dados.id}:${ip}`,
+    maxRequisicoes: 10,
+    janelaMs: 15 * 60 * 1000,
+  });
+  if (!rl.permitido) {
+    return jsonErro(
+      "Muitas tentativas de alteração de senha. Aguarde alguns minutos.",
+      429,
+      "muitas_tentativas",
+    );
+  }
 
   let body: unknown;
   try {
@@ -46,10 +68,15 @@ export async function POST(request: Request) {
     .update({
       senha_hash: novoHash,
       senha_temporaria: false,
+      senha_temporaria_expira_em: null,
     })
     .eq("id", usuario.id);
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
+
+  // Revoga sessões antigas e emite uma nova sessão após troca de senha
+  await revogarSessoesUsuario(usuario.id);
+  await criarSessao(usuario.id);
 
   await registrarLog({
     usuarioId: usuario.id,

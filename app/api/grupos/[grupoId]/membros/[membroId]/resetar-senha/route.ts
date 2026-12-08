@@ -15,7 +15,7 @@ export async function POST(
   const db = getDb();
   const { data: membro, error: erroBusca } = await db
     .from("membros")
-    .select("id, usuario_id, status")
+    .select("id, usuario_id, status, usuarios!inner(is_superadmin)")
     .eq("id", membroId)
     .eq("grupo_id", grupoId)
     .maybeSingle();
@@ -23,14 +23,29 @@ export async function POST(
   if (erroBusca) return jsonErro("falha_banco", 500);
   if (!membro) return jsonErro("membro_nao_encontrado", 404);
 
+  const usuarioAlvo = Array.isArray(membro.usuarios)
+    ? membro.usuarios[0]
+    : membro.usuarios;
+
+  if (usuarioAlvo?.is_superadmin && !auth.dados.usuario.is_superadmin) {
+    return jsonErro(
+      "Apenas um superadmin pode resetar a senha de outro superadmin.",
+      403,
+      "sem_permissao",
+    );
+  }
+
   const senhaTemporaria = gerarSenhaTemporaria();
   const senhaHash = await hashSenha(senhaTemporaria);
+
+  const expiraEm = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
   const { error: erroUpdate } = await db
     .from("usuarios")
     .update({
       senha_hash: senhaHash,
       senha_temporaria: true,
+      senha_temporaria_expira_em: expiraEm,
     })
     .eq("id", membro.usuario_id);
 

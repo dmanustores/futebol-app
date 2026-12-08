@@ -1,6 +1,11 @@
 import { cadastroSchema } from "@/src/schemas/auth";
 import { getDb } from "@/src/server/db";
 import { hashSenha, verificarSenha } from "@/src/server/auth/senha";
+import {
+  extrairIpRequisicao,
+  registrarAtividadeSuspeita,
+  verificarRateLimitMemoria,
+} from "@/src/server/auth/ip-rate-limit";
 import { jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
@@ -9,6 +14,21 @@ import {
 } from "@/src/server/notificacoes";
 
 export async function POST(request: Request) {
+  const ip = extrairIpRequisicao(request);
+  const rlIp = verificarRateLimitMemoria({
+    chave: `cadastro:${ip}`,
+    maxRequisicoes: 10,
+    janelaMs: 15 * 60 * 1000,
+  });
+  if (!rlIp.permitido) {
+    registrarAtividadeSuspeita("cadastro_rate_limit_ip", { ip });
+    return jsonErro(
+      "Muitas tentativas de cadastro. Aguarde alguns minutos.",
+      429,
+      "muitas_tentativas",
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

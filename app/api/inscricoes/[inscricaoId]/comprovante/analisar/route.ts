@@ -6,6 +6,10 @@ import {
   TIPOS_COMPROVANTE_ACEITOS,
 } from "@/src/schemas/pagamentos";
 import { getDb } from "@/src/server/db";
+import {
+  extrairIpRequisicao,
+  verificarRateLimitMemoria,
+} from "@/src/server/auth/ip-rate-limit";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import {
   analisarComprovanteAutomatico,
@@ -26,6 +30,20 @@ export async function POST(
 ) {
   const auth = await exigirSessao();
   if (!auth.ok) return auth.resposta;
+
+  const ip = extrairIpRequisicao(request);
+  const rl = verificarRateLimitMemoria({
+    chave: `analisar-pix:${auth.dados.id}:${ip}`,
+    maxRequisicoes: 15,
+    janelaMs: 10 * 60 * 1000,
+  });
+  if (!rl.permitido) {
+    return jsonErro(
+      "Muitas análises de comprovante seguidas. Aguarde alguns minutos.",
+      429,
+      "muitas_tentativas",
+    );
+  }
 
   const { inscricaoId } = await context.params;
 

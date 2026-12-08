@@ -1,4 +1,5 @@
 import http from "node:http";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { criarGerenciadorWhatsapp } from "./whatsapp.mjs";
 
@@ -90,13 +91,19 @@ function responderJson(res, status, dados) {
   res.end(body);
 }
 
+function tokensIguais(a, b) {
+  const ha = createHash("sha256").update(a).digest();
+  const hb = createHash("sha256").update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+
 function autenticado(req) {
   const authHeader = req.headers.authorization || "";
   const secretHeader = req.headers["x-bot-secret"] || "";
   const token = authHeader.startsWith("Bearer ")
     ? authHeader.slice(7).trim()
     : String(secretHeader).trim();
-  return token.length > 0 && token === BOT_SECRET;
+  return token.length > 0 && tokensIguais(token, BOT_SECRET);
 }
 
 function lerJsonBody(req) {

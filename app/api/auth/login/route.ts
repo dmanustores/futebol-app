@@ -3,12 +3,32 @@ import { getDb } from "@/src/server/db";
 import { verificarSenha } from "@/src/server/auth/senha";
 import { criarSessao } from "@/src/server/auth/sessao";
 import {
+  extrairIpRequisicao,
+  registrarAtividadeSuspeita,
+  verificarRateLimitMemoria,
+} from "@/src/server/auth/ip-rate-limit";
+import {
   registrarTentativaLogin,
   verificarBloqueioLogin,
 } from "@/src/server/auth/rate-limit";
 import { jsonErro, jsonOk } from "@/src/server/guards";
 
 export async function POST(request: Request) {
+  const ip = extrairIpRequisicao(request);
+  const rlIp = verificarRateLimitMemoria({
+    chave: `login:${ip}`,
+    maxRequisicoes: 20,
+    janelaMs: 15 * 60 * 1000,
+  });
+  if (!rlIp.permitido) {
+    registrarAtividadeSuspeita("login_rate_limit_ip", { ip });
+    return jsonErro(
+      "Muitas tentativas de login a partir deste dispositivo. Aguarde alguns minutos.",
+      429,
+      "muitas_tentativas",
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -30,6 +50,7 @@ export async function POST(request: Request) {
   // 1. Verifica bloqueio por tentativas (5 erros em 15 minutos)
   const limite = await verificarBloqueioLogin(telefone);
   if (limite.bloqueado) {
+    registrarAtividadeSuspeita("login_bloqueado_telefone", { ip, telefone });
     return jsonErro(
       `Muitas tentativas incorretas. Tente novamente em ${limite.minutosRestantes} minuto(s).`,
       429,
@@ -41,7 +62,7 @@ export async function POST(request: Request) {
   const { data: usuario, error } = await getDb()
     .from("usuarios")
     .select(
-      "id, telefone, nome, email, senha_hash, senha_temporaria, status, is_superadmin",
+      "id, telefone, nome, email, senha_hash, senha_temporaria, senha_temporaria_expira_em, status, is_superadmin",
     )
     .eq("telefone", telefone)
     .maybeSingle();
@@ -63,6 +84,18 @@ export async function POST(request: Request) {
   if (!senhaOk) {
     await registrarTentativaLogin(telefone, false);
     return jsonErro("Telefone ou senha incorretos.", 401, "credenciais_invalidas");
+  }
+
+  if (
+    usuario.senha_temporaria &&
+    usuario.senha_temporaria_expira_em &&
+    new Date(usuario.senha_temporaria_expira_em).getTime() < Date.now()
+  ) {
+    return jsonErro(
+      "Sua senha temporária expirou (validade de 24h). Solicite uma nova senha ao ADM do grupo.",
+      401,
+      "senha_temporaria_expirada",
+    );
   }
 
   // 3. Verifica se tem pelo menos um grupo ativo ou é superadmin

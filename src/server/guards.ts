@@ -6,6 +6,7 @@ import {
   obterSessao,
   type UsuarioSessao,
 } from "@/src/server/auth/sessao";
+import { registrarAtividadeSuspeita } from "@/src/server/auth/ip-rate-limit";
 import { agendarRegistroErroApi } from "@/src/server/radar-erros";
 
 export const HEADERS_SEM_CACHE = { "Cache-Control": "no-store" };
@@ -76,6 +77,10 @@ export async function exigirSuperadmin(): Promise<ResultadoGuard<UsuarioSessao>>
   if (!res.ok) return res;
 
   if (!res.dados.is_superadmin) {
+    registrarAtividadeSuspeita("acesso_superadmin_negado", {
+      usuarioId: res.dados.id,
+      modo: res.dados.modo_visualizacao,
+    });
     return { ok: false, resposta: jsonErro("sem_permissao", 403) };
   }
 
