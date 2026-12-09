@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface GrupoItem {
@@ -67,13 +68,19 @@ export function LogsGestaoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState("");
+  const { grupos: gruposCtx } = useGrupos();
+  const grupos = useMemo(
+    () =>
+      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+    [gruposCtx],
+  );
+  const [grupoSelecionadoId, setGrupoId] = useState("");
+  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [acaoFiltro, setAcaoFiltro] = useState("");
   const [deFiltro, setDeFiltro] = useState("");
   const [ateFiltro, setAteFiltro] = useState("");
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => grupos.length > 0);
 
   const buscar = useCallback(
     async (idGrupo: string, acao: string, de: string, ate: string) => {
@@ -95,32 +102,6 @@ export function LogsGestaoClient() {
     },
     [],
   );
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = ((data.grupos ?? []) as GrupoItem[]).filter(
-          (g) => g.papel_adm || g.papel_fiscal,
-        );
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
-          setGrupoId(inicial);
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        if (ativo) setCarregando(false);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getDb } from "@/src/server/db";
 import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
+import { listarGruposDoUsuario } from "@/src/server/grupos-usuario";
 import { AppLoader } from "@/src/components/AppLoader";
 import {
   GestaoNavProvider,
@@ -19,15 +19,8 @@ async function GestaoGuard({ children }: { children: React.ReactNode }) {
   }
 
   if (!sessao.usuario.is_superadmin) {
-    const { data: membros } = await getDb()
-      .from("membros")
-      .select("papel_adm, papel_fiscal")
-      .eq("usuario_id", sessao.usuario.id)
-      .eq("status", "ativo");
-
-    const permitido = (membros ?? []).some(
-      (m) => m.papel_adm || m.papel_fiscal,
-    );
+    const grupos = await listarGruposDoUsuario(sessao.usuario).catch(() => []);
+    const permitido = grupos.some((g) => g.papel_adm || g.papel_fiscal);
     if (!permitido) {
       redirect("/inicio");
     }

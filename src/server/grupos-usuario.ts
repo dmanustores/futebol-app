@@ -1,0 +1,109 @@
+import "server-only";
+import { cache } from "react";
+import {
+  extrairConfigGrupo,
+  type GrupoConfigDados,
+} from "@/src/schemas/grupos";
+import {
+  ehModoJogadorSimulado,
+  type UsuarioSessao,
+} from "@/src/server/auth/sessao";
+import { getDb } from "@/src/server/db";
+
+export interface GrupoUsuarioResumo {
+  id: string;
+  nome: string;
+  fuso: string;
+  criado_em: string;
+  config: GrupoConfigDados;
+  codigo_convite?: string;
+  papel_adm: boolean;
+  papel_fiscal: boolean;
+  apelido?: string;
+  posicao?: "linha" | "goleiro";
+}
+
+const buscarGruposPorUsuario = cache(
+  async (
+    usuarioId: string,
+    isSuperadmin: boolean,
+    modoJogadorForcado: boolean,
+  ): Promise<GrupoUsuarioResumo[]> => {
+    const db = getDb();
+
+    if (isSuperadmin) {
+      const { data, error } = await db
+        .from("grupos")
+        .select("id, nome, codigo_convite, fuso, config, criado_em")
+        .order("criado_em", { ascending: false });
+
+      if (error || !data) {
+        throw new Error("falha_banco");
+      }
+
+      return data.map((g) => ({
+        id: g.id as string,
+        nome: g.nome as string,
+        fuso: (g.fuso as string) || "America/Sao_Paulo",
+        criado_em: g.criado_em as string,
+        config: extrairConfigGrupo(g.config),
+        codigo_convite: (g.codigo_convite as string | null) ?? undefined,
+        papel_adm: true,
+        papel_fiscal: false,
+      }));
+    }
+
+    const { data, error } = await db
+      .from("membros")
+      .select(
+        "papel_adm, papel_fiscal, apelido, posicao, grupos!inner(id, nome, codigo_convite, fuso, config, criado_em)",
+      )
+      .eq("usuario_id", usuarioId)
+      .eq("status", "ativo");
+
+    if (error || !data) {
+      throw new Error("falha_banco");
+    }
+
+    return data.map((item) => {
+      const g = Array.isArray(item.grupos) ? item.grupos[0] : item.grupos;
+      const papelAdm = modoJogadorForcado ? false : Boolean(item.papel_adm);
+      const papelFiscal = modoJogadorForcado
+        ? false
+        : papelAdm
+          ? false
+          : Boolean(item.papel_fiscal);
+
+      return {
+        id: g.id as string,
+        nome: g.nome as string,
+        fuso: (g.fuso as string) || "America/Sao_Paulo",
+        criado_em: g.criado_em as string,
+        config: extrairConfigGrupo(g.config),
+        codigo_convite: papelAdm
+          ? ((g.codigo_convite as string | null) ?? undefined)
+          : undefined,
+        papel_adm: papelAdm,
+        papel_fiscal: papelFiscal,
+        apelido: item.apelido as string | undefined,
+        posicao: item.posicao as "linha" | "goleiro" | undefined,
+      };
+    });
+  },
+);
+
+/**
+ * Lista os grupos ativos do usuário (ou todos se superadmin), deduplicado por request via React.cache.
+ */
+export async function listarGruposDoUsuario(
+  usuario: Pick<
+    UsuarioSessao,
+    "id" | "is_superadmin" | "is_superadmin_real" | "modo_visualizacao"
+  >,
+): Promise<GrupoUsuarioResumo[]> {
+  return buscarGruposPorUsuario(
+    usuario.id,
+    usuario.is_superadmin,
+    ehModoJogadorSimulado(usuario),
+  );
+}

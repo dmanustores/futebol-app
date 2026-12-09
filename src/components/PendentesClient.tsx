@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { AppLoader } from "@/src/components/AppLoader";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { PageContainer } from "@/src/components/PageContainer";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 
@@ -33,35 +34,23 @@ export function PendentesClient() {
   const grupoIdQuery = searchParams.get("grupoId");
   const { removerLocal, recarregar } = usePendentesNotificacao();
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState<string>("");
+  const { grupos: gruposCtx } = useGrupos();
+  const gruposIniciais = useMemo(
+    () =>
+      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+    [gruposCtx],
+  );
+  const [gruposExtras, setGruposExtras] = useState<GrupoItem[] | null>(null);
+  const grupos = gruposExtras ?? gruposIniciais;
+  const setGrupos = (updater: (prev: GrupoItem[]) => GrupoItem[]) =>
+    setGruposExtras((prev) => updater(prev ?? gruposIniciais));
+  const [grupoSelecionadoId, setGrupoId] = useState<string>("");
+  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
   const [pendentes, setPendentes] = useState<PendenteItem[]>([]);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [acaoId, setAcaoId] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        const lista = ((data.grupos ?? []) as GrupoItem[]).filter(
-          (g) => g.papel_adm || g.papel_fiscal,
-        );
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
-          setGrupoId(inicial);
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        setErro("Não foi possível carregar os grupos.");
-        setCarregando(false);
-      });
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

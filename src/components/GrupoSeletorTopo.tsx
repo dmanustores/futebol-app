@@ -44,6 +44,10 @@ function assinarGrupoSalvo(callback: () => void): () => void {
   };
 }
 
+export function useGrupoSalvo(): string {
+  return useSyncExternalStore(assinarGrupoSalvo, lerGrupoSalvo, () => "");
+}
+
 function salvarGrupoAtivo(id: string) {
   try {
     window.localStorage.setItem(STORAGE_KEY, id);

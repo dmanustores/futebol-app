@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
   LEMBRETE_VAGAS_CONFIG_PADRAO,
@@ -65,8 +66,13 @@ export function ConfiguracoesGrupoClient() {
     resolverSecaoInicial(abaParam),
   );
   const [subsecaoBot, setSubsecaoBot] = useState<SubsecaoBot | null>(null);
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState<string>(grupoParam ?? "");
+  const { grupos: gruposCtx, inicializado: gruposInicializados } = useGrupos();
+  const [gruposExtras, setGruposExtras] = useState<GrupoItem[] | null>(null);
+  const grupos = gruposExtras ?? (gruposCtx as GrupoItem[]);
+  const setGrupos = (updater: (prev: GrupoItem[]) => GrupoItem[]) =>
+    setGruposExtras((prev) => updater(prev ?? (gruposCtx as GrupoItem[])));
+  const [grupoSelecionadoId, setGrupoId] = useState<string>(grupoParam ?? "");
+  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoParam);
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
   const [form, setForm] = useState<GrupoFormValores>(GRUPO_FORM_INICIAL);
   const [podeEditar, setPodeEditar] = useState(false);
@@ -102,7 +108,7 @@ export function ConfiguracoesGrupoClient() {
   const [whatsappLembreteConfig, setWhatsappLembreteConfig] =
     useState<LembreteVagasConfig>({ ...LEMBRETE_VAGAS_CONFIG_PADRAO });
 
-  const [carregandoGrupos, setCarregandoGrupos] = useState(true);
+  const carregandoGrupos = !gruposInicializados;
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -141,31 +147,6 @@ export function ConfiguracoesGrupoClient() {
 
     return () => setVoltarOverride(null);
   }, [secaoEfetiva, dentroSubsecaoBot, setVoltarOverride]);
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista: GrupoItem[] = data.grupos ?? [];
-        setGrupos(lista);
-        setGrupoId((atual) => {
-          if (atual && lista.some((g) => g.id === atual)) return atual;
-          return lista[0]?.id ?? "";
-        });
-      })
-      .catch(() => {
-        if (ativo) setErro("Erro ao carregar grupos.");
-      })
-      .finally(() => {
-        if (ativo) setCarregandoGrupos(false);
-      });
-
-    return () => {
-      ativo = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!grupoId) return;

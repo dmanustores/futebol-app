@@ -6,6 +6,7 @@ import { Check, Search, X } from "lucide-react";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
 
 interface GrupoItem {
@@ -34,12 +35,18 @@ export function MembrosGestaoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState("");
+  const { grupos: gruposCtx } = useGrupos();
+  const grupos = useMemo(
+    () =>
+      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+    [gruposCtx],
+  );
+  const [grupoSelecionadoId, setGrupoId] = useState("");
+  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
   const [membros, setMembros] = useState<MembroItem[]>([]);
   const [podeEditar, setPodeEditar] = useState(false);
   const [podeVerEstrelas, setPodeVerEstrelas] = useState(false);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [salvandoId, setSalvandoId] = useState<string | null>(null);
   const [editandoMembroId, setEditandoMembroId] = useState<string | null>(null);
   const [nomeRascunho, setNomeRascunho] = useState("");
@@ -93,35 +100,6 @@ export function MembrosGestaoClient() {
     buscaNome.trim() !== "" ||
     filtroStatus !== "todos" ||
     (podeVerEstrelas && filtroEstrelas !== "todas");
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = ((data.grupos ?? []) as GrupoItem[]).filter(
-          (g) => g.papel_adm || g.papel_fiscal,
-        );
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
-          setGrupoId(inicial);
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        if (ativo) {
-          setErro("Não foi possível carregar os grupos.");
-          setCarregando(false);
-        }
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

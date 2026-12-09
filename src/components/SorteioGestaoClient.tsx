@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { CoresColetesCard } from "@/src/components/CoresColetesCard";
 import { EscolherSorteioManualModal } from "@/src/components/EscolherSorteioManualModal";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
@@ -138,10 +139,16 @@ export function SorteioGestaoClient() {
   const grupoIdQuery = searchParams.get("grupoId");
   const sorteioIdQuery = searchParams.get("sorteioId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState("");
+  const { grupos: gruposCtx } = useGrupos();
+  const grupos = useMemo(
+    () =>
+      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+    [gruposCtx],
+  );
+  const [grupoSelecionadoId, setGrupoId] = useState("");
+  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
   const [dados, setDados] = useState<SorteioGestaoResponse | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [processando, setProcessando] = useState(false);
   const [justificativa, setJustificativa] = useState("");
 
@@ -206,32 +213,6 @@ export function SorteioGestaoClient() {
       setProcessando(false);
     }
   }
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = ((data.grupos ?? []) as GrupoItem[]).filter(
-          (g) => g.papel_adm || g.papel_fiscal,
-        );
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
-          setGrupoId(inicial);
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        if (ativo) setCarregando(false);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

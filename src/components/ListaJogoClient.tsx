@@ -8,7 +8,8 @@ import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
-import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import { PageContainer } from "@/src/components/PageContainer";
 import {
@@ -150,14 +151,22 @@ export function ListaJogoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState(grupoIdQuery ?? "");
+  const { grupos: gruposCtx } = useGrupos();
+  const grupos = gruposCtx as GrupoItem[];
+  const grupoSalvo = useGrupoSalvo();
+  const [grupoSelecionadoId, setGrupoId] = useState(grupoIdQuery ?? "");
+  const grupoId = resolverGrupoId(
+    grupos,
+    grupoSelecionadoId,
+    grupoIdQuery,
+    grupoSalvo,
+  );
   const [dadosJogo, setDadosJogo] = useState<JogoAtualResponse | null>(null);
   const [titulares, setTitulares] = useState<LinhaInscricao[]>([]);
   const [suplentes, setSuplentes] = useState<LinhaInscricao[]>([]);
   const [naoPagos, setNaoPagos] = useState<LinhaInscricao[]>([]);
   const [podeRemoverAdm, setPodeRemoverAdm] = useState(false);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
   const [liberando, setLiberando] = useState(false);
   const [processandoPresenca, setProcessandoPresenca] = useState(false);
   const [confirmacaoPendente, setConfirmacaoPendente] = useState<
@@ -250,33 +259,6 @@ export function ListaJogoClient() {
     },
     [],
   );
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = (data.grupos ?? []) as GrupoItem[];
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const salvo = lerGrupoSalvo();
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ??
-            lista.find((g) => g.id === salvo)?.id ??
-            lista[0].id;
-          setGrupoId((atual) => (atual === inicial ? atual : inicial));
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        if (ativo && !grupoIdQuery) setCarregando(false);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

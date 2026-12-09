@@ -17,8 +17,8 @@ import {
 } from "@/src/schemas/grupos";
 import { selecionarFraseBoasVindas } from "@/src/domain/mensagens-catalogo";
 import { obterSaldoPublicoGrupo } from "@/src/server/caixa";
-import { getDb } from "@/src/server/db";
-import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
+import { obterSessao } from "@/src/server/auth/sessao";
+import { listarGruposDoUsuario } from "@/src/server/grupos-usuario";
 import { obterEstatisticasTemporadaUsuario } from "@/src/server/temporada";
 import { AppLoader } from "@/src/components/AppLoader";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
@@ -32,8 +32,8 @@ async function InicioConteudo() {
   const sessao = await obterSessao();
   if (!sessao) return null;
 
-  const db = getDb();
   const usuario = sessao.usuario;
+  const gruposUsuario = await listarGruposDoUsuario(usuario).catch(() => []);
 
   const gruposBase: {
     id: string;
@@ -41,45 +41,22 @@ async function InicioConteudo() {
     fuso: string;
     papel: string;
     config: GrupoConfigDados;
-  }[] = usuario.is_superadmin
-    ? ((
-        await db
-          .from("grupos")
-          .select("id, nome, fuso, config")
-          .order("criado_em", { ascending: false })
-      ).data ?? []).map((g) => ({
-        id: g.id,
-        nome: g.nome,
-        fuso: g.fuso || "America/Sao_Paulo",
-        papel: "Superadmin",
-        config: extrairConfigGrupo(g.config),
-      }))
-    : ((
-        await db
-          .from("membros")
-          .select(
-            "apelido, posicao, papel_adm, papel_fiscal, grupos!inner(id, nome, fuso, config)",
-          )
-          .eq("usuario_id", usuario.id)
-          .eq("status", "ativo")
-      ).data ?? []).map((m) => {
-        const g = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
-        const modoJogadorForcado = ehModoJogadorSimulado(usuario);
-        const papeis = modoJogadorForcado
-          ? ["Jogador"]
-          : [
-              m.papel_adm ? "ADM" : null,
-              !m.papel_adm && m.papel_fiscal ? "FISCAL" : null,
-              "Jogador",
-            ].filter(Boolean);
-        return {
-          id: g.id,
-          nome: g.nome,
-          fuso: g.fuso || "America/Sao_Paulo",
-          papel: papeis.join(" · "),
-          config: extrairConfigGrupo(g.config),
-        };
-      });
+  }[] = gruposUsuario.map((g) => {
+    const papeis = usuario.is_superadmin
+      ? ["Superadmin"]
+      : [
+          g.papel_adm ? "ADM" : null,
+          !g.papel_adm && g.papel_fiscal ? "FISCAL" : null,
+          "Jogador",
+        ].filter(Boolean);
+    return {
+      id: g.id,
+      nome: g.nome,
+      fuso: g.fuso,
+      papel: papeis.join(" · "),
+      config: extrairConfigGrupo(g.config),
+    };
+  });
 
   const [grupos, statsTemporada] = await Promise.all([
     Promise.all(

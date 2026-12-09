@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CloudRain, CreditCard, Wallet, X } from "lucide-react";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
@@ -9,6 +9,7 @@ import { AppLoader } from "@/src/components/AppLoader";
 import { CaixaMensalClient } from "@/src/components/CaixaMensalClient";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
@@ -89,8 +90,14 @@ export function FinanceiroGestaoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState("");
+  const { grupos: gruposCtx } = useGrupos();
+  const grupos = useMemo(
+    () =>
+      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+    [gruposCtx],
+  );
+  const [grupoSelecionadoId, setGrupoId] = useState("");
+  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
   const [secaoAtiva, setSecaoAtiva] = useState<
     "caixa" | "jogo" | "creditos" | null
   >(() => {
@@ -101,7 +108,7 @@ export function FinanceiroGestaoClient() {
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
   const [creditosDados, setCreditosDados] =
     useState<CreditosGrupoResponse | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [acaoId, setAcaoId] = useState<string | null>(null);
   const [comprovanteAberto, setComprovanteAberto] =
     useState<PagamentoItem | null>(null);
@@ -168,32 +175,6 @@ export function FinanceiroGestaoClient() {
       setCarregando(false);
     }
   }, []);
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = ((data.grupos ?? []) as GrupoItem[]).filter(
-          (g) => g.papel_adm || g.papel_fiscal,
-        );
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
-          setGrupoId(inicial);
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        if (ativo) setCarregando(false);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

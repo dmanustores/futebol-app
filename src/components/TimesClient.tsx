@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { EscolherSorteioManualModal } from "@/src/components/EscolherSorteioManualModal";
-import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { Toast } from "@/src/components/Toast";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
@@ -83,10 +84,18 @@ export function TimesClient() {
   const grupoIdQuery = searchParams.get("grupoId");
   const sorteioIdQuery = searchParams.get("sorteioId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState("");
+  const { grupos: gruposCtx } = useGrupos();
+  const grupos = gruposCtx as GrupoItem[];
+  const grupoSalvo = useGrupoSalvo();
+  const [grupoSelecionadoId, setGrupoId] = useState("");
+  const grupoId = resolverGrupoId(
+    grupos,
+    grupoSelecionadoId,
+    grupoIdQuery,
+    grupoSalvo,
+  );
   const [dados, setDados] = useState<TimesData | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
 
   const [cardSelecionadoId, setCardSelecionadoId] = useState<string | null>(
     sorteioIdQuery,
@@ -306,33 +315,6 @@ export function TimesClient() {
       setProcessandoAcao(false);
     }
   }
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = (data.grupos ?? []) as GrupoItem[];
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const salvo = lerGrupoSalvo();
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ??
-            lista.find((g) => g.id === salvo)?.id ??
-            lista[0].id;
-          setGrupoId(inicial);
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        if (ativo) setCarregando(false);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

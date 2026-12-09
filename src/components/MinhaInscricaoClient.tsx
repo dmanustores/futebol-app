@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
-import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import {
@@ -131,13 +132,21 @@ export function MinhaInscricaoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState("");
+  const { grupos: gruposCtx } = useGrupos();
+  const grupos = gruposCtx as GrupoItem[];
+  const grupoSalvo = useGrupoSalvo();
+  const [grupoSelecionadoId, setGrupoId] = useState("");
+  const grupoId = resolverGrupoId(
+    grupos,
+    grupoSelecionadoId,
+    grupoIdQuery,
+    grupoSalvo,
+  );
   const [dados, setDados] = useState<JogoAtualResponse | null>(null);
   const [formaPagamento, setFormaPagamento] = useState<
     "pix" | "dinheiro" | "cartao"
   >("pix");
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
   const [enviando, setEnviando] = useState(false);
   const [confirmarCancelarAberto, setConfirmarCancelarAberto] = useState(false);
 
@@ -186,33 +195,6 @@ export function MinhaInscricaoClient() {
       setCarregando(false);
     }
   }, []);
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = (data.grupos ?? []) as GrupoItem[];
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const salvo = lerGrupoSalvo();
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ??
-            lista.find((g) => g.id === salvo)?.id ??
-            lista[0].id;
-          setGrupoId(inicial);
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        if (ativo) setCarregando(false);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

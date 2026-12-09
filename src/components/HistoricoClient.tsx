@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { PageContainer } from "@/src/components/PageContainer";
 import { StatusPagamentoBadge } from "@/src/components/StatusPagamentoBadge";
 import {
@@ -154,15 +155,21 @@ export function HistoricoClient({
   const searchParams = useSearchParams();
   const grupoIdQuery = grupoIdExterno ?? searchParams.get("grupoId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoIdLocal, setGrupoIdLocal] = useState(grupoIdQuery ?? "");
+  const { grupos: gruposCtx, inicializado: gruposInicializados } = useGrupos();
+  const grupos = gruposCtx as GrupoItem[];
+  const [grupoSelecionadoId, setGrupoIdLocal] = useState(grupoIdQuery ?? "");
+  const grupoIdLocal = resolverGrupoId(
+    grupos,
+    grupoSelecionadoId,
+    grupoIdQuery,
+  );
   const grupoId = grupoIdExterno ?? grupoIdLocal;
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
   const [jogoSelecionadoId, setJogoSelecionadoId] = useState<string | null>(
     null,
   );
   const [dados, setDados] = useState<HistoricoResponse | null>(null);
-  const [carregandoGrupos, setCarregandoGrupos] = useState(!grupoIdExterno);
+  const carregandoGrupos = !grupoIdExterno && !gruposInicializados;
   const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -203,32 +210,6 @@ export function HistoricoClient({
     },
     [],
   );
-
-  useEffect(() => {
-    if (grupoIdExterno) return;
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = (data.grupos ?? []) as GrupoItem[];
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ?? lista[0].id;
-          setGrupoIdLocal((atual) => (atual === inicial ? atual : inicial));
-        }
-      })
-      .catch(() => {
-        // ignora erro silencioso
-      })
-      .finally(() => {
-        if (ativo) setCarregandoGrupos(false);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery, grupoIdExterno]);
 
   useEffect(() => {
     if (!grupoId) return;

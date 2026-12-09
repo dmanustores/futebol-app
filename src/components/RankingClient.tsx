@@ -28,7 +28,8 @@ import {
   type JogadorRankingAgregado,
   type PeriodoRanking,
 } from "@/src/domain/ranking";
-import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { ColegaPerfilModal } from "@/src/components/ColegaPerfilModal";
 import { PageContainer } from "@/src/components/PageContainer";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
@@ -140,12 +141,20 @@ export function RankingClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
-  const [grupos, setGrupos] = useState<GrupoItem[]>([]);
-  const [grupoId, setGrupoId] = useState(grupoIdQuery ?? "");
+  const { grupos: gruposCtx } = useGrupos();
+  const grupos = gruposCtx as GrupoItem[];
+  const grupoSalvo = useGrupoSalvo();
+  const [grupoSelecionadoId, setGrupoId] = useState(grupoIdQuery ?? "");
+  const grupoId = resolverGrupoId(
+    grupos,
+    grupoSelecionadoId,
+    grupoIdQuery,
+    grupoSalvo,
+  );
   const [periodo, setPeriodo] = useState<PeriodoRanking>("temporada");
   const [aba, setAba] = useState<AbaRanking>("gols");
   const [dados, setDados] = useState<RankingV2Response | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
   const [erro, setErro] = useState<string | null>(null);
   const [colegaSelecionadoId, setColegaSelecionadoId] = useState<string | null>(
     null,
@@ -180,33 +189,6 @@ export function RankingClient() {
     },
     [],
   );
-
-  useEffect(() => {
-    let ativo = true;
-    fetch("/api/grupos")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!ativo) return;
-        const lista = (data.grupos ?? []) as GrupoItem[];
-        setGrupos(lista);
-        if (lista.length > 0) {
-          const salvo = lerGrupoSalvo();
-          const inicial =
-            lista.find((g) => g.id === grupoIdQuery)?.id ??
-            lista.find((g) => g.id === salvo)?.id ??
-            lista[0].id;
-          setGrupoId(inicial);
-        } else {
-          setCarregando(false);
-        }
-      })
-      .catch(() => {
-        if (ativo) setCarregando(false);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [grupoIdQuery]);
 
   useEffect(() => {
     if (!grupoId) return;

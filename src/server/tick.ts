@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import {
   calcularRodadaAtual,
   extrairConfigCronograma,
@@ -165,7 +166,24 @@ export async function executarTickGrupo(
     ultimaManutencaoPorGrupo.set(grupoId, agoraMs);
   }
 
-  // Busca o jogo da rodada atual (e roda manutenção em paralelo apenas quando necessário)
+  // Quando não forçado (ex.: leitura de jogo-atual), agenda manutenção em background via after()
+  // para não bloquear a navegação do usuário em cold starts serverless.
+  const executarManutencaoSincrona = Boolean(opcoes?.forcarManutencao);
+  if (deveExecutarManutencao && !executarManutencaoSincrona) {
+    try {
+      after(async () => {
+        try {
+          await executarManutencaoGrupo(grupoId, fuso, agora);
+        } catch (err) {
+          console.error("[TICK] Falha na manutenção em background:", err);
+        }
+      });
+    } catch {
+      // Fora de escopo de requisição Next.js, ignora agendamento em background
+    }
+  }
+
+  // Busca o jogo da rodada atual (e roda manutenção síncrona somente quando forçado via /api/tick)
   const [jogoExistenteRes, manutencao] = await Promise.all([
     db
       .from("jogos")
@@ -173,7 +191,7 @@ export async function executarTickGrupo(
       .eq("grupo_id", grupoId)
       .eq("data_hora", dataHoraIso)
       .maybeSingle(),
-    deveExecutarManutencao
+    executarManutencaoSincrona
       ? executarManutencaoGrupo(grupoId, fuso, agora)
       : Promise.resolve({ encerrados: 0, comprovantesLimpos: 0 }),
   ]);
