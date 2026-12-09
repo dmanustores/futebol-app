@@ -123,6 +123,8 @@
   - `app/api/pagamentos/[pagamentoId]/contestar/route.ts` e `estornar/route.ts`: desativação automática do lote quando todos os pagamentos vinculados são contestados/estornados.
   - `src/components/MinhaInscricaoClient.tsx`, `app/api/jogos/[jogoId]/financeiro/route.ts` e `src/components/FinanceiroGestaoClient.tsx`: checkbox *"Este Pix também paga outra(s) vaga(s) da lista"* com destaque para os convidados do jogador, lista de titulares pendentes, cálculo automático do total esperado e exibição da etiqueta **"Pix conjunto — conferência ADM"** no Financeiro.
   - `src/components/ListaJogoClient.tsx`: substituído o link textual *"Ver comprovante"* no card de status `Pago ✓ · Presença confirmada` por ícone compacto de comprovante alinhado ao lado oposto na mesma linha, adicionado ícone de atalho para `/gestao/sorteio` no canto direito do cabeçalho de **Titulares** (para ADM/Fiscal/Superadmin) e ajustado o ícone do WhatsApp no cabeçalho da lista para abrir `https://wa.me/?text=...` diretamente sem copiar/colar.
+- **Trava de cancelamento de partida (somente no dia do jogo, com lista liberada e inscritos):**
+  - `src/domain/tempo.ts`, `app/api/jogos/[jogoId]/cancelar/route.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts` e `src/components/ListaJogoClient.tsx`: bloqueio do cancelamento quando o jogo ainda está `agendado` (aguardando abertura), fora do dia do jogo (no fuso do grupo) ou sem inscritos ativos na lista; ocultação dos cards de **Emergências**, **Garantia de crédito** e atalho do sorteio enquanto o jogo está `agendado`.
 
 ---
 
