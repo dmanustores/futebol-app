@@ -1,6 +1,6 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 08/12/2026  
+**Última atualização:** 09/12/2026  
 **Último commit de referência:** `8ed9979` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 90/90 testes aprovados em 19 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 92/92 testes aprovados em 19 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (59/59 páginas geradas)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -125,6 +125,7 @@
   - `src/components/ListaJogoClient.tsx`: substituído o link textual *"Ver comprovante"* no card de status `Pago ✓ · Presença confirmada` por ícone compacto de comprovante alinhado ao lado oposto na mesma linha, adicionado ícone de atalho para `/gestao/sorteio` no canto direito do cabeçalho de **Titulares** (para ADM/Fiscal/Superadmin) e ajustado o ícone do WhatsApp no cabeçalho da lista para abrir `https://wa.me/?text=...` diretamente sem copiar/colar.
 - **Trava de cancelamento de partida (somente no dia do jogo, com lista liberada e inscritos):**
   - `src/domain/tempo.ts`, `app/api/jogos/[jogoId]/cancelar/route.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts` e `src/components/ListaJogoClient.tsx`: bloqueio do cancelamento quando o jogo ainda está `agendado` (aguardando abertura), fora do dia do jogo (no fuso do grupo) ou sem inscritos ativos na lista; ocultação dos cards de **Emergências**, **Garantia de crédito** e atalho do sorteio enquanto o jogo está `agendado`.
+  - `src/components/ListaJogoClient.tsx` e `src/components/ConfiguracoesGrupoClient.tsx`: substituído o botão *"Regras de suplentes"* por ícone de engrenagem no canto direito do cabeçalho de **Fila de suplentes** (visível apenas para ADM/Fiscal/Superadmin), abrindo painel minimalista, e padronizado o mesmo layout compacto de regras de suplentes/convidados nas Configurações do Grupo.
 
 ---
 
@@ -150,6 +151,10 @@
   - `bot/src/comandos.mjs`: leitura de `formas_pagamento_aceitas` para exibir dinamicamente na legenda do `!lista` apenas os status aplicáveis (`✅ Pix pago`, `💵 No local`), ocultar `!pix` do `!ajuda` e responder adequadamente em `!pix` quando o grupo recebe apenas no local.
 - **Comando `!clima` (previsão do tempo para a partida) e data no `!local`:**
   - `bot/src/comandos.mjs`: adicionado comando `!clima` (também aceita `!tempo`, `!previsao` e `!previsaotempo`) com cascata resiliente de 3 provedores (**MET Norway `api.met.no` → Open-Meteo → `wttr.in`**) e cache em memória de 20 minutos para evitar bloqueios de IP compartilhado no Render, exibindo condição, temperatura, chuva, vento e frase boleira contextualizada para o Plano Pro; ajustado `!local` / `!horario` para exibir a data completa do próximo jogo (`Próximo jogo: segunda-feira, 14/12, 19:00`); ajustado `!times` para alinhar os goleiros como `• Nome 🧤 (Goleiro)`.
+- **Correção de aviso de cancelamento e reabertura de partida:**
+  - `app/api/jogos/[jogoId]/cancelar/route.ts`, `app/api/jogos/[jogoId]/reabrir/route.ts`, `src/server/notificacoes.ts` e `src/domain/mural.ts`: substituído `tipo: "lista_aberta"` pelos tipos próprios `partida_cancelada` e `partida_reaberta` para que o WhatsApp e o mural exibam o texto real de cancelamento/reabertura em vez da frase de abertura de lista.
+- **Toggles e personalização dos avisos semanais e `!clima` em ordem cronológica:**
+  - `src/domain/mensagens-catalogo.ts`, `src/schemas/grupos.ts`, `src/server/notificacoes.ts`, `bot/src/comandos.mjs`, `src/components/WhatsappFrasesBotCard.tsx` e `src/components/WhatsappBotConfigCard.tsx`: adicionados `aquecimento_vespera`, `pre_abertura_hoje`, `lista_completa_dia_jogo` e `partidas_resumo` à lista cronológica de Eventos/Frases (com toggle Ativo/Pausado e até 5 variações no Pro), além das 5 categorias de frases do `!clima` (`clima_temporal`, `clima_garoa`, `clima_calor`, `clima_frio`, `clima_bom`) editáveis na aba Comandos.
   - **Correção de localização sem coordenadas salvas:** `bot/src/comandos.mjs` (`resolverCoordenadasGrupo`) e `app/api/grupos/[grupoId]/config/route.ts` (`resolverCoordsDeLinkMapa`) agora extraem automaticamente `local_lat` e `local_lng` de links do Google Maps (inclusive links curtos `maps.app.goo.gl`) ou do nome do local via Nominatim, persistindo em `grupos.config` para as próximas consultas.
 - **Remoção do termo `"racha"`, banner PWA minimalista e contraste no modo claro:**
   - `app/(app)/inicio/page.tsx`, `src/components/AppNav.tsx` e `src/components/NotificacoesPushCard.tsx`: substituídas todas as ocorrências de `"racha"` por `"jogo"` / `"partida"` (`"Seu jogo organizado"`, `"Seu painel do jogo"`, `"avisos da partida"`, `"notificações da partida"`).
@@ -160,7 +165,14 @@
   - Adicionada barra de filtros no topo da listagem para pesquisa por **nome/apelido**, **status** (`Todos`, `ADM`, `Fiscal`, `Goleiro`, `Linha`) e **estrelas** (`Todas`, `5 ★`..`1 ★`, `Sem nota`), com contagem de resultados filtrados e atalho **Limpar filtros**.
 - **Padronização de ícones do WhatsApp (`WhatsappIcon`):**
   - Padronizados todos os botões e atalhos de compartilhamento no WhatsApp para o componente oficial circular verde com fundo transparente (`src/components/WhatsappIcon.tsx`, `#25D366`, sem caixa branca) em `src/components/PartidasClient.tsx`, `src/components/ListaJogoClient.tsx`, `src/components/TimesClient.tsx`, `src/components/CartaJogadorCard.tsx`, `src/components/RankingClient.tsx`, `src/components/MuralAvisosClient.tsx` e `app/superadmin/novidades/page.tsx`, com tamanho proporcional ao contexto de cada botão/ícone.
-- **Validação pós-edição:** `npx eslint app src`, `npx tsc --noEmit` e `npm run build` (`59/59` páginas geradas) aprovados (0 erros).
+- **Boas-vindas dinâmica e remoção de nome duplicado na tela inicial (`app/(app)/inicio/page.tsx`, `src/domain/mensagens-catalogo.ts`, `src/schemas/grupos.ts`, `src/components/WhatsappFrasesBotCard.tsx`, `tests/unit/mensagens-catalogo.test.ts`):**
+  - Removido o nome do grupo repetido no topo do card de boas-vindas em `/inicio` (mantendo apenas no cabeçalho superior).
+  - Adicionadas 3 variações boleiras padrão para `boas_vindas` (com suporte a `{grupo}` e sorteio aleatório no plano Pro, mantendo a frase fixa nos planos Free/Basic) e liberada a edição de até 5 variações em **Configurações → Bot WhatsApp → Frases do Bot (`Boas-vindas na tela inicial`)**; lista de frases reordenada por ordem cronológica de uso (`Boas-vindas` em 1º e `Mensagem de teste` por último em `src/components/WhatsappFrasesBotCard.tsx`).
+- **Dias para liberar a lista (`dias_abertura_lista`):**
+  - `src/domain/cronograma.ts`, `src/schemas/grupos.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `app/superadmin/grupos/page.tsx` e `tests/unit/semana-completa.test.ts`: adicionado seletor **Dias para liberar a lista** (`3` padrão até `7` dias antes do jogo, exibindo o dia da semana correspondente) logo acima do horário do sorteio automático em **Lista e Convidados**, sincronizando `dia_abertura` e calculando `dataHoraAbertura` corretamente inclusive para `7` dias.
+- **Padronização de cabeçalho e botão voltar em Financeiro (`src/components/FinanceiroGestaoClient.tsx`):**
+  - Integrado `useGestaoVoltarOverride` (`src/components/GestaoTabs.tsx`) para substituir o botão `< Voltar para Gestão` por `< Voltar para Financeiro` ao abrir **Caixa do Mês**, **Pagamentos do Jogo** ou **Créditos de Cancelamento**, removendo o segundo botão de voltar empilhado e a pílula duplicada, e atualizando o `<h1>` e subtítulo dinamicamente para a seção ativa no mesmo padrão de `ConfiguracoesGrupoClient.tsx` e dos demais menus de Gestão.
+- **Validação pós-edição:** `npx tsc --noEmit`, `npm test` (`93/93` testes em 19 suítes) e `npx eslint` nos arquivos alterados aprovados (0 erros).
 
 ---
 
@@ -175,7 +187,7 @@
 - **Ranking v2 (Fase 2 — Ranking e Perfil) `[CONCLUÍDO]`:**
   - `src/domain/ranking.ts` e `tests/unit/ranking.test.ts`: 7 abas individuais (*Artilharia, Assistências, G + A, Vitórias, Aproveit., Presença, Goleiros*), 5 períodos (*Temporada, 6 meses, Mês, Última rodada, Total*), mínimo de 30% das rodadas para rankings de taxa, empate real dividindo a posição, variação de posição e texto para WhatsApp.
   - `app/api/grupos/[grupoId]/ranking/route.ts`: leitura da base permanente `estatisticas_rodada` com fallback automático para `jogos` (zero-downtime), filtro `mostrar_no_ranking` e cálculo de posições anteriores.
-  - `src/components/RankingClient.tsx`: abas de categorias e seletor de período em `flex-wrap` (todos visíveis em tela sem corte horizontal), acessíveis por teclado, fórmula visível ("Como é calculado"), pódio e lista no padrão `DESIGN.md` (sem emojis, sem `truncate`, sem dourado, valores em `font-mono`, modo claro/escuro) e barra fixa com a posição do usuário logado.
+  - `src/components/RankingClient.tsx`: abas de categorias e seletor de período organizados em grade simétrica (`grid-cols-2` no mobile e `sm:grid-cols-4`/`sm:grid-cols-5` no desktop, com o último item ocupando a largura restante para evitar botões órfãos), acessíveis por teclado, fórmula visível ("Como é calculado"), pódio e lista no padrão `DESIGN.md` (sem emojis, sem `truncate`, sem dourado, valores em `font-mono`, modo claro/escuro) e barra fixa com a posição do usuário logado.
 - **Perfil v2 e Modal do Colega (Fase 3 — Ranking e Perfil) `[CONCLUÍDO]`:**
   - `src/server/temporada.ts` e `src/domain/temporada.ts`: leitura da base permanente `estatisticas_rodada` com fallback para `jogos`, cálculo de posições no grupo e forma recente (últimas 5 rodadas), além de `obterPerfilColegaGrupo` sem exposição de dados sensíveis.
   - `src/schemas/perfil.ts`, `tests/unit/perfil-schema.test.ts`, `app/api/me/perfil-ranking/route.ts`, `app/api/grupos/[grupoId]/membros/[membroId]/perfil/route.ts` e `app/api/me/excluir-conta/route.ts`: preferências de visibilidade no ranking (`mostrar_no_ranking`), número da camisa (`1..99`), modal público do colega e autoexclusão LGPD pelo próprio jogador.
