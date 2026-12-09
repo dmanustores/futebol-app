@@ -172,7 +172,7 @@ export async function POST(
 
   await criarAvisoENotificar({
     grupoId: jogo.grupo_id,
-    tipo: "lista_aberta",
+    tipo: "partida_reaberta",
     tituloPush: "Partida reaberta",
     texto:
       "✅ O cancelamento foi desfeito pela administração e a lista da partida voltou ao normal.",

@@ -592,7 +592,7 @@ export function WhatsappBotConfigCard({
           <span>
             Responder comandos dos jogadores no grupo{" "}
             <span className="font-normal text-[#5a6270]">
-              (!lista, !times, !pix, !local, !horario, !ajuda — com proteção anti-spam)
+              (!lista, !times, !pix, !local, !horario, !clima, !ajuda — com proteção anti-spam)
             </span>
           </span>
         </label>

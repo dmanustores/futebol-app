@@ -8,11 +8,16 @@ export type TomMensagens = "padrao" | "boleiro";
 
 export type EventoBotWhatsapp =
   | "teste"
+  | "boas_vindas"
+  | "aquecimento_vespera"
+  | "pre_abertura_hoje"
   | "lista_aberta"
   | "lembrete_vagas"
+  | "lista_completa_dia_jogo"
   | "suplente_promovido"
   | "times_confirmados"
-  | "sorteio_desatualizado";
+  | "sorteio_desatualizado"
+  | "partidas_resumo";
 
 export type ComandoRodapeBot =
   | "lista_vagas"
@@ -20,7 +25,12 @@ export type ComandoRodapeBot =
   | "lista_lotada"
   | "times"
   | "pix"
-  | "local";
+  | "local"
+  | "clima_temporal"
+  | "clima_garoa"
+  | "clima_calor"
+  | "clima_frio"
+  | "clima_bom";
 
 export const MAX_VARIANTES_MENSAGEM_BOT = 5;
 
@@ -95,6 +105,31 @@ export const BOT_MENSAGENS_BOLEIRAS: Record<EventoBotWhatsapp, readonly string[]
       "🤖 Teste do bot {grupo}!\nOs avisos estão conectados neste grupo. Agora vão ter que aguentar a zoeira.",
       "🤖 Som, 1, 2... Bot {grupo}!\nSe você leu isso, os avisos da partida estão ligados neste grupo.",
     ],
+    boas_vindas: [
+      "Chegou no vestiário! Confirma sua vaga na lista, confere o Pix e vê quem caiu no seu time.",
+      "Bora pro jogo! Acompanha a lista da semana, garante a vaga antes dos fominhas e confere os times.",
+      "Tudo pronto pra pelada! Confirma sua presença na lista, acerta o Pix e já se prepara pro confronto.",
+    ],
+    aquecimento_vespera: [
+      "🔥 Amanhã às {hora_abertura} abre a lista! Já vai separando a chuteira e para de inventar dor no joelho — quem dormir no ponto vai assistir do alambrado.",
+      "⚽ Alerta de pelada: amanhã às {hora_abertura} a lista tá na pista. Os fominhas já estão aquecendo o dedo!",
+      "👟 Aviso pro bando de enrolado: amanhã às {hora_abertura} libera a lista de {grupo}. Quem piscar vai pra suplência!",
+    ],
+    pre_abertura_hoje: [
+      "⏰ É hoje! Às {hora_abertura} libera a lista. Fica esperto no app porque piscou, virou suplente!",
+      "🚨 Contagem regressiva: hoje às {hora_abertura} abre a lista de {grupo}. Deixa o dedo no gatilho que os fominhas não perdoam!",
+      "⚡ Dia de abertura da lista! Às {hora_abertura} tá liberado — quem chegar atrasado vai só torcer!",
+    ],
+    lista_completa_dia_jogo: [
+      "🏟️ Casa cheia pra hoje ({titulares}/{max_titulares})! Mas não desanima na suplência: se algum enrolado esquecer o Pix até as {hora_prazo}, a vaga cai no teu colo.",
+      "🔒 Lista lotada pra pelada de hoje ({titulares}/{max_titulares})! Só que o jogo só fecha às {hora_prazo} — quem tá na fila fica ligado que sempre tem quem pipoca no Pix.",
+      "✅ Tudo lotado pra hoje ({titulares}/{max_titulares})! Mas o relógio tá correndo até as {hora_prazo}: vacilou no pagamento, a vaga roda!",
+    ],
+    partidas_resumo: [
+      "🏆 Apito final em {grupo}! {resumo_campeao} ({total_partidas} partida(s)). Quem perdeu já pode ir alongando pra semana que vem!",
+      "⚽ Encerrado o expediente em {grupo}! {resumo_campeao} ({total_partidas} partida(s)). O resto agora é resenha!",
+      "🥇 Fim de pelada! {resumo_campeao} ({total_partidas} partida(s)). Sem choro, semana que vem tem revanche!",
+    ],
   };
 
 /**
@@ -131,6 +166,26 @@ export const COMANDOS_RODAPES_BOLEIROS: Record<
     "⏰ Chega no horário! Atrasado começa no banco.",
     "📍 Sem desculpa de trânsito, o mapa tá aí em cima!",
     "👟 Chuteira no pé e pontualidade, craque!",
+  ],
+  clima_temporal: [
+    "⛈️ Previsão de temporal! Campo vai virar piscina — quem não sabe nadar fica no banco!",
+    "🌧️ Vai ter lama e carrinho voador! Leva chuteira de trava e prepara a resenha.",
+  ],
+  clima_garoa: [
+    "🌦️ Pode cair uma garoa na pelada! Jogo raiz, proibido arregar por causa de chuvinha.",
+    "💧 Chance de campo molhado! Cuidado pra não escorregar e culpar a chuteira.",
+  ],
+  clima_calor: [
+    "🥵 Calor de rachar! Leva água dobrada porque hoje não tem sombra pra fazer cera.",
+    "🔥 Sol forte pro jogo! Quem ficar andando em campo vai tomar bronca.",
+  ],
+  clima_frio: [
+    "🥶 Friozinho de vestiário! Quem chegar atrasado vai aquecer batendo queixo no banco.",
+    "🧥 Tempo gelado! Corre bastante desde o início senão a perna trava.",
+  ],
+  clima_bom: [
+    "☀️ Clima perfeito de estádio! Sem desculpa do São Pedro, só entrar e jogar.",
+    "⚽ Tempo firme pro jogo! Tudo conspirando pra uma pelada de respeito.",
   ],
 };
 
@@ -248,6 +303,28 @@ export function sortearVarianteSemRepetir(
   const pool = candidatas.length > 0 ? candidatas : variantes;
   const idx = Math.min(pool.length - 1, Math.floor(randomFn() * pool.length));
   return pool[idx];
+}
+
+/**
+ * Seleciona a frase de boas-vindas do card inicial conforme o plano do grupo.
+ */
+export function selecionarFraseBoasVindas(params: {
+  plano: PlanoGrupo;
+  variantesCustom?: readonly string[];
+  frasePadrao: string;
+  randomFn?: () => number;
+}): string {
+  if (!planoUsaMensagensBoleiras(params.plano)) {
+    return params.frasePadrao;
+  }
+  const variantes =
+    planoPermiteEditarMensagensBot(params.plano) &&
+    params.variantesCustom &&
+    params.variantesCustom.length > 0
+      ? params.variantesCustom
+      : BOT_MENSAGENS_BOLEIRAS.boas_vindas;
+
+  return sortearVarianteSemRepetir(variantes, null, params.randomFn);
 }
 
 /**

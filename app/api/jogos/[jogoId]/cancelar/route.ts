@@ -229,7 +229,7 @@ export async function POST(
 
   await criarAvisoENotificar({
     grupoId: jogo.grupo_id,
-    tipo: "lista_aberta",
+    tipo: "partida_cancelada",
     tituloPush: "Partida cancelada",
     texto: textoAviso,
     urlPush: `/lista?grupoId=${jogo.grupo_id}`,

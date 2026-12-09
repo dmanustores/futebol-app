@@ -57,7 +57,7 @@ function obterRodapesComando(cfg, chave) {
       if (limpas.length > 0) return limpas;
     }
   }
-  return RODAPES_BOLEIROS[chave] || [];
+  return RODAPES_BOLEIROS[chave] || FRASES_CLIMA_BOLEIRO[chave.replace(/^clima_/, "")] || [];
 }
 
 const RODAPES_BOLEIROS = {
@@ -1033,7 +1033,7 @@ async function responderClima(supabase, grupo, cfg) {
       "",
       sortearFraseComando(
         `${grupo.id}:clima:${clima.categoria}`,
-        FRASES_CLIMA_BOLEIRO[clima.categoria],
+        obterRodapesComando(cfg, `clima_${clima.categoria}`),
       ),
     );
   }

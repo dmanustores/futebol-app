@@ -8,6 +8,7 @@ import {
   planoPermiteBotWhatsapp,
   planoPermiteEditarMensagensBot,
   planoUsaMensagensBoleiras,
+  selecionarFraseBoasVindas,
   sortearVarianteSemRepetir,
   tomDoPlano,
 } from "../../src/domain/mensagens-catalogo.ts";
@@ -63,5 +64,39 @@ describe("Catálogo de mensagens e regras de planos (Free / Basic / Pro)", () =>
       assert.notEqual(escolhida, "Frase 3");
       assert.ok(custom.includes(escolhida));
     }
+  });
+
+  it("seleciona frase de boas-vindas conforme plano e variações customizadas", () => {
+    assert.ok(BOT_MENSAGENS_BOLEIRAS.boas_vindas.length >= 3);
+    const padrao = "Frase padrão fixa";
+    assert.equal(
+      selecionarFraseBoasVindas({
+        plano: "free",
+        variantesCustom: ["Custom 1"],
+        frasePadrao: padrao,
+      }),
+      padrao,
+    );
+    assert.equal(
+      selecionarFraseBoasVindas({
+        plano: "basic",
+        variantesCustom: ["Custom 1"],
+        frasePadrao: padrao,
+      }),
+      padrao,
+    );
+    const boleira = selecionarFraseBoasVindas({
+      plano: "pro",
+      frasePadrao: padrao,
+      randomFn: () => 0,
+    });
+    assert.equal(boleira, BOT_MENSAGENS_BOLEIRAS.boas_vindas[0]);
+
+    const custom = selecionarFraseBoasVindas({
+      plano: "pro",
+      variantesCustom: ["Bem-vindo ao {grupo}!"],
+      frasePadrao: padrao,
+    });
+    assert.equal(custom, "Bem-vindo ao {grupo}!");
   });
 });

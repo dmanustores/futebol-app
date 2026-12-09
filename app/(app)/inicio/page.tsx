@@ -11,8 +11,11 @@ import { formatarMesReferencia } from "@/src/domain/caixa";
 import {
   extrairConfigGrupo,
   formatarDiaSemana,
+  renderizarMensagemWhatsapp,
+  WHATSAPP_MENSAGENS_PADRAO,
   type GrupoConfigDados,
 } from "@/src/schemas/grupos";
+import { selecionarFraseBoasVindas } from "@/src/domain/mensagens-catalogo";
 import { obterSaldoPublicoGrupo } from "@/src/server/caixa";
 import { getDb } from "@/src/server/db";
 import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
@@ -90,6 +93,17 @@ async function InicioConteudo() {
 
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0] || usuario.nome;
   const grupoPrincipal = grupos[0] ?? null;
+  const fraseBoasVindas = grupoPrincipal
+    ? renderizarMensagemWhatsapp(
+        selecionarFraseBoasVindas({
+          plano: grupoPrincipal.config.plano ?? "pro",
+          variantesCustom:
+            grupoPrincipal.config.whatsapp_mensagens_variantes?.boas_vindas,
+          frasePadrao: WHATSAPP_MENSAGENS_PADRAO.boas_vindas,
+        }),
+        { grupo: grupoPrincipal.nome },
+      )
+    : WHATSAPP_MENSAGENS_PADRAO.boas_vindas;
 
   return (
     <PageContainer variante="padrao" className="space-y-6">
@@ -99,15 +113,11 @@ async function InicioConteudo() {
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
-              {grupos.length === 1 ? grupos[0].nome : "Seu painel do jogo"}
-            </p>
             <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
               Olá, {primeiroNome}!
             </h1>
             <p className="max-w-md text-sm text-[#c5d5e9]">
-              Acompanhe a lista da semana, confirme sua vaga e veja os times
-              sorteados em um só lugar.
+              {fraseBoasVindas}
             </p>
           </div>
           {grupoPrincipal && (

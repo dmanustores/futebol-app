@@ -23,6 +23,8 @@ const TIPOS_PRE_JOGO = new Set([
   "sorteio_desatualizado",
   "suplente_promovido",
   "times_confirmados",
+  "partida_cancelada",
+  "partida_reaberta",
 ]);
 
 /** Tipos cujo aviso mais recente substitui o anterior no mural (evita empilhar). */

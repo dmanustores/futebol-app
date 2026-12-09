@@ -40,6 +40,27 @@ export const ITENS_FRASES_BOT: ReadonlyArray<{
   temToggle: boolean;
 }> = [
   {
+    chave: "boas_vindas",
+    titulo: "Boas-vindas na tela inicial",
+    quando: "Frase exibida no card de boas-vindas ao abrir a tela Início do app.",
+    dica: "Variável disponível: {grupo}",
+    temToggle: false,
+  },
+  {
+    chave: "aquecimento_vespera",
+    titulo: "Aquecimento na véspera da abertura",
+    quando: "Dispara um dia antes da lista abrir, lembrando a galera do horário.",
+    dica: "Variáveis: {hora_abertura}, {grupo}",
+    temToggle: true,
+  },
+  {
+    chave: "pre_abertura_hoje",
+    titulo: "Pré-abertura no dia da lista",
+    quando: "Dispara no dia em que a lista abre, antes do horário programado.",
+    dica: "Variáveis: {hora_abertura}, {grupo}",
+    temToggle: true,
+  },
+  {
     chave: "lista_aberta",
     titulo: "Lista da partida liberada",
     quando: "Dispara quando a lista abre automaticamente ou pelo ADM.",
@@ -50,8 +71,16 @@ export const ITENS_FRASES_BOT: ReadonlyArray<{
     chave: "lembrete_vagas",
     titulo: "Lembrete de vagas abertas",
     quando:
-      "Manhã e tarde (antes do jogo), após 2h da abertura e 3h+ sem nova inscrição.",
+      "Manhã e tarde (antes do jogo), após a carência da abertura e tempo sem nova inscrição.",
     dica: "Variáveis: {vagas}, {titulares}, {max_titulares}, {goleiros}, {grupo}",
+    temToggle: true,
+  },
+  {
+    chave: "lista_completa_dia_jogo",
+    titulo: "Lista completa no dia do jogo",
+    quando:
+      "Dispara no dia do jogo quando todas as vagas estão cheias, avisando sobre o prazo de pagamento.",
+    dica: "Variáveis: {titulares}, {max_titulares}, {hora_prazo}, {grupo}",
     temToggle: true,
   },
   {
@@ -73,6 +102,13 @@ export const ITENS_FRASES_BOT: ReadonlyArray<{
     titulo: "Alteração após sorteio",
     quando: "Quando a lista de titulares muda depois de um sorteio já gerado.",
     dica: "Variável disponível: {grupo}",
+    temToggle: true,
+  },
+  {
+    chave: "partidas_resumo",
+    titulo: "Resumo final das partidas",
+    quando: "Dispara quando o ADM ou Fiscal encerra o dia de jogos com o campeão.",
+    dica: "Variáveis: {resumo_campeao}, {total_partidas}, {grupo}",
     temToggle: true,
   },
   {
@@ -119,6 +155,31 @@ const ITENS_COMANDOS_BOT: ReadonlyArray<{
     chave: "local",
     titulo: "!local / !horario",
     quando: "Rodapé exibido abaixo do endereço, horário e link do mapa.",
+  },
+  {
+    chave: "clima_temporal",
+    titulo: "!clima (temporal / chuva forte)",
+    quando: "Frase exibida no !clima quando há previsão de chuva forte ou temporal.",
+  },
+  {
+    chave: "clima_garoa",
+    titulo: "!clima (garoa / chuva leve)",
+    quando: "Frase exibida no !clima quando há chance de garoa ou chuva leve.",
+  },
+  {
+    chave: "clima_calor",
+    titulo: "!clima (calor ≥ 29°C)",
+    quando: "Frase exibida no !clima quando a previsão é de calor intenso.",
+  },
+  {
+    chave: "clima_frio",
+    titulo: "!clima (frio ≤ 16°C)",
+    quando: "Frase exibida no !clima quando a previsão é de frio.",
+  },
+  {
+    chave: "clima_bom",
+    titulo: "!clima (tempo bom)",
+    quando: "Frase exibida no !clima quando o tempo está firme e agradável.",
   },
 ];
 
@@ -414,7 +475,7 @@ export function WhatsappFrasesBotCard({
             </span>
           ) : (
             <span className="rounded-full bg-[#f1f5f9] px-2.5 py-1">
-              Rodapé dos comandos (!lista, !times, !pix, !local)
+              Rodapé dos comandos (!lista, !times, !pix, !local, !clima)
             </span>
           )}
           {usaBoleiro && (
@@ -656,8 +717,8 @@ export function WhatsappFrasesBotCard({
             </p>
             <p className="mt-1 leading-relaxed text-[#5a6270]">
               No Plano Basic, os comandos (<code>!lista</code>,{" "}
-              <code>!times</code>, <code>!pix</code>, <code>!local</code> e{" "}
-              <code>!ajuda</code>) enviam apenas os dados estruturados da
+              <code>!times</code>, <code>!pix</code>, <code>!local</code>,{" "}
+              <code>!clima</code> e <code>!ajuda</code>) enviam apenas os dados estruturados da
               partida, sem frases boleiras no rodapé. No Plano{" "}
               <strong>Pro</strong> o bot sorteia rodapés boleiros e permite
               personalizar até {MAX_VARIANTES_MENSAGEM_BOT} variações por

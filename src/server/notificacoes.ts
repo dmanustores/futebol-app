@@ -62,6 +62,8 @@ export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
     case "lista_aberta":
     case "lembrete_vagas":
     case "lista_completa_dia_jogo":
+    case "partida_cancelada":
+    case "partida_reaberta":
       return `/lista${qs}`;
     case "times_confirmados":
       return `/times${qs}`;
@@ -135,11 +137,15 @@ export interface DisparoAviso {
 const EVENTOS_WHATSAPP_CONFIGURAVEIS = new Set<
   keyof WhatsappEventosAtivosConfig
 >([
+  "aquecimento_vespera",
+  "pre_abertura_hoje",
   "lista_aberta",
   "lembrete_vagas",
+  "lista_completa_dia_jogo",
   "suplente_promovido",
   "times_confirmados",
   "sorteio_desatualizado",
+  "partidas_resumo",
 ]);
 
 const EVENTOS_PLANO_SEMANAL = new Set<EventoPlanoSemanal>([
@@ -187,7 +193,11 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
 
   let textoResolvido = params.texto;
 
-  if (ehEventoConfiguravel) {
+  const resolverComoTemplate =
+    ehEventoConfiguravel &&
+    (params.tipo !== "partidas_resumo" || Boolean(params.variaveisTemplate));
+
+  if (resolverComoTemplate) {
     const chaveMsg = tipoEvento as keyof WhatsappMensagensConfig;
     const msgPadrao = WHATSAPP_MENSAGENS_PADRAO[chaveMsg];
     const variantesCustom = cfg.whatsapp_mensagens_variantes?.[chaveMsg];
