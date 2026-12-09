@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 92/92 testes aprovados em 19 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 93/93 testes aprovados em 19 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (59/59 páginas geradas)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -126,6 +126,10 @@
 - **Trava de cancelamento de partida (somente no dia do jogo, com lista liberada e inscritos):**
   - `src/domain/tempo.ts`, `app/api/jogos/[jogoId]/cancelar/route.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts` e `src/components/ListaJogoClient.tsx`: bloqueio do cancelamento quando o jogo ainda está `agendado` (aguardando abertura), fora do dia do jogo (no fuso do grupo) ou sem inscritos ativos na lista; ocultação dos cards de **Emergências**, **Garantia de crédito** e atalho do sorteio enquanto o jogo está `agendado`.
   - `src/components/ListaJogoClient.tsx` e `src/components/ConfiguracoesGrupoClient.tsx`: substituído o botão *"Regras de suplentes"* por ícone de engrenagem no canto direito do cabeçalho de **Fila de suplentes** (visível apenas para ADM/Fiscal/Superadmin), abrindo painel minimalista, e padronizado o mesmo layout compacto de regras de suplentes/convidados nas Configurações do Grupo.
+- **Performance de navegação e eliminação de waterfalls em produção:**
+  - `src/server/grupos-usuario.ts`, `src/components/GruposProvider.tsx`, `src/components/GrupoSeletorTopo.tsx`, `app/(app)/layout.tsx`, `app/(app)/gestao/layout.tsx`, `app/(app)/inicio/page.tsx` e `app/api/grupos/route.ts`: criado `listarGruposDoUsuario` com `React.cache` para deduplicar consultas por requisição entre layout, gestão, início e API, e `GruposProvider` + `resolverGrupoId` + `useGrupoSalvo` injetando os grupos já carregados no servidor diretamente nas 13 telas client-side (`ListaJogoClient`, `MinhaInscricaoClient`, `TimesClient`, `PartidasClient`, `RankingClient`, `HistoricoClient`, `ConfiguracoesGrupoClient`, `FinanceiroGestaoClient`, `LogsGestaoClient`, `MembrosGestaoClient`, `PendentesClient`, `PresencaGestaoClient`, `SorteioGestaoClient`), eliminando o waterfall `fetch("/api/grupos")` em toda troca de aba.
+  - `app/(app)/loading.tsx` e `app/(app)/gestao/loading.tsx`: adicionados fallbacks de carregamento imediato para transições instantâneas nas rotas Server Component.
+  - `src/server/tick.ts`: manutenção periódica (`executarManutencaoGrupo`) agendada em segundo plano via `after()` quando `executarTickGrupo` é chamado por rotas de leitura (mantendo execução síncrona somente quando `forcarManutencao` está ativo em `/api/tick`), evitando bloqueio de resposta em cold starts serverless.
 
 ---
 
