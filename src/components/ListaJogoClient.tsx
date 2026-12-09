@@ -1905,15 +1905,18 @@ export function ListaJogoClient() {
 
           {/* Suplentes */}
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                Fila de suplentes ({suplentes.length}/{vagasSuplentes})
-              </h2>
+            <div className="mb-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                  Fila de suplentes ({suplentes.length}/{vagasSuplentes})
+                </h2>
 
-              <div className="flex flex-wrap items-center gap-2">
                 {dadosJogo?.permissoes.podeConfigurarConvidados && (
                   <button
                     type="button"
+                    aria-label="Configurar regras de suplentes"
+                    title="Configurar regras de suplentes"
+                    aria-expanded={mostrarRegraConvidados}
                     onClick={() => {
                       setRegraConvidadosAtivo(
                         dadosJogo.convidadosInfo?.ativo ?? true,
@@ -1926,108 +1929,125 @@ export function ListaJogoClient() {
                       );
                       setMostrarRegraConvidados((v) => !v);
                     }}
-                    className="inline-flex min-h-11 items-center rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                      mostrarRegraConvidados
+                        ? "border-[#0066e6] bg-[#0066e6] text-white"
+                        : "border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] hover:bg-[#dbeafe]"
+                    }`}
                   >
-                    Regras de suplentes
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="3" />
+                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.13H21a2 2 0 1 1 0 4h-.09c-.63.11-1.14.53-1.51 1.13Z" />
+                    </svg>
                   </button>
                 )}
+              </div>
 
-                {jogo.status === "aberto" &&
-                  dadosJogo?.permissoes.podeInscrever &&
-                  (dadosJogo.convidadosInfo?.ativo ?? true) &&
-                  suplentes.length < vagasSuplentes &&
-                  titulares.length + suplentes.length <
-                    vagasTitulares + vagasSuplentes &&
-                  (dadosJogo.convidadosInfo?.limitePorMembro === null ||
-                    dadosJogo.convidadosInfo?.limitePorMembro === undefined ||
-                    (dadosJogo.convidadosInfo?.meusConvidadosNoJogo ?? 0) <
-                      dadosJogo.convidadosInfo.limitePorMembro) && (
+              {jogo.status === "aberto" &&
+                dadosJogo?.permissoes.podeInscrever &&
+                (dadosJogo.convidadosInfo?.ativo ?? true) &&
+                suplentes.length < vagasSuplentes &&
+                titulares.length + suplentes.length <
+                  vagasTitulares + vagasSuplentes &&
+                (dadosJogo.convidadosInfo?.limitePorMembro === null ||
+                  dadosJogo.convidadosInfo?.limitePorMembro === undefined ||
+                  (dadosJogo.convidadosInfo?.meusConvidadosNoJogo ?? 0) <
+                    dadosJogo.convidadosInfo.limitePorMembro) && (
+                  <div>
                     <button
                       type="button"
                       onClick={() => setMostrarFormConvidado((v) => !v)}
-                      className="inline-flex min-h-11 items-center rounded-lg bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                      className="inline-flex min-h-9 items-center rounded-lg bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                     >
                       {mostrarFormConvidado
                         ? "Fechar"
                         : "+ Adicionar convidado"}
                     </button>
-                  )}
-              </div>
+                  </div>
+                )}
             </div>
 
-            {/* Painel rápido ADM/Fiscal para alterar regra de convidados no dia */}
+            {/* Painel rápido ADM/Fiscal minimalista para regras de suplentes e convidados */}
             {mostrarRegraConvidados &&
               dadosJogo?.permissoes.podeConfigurarConvidados && (
-                <div className="mb-3 space-y-3 rounded-xl border border-[#bfdbfe] bg-[#f4f7fc] p-3.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-bold text-[#021849]">
-                      Ajustar regras de suplentes e convidados
-                    </p>
-                    <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#1a1a2e]">
+                <div className="mb-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2 text-xs">
+                  <div className="divide-y divide-[#e2e8f0]">
+                    <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                      <span className="font-semibold text-[#1a1a2e]">
+                        Promover suplentes antes das 16h
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={regraPromoverSuplenteAntesPrazo}
+                        onChange={(e) =>
+                          setRegraPromoverSuplenteAntesPrazo(e.target.checked)
+                        }
+                        className="h-4 w-4 shrink-0 accent-[#0066e6]"
+                      />
+                    </label>
+
+                    <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                      <span className="font-semibold text-[#1a1a2e]">
+                        Permitir convidados
+                      </span>
                       <input
                         type="checkbox"
                         checked={regraConvidadosAtivo}
                         onChange={(e) =>
                           setRegraConvidadosAtivo(e.target.checked)
                         }
-                        className="h-4 w-4 accent-[#0066e6]"
+                        className="h-4 w-4 shrink-0 accent-[#0066e6]"
                       />
-                      Permitir convidados
                     </label>
+
+                    {regraConvidadosAtivo && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                        <span className="font-semibold text-[#1a1a2e]">
+                          Limite por membro
+                        </span>
+                        <select
+                          value={
+                            regraConvidadosLimite === null
+                              ? ""
+                              : String(regraConvidadosLimite)
+                          }
+                          onChange={(e) =>
+                            setRegraConvidadosLimite(
+                              e.target.value === ""
+                                ? null
+                                : Number(e.target.value),
+                            )
+                          }
+                          className="rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                        >
+                          <option value="">Sem limite</option>
+                          <option value="1">1 por membro</option>
+                          <option value="2">2 por membro</option>
+                          <option value="3">3 por membro</option>
+                          <option value="4">4 por membro</option>
+                          <option value="5">5 por membro</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
 
-                  <label className="flex cursor-pointer items-center gap-2 border-t border-[#dbeafe] pt-2.5 font-semibold text-[#1a1a2e]">
-                    <input
-                      type="checkbox"
-                      checked={regraPromoverSuplenteAntesPrazo}
-                      onChange={(e) =>
-                        setRegraPromoverSuplenteAntesPrazo(e.target.checked)
-                      }
-                      className="h-4 w-4 accent-[#0066e6]"
-                    />
-                    <span>
-                      Promover suplentes antes das 16h (aval ADM/Fiscal)
-                    </span>
-                  </label>
-
-                  {regraConvidadosAtivo && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#5a6270]">
-                        Limite por membro:
-                      </span>
-                      <select
-                        value={
-                          regraConvidadosLimite === null
-                            ? ""
-                            : String(regraConvidadosLimite)
-                        }
-                        onChange={(e) =>
-                          setRegraConvidadosLimite(
-                            e.target.value === ""
-                              ? null
-                              : Number(e.target.value),
-                          )
-                        }
-                        className="rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-                      >
-                        <option value="">Livre (sem limite)</option>
-                        <option value="1">1 por membro</option>
-                        <option value="2">2 por membro</option>
-                        <option value="3">3 por membro</option>
-                        <option value="4">4 por membro</option>
-                        <option value="5">5 por membro</option>
-                      </select>
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 border-t border-[#e2e8f0] pb-1 pt-2.5">
                     <button
                       type="button"
                       disabled={salvandoRegraConvidados}
                       onClick={salvarRegraConvidadosRapido}
                       className="rounded-lg bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                     >
-                      {salvandoRegraConvidados ? "Salvando..." : "Salvar regra"}
+                      {salvandoRegraConvidados ? "Salvando..." : "Salvar"}
                     </button>
                     <button
                       type="button"

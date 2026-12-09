@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, CloudRain, CreditCard, Wallet, X } from "lucide-react";
+import { CloudRain, CreditCard, Wallet, X } from "lucide-react";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { AppLoader } from "@/src/components/AppLoader";
 import { CaixaMensalClient } from "@/src/components/CaixaMensalClient";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
@@ -112,6 +113,22 @@ export function FinanceiroGestaoClient() {
   } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
+
+  const { setVoltarOverride } = useGestaoVoltarOverride();
+
+  useEffect(() => {
+    if (secaoAtiva === null) {
+      setVoltarOverride(null);
+      return;
+    }
+
+    setVoltarOverride({
+      label: "Voltar para Financeiro",
+      onVoltar: () => setSecaoAtiva(null),
+    });
+
+    return () => setVoltarOverride(null);
+  }, [secaoAtiva, setVoltarOverride]);
 
   const fecharToast = useCallback(() => setToastMsg(null), []);
   const notificar = useCallback((msg: string, tipo: "sucesso" | "erro") => {
@@ -252,6 +269,24 @@ export function FinanceiroGestaoClient() {
     }
   }
 
+  const tituloPagina =
+    secaoAtiva === "caixa"
+      ? "Caixa do Mês"
+      : secaoAtiva === "jogo"
+        ? "Pagamentos do Jogo"
+        : secaoAtiva === "creditos"
+          ? "Créditos de Cancelamento"
+          : "Financeiro";
+
+  const subtituloPagina =
+    secaoAtiva === "caixa"
+      ? "Abertura, entradas, saídas e fechamento mensal do grupo."
+      : secaoAtiva === "jogo"
+        ? "Comprovantes Pix, pagamentos no local, contestação e estornos."
+        : secaoAtiva === "creditos"
+          ? "Créditos gerados em partidas canceladas e histórico de utilização."
+          : "Controle de caixa mensal, pagamentos do jogo atual e créditos.";
+
   return (
     <div className="space-y-6">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
@@ -289,12 +324,9 @@ export function FinanceiroGestaoClient() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Financeiro
+            {tituloPagina}
           </h1>
-          <p className="text-sm text-[#5a6270]">
-            Controle de caixa mensal (abertura, entradas, saídas e fechamento) e
-            comprovantes Pix do jogo atual.
-          </p>
+          <p className="mt-1 text-sm text-[#5a6270]">{subtituloPagina}</p>
         </div>
 
         {grupos.length > 1 && (
@@ -316,52 +348,6 @@ export function FinanceiroGestaoClient() {
       </div>
 
       {/* Seções do Financeiro no padrão de cards do Painel de Gestão */}
-      {secaoAtiva !== null && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setSecaoAtiva(null)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-bold text-[#021849] shadow-xs transition hover:border-[#cbd5e1] hover:bg-[#f8fafc] active:scale-[0.98]"
-          >
-            <ChevronLeft
-              size={ICON_SIZE.sm}
-              strokeWidth={ICON_STROKE}
-              aria-hidden="true"
-            />
-            <span>Voltar para Financeiro</span>
-          </button>
-
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6]">
-            {secaoAtiva === "caixa" ? (
-              <Wallet
-                size={ICON_SIZE.sm}
-                strokeWidth={ICON_STROKE}
-                aria-hidden="true"
-              />
-            ) : secaoAtiva === "creditos" ? (
-              <CloudRain
-                size={ICON_SIZE.sm}
-                strokeWidth={ICON_STROKE}
-                aria-hidden="true"
-              />
-            ) : (
-              <CreditCard
-                size={ICON_SIZE.sm}
-                strokeWidth={ICON_STROKE}
-                aria-hidden="true"
-              />
-            )}
-            <span>
-              {secaoAtiva === "caixa"
-                ? "Caixa do Mês"
-                : secaoAtiva === "creditos"
-                  ? "Créditos de Cancelamento"
-                  : "Pagamentos do Jogo"}
-            </span>
-          </span>
-        </div>
-      )}
-
       {secaoAtiva === null ? (
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <button

@@ -312,12 +312,13 @@ export function RankingClient() {
 
       {/* Seletor de período */}
       <div
-        className="flex flex-wrap gap-1.5"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-5"
         role="group"
         aria-label="Período do ranking"
       >
-        {PERIODOS_RANKING.map((p) => {
+        {PERIODOS_RANKING.map((p, idx) => {
           const ativo = periodo === p.id;
+          const ultimo = idx === PERIODOS_RANKING.length - 1;
           return (
             <button
               key={p.id}
@@ -329,7 +330,9 @@ export function RankingClient() {
                 setPeriodo(p.id);
               }}
               aria-pressed={ativo}
-              className={`min-h-11 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
+              className={`flex min-h-11 items-center justify-center rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
+                ultimo ? "col-span-2 sm:col-span-1" : ""
+              } ${
                 ativo
                   ? "bg-[#021849] text-white dark:bg-[#0066e6]"
                   : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#9fb3d1] dark:hover:text-[#f1f5f9]"
@@ -345,10 +348,11 @@ export function RankingClient() {
       <div
         role="tablist"
         aria-label="Categorias do ranking"
-        className="flex flex-wrap gap-1.5"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"
       >
         {ABAS_RANKING.map((item, idx) => {
           const ativo = aba === item.id;
+          const ultimo = idx === ABAS_RANKING.length - 1;
           return (
             <button
               key={item.id}
@@ -361,7 +365,9 @@ export function RankingClient() {
               tabIndex={ativo ? 0 : -1}
               onClick={() => setAba(item.id)}
               onKeyDown={(e) => onTabKeyDown(idx, e)}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
+                ultimo ? "col-span-2 sm:col-span-2 lg:col-span-1" : ""
+              } ${
                 ativo
                   ? "bg-[#0066e6] text-white shadow-xs"
                   : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#9fb3d1] dark:hover:text-[#f1f5f9]"
