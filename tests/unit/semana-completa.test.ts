@@ -206,4 +206,31 @@ describe("Fluxo completo da semana (sexta a quinta — PRD seção 21)", () => {
       "2026-12-14T22:00:00.000Z",
     );
   });
+
+  it("respeita dias_abertura_lista configurável (3, 4, 5, 6 e 7 dias antes do jogo)", () => {
+    const fuso = "America/Sao_Paulo";
+    // Referência: quarta-feira 02/12/2026 12:00 BRT -> próximo jogo é segunda 07/12/2026 19:00 BRT
+    const ref = new Date("2026-12-02T15:00:00.000Z");
+
+    const esperados: Array<[number, string]> = [
+      [3, "2026-12-04T14:00:00.000Z"], // Sexta 04/12 11:00 BRT
+      [4, "2026-12-03T14:00:00.000Z"], // Quinta 03/12 11:00 BRT
+      [5, "2026-12-02T14:00:00.000Z"], // Quarta 02/12 11:00 BRT
+      [6, "2026-12-01T14:00:00.000Z"], // Terça 01/12 11:00 BRT
+      [7, "2026-11-30T14:00:00.000Z"], // Segunda 30/11 11:00 BRT
+    ];
+
+    for (const [dias, isoEsperada] of esperados) {
+      const rodada = calcularRodadaAtual(
+        ref,
+        { dia_jogo: 1, hora_jogo: "19:00", dias_abertura_lista: dias },
+        fuso,
+      );
+      assert.equal(
+        rodada.dataHoraAbertura.toISOString(),
+        isoEsperada,
+        `Falhou para dias_abertura_lista=${dias}`,
+      );
+    }
+  });
 });

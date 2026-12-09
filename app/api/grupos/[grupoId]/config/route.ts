@@ -179,6 +179,7 @@ export async function PATCH(
     formas_pagamento_aceitas,
     dia_jogo,
     hora_jogo,
+    dias_abertura_lista,
     hora_sorteio,
     local_nome,
     local_url,
@@ -222,12 +223,18 @@ export async function PATCH(
     }
   }
 
+  const diaJogoEfetivo = typeof dia_jogo === "number" ? dia_jogo : 1;
+  const diaAberturaSincronizado =
+    (((diaJogoEfetivo - dias_abertura_lista) % 7) + 7) % 7;
+
   const novaConfigBruta: Record<string, unknown> = {
     ...configAtualBruta,
     chave_pix,
     formas_pagamento_aceitas,
     dia_jogo,
     hora_jogo,
+    dias_abertura_lista,
+    dia_abertura: diaAberturaSincronizado,
     hora_sorteio,
     local_nome,
     local_url,

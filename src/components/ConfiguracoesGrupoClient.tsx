@@ -187,6 +187,7 @@ export function ConfiguracoesGrupoClient() {
             g.config?.formas_pagamento_aceitas ?? ["pix", "dinheiro", "cartao"],
           dia_jogo: g.config?.dia_jogo ?? null,
           hora_jogo: g.config?.hora_jogo ?? "",
+          dias_abertura_lista: g.config?.dias_abertura_lista ?? 3,
           hora_sorteio: g.config?.hora_sorteio ?? "16:30",
           local_nome: g.config?.local_nome ?? "",
           local_url: g.config?.local_url ?? "",
@@ -627,18 +628,11 @@ export function ConfiguracoesGrupoClient() {
                         </div>
                       )}
 
-                      <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
-                        <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-[#e2e8f0] pb-3">
-                          <div>
-                            <p className="text-sm font-semibold text-[#1a1a2e]">
-                              Promover suplentes antes das 16h (aval ADM/Fiscal)
-                            </p>
-                            <p className="text-xs text-[#5a6270]">
-                              {promoverSuplenteAntesPrazo
-                                ? "Autorizado: membros suplentes podem subir automaticamente antes do prazo de pagamento."
-                                : "Desativado (padrão): suplentes só sobem após o encerramento dos pagamentos às 16h."}
-                            </p>
-                          </div>
+                      <div className="divide-y divide-[#e2e8f0] rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-1 text-xs">
+                        <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                          <span className="font-semibold text-[#1a1a2e]">
+                            Promover suplentes antes das 16h
+                          </span>
                           <input
                             type="checkbox"
                             checked={promoverSuplenteAntesPrazo}
@@ -650,21 +644,14 @@ export function ConfiguracoesGrupoClient() {
                             onChange={(e) =>
                               setPromoverSuplenteAntesPrazo(e.target.checked)
                             }
-                            className="h-5 w-5 accent-[#0066e6]"
+                            className="h-4 w-4 shrink-0 accent-[#0066e6]"
                           />
                         </label>
 
-                        <label className="flex cursor-pointer items-center justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-semibold text-[#1a1a2e]">
-                              Permitir convidados na lista
-                            </p>
-                            <p className="text-xs text-[#5a6270]">
-                              {convidadosAtivo
-                                ? "Membros ativos podem adicionar convidados na fila de suplentes."
-                                : "Novos convidados estão bloqueados neste grupo."}
-                            </p>
-                          </div>
+                        <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                          <span className="font-semibold text-[#1a1a2e]">
+                            Permitir convidados
+                          </span>
                           <input
                             type="checkbox"
                             checked={convidadosAtivo}
@@ -676,17 +663,17 @@ export function ConfiguracoesGrupoClient() {
                             onChange={(e) =>
                               setConvidadosAtivo(e.target.checked)
                             }
-                            className="h-5 w-5 accent-[#0066e6]"
+                            className="h-4 w-4 shrink-0 accent-[#0066e6]"
                           />
                         </label>
 
                         {convidadosAtivo && (
-                          <div className="border-t border-[#e2e8f0] pt-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                             <label
                               htmlFor="config-limite-convidados"
-                              className="block text-xs font-bold text-[#1a1a2e]"
+                              className="font-semibold text-[#1a1a2e]"
                             >
-                              Limite de convidados por membro (por jogo)
+                              Limite por membro
                             </label>
                             <select
                               id="config-limite-convidados"
@@ -707,26 +694,14 @@ export function ConfiguracoesGrupoClient() {
                                     : Number(e.target.value),
                                 )
                               }
-                              className="mt-1.5 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:max-w-xs"
+                              className="rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                             >
-                              <option value="">
-                                Livre (sem limite por membro)
-                              </option>
-                              <option value="1">
-                                Máximo 1 convidado por membro
-                              </option>
-                              <option value="2">
-                                Máximo 2 convidados por membro
-                              </option>
-                              <option value="3">
-                                Máximo 3 convidados por membro
-                              </option>
-                              <option value="4">
-                                Máximo 4 convidados por membro
-                              </option>
-                              <option value="5">
-                                Máximo 5 convidados por membro
-                              </option>
+                              <option value="">Sem limite</option>
+                              <option value="1">1 por membro</option>
+                              <option value="2">2 por membro</option>
+                              <option value="3">3 por membro</option>
+                              <option value="4">4 por membro</option>
+                              <option value="5">5 por membro</option>
                             </select>
                           </div>
                         )}

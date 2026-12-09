@@ -256,6 +256,8 @@ export default function SuperadminGruposPage() {
         g.config?.formas_pagamento_aceitas ?? ["pix", "dinheiro", "cartao"],
       dia_jogo: g.config?.dia_jogo ?? null,
       hora_jogo: g.config?.hora_jogo ?? "",
+      dias_abertura_lista: g.config?.dias_abertura_lista ?? 3,
+      hora_sorteio: g.config?.hora_sorteio ?? "16:30",
       local_nome: g.config?.local_nome ?? "",
       local_url: g.config?.local_url ?? "",
       local_lat: g.config?.local_lat ?? null,

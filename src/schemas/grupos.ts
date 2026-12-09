@@ -56,11 +56,16 @@ export function normalizarFormasPagamentoAceitas(
 
 export interface WhatsappMensagensConfig {
   teste: string;
+  boas_vindas: string;
+  aquecimento_vespera: string;
+  pre_abertura_hoje: string;
   lista_aberta: string;
   lembrete_vagas: string;
+  lista_completa_dia_jogo: string;
   suplente_promovido: string;
   times_confirmados: string;
   sorteio_desatualizado: string;
+  partidas_resumo: string;
 }
 
 export type WhatsappMensagensVariantesConfig = Partial<
@@ -72,33 +77,51 @@ export type WhatsappComandosVariantesConfig = Partial<
 >;
 
 export interface WhatsappEventosAtivosConfig {
+  aquecimento_vespera: boolean;
+  pre_abertura_hoje: boolean;
   lista_aberta: boolean;
   lembrete_vagas: boolean;
+  lista_completa_dia_jogo: boolean;
   suplente_promovido: boolean;
   times_confirmados: boolean;
   sorteio_desatualizado: boolean;
+  partidas_resumo: boolean;
 }
 
 export const WHATSAPP_MENSAGENS_PADRAO: WhatsappMensagensConfig = {
   teste:
     "🤖 Teste do bot {grupo}!\nOs avisos automáticos da partida estão conectados a este grupo.",
+  boas_vindas:
+    "Acompanhe a lista da semana, confirme sua vaga e veja os times sorteados em um só lugar.",
+  aquecimento_vespera:
+    "⚽ Amanhã às {hora_abertura} abre a lista de {grupo}! Fiquem atentos para garantir a vaga.",
+  pre_abertura_hoje:
+    "⏰ Hoje às {hora_abertura} abre a lista de {grupo}! Fique pronto para confirmar sua vaga.",
   lista_aberta:
     "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
   lembrete_vagas:
     "📢 Ainda temos {vagas} vaga(s) aberta(s) para a partida! ({titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s)). Garanta sua vaga na lista!",
+  lista_completa_dia_jogo:
+    "✅ Lista completa para o jogo de hoje ({titulares}/{max_titulares} confirmados)! Caso haja inadimplentes até as {hora_prazo}, novas vagas poderão ser liberadas para a suplência.",
   suplente_promovido:
     "🔄 {jogador} foi promovido(a) da suplência para a lista titular da partida! {status_pagamento}",
   times_confirmados: "🏆 Times confirmados para a partida!\n{times}",
   sorteio_desatualizado:
     "⚠️ Houve alteração na lista após o sorteio. O sorteio da partida precisa ser revisado.",
+  partidas_resumo:
+    "🏆 Fim de jogo em {grupo}! {resumo_campeao} ({total_partidas} partida(s) disputada(s)).",
 };
 
 export const WHATSAPP_EVENTOS_PADRAO: WhatsappEventosAtivosConfig = {
+  aquecimento_vespera: true,
+  pre_abertura_hoje: true,
   lista_aberta: true,
   lembrete_vagas: true,
+  lista_completa_dia_jogo: true,
   suplente_promovido: true,
   times_confirmados: true,
   sorteio_desatualizado: true,
+  partidas_resumo: true,
 };
 
 export function renderizarMensagemWhatsapp(
@@ -119,6 +142,7 @@ export interface GrupoConfigDados {
   formas_pagamento_aceitas?: FormaPagamentoGrupo[];
   dia_jogo: number | null;
   hora_jogo: string;
+  dias_abertura_lista?: number;
   hora_sorteio?: string;
   local_nome: string;
   local_url: string;
@@ -310,6 +334,13 @@ export const camposConfigGrupoSchema = z.object({
     .max(15, "Máximo de 15 vagas de suplentes.")
     .optional()
     .default(5),
+  dias_abertura_lista: z
+    .number()
+    .int("Informe um número inteiro de dias para liberar a lista.")
+    .min(3, "Mínimo de 3 dias antes do jogo.")
+    .max(7, "Máximo de 7 dias antes do jogo.")
+    .optional()
+    .default(3),
   promover_suplente_antes_prazo: z.boolean().optional().default(false),
   credito_cancelamento_ativo: z.boolean().optional().default(true),
   convidados_ativo: z.boolean().optional().default(true),
@@ -332,11 +363,16 @@ export const camposConfigGrupoSchema = z.object({
   whatsapp_mensagens: z
     .object({
       teste: z.string().trim().max(500).optional(),
+      boas_vindas: z.string().trim().max(500).optional(),
+      aquecimento_vespera: z.string().trim().max(500).optional(),
+      pre_abertura_hoje: z.string().trim().max(500).optional(),
       lista_aberta: z.string().trim().max(500).optional(),
       lembrete_vagas: z.string().trim().max(500).optional(),
+      lista_completa_dia_jogo: z.string().trim().max(500).optional(),
       suplente_promovido: z.string().trim().max(500).optional(),
       times_confirmados: z.string().trim().max(500).optional(),
       sorteio_desatualizado: z.string().trim().max(500).optional(),
+      partidas_resumo: z.string().trim().max(500).optional(),
     })
     .optional(),
   whatsapp_mensagens_variantes: z
@@ -345,11 +381,27 @@ export const camposConfigGrupoSchema = z.object({
         .array(z.string().trim().min(1).max(500))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
+      boas_vindas: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      aquecimento_vespera: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      pre_abertura_hoje: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
       lista_aberta: z
         .array(z.string().trim().min(1).max(500))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
       lembrete_vagas: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      lista_completa_dia_jogo: z
         .array(z.string().trim().min(1).max(500))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
@@ -362,6 +414,10 @@ export const camposConfigGrupoSchema = z.object({
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
       sorteio_desatualizado: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      partidas_resumo: z
         .array(z.string().trim().min(1).max(500))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
@@ -393,15 +449,39 @@ export const camposConfigGrupoSchema = z.object({
         .array(z.string().trim().min(1).max(300))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
+      clima_temporal: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      clima_garoa: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      clima_calor: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      clima_frio: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      clima_bom: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
     })
     .optional(),
   whatsapp_eventos: z
     .object({
+      aquecimento_vespera: z.boolean().optional(),
+      pre_abertura_hoje: z.boolean().optional(),
       lista_aberta: z.boolean().optional(),
       lembrete_vagas: z.boolean().optional(),
+      lista_completa_dia_jogo: z.boolean().optional(),
       suplente_promovido: z.boolean().optional(),
       times_confirmados: z.boolean().optional(),
       sorteio_desatualizado: z.boolean().optional(),
+      partidas_resumo: z.boolean().optional(),
     })
     .optional(),
   whatsapp_lembrete_config: z
@@ -585,11 +665,16 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
   const whatsappMensagensVariantes: WhatsappMensagensVariantesConfig = {};
   const chavesEventosBot: EventoBotWhatsapp[] = [
     "teste",
+    "boas_vindas",
+    "aquecimento_vespera",
+    "pre_abertura_hoje",
     "lista_aberta",
     "lembrete_vagas",
+    "lista_completa_dia_jogo",
     "suplente_promovido",
     "times_confirmados",
     "sorteio_desatualizado",
+    "partidas_resumo",
   ];
   for (const chave of chavesEventosBot) {
     const v = extrairVariantesEvento(chave);
@@ -613,6 +698,11 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     "times",
     "pix",
     "local",
+    "clima_temporal",
+    "clima_garoa",
+    "clima_calor",
+    "clima_frio",
+    "clima_bom",
   ];
   for (const chave of chavesComandosBot) {
     const bruto = cmdVarRaw[chave];
@@ -640,6 +730,14 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     return typeof val === "boolean" ? val : WHATSAPP_EVENTOS_PADRAO[chave];
   };
 
+  const diasAberturaLista =
+    typeof obj.dias_abertura_lista === "number" &&
+    Number.isInteger(obj.dias_abertura_lista) &&
+    obj.dias_abertura_lista >= 3 &&
+    obj.dias_abertura_lista <= 7
+      ? obj.dias_abertura_lista
+      : 3;
+
   const horaSorteio =
     typeof obj.hora_sorteio === "string" &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_sorteio.trim())
@@ -653,6 +751,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     ),
     dia_jogo: dia,
     hora_jogo: typeof obj.hora_jogo === "string" ? obj.hora_jogo : "",
+    dias_abertura_lista: diasAberturaLista,
     hora_sorteio: horaSorteio,
     local_nome: typeof obj.local_nome === "string" ? obj.local_nome : "",
     local_url: typeof obj.local_url === "string" ? obj.local_url : "",
@@ -677,20 +776,29 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       typeof obj.whatsapp_grupo_jid === "string" ? obj.whatsapp_grupo_jid : "",
     whatsapp_mensagens: {
       teste: lerMsg("teste"),
+      boas_vindas: lerMsg("boas_vindas"),
+      aquecimento_vespera: lerMsg("aquecimento_vespera"),
+      pre_abertura_hoje: lerMsg("pre_abertura_hoje"),
       lista_aberta: lerMsg("lista_aberta"),
       lembrete_vagas: lerMsg("lembrete_vagas"),
+      lista_completa_dia_jogo: lerMsg("lista_completa_dia_jogo"),
       suplente_promovido: lerMsg("suplente_promovido"),
       times_confirmados: lerMsg("times_confirmados"),
       sorteio_desatualizado: lerMsg("sorteio_desatualizado"),
+      partidas_resumo: lerMsg("partidas_resumo"),
     },
     whatsapp_mensagens_variantes: whatsappMensagensVariantes,
     whatsapp_comandos_variantes: whatsappComandosVariantes,
     whatsapp_eventos: {
+      aquecimento_vespera: lerEv("aquecimento_vespera"),
+      pre_abertura_hoje: lerEv("pre_abertura_hoje"),
       lista_aberta: lerEv("lista_aberta"),
       lembrete_vagas: lerEv("lembrete_vagas"),
+      lista_completa_dia_jogo: lerEv("lista_completa_dia_jogo"),
       suplente_promovido: lerEv("suplente_promovido"),
       times_confirmados: lerEv("times_confirmados"),
       sorteio_desatualizado: lerEv("sorteio_desatualizado"),
+      partidas_resumo: lerEv("partidas_resumo"),
     },
     whatsapp_lembrete_config: extrairConfigLembreteVagas(
       obj.whatsapp_lembrete_config,

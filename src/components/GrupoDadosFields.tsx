@@ -7,6 +7,7 @@ import {
   DIAS_SEMANA,
   FORMAS_PAGAMENTO_ORDEM,
   FORMAS_PAGAMENTO_PADRAO,
+  formatarDiaSemana,
   type FormaPagamentoGrupo,
   type GrupoConfigDados,
 } from "@/src/schemas/grupos";
@@ -26,6 +27,7 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   formas_pagamento_aceitas: [...FORMAS_PAGAMENTO_PADRAO],
   dia_jogo: null,
   hora_jogo: "",
+  dias_abertura_lista: 3,
   hora_sorteio: "16:30",
   local_nome: "",
   local_url: "",
@@ -396,6 +398,44 @@ export function GrupoDadosFields({
                 (valores.vagas_suplentes ?? 5)}{" "}
               vagas
             </strong>
+          </p>
+        </div>
+
+        <div className="min-w-0 sm:col-span-2">
+          <label
+            htmlFor={`${idPrefixo}-dias-abertura`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Dias para liberar a lista
+          </label>
+          <select
+            id={`${idPrefixo}-dias-abertura`}
+            disabled={disabled}
+            value={valores.dias_abertura_lista ?? 3}
+            onChange={(e) =>
+              atualizar(
+                "dias_abertura_lista",
+                Math.max(3, Math.min(7, Number(e.target.value) || 3)),
+              )
+            }
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs"
+          >
+            {[3, 4, 5, 6, 7].map((dias) => {
+              const diaJogoBase = valores.dia_jogo ?? 1;
+              const diaAberturaIdx = ((diaJogoBase - dias) % 7 + 7) % 7;
+              const diaAberturaNome =
+                formatarDiaSemana(diaAberturaIdx) ?? "";
+              return (
+                <option key={dias} value={dias}>
+                  {dias} dias - {diaAberturaNome}
+                  {dias === 3 ? " (padrão)" : ""}
+                </option>
+              );
+            })}
+          </select>
+          <p className="mt-1 text-xs text-[#5a6270]">
+            Define quantos dias antes do jogo a lista abre automaticamente às{" "}
+            <strong>11:00</strong>.
           </p>
         </div>
 

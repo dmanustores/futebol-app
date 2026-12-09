@@ -10,6 +10,7 @@ export const TOLERANCIA_ENCERRAMENTO_JOGO_MS = 2 * 60 * 60 * 1000;
 export interface ConfigCronograma {
   dia_jogo: number; // 0..6 (padrão 1 = segunda)
   hora_jogo: string; // HH:MM (padrão 19:00)
+  dias_abertura_lista?: number; // 3..7 dias antes do jogo (padrão 3)
   dia_abertura: number; // 0..6 (padrão 5 = sexta)
   hora_abertura: string; // HH:MM (padrão 11:00)
   hora_prazo_pagamento: string; // HH:MM no dia do jogo (padrão 16:00)
@@ -53,14 +54,27 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
       : "19:00";
 
   // Padrão: abertura 3 dias antes do jogo (ex.: segunda -> sexta) às 11:00
-  const diaAberturaPadrao = (diaJogo + 4) % 7;
+  const diasAberturaLista =
+    typeof obj.dias_abertura_lista === "number" &&
+    Number.isInteger(obj.dias_abertura_lista) &&
+    obj.dias_abertura_lista >= 3 &&
+    obj.dias_abertura_lista <= 7
+      ? obj.dias_abertura_lista
+      : undefined;
+
+  const diaAberturaPadrao =
+    diasAberturaLista !== undefined
+      ? (diaJogo - diasAberturaLista + 7) % 7
+      : (diaJogo + 4) % 7;
   const diaAbertura =
-    typeof obj.dia_abertura === "number" &&
-    Number.isInteger(obj.dia_abertura) &&
-    obj.dia_abertura >= 0 &&
-    obj.dia_abertura <= 6
-      ? obj.dia_abertura
-      : diaAberturaPadrao;
+    diasAberturaLista !== undefined
+      ? diaAberturaPadrao
+      : typeof obj.dia_abertura === "number" &&
+          Number.isInteger(obj.dia_abertura) &&
+          obj.dia_abertura >= 0 &&
+          obj.dia_abertura <= 6
+        ? obj.dia_abertura
+        : diaAberturaPadrao;
 
   const horaAbertura =
     typeof obj.hora_abertura === "string" &&
@@ -102,6 +116,7 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
   return {
     dia_jogo: diaJogo,
     hora_jogo: horaJogo,
+    dias_abertura_lista: diasAberturaLista,
     dia_abertura: diaAbertura,
     hora_abertura: horaAbertura,
     hora_prazo_pagamento: horaPrazoPagamento,
@@ -171,8 +186,11 @@ export function calcularRodadaAtual(
     );
   }
 
-  // Abertura: o dia_abertura imediatamente anterior ao dia do jogo
-  let diasAntesAbertura = (cfg.dia_jogo - cfg.dia_abertura + 7) % 7;
+  // Abertura: usa dias_abertura_lista (3..7) quando definido, ou o dia_abertura anterior ao jogo
+  let diasAntesAbertura =
+    typeof cfg.dias_abertura_lista === "number"
+      ? cfg.dias_abertura_lista
+      : (cfg.dia_jogo - cfg.dia_abertura + 7) % 7;
   if (diasAntesAbertura === 0) {
     // Se abre no mesmo dia do jogo, garante que seja antes da hora do jogo (senão 7 dias antes)
     const mesmoDiaAbertura = criarDataNoFuso(
