@@ -5,6 +5,7 @@ import {
   podeJogadorCancelar,
 } from "@/src/domain/inscricao";
 import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
+import { ehMesmoDiaNoFuso } from "@/src/domain/tempo";
 import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
@@ -231,7 +232,11 @@ export async function GET(
       ultimoPagamento: null,
       permissoes: {
         podeLiberar,
-        podeCancelarJogo: podeRemoverAdm,
+        podeCancelarJogo:
+          podeRemoverAdm &&
+          ["aberto", "fechado", "sorteado"].includes(jogo.status) &&
+          ehMesmoDiaNoFuso(agora, new Date(jogo.data_hora), fuso) &&
+          titularesLista.length + suplentesLista.length > 0,
         podeReabrirJogo: auth.dados.usuario.is_superadmin,
         podeInscrever: Boolean(membro && membro.status === "ativo"),
         podeCancelar,
@@ -349,7 +354,11 @@ export async function GET(
     ultimoPagamento,
     permissoes: {
       podeLiberar,
-      podeCancelarJogo: podeRemoverAdm,
+      podeCancelarJogo:
+        podeRemoverAdm &&
+        ["aberto", "fechado", "sorteado"].includes(jogo.status) &&
+        ehMesmoDiaNoFuso(agora, new Date(jogo.data_hora), fuso) &&
+        titulares + suplentes > 0,
       podeReabrirJogo: auth.dados.usuario.is_superadmin,
       podeInscrever: Boolean(membro && membro.status === "ativo"),
       podeCancelar,

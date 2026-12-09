@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ehMesmoDiaNoFuso } from "@/src/domain/tempo";
 import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
@@ -46,7 +47,7 @@ export async function POST(
   const db = getDb();
   const { data: jogo, error: erroJogo } = await db
     .from("jogos")
-    .select("id, grupo_id, data_hora, valor, status, grupos!inner(nome, config)")
+    .select("id, grupo_id, data_hora, valor, status, grupos!inner(nome, fuso, config)")
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -56,7 +57,15 @@ export async function POST(
   const auth = await exigirPermissaoGrupo(jogo.grupo_id, "adm");
   if (!auth.ok) return auth.resposta;
 
-  if (!["agendado", "aberto", "fechado", "sorteado"].includes(jogo.status)) {
+  if (jogo.status === "agendado") {
+    return jsonErro(
+      "A lista ainda aguarda abertura e não pode ser cancelada.",
+      409,
+      "lista_nao_aberta",
+    );
+  }
+
+  if (!["aberto", "fechado", "sorteado"].includes(jogo.status)) {
     return jsonErro(
       "Esta partida não pode mais ser cancelada.",
       409,
@@ -64,7 +73,34 @@ export async function POST(
     );
   }
 
-  const agoraIso = new Date().toISOString();
+  const grupoRel = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const fuso = grupoRel?.fuso || "America/Sao_Paulo";
+  const agora = new Date();
+
+  if (!ehMesmoDiaNoFuso(agora, new Date(jogo.data_hora), fuso)) {
+    return jsonErro(
+      "O cancelamento da partida só fica disponível no dia do jogo.",
+      409,
+      "fora_do_dia_do_jogo",
+    );
+  }
+
+  const { count: totalInscritosAtivos, error: erroInscritos } = await db
+    .from("inscricoes")
+    .select("id", { count: "exact", head: true })
+    .eq("jogo_id", jogoId)
+    .eq("situacao", "ativa");
+
+  if (erroInscritos) return jsonErro("falha_banco", 500);
+  if ((totalInscritosAtivos ?? 0) === 0) {
+    return jsonErro(
+      "Não há membros inscritos na lista para cancelar a partida.",
+      409,
+      "lista_sem_inscritos",
+    );
+  }
+
+  const agoraIso = agora.toISOString();
   const { data: jogoAtualizado, error: erroUpdate } = await db
     .from("jogos")
     .update({
@@ -74,7 +110,7 @@ export async function POST(
       cancelado_por: auth.dados.usuario.id,
     })
     .eq("id", jogoId)
-    .in("status", ["agendado", "aberto", "fechado", "sorteado"])
+    .in("status", ["aberto", "fechado", "sorteado"])
     .select("id, status")
     .maybeSingle();
 
@@ -83,7 +119,6 @@ export async function POST(
     return jsonErro("Esta partida já foi cancelada ou encerrada.", 409);
   }
 
-  const grupoRel = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const config = extrairConfigGrupo(grupoRel?.config);
   const gerarCredito = config.credito_cancelamento_ativo ?? true;
 

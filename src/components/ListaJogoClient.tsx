@@ -1556,7 +1556,8 @@ export function ListaJogoClient() {
                     goleiro(s)
                   </span>
                 </div>
-                {dadosJogo?.permissoes.podeLiberar && (
+                {dadosJogo?.permissoes.podeLiberar &&
+                  ["aberto", "fechado", "sorteado"].includes(jogo.status) && (
                   <Link
                     href={`/gestao/sorteio?grupoId=${grupoId}`}
                     aria-label="Ir para o sorteio"
@@ -2238,9 +2239,7 @@ export function ListaJogoClient() {
           )}
 
           {/* Emergências (ADM) ou Garantia de crédito (Jogador) */}
-          {["agendado", "aberto", "fechado", "sorteado"].includes(
-            jogo.status,
-          ) &&
+          {["aberto", "fechado", "sorteado"].includes(jogo.status) &&
             (dadosJogo?.permissoes.podeCancelarJogo ? (
               <section className="rounded-2xl border border-red-200 bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">

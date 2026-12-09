@@ -118,3 +118,14 @@ export function formatarDataHoraFuso(
     minute: "2-digit",
   }).format(data);
 }
+
+/** Verifica se duas datas caem no mesmo dia civil no fuso informado. */
+export function ehMesmoDiaNoFuso(
+  dataA: Date,
+  dataB: Date,
+  fuso = "America/Sao_Paulo",
+): boolean {
+  const a = obterPartesNoFuso(dataA, fuso);
+  const b = obterPartesNoFuso(dataB, fuso);
+  return a.ano === b.ano && a.mes === b.mes && a.dia === b.dia;
+}
