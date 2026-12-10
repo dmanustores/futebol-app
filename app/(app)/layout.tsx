@@ -48,7 +48,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
         podeGestao={podeGestao}
         pendentesIniciais={pendentesIniciais}
       >
-        <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f4f7fc] dark:bg-[#040b18] lg:flex-row">
+        <div className="flex min-h-screen flex-col bg-[#f4f7fc] dark:bg-[#040b18] lg:flex-row">
           <AppNav
             nomeUsuario={sessao.usuario.nome}
             podeGestao={podeGestao}
@@ -57,7 +57,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
             modoVisualizacao={sessao.usuario.modo_visualizacao}
             grupos={gruposNav}
           />
-          <main className="min-w-0 flex-1 px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+1.25rem)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-6 lg:p-8 lg:pb-10">
+          <main className="min-w-0 flex-1 overflow-x-clip px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+1.25rem)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-6 lg:p-8 lg:pb-10">
             <PullToRefresh />
             <RotaRastreador />
             <InstalarAppBanner modo="app" />

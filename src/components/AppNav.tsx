@@ -178,6 +178,29 @@ export function AppNav({
     };
   }, []);
 
+  // No iOS Safari / PWA, fechar o teclado virtual ou navegar após focar input pode deixar o fixed bottom-0 deslocado até o próximo scroll
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let rafId = 0;
+
+    const realinharViewportIos = () => {
+      window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        window.scrollTo(window.scrollX, window.scrollY);
+      });
+    };
+
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", realinharViewportIos);
+    window.addEventListener("focusout", realinharViewportIos);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      vv?.removeEventListener("resize", realinharViewportIos);
+      window.removeEventListener("focusout", realinharViewportIos);
+    };
+  }, [pathname]);
+
   const itensPrincipaisDesktop: NavItem[] = [
     { href: "/inicio", label: "Início", icon: "inicio" },
     { href: "/lista", label: "Lista", icon: "lista" },
@@ -728,7 +751,7 @@ export function AppNav({
       {/* Navegação inferior fixa no celular/tablet (<1024px) */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[50vh] after:bg-white dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.6)] dark:after:bg-[#071633] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid w-full translate-z-0 grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-28 after:bg-white dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.6)] dark:after:bg-[#071633] lg:hidden"
       >
         {abasMobile.map((item) => {
           const ativo = !menuMaisAberto && isAtivo(item.href);
