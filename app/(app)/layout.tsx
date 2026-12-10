@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { obterSessao } from "@/src/server/auth/sessao";
+import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
 import { listarGruposDoUsuario } from "@/src/server/grupos-usuario";
 import { listarPendentesDoUsuario } from "@/src/server/pendentes";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -24,9 +24,12 @@ async function AppShell({ children }: { children: React.ReactNode }) {
     redirect("/trocar-senha");
   }
 
-  const gruposUsuario = await listarGruposDoUsuario(sessao.usuario).catch(
-    () => [],
-  );
+  const [gruposUsuario, pendentesBrutos] = await Promise.all([
+    listarGruposDoUsuario(sessao.usuario).catch(() => []),
+    ehModoJogadorSimulado(sessao.usuario)
+      ? Promise.resolve([])
+      : listarPendentesDoUsuario(sessao.usuario).catch(() => []),
+  ]);
 
   const podeGestao =
     sessao.usuario.is_superadmin ||
@@ -37,9 +40,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
     nome: g.nome,
   }));
 
-  const pendentesIniciais = podeGestao
-    ? await listarPendentesDoUsuario(sessao.usuario)
-    : [];
+  const pendentesIniciais = podeGestao ? pendentesBrutos : [];
 
   return (
     <GruposProvider gruposIniciais={gruposUsuario}>

@@ -239,41 +239,46 @@ export function PartidasClient() {
     initialFocusRef: cancelarReabrirRef,
   });
 
-  const recarregarPartidas = useCallback(async (idJogo: string) => {
-    try {
-      const resPart = await fetch(`/api/jogos/${idJogo}/partidas`);
-      const jsonPart = (await resPart.json()) as PartidasResponse & {
-        erro?: string;
-      };
-      if (!resPart.ok) {
+  const recarregarPartidas = useCallback(
+    async (idJogo: string, idGrupo?: string) => {
+      try {
+        const qs =
+          idJogo === "atual" && idGrupo
+            ? `?grupoId=${encodeURIComponent(idGrupo)}`
+            : "";
+        const resPart = await fetch(`/api/jogos/${idJogo}/partidas${qs}`);
+        const jsonPart = (await resPart.json()) as PartidasResponse & {
+          jogoId?: string;
+          erro?: string;
+        };
+        if (!resPart.ok) {
+          if (resPart.status === 404 && idJogo === "atual") {
+            setJogoId(null);
+            setDados(null);
+            return;
+          }
+          setToastTipo("erro");
+          setToastMsg(jsonPart.erro || "Erro ao carregar partidas.");
+          return;
+        }
+        if (jsonPart.jogoId) {
+          setJogoId(jsonPart.jogoId);
+        }
+        setDados(jsonPart);
+        setCasaNova(jsonPart.sugestaoProxima.time_casa);
+        setVisitanteNova(jsonPart.sugestaoProxima.time_visitante);
+      } catch {
         setToastTipo("erro");
-        setToastMsg(jsonPart.erro || "Erro ao carregar partidas.");
-        return;
+        setToastMsg("Erro de conexão.");
       }
-      setDados(jsonPart);
-      setCasaNova(jsonPart.sugestaoProxima.time_casa);
-      setVisitanteNova(jsonPart.sugestaoProxima.time_visitante);
-    } catch {
-      setToastTipo("erro");
-      setToastMsg("Erro de conexão.");
-    }
-  }, []);
+    },
+    [],
+  );
 
   const carregar = useCallback(
     async (idGrupo: string) => {
       try {
-        const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`);
-        const jsonJogo = await resJogo.json();
-        if (!resJogo.ok || !jsonJogo.jogo?.id) {
-          setJogoId(null);
-          setDados(null);
-          return;
-        }
-        setJogoId(jsonJogo.jogo.id);
-        await recarregarPartidas(jsonJogo.jogo.id);
-      } catch {
-        setToastTipo("erro");
-        setToastMsg("Erro de conexão.");
+        await recarregarPartidas("atual", idGrupo);
       } finally {
         setCarregando(false);
       }

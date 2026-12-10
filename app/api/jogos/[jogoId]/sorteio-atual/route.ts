@@ -37,23 +37,35 @@ export async function GET(
   context: { params: Promise<{ jogoId: string }> },
 ) {
   await connection();
-  const { jogoId } = await context.params;
+  let { jogoId } = await context.params;
   const searchParams = new URL(request.url).searchParams;
+  const grupoIdParam = searchParams.get("grupoId");
   const sorteioIdParam = searchParams.get("sorteioId");
-  const modoRapido = Boolean(sorteioIdParam) || searchParams.get("rapido") === "1";
+  let modoRapido = Boolean(sorteioIdParam) || searchParams.get("rapido") === "1";
   const db = getDb();
 
-  const [jogoRes, sessaoRes] = await Promise.all([
-    db
-      .from("jogos")
-      .select("id, grupo_id, data_hora, status, nomes_times, sorteios_auto_extras_liberados, grupos!inner(nome, fuso, config)")
-      .eq("id", jogoId)
-      .maybeSingle(),
-    exigirSessao(),
-  ]);
+  let sessaoRes: Awaited<ReturnType<typeof exigirSessao>>;
+  if (jogoId === "atual" && grupoIdParam) {
+    const [tick, sessao] = await Promise.all([
+      executarTickGrupo(grupoIdParam),
+      exigirSessao(),
+    ]);
+    sessaoRes = sessao;
+    if (!sessaoRes.ok) return sessaoRes.resposta;
+    if (!tick.jogoId) return jsonErro("jogo_nao_encontrado", 404);
+    jogoId = tick.jogoId;
+    modoRapido = true;
+  } else {
+    sessaoRes = await exigirSessao();
+    if (!sessaoRes.ok) return sessaoRes.resposta;
+  }
 
-  if (!sessaoRes.ok) return sessaoRes.resposta;
-  const { data: jogo, error } = jogoRes;
+  const { data: jogo, error } = await db
+    .from("jogos")
+    .select("id, grupo_id, data_hora, status, nomes_times, sorteios_auto_extras_liberados, grupos!inner(nome, fuso, config)")
+    .eq("id", jogoId)
+    .maybeSingle();
+
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 

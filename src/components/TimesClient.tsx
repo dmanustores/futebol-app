@@ -144,28 +144,11 @@ export function TimesClient() {
     ) => {
       const seq = ++loadSeqRef.current;
       try {
-        let jogoIdAlvo = opcoes?.jogoId ?? "";
-        let grupoNomeAlvo = "";
-        let fusoAlvo = "America/Sao_Paulo";
-        let jogoDataHoraAlvo = "";
-
-        if (!jogoIdAlvo) {
-          const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`, {
-            cache: "no-store",
-          });
-          const jsonJogo = await resJogo.json();
-          if (seq !== loadSeqRef.current) return;
-          if (!resJogo.ok || !jsonJogo.jogo?.id) {
-            setDados(null);
-            return;
-          }
-          jogoIdAlvo = jsonJogo.jogo.id;
-          grupoNomeAlvo = jsonJogo.grupo?.nome ?? "";
-          fusoAlvo = jsonJogo.grupo?.fuso || "America/Sao_Paulo";
-          jogoDataHoraAlvo = jsonJogo.jogo.data_hora;
-        }
-
+        const jogoIdAlvo = opcoes?.jogoId || "atual";
         const paramsSort = new URLSearchParams();
+        if (jogoIdAlvo === "atual") {
+          paramsSort.set("grupoId", idGrupo);
+        }
         if (sorteioId) paramsSort.set("sorteioId", sorteioId);
         if (opcoes?.rapido) paramsSort.set("rapido", "1");
         const querySort = paramsSort.toString()
@@ -185,9 +168,9 @@ export function TimesClient() {
 
         setDados({
           jogoId: jsonSort.jogo?.id ?? jogoIdAlvo,
-          grupoNome: jsonSort.grupo?.nome ?? grupoNomeAlvo,
-          fuso: jsonSort.grupo?.fuso || fusoAlvo,
-          jogoDataHora: jsonSort.jogo?.data_hora ?? jogoDataHoraAlvo,
+          grupoNome: jsonSort.grupo?.nome ?? "",
+          fuso: jsonSort.grupo?.fuso || "America/Sao_Paulo",
+          jogoDataHora: jsonSort.jogo?.data_hora ?? "",
           podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
           partidaIniciada: Boolean(jsonSort.partidaIniciada),
           sorteioAutomaticoLiberado: jsonSort.sorteioAutomaticoLiberado,
