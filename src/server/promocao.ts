@@ -227,6 +227,7 @@ export async function reabrirListaSeHouverVaga(
       .update({ status: "aberto" })
       .eq("id", jogoId)
       .eq("status", "fechado")
+      .eq("fechado_manual", false)
       .select("id")
       .maybeSingle();
 

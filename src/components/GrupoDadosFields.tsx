@@ -39,6 +39,70 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
 
 export type SecaoCamposGrupo = "todos" | "dados" | "lista" | "partida";
 
+function CampoNumeroEditavel({
+  id,
+  valor,
+  padrao,
+  min,
+  max,
+  disabled,
+  onChangeNumero,
+}: {
+  id: string;
+  valor: number;
+  padrao: number;
+  min: number;
+  max: number;
+  disabled?: boolean;
+  onChangeNumero: (num: number) => void;
+}) {
+  const [texto, setTexto] = useState<string>(String(valor));
+  const [emFoco, setEmFoco] = useState(false);
+
+  const valorExibido = emFoco ? texto : String(valor);
+
+  return (
+    <input
+      id={id}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      disabled={disabled}
+      value={valorExibido}
+      onFocus={() => {
+        setTexto(String(valor));
+        setEmFoco(true);
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setTexto(raw);
+        if (raw.trim() === "") return;
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed)) {
+          onChangeNumero(Math.max(min, Math.min(max, Math.trunc(parsed))));
+        }
+      }}
+      onBlur={() => {
+        setEmFoco(false);
+        const raw = texto.trim();
+        if (raw === "") {
+          onChangeNumero(padrao);
+          setTexto(String(padrao));
+          return;
+        }
+        const parsed = Number(raw);
+        const final = Number.isFinite(parsed)
+          ? Math.max(min, Math.min(max, Math.trunc(parsed)))
+          : padrao;
+        onChangeNumero(final);
+        setTexto(String(final));
+      }}
+      className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+    />
+  );
+}
+
 interface GrupoDadosFieldsProps {
   valores: GrupoFormValores;
   onChange: (proximos: GrupoFormValores) => void;
@@ -374,20 +438,14 @@ export function GrupoDadosFields({
           >
             Vagas na fila de suplentes
           </label>
-          <input
+          <CampoNumeroEditavel
             id={`${idPrefixo}-vagas-suplentes`}
-            type="number"
+            valor={valores.vagas_suplentes ?? 5}
+            padrao={5}
             min={0}
             max={15}
             disabled={disabled}
-            value={valores.vagas_suplentes ?? 5}
-            onChange={(e) =>
-              atualizar(
-                "vagas_suplentes",
-                Math.max(0, Math.min(15, Number(e.target.value) || 0)),
-              )
-            }
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            onChangeNumero={(n) => atualizar("vagas_suplentes", n)}
           />
           <p className="mt-1 text-xs text-[#5a6270]">
             Total da lista:{" "}
@@ -474,20 +532,14 @@ export function GrupoDadosFields({
           >
             Tempo de partida (min)
           </label>
-          <input
+          <CampoNumeroEditavel
             id={`${idPrefixo}-tempo-partida`}
-            type="number"
+            valor={valores.tempo_partida_minutos ?? 10}
+            padrao={10}
             min={1}
             max={60}
             disabled={disabled}
-            value={valores.tempo_partida_minutos ?? 10}
-            onChange={(e) =>
-              atualizar(
-                "tempo_partida_minutos",
-                Math.max(1, Math.min(60, Number(e.target.value) || 10)),
-              )
-            }
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            onChangeNumero={(n) => atualizar("tempo_partida_minutos", n)}
           />
         </div>
 

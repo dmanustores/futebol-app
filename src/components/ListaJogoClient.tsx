@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Repeat, Trash2 } from "lucide-react";
+import { Check, Repeat, Trash2 } from "lucide-react";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -174,6 +174,9 @@ export function ListaJogoClient() {
     | { tipo: "cancelar_minha" }
     | { tipo: "remover_adm"; item: LinhaInscricao }
     | { tipo: "aprovar_pix"; item: LinhaInscricao }
+    | { tipo: "promover_suplente"; item: LinhaInscricao }
+    | { tipo: "fechar_lista" }
+    | { tipo: "reabrir_lista" }
     | { tipo: "cancelar_jogo" }
     | { tipo: "reabrir_jogo" }
     | null
@@ -436,6 +439,95 @@ export function ListaJogoClient() {
     } catch {
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
+    } finally {
+      setCancelandoJogo(false);
+    }
+  }
+
+  async function executarAlternarFechamentoLista(acao: "fechar" | "reabrir") {
+    if (!jogo) return;
+    setCancelandoJogo(true);
+    try {
+      const res = await fetch(`/api/jogos/${jogo.id}/fechar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ acao }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(
+          data.erro ||
+            (acao === "fechar"
+              ? "Não foi possível fechar a lista."
+              : "Não foi possível reabrir a lista."),
+        );
+        return;
+      }
+      setToastTipo("sucesso");
+      setToastMsg(
+        acao === "fechar"
+          ? "Lista fechada manualmente."
+          : "Lista reaberta manualmente.",
+      );
+      await carregarTudo(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setConfirmacaoPendente(null);
+      setCancelandoJogo(false);
+    }
+  }
+
+  async function executarPromoverSuplente(item: LinhaInscricao) {
+    setCancelandoJogo(true);
+    try {
+      const res = await fetch(`/api/inscricoes/${item.id}/promover`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setConfirmacaoPendente(null);
+        setToastTipo("erro");
+        setToastMsg(data.erro || "Não foi possível promover o suplente.");
+        return;
+      }
+      const novaOrdem = Number(data.inscricao?.ordem ?? titulares.length + 1);
+      const novoPrazo =
+        (data.inscricao?.prazo_pagamento as string | null | undefined) ??
+        item.prazo_pagamento ??
+        null;
+      const promovido: LinhaInscricao = {
+        ...item,
+        tipo: "titular",
+        ordem: novaOrdem,
+        prazo_pagamento: novoPrazo,
+      };
+      setSuplentes((prev) => prev.filter((s) => s.id !== item.id));
+      setTitulares((prev) =>
+        [...prev, promovido].sort((a, b) => a.ordem - b.ordem),
+      );
+      setDadosJogo((prev) =>
+        prev?.minhaInscricao?.id === item.id
+          ? {
+              ...prev,
+              minhaInscricao: {
+                ...prev.minhaInscricao,
+                tipo: "titular",
+                ordem: novaOrdem,
+              },
+            }
+          : prev,
+      );
+      setConfirmacaoPendente(null);
+      setToastTipo("sucesso");
+      setToastMsg(`${item.apelido} promovido(a) para os titulares!`);
+      void carregarTudo(grupoId);
+    } catch {
+      setConfirmacaoPendente(null);
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão ao promover suplente.");
     } finally {
       setCancelandoJogo(false);
     }
@@ -939,49 +1031,73 @@ export function ListaJogoClient() {
         titulo={
           confirmacaoPendente?.tipo === "aprovar_pix"
             ? `Aprovar Pix de ${confirmacaoPendente.item.apelido}?`
-            : confirmacaoPendente?.tipo === "reabrir_jogo"
-              ? "Reabrir partida cancelada?"
-              : confirmacaoPendente?.tipo === "cancelar_jogo"
-                ? "Cancelar partida do dia?"
-                : confirmacaoPendente?.tipo === "remover_adm"
-                  ? confirmacaoPendente.item.status_pagamento === "pago" &&
-                    !confirmacaoPendente.item.pago_com_credito
-                    ? `Estornar Pix e remover ${confirmacaoPendente.item.apelido}?`
-                    : `Remover ${confirmacaoPendente.item.apelido} da lista?`
-                  : "Confirmar que você não vai?"
+            : confirmacaoPendente?.tipo === "promover_suplente"
+              ? `Promover ${confirmacaoPendente.item.apelido} para titular?`
+              : confirmacaoPendente?.tipo === "fechar_lista"
+                ? "Fechar a lista manualmente?"
+                : confirmacaoPendente?.tipo === "reabrir_lista"
+                  ? "Reabrir a lista manualmente?"
+                  : confirmacaoPendente?.tipo === "reabrir_jogo"
+                    ? "Reabrir partida cancelada?"
+                    : confirmacaoPendente?.tipo === "cancelar_jogo"
+                      ? "Cancelar partida do dia?"
+                      : confirmacaoPendente?.tipo === "remover_adm"
+                        ? confirmacaoPendente.item.status_pagamento === "pago" &&
+                          !confirmacaoPendente.item.pago_com_credito
+                          ? `Estornar Pix e remover ${confirmacaoPendente.item.apelido}?`
+                          : `Remover ${confirmacaoPendente.item.apelido} da lista?`
+                        : "Confirmar que você não vai?"
         }
         descricao={
           confirmacaoPendente?.tipo === "aprovar_pix"
             ? "Use quando o jogador já pagou mas não conseguiu enviar o comprovante pelo app. O pagamento será marcado como Pago (Pix) e contabilizado no Financeiro e Caixa Mensal."
-            : confirmacaoPendente?.tipo === "reabrir_jogo"
-              ? "A partida voltará ao status anterior com todos os inscritos, revogando créditos disponíveis gerados por este cancelamento e desfazendo estornos automáticos."
-              : confirmacaoPendente?.tipo === "cancelar_jogo"
-                ? "Ao cancelar a partida, membros com Pix pago receberão crédito automático (se ativo no grupo) para abater na próxima partida. Convidados pagos terão estorno registrado."
-                : confirmacaoPendente?.tipo === "remover_adm"
-                  ? confirmacaoPendente.item.pago_com_credito
-                    ? "Este jogador pagou usando crédito. Ao remover, o crédito volta automaticamente para o saldo dele."
-                    : confirmacaoPendente.item.status_pagamento === "pago"
-                      ? "Este jogador já possui Pix pago. Ao confirmar, o pagamento será marcado como estornado para sair do financeiro/caixa e a vaga será liberada para o próximo da fila."
-                      : "Se este jogador for titular, o primeiro suplente da fila sobe automaticamente."
-                  : "Sua vaga será liberada imediatamente para o próximo da fila."
+            : confirmacaoPendente?.tipo === "promover_suplente"
+              ? "O suplente sobe imediatamente para a lista de titulares (mesmo antes das 16h) com prazo de pagamento atualizado."
+              : confirmacaoPendente?.tipo === "fechar_lista"
+                ? titulares.length >= vagasTitulares
+                  ? `A lista de titulares já está completa (${titulares.length}/${vagasTitulares}). Ao fechar manualmente, novas inscrições na fila de espera ficarão bloqueadas. Você pode reabrir a qualquer momento clicando no card 'Lista fechada'.`
+                  : `Ainda ${vagasTitulares - titulares.length === 1 ? "resta 1 vaga" : `restam ${vagasTitulares - titulares.length} vagas`} nos titulares (${titulares.length}/${vagasTitulares}). Ao fechar manualmente, novas inscrições ficarão bloqueadas. Você pode reabrir a qualquer momento clicando no card 'Lista fechada'.`
+                : confirmacaoPendente?.tipo === "reabrir_lista"
+                  ? titulares.length >= vagasTitulares
+                    ? `A lista de titulares já está completa (${titulares.length}/${vagasTitulares}), mas voltará para aberta para permitir novos suplentes na fila de espera.`
+                    : `A lista voltará para aberta e permitirá novas inscrições para ${vagasTitulares - titulares.length === 1 ? "a vaga restante" : `as ${vagasTitulares - titulares.length} vagas restantes`} nos titulares (${titulares.length}/${vagasTitulares}).`
+                  : confirmacaoPendente?.tipo === "reabrir_jogo"
+                    ? "A partida voltará ao status anterior com todos os inscritos, revogando créditos disponíveis gerados por este cancelamento e desfazendo estornos automáticos."
+                    : confirmacaoPendente?.tipo === "cancelar_jogo"
+                      ? "Ao cancelar a partida, membros com Pix pago receberão crédito automático (se ativo no grupo) para abater na próxima partida. Convidados pagos terão estorno registrado."
+                      : confirmacaoPendente?.tipo === "remover_adm"
+                        ? confirmacaoPendente.item.pago_com_credito
+                          ? "Este jogador pagou usando crédito. Ao remover, o crédito volta automaticamente para o saldo dele."
+                          : confirmacaoPendente.item.status_pagamento === "pago"
+                            ? "Este jogador já possui Pix pago. Ao confirmar, o pagamento será marcado como estornado para sair do financeiro/caixa e a vaga será liberada para o próximo da fila."
+                            : "Se este jogador for titular, o primeiro suplente da fila sobe automaticamente."
+                        : "Sua vaga será liberada imediatamente para o próximo da fila."
         }
         labelConfirmar={
           confirmacaoPendente?.tipo === "aprovar_pix"
             ? "Aprovar pagamento"
-            : confirmacaoPendente?.tipo === "reabrir_jogo"
-              ? "Sim, reabrir partida"
-              : confirmacaoPendente?.tipo === "cancelar_jogo"
-                ? "Confirmar cancelamento"
-                : confirmacaoPendente?.tipo === "remover_adm"
-                  ? confirmacaoPendente.item.status_pagamento === "pago" &&
-                    !confirmacaoPendente.item.pago_com_credito
-                    ? "Confirmar estorno e remover"
-                    : "Sim, remover"
-                  : "Sim, liberar vaga"
+            : confirmacaoPendente?.tipo === "promover_suplente"
+              ? "Confirmar promoção"
+              : confirmacaoPendente?.tipo === "fechar_lista"
+                ? "Fechar lista"
+                : confirmacaoPendente?.tipo === "reabrir_lista"
+                  ? "Reabrir lista"
+                  : confirmacaoPendente?.tipo === "reabrir_jogo"
+                    ? "Sim, reabrir partida"
+                    : confirmacaoPendente?.tipo === "cancelar_jogo"
+                      ? "Confirmar cancelamento"
+                      : confirmacaoPendente?.tipo === "remover_adm"
+                        ? confirmacaoPendente.item.status_pagamento === "pago" &&
+                          !confirmacaoPendente.item.pago_com_credito
+                          ? "Confirmar estorno e remover"
+                          : "Sim, remover"
+                        : "Sim, liberar vaga"
         }
         variante={
           confirmacaoPendente?.tipo === "reabrir_jogo" ||
-          confirmacaoPendente?.tipo === "aprovar_pix"
+          confirmacaoPendente?.tipo === "aprovar_pix" ||
+          confirmacaoPendente?.tipo === "promover_suplente" ||
+          confirmacaoPendente?.tipo === "reabrir_lista"
             ? "primario"
             : "destrutivo"
         }
@@ -1008,6 +1124,15 @@ export function ListaJogoClient() {
           if (!confirmacaoPendente) return;
           if (confirmacaoPendente.tipo === "aprovar_pix") {
             return executarAprovarPix(confirmacaoPendente.item, motivo);
+          }
+          if (confirmacaoPendente.tipo === "promover_suplente") {
+            return executarPromoverSuplente(confirmacaoPendente.item);
+          }
+          if (confirmacaoPendente.tipo === "fechar_lista") {
+            return executarAlternarFechamentoLista("fechar");
+          }
+          if (confirmacaoPendente.tipo === "reabrir_lista") {
+            return executarAlternarFechamentoLista("reabrir");
           }
           if (confirmacaoPendente.tipo === "reabrir_jogo") {
             return executarReabrirJogo();
@@ -1146,13 +1271,40 @@ export function ListaJogoClient() {
                 ) : (
                   <span />
                 )}
-                {statusInfo && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusInfo.classe}`}
-                  >
-                    {statusInfo.texto}
-                  </span>
-                )}
+                {statusInfo &&
+                  (dadosJogo?.permissoes.podeLiberar &&
+                  (jogo.status === "aberto" || jogo.status === "fechado") ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmacaoPendente({
+                          tipo:
+                            jogo.status === "aberto"
+                              ? "fechar_lista"
+                              : "reabrir_lista",
+                        })
+                      }
+                      title={
+                        jogo.status === "aberto"
+                          ? "Clique para fechar a lista manualmente"
+                          : "Clique para reabrir a lista manualmente"
+                      }
+                      aria-label={
+                        jogo.status === "aberto"
+                          ? "Fechar lista manualmente"
+                          : "Reabrir lista manualmente"
+                      }
+                      className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-bold transition hover:opacity-85 ${statusInfo.classe}`}
+                    >
+                      {statusInfo.texto}
+                    </button>
+                  ) : (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusInfo.classe}`}
+                    >
+                      {statusInfo.texto}
+                    </span>
+                  ))}
               </div>
             )}
 
@@ -2163,24 +2315,52 @@ export function ListaJogoClient() {
                             {item.apelido}
                           </p>
                         </div>
-                        {(podeRemoverAdm || podeCancelarMeuConvidado) && (
-                          <button
-                            type="button"
-                            disabled={removendoId === item.id}
-                            aria-label={`Remover ${item.apelido}`}
-                            title={`Remover ${item.apelido}`}
-                            onClick={() => removerInscricaoAdm(item)}
-                            className="tap-target inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 transition hover:bg-red-200 disabled:opacity-50 dark:bg-red-500/20 dark:text-red-300 sm:h-8 sm:w-auto sm:px-3 sm:text-xs sm:font-semibold"
-                          >
-                            <Trash2
-                              size={ICON_SIZE.sm}
-                              strokeWidth={ICON_STROKE}
-                              className="sm:hidden"
-                              aria-hidden="true"
-                            />
-                            <span className="hidden sm:inline">Remover</span>
-                          </button>
-                        )}
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {dadosJogo?.permissoes.podeLiberar &&
+                            ["aberto", "fechado"].includes(jogo.status) &&
+                            titulares.length < vagasTitulares && (
+                              <button
+                                type="button"
+                                disabled={cancelandoJogo}
+                                aria-label={`Promover ${item.apelido} para titulares`}
+                                title={`Promover ${item.apelido} para titulares`}
+                                onClick={() =>
+                                  setConfirmacaoPendente({
+                                    tipo: "promover_suplente",
+                                    item,
+                                  })
+                                }
+                                className="tap-target inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 transition hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/20 dark:text-emerald-300 sm:h-8 sm:w-auto sm:gap-1 sm:px-3 sm:text-xs sm:font-semibold"
+                              >
+                                <Check
+                                  size={ICON_SIZE.sm}
+                                  strokeWidth={ICON_STROKE}
+                                  aria-hidden="true"
+                                />
+                                <span className="hidden sm:inline">
+                                  Promover
+                                </span>
+                              </button>
+                            )}
+                          {(podeRemoverAdm || podeCancelarMeuConvidado) && (
+                            <button
+                              type="button"
+                              disabled={removendoId === item.id}
+                              aria-label={`Remover ${item.apelido}`}
+                              title={`Remover ${item.apelido}`}
+                              onClick={() => removerInscricaoAdm(item)}
+                              className="tap-target inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 transition hover:bg-red-200 disabled:opacity-50 dark:bg-red-500/20 dark:text-red-300 sm:h-8 sm:w-auto sm:px-3 sm:text-xs sm:font-semibold"
+                            >
+                              <Trash2
+                                size={ICON_SIZE.sm}
+                                strokeWidth={ICON_STROKE}
+                                className="sm:hidden"
+                                aria-hidden="true"
+                              />
+                              <span className="hidden sm:inline">Remover</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#e2e8f0]/80 pt-2 dark:border-[#1e3a6e]/80">
                         <div className="flex min-w-0 items-center gap-1.5">

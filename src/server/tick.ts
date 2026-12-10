@@ -328,6 +328,7 @@ export async function executarTickGrupo(
         grupoConfig: grupo.config,
         usuarioId: null,
         origem: "automatico_16h30",
+        incluirAvaliacao: false,
       });
 
       if (gerado.ok) {
