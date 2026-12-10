@@ -50,6 +50,18 @@ export async function PATCH(
     return jsonErro("Relato não encontrado.", 404, "feedback_nao_encontrado");
   }
 
+  if (
+    atual.status === "resolvido" &&
+    parsed.data.status !== undefined &&
+    parsed.data.status !== "resolvido"
+  ) {
+    return jsonErro(
+      "Relato já concluído não pode ser reaberto.",
+      409,
+      "feedback_ja_resolvido",
+    );
+  }
+
   const patch: Record<string, unknown> = {
     atualizado_em: new Date().toISOString(),
   };

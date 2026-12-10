@@ -21,12 +21,14 @@ import {
   ICON_SIZE,
   ICON_STROKE,
 } from "@/src/components/uiTokens";
+import { resumirRelatoLocalmente } from "@/src/domain/resumo-relato";
 import type { StatusFeedback, TipoFeedback } from "@/src/schemas/feedback";
 
 interface FeedbackItem {
   id: string;
   tipo: TipoFeedback;
   mensagem: string;
+  resumo: string | null;
   rota: string | null;
   rotas_recentes: string[];
   user_agent: string | null;
@@ -589,38 +591,41 @@ export function FeedbacksSuperadminClient() {
                   </div>
                 </div>
 
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a2e]">
-                  {item.mensagem}
+                <p className="text-sm font-semibold leading-snug text-[#1a1a2e]">
+                  {item.resumo || resumirRelatoLocalmente(item.mensagem)}
                 </p>
-
-                {item.print_url && (
-                  <div>
-                    <a
-                      href={item.print_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
-                    >
-                      <ImageIcon
-                        size={ICON_SIZE.sm}
-                        strokeWidth={ICON_STROKE}
-                        aria-hidden="true"
-                      />
-                      <span>Ver print anexado</span>
-                      <ExternalLink
-                        size={ICON_SIZE.sm}
-                        strokeWidth={ICON_STROKE}
-                        aria-hidden="true"
-                      />
-                    </a>
-                  </div>
-                )}
 
                 <details className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270]">
                   <summary className="cursor-pointer font-bold text-[#1a1a2e]">
-                    Detalhes técnicos
+                    Ver relato completo e detalhes
                   </summary>
-                  <div className="mt-2 space-y-1 border-t border-[#e2e8f0] pt-2">
+                  <div className="mt-2.5 space-y-2.5 border-t border-[#e2e8f0] pt-2.5">
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a2e]">
+                      {item.mensagem}
+                    </p>
+                    {item.print_url && (
+                      <div>
+                        <a
+                          href={item.print_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+                        >
+                          <ImageIcon
+                            size={ICON_SIZE.sm}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                          <span>Ver print anexado</span>
+                          <ExternalLink
+                            size={ICON_SIZE.sm}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                        </a>
+                      </div>
+                    )}
+                    <div className="space-y-1 border-t border-[#e2e8f0] pt-2">
                     <p>
                       <strong className="text-[#1a1a2e]">Enviado em:</strong>{" "}
                       {formatarDataBr(item.criado_em)}
@@ -660,41 +665,46 @@ export function FeedbacksSuperadminClient() {
                       <strong className="text-[#1a1a2e]">User-Agent:</strong>{" "}
                       {item.user_agent || "Não informado"}
                     </p>
+                    </div>
                   </div>
                 </details>
 
-                {/* Troca de status em 1 toque */}
+                {/* Troca de status em 1 toque (casos já resolvidos permanecem bloqueados) */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div className="flex flex-wrap gap-2">
-                    {OPCOES_STATUS.map((op) => {
-                      const ativo = item.status === op.valor;
-                      return (
-                        <button
-                          key={op.valor}
-                          type="button"
-                          disabled={Boolean(salvandoIds[item.id]) || ativo}
-                          onClick={() =>
-                            atualizarFeedback(
-                              item.id,
-                              { status: op.valor },
-                              `Status alterado para ${op.label}.`,
-                            )
-                          }
-                          className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs font-bold transition disabled:cursor-default ${
-                            ativo
-                              ? op.valor === "resolvido"
-                                ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                                : op.valor === "em_analise"
+                  {item.status === "resolvido" ? (
+                    <span className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800">
+                      Concluído · não pode ser reaberto
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {OPCOES_STATUS.map((op) => {
+                        const ativo = item.status === op.valor;
+                        return (
+                          <button
+                            key={op.valor}
+                            type="button"
+                            disabled={Boolean(salvandoIds[item.id]) || ativo}
+                            onClick={() =>
+                              atualizarFeedback(
+                                item.id,
+                                { status: op.valor },
+                                `Status alterado para ${op.label}.`,
+                              )
+                            }
+                            className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs font-bold transition disabled:cursor-default ${
+                              ativo
+                                ? op.valor === "em_analise"
                                   ? "border-amber-300 bg-amber-50 text-amber-800"
                                   : "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
-                              : "border-[#e2e8f0] bg-[#f8fafc] text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
-                          }`}
-                        >
-                          {op.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                                : "border-[#e2e8f0] bg-[#f8fafc] text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                            }`}
+                          >
+                            {op.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   <button
                     type="button"

@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   let query = db
     .from("erros_sistema")
     .select(
-      "id, assinatura, origem, nivel, codigo, mensagem, detalhe_tecnico, rota, rotas_recentes, metodo_http, user_agent, viewport, pwa, ocorrencias, status, nota_interna, primeiro_visto_em, ultimo_visto_em, atualizado_em, usuarios(nome), grupos(nome)",
+      "id, assinatura, origem, nivel, codigo, mensagem, resumo, detalhe_tecnico, rota, rotas_recentes, metodo_http, user_agent, viewport, pwa, ocorrencias, status, nota_interna, primeiro_visto_em, ultimo_visto_em, atualizado_em, usuarios(nome), grupos(nome)",
     )
     .order("ultimo_visto_em", { ascending: false })
     .limit(100);
@@ -114,6 +114,7 @@ export async function GET(request: Request) {
       nivel: row.nivel as "erro" | "fatal",
       codigo: (row.codigo as string | null) ?? null,
       mensagem: row.mensagem as string,
+      resumo: (row.resumo as string | null) ?? null,
       detalhe_tecnico: (row.detalhe_tecnico as string | null) ?? null,
       rota: (row.rota as string | null) ?? null,
       rotas_recentes: Array.isArray(row.rotas_recentes)

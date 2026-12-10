@@ -87,10 +87,31 @@ export function FeedbackModal({
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [enviado, setEnviado] = useState(false);
+  const [alturaVisivel, setAlturaVisivel] = useState<number | null>(null);
 
   const modalRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!aberto || typeof window === "undefined") return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const atualizarAltura = () => {
+      setAlturaVisivel(Math.round(vv.height));
+    };
+
+    const rafId = window.requestAnimationFrame(atualizarAltura);
+    vv.addEventListener("resize", atualizarAltura);
+    vv.addEventListener("scroll", atualizarAltura);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      vv.removeEventListener("resize", atualizarAltura);
+      vv.removeEventListener("scroll", atualizarAltura);
+    };
+  }, [aberto]);
 
   const previewPrintUrl = useMemo(
     () => (printArquivo ? URL.createObjectURL(printArquivo.blob) : null),
@@ -284,7 +305,7 @@ export function FeedbackModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={tituloId}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#021849]/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#021849]/60 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 backdrop-blur-[2px] sm:items-center sm:p-4"
     >
       <button
         type="button"
@@ -297,9 +318,14 @@ export function FeedbackModal({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-[#e2e8f0] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-lg sm:rounded-2xl"
+        style={
+          alturaVisivel
+            ? { maxHeight: `${Math.max(260, alturaVisivel - 24)}px` }
+            : undefined
+        }
+        className="relative z-10 max-h-[calc(100dvh-1.5rem)] w-full overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-2xl sm:max-h-[90dvh] sm:max-w-lg sm:p-5"
       >
-        <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h3
               id={tituloId}
@@ -394,7 +420,7 @@ export function FeedbackModal({
               <textarea
                 ref={textareaRef}
                 id={textareaId}
-                rows={4}
+                rows={3}
                 maxLength={1000}
                 value={mensagem}
                 onChange={(e) => {

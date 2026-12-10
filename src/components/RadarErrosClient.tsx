@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { lerRotasRecentes } from "@/src/components/RotaRastreador";
 
-const STORAGE_GRUPO_KEY = "peneira_fc_grupo_selecionado";
 const MAX_ENVIOS_SESSAO = 10;
 const INTERVALO_MINIMO_MS = 1500;
 
@@ -11,10 +11,11 @@ let enviosNaSessao = 0;
 let ultimoEnvioMs = 0;
 const assinaturasEnviadas = new Set<string>();
 
-function lerGrupoIdSalvo(): string | null {
+function lerGrupoIdAtual(): string | null {
   try {
-    const val = window.localStorage.getItem(STORAGE_GRUPO_KEY);
-    return val && val.length === 36 ? val : null;
+    const grupoQuery = new URLSearchParams(window.location.search).get("grupoId");
+    const candidato = (grupoQuery || lerGrupoSalvo()).trim();
+    return candidato.length === 36 ? candidato : null;
   } catch {
     return null;
   }
@@ -31,18 +32,34 @@ function coletarContextoNavegador() {
   return {
     rota: pathname.startsWith("/") ? pathname.slice(0, 120) : null,
     rotas_recentes: lerRotasRecentes(),
-    grupo_id: lerGrupoIdSalvo(),
+    grupo_id: lerGrupoIdAtual(),
     viewport,
     pwa,
   };
 }
 
-function deveIgnorarMensagem(msg: string): boolean {
+function deveIgnorarMensagem(msg: string, detalheTecnico?: string | null): boolean {
   const limpa = msg.trim().toLowerCase();
   if (!limpa) return true;
   if (limpa.includes("resizeobserver loop")) return true;
   if (limpa.includes("aborterror")) return true;
   if (limpa.includes("script error.")) return true;
+  // Falhas transitórias de rede / navegação abortada no iOS Safari e Chrome sem stack útil
+  if (
+    limpa === "load failed" ||
+    limpa === "failed to fetch" ||
+    limpa.includes("networkerror when attempting to fetch resource")
+  ) {
+    return true;
+  }
+  // Evita registrar erro genérico sem mensagem real nem stack/arquivo
+  if (
+    !detalheTecnico?.trim() &&
+    (limpa === "erro javascript no navegador" ||
+      limpa === "promise rejeitada sem tratamento")
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -57,7 +74,7 @@ export function reportarErroRadarCliente(params: {
   fetchOriginal?: typeof window.fetch;
 }): void {
   if (typeof window === "undefined") return;
-  if (deveIgnorarMensagem(params.mensagem)) return;
+  if (deveIgnorarMensagem(params.mensagem, params.detalheTecnico)) return;
 
   const agora = Date.now();
   if (enviosNaSessao >= MAX_ENVIOS_SESSAO) return;

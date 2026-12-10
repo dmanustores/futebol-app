@@ -19,6 +19,7 @@ import {
   ICON_SIZE,
   ICON_STROKE,
 } from "@/src/components/uiTokens";
+import { resumirRelatoLocalmente } from "@/src/domain/resumo-relato";
 import type {
   NivelErroSistema,
   OrigemErroSistema,
@@ -32,6 +33,7 @@ export interface ErroSistemaItem {
   nivel: NivelErroSistema;
   codigo: string | null;
   mensagem: string;
+  resumo: string | null;
   detalhe_tecnico: string | null;
   rota: string | null;
   rotas_recentes: string[];
@@ -306,6 +308,13 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
 
     return (
       <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 text-xs text-[#5a6270]">
+        <div>
+          <p className="mb-1 font-bold text-[#1a1a2e]">Relato / Mensagem completa</p>
+          <p className="whitespace-pre-wrap break-words rounded-lg border border-[#e2e8f0] bg-white p-3 text-xs leading-relaxed text-[#1a1a2e]">
+            {item.mensagem}
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <p>
             <strong className="text-[#1a1a2e]">Primeiro visto:</strong>{" "}
@@ -582,7 +591,7 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
                           <td className="max-w-md px-4 py-3 align-top">
                             <p className="font-bold text-[#1a1a2e] break-words">
                               {item.codigo ? `[${item.codigo}] ` : ""}
-                              {item.mensagem}
+                              {item.resumo || resumirRelatoLocalmente(item.mensagem)}
                             </p>
                             <p className="mt-1 font-mono text-[11px] text-[#5a6270] break-all">
                               {item.metodo_http ? `${item.metodo_http} ` : ""}
@@ -709,7 +718,7 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
                   <div>
                     <p className="text-sm font-bold text-[#1a1a2e] break-words">
                       {item.codigo ? `[${item.codigo}] ` : ""}
-                      {item.mensagem}
+                      {item.resumo || resumirRelatoLocalmente(item.mensagem)}
                     </p>
                     <p className="mt-1 font-mono text-xs text-[#5a6270] break-all">
                       {item.metodo_http ? `${item.metodo_http} ` : ""}

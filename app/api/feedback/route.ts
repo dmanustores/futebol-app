@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { resumirRelatoLocalmente } from "@/src/domain/resumo-relato";
 import {
   criarFeedbackSchema,
   LIMITE_ENVIOS_POR_HORA,
@@ -6,6 +8,7 @@ import type { UsuarioSessao } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarErroSistema } from "@/src/server/radar-erros";
+import { gerarResumoRelatoIA } from "@/src/server/resumo-ia";
 
 async function resolverGrupoDoUsuario(
   usuario: UsuarioSessao,
@@ -106,6 +109,7 @@ export async function POST(request: Request) {
     dados.print_path.startsWith(`feedbacks/${auth.dados.id}/`)
       ? dados.print_path
       : null;
+  const resumoLocal = resumirRelatoLocalmente(dados.mensagem);
 
   const { data: inserido, error: insertError } = await db
     .from("feedbacks")
@@ -114,6 +118,7 @@ export async function POST(request: Request) {
       grupo_id: grupoId,
       tipo: dados.tipo,
       mensagem: dados.mensagem,
+      resumo: resumoLocal,
       rota: dados.rota,
       rotas_recentes: dados.rotas_recentes,
       user_agent: userAgent,
@@ -127,6 +132,20 @@ export async function POST(request: Request) {
 
   if (insertError || !inserido) {
     return jsonErro("Não foi possível registrar seu relato.", 500, "falha_banco");
+  }
+
+  const feedbackId = inserido.id as string;
+
+  if (dados.mensagem.length > 90) {
+    after(async () => {
+      const resumoIa = await gerarResumoRelatoIA(dados.mensagem);
+      if (resumoIa && resumoIa !== resumoLocal) {
+        await getDb()
+          .from("feedbacks")
+          .update({ resumo: resumoIa })
+          .eq("id", feedbackId);
+      }
+    });
   }
 
   if (dados.tipo === "bug") {

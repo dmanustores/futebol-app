@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   let query = db
     .from("feedbacks")
     .select(
-      "id, tipo, mensagem, rota, rotas_recentes, user_agent, viewport, pwa, print_path, status, nota_interna, criado_em, atualizado_em, usuarios(nome), grupos(nome)",
+      "id, tipo, mensagem, resumo, rota, rotas_recentes, user_agent, viewport, pwa, print_path, status, nota_interna, criado_em, atualizado_em, usuarios(nome), grupos(nome)",
     )
     .order("criado_em", { ascending: false })
     .limit(100);
@@ -84,6 +84,7 @@ export async function GET(request: Request) {
       id: row.id as string,
       tipo: row.tipo as "bug" | "sugestao" | "duvida",
       mensagem: row.mensagem as string,
+      resumo: (row.resumo as string | null) ?? null,
       rota: (row.rota as string | null) ?? null,
       rotas_recentes: Array.isArray(row.rotas_recentes)
         ? (row.rotas_recentes as string[])

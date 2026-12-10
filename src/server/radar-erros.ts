@@ -9,9 +9,11 @@ import {
   type NivelErroSistema,
   type OrigemErroSistema,
 } from "@/src/schemas/erros-sistema";
+import { resumirRelatoLocalmente } from "@/src/domain/resumo-relato";
 import { sanitizarRotaFeedback } from "@/src/schemas/feedback";
 import { obterUsuarioIdSessaoSilencioso } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
+import { gerarResumoRelatoIA } from "@/src/server/resumo-ia";
 
 export interface NovoErroSistema {
   origem: OrigemErroSistema;
@@ -158,7 +160,33 @@ export async function registrarErroSistema(
       return null;
     }
 
-    return (data as string | null) ?? null;
+    const erroId = (data as string | null) ?? null;
+    if (erroId) {
+      const resumoLocal = resumirRelatoLocalmente(mensagemLimpa);
+      await getDb()
+        .from("erros_sistema")
+        .update({ resumo: resumoLocal })
+        .eq("id", erroId)
+        .is("resumo", null);
+
+      if (mensagemLimpa.length > 90) {
+        try {
+          after(async () => {
+            const resumoIa = await gerarResumoRelatoIA(mensagemLimpa);
+            if (resumoIa && resumoIa !== resumoLocal) {
+              await getDb()
+                .from("erros_sistema")
+                .update({ resumo: resumoIa })
+                .eq("id", erroId);
+            }
+          });
+        } catch {
+          // Fora de contexto HTTP (ex.: scripts/testes), mantém resumo local
+        }
+      }
+    }
+
+    return erroId;
   } catch (err) {
     console.error("Exceção ao gravar no radar de erros:", err);
     return null;
