@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { exigirNenhumaPartidaIniciada } from "@/src/server/sorteio";
 
 const fecharListaSchema = z
   .object({
@@ -96,6 +97,9 @@ export async function POST(
       "status_invalido",
     );
   }
+
+  const travaPartida = await exigirNenhumaPartidaIniciada(jogoId);
+  if (!travaPartida.ok) return travaPartida.resposta;
 
   const { data: atualizado, error: erroUpdate } = await db
     .from("jogos")

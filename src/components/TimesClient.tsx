@@ -207,6 +207,17 @@ export function TimesClient() {
     [],
   );
 
+  function aplicarTravaSePartidaIniciada(codigo?: string) {
+    if (codigo !== "sorteio_bloqueado_partida_iniciada") return;
+    setDados((prev) => (prev ? { ...prev, partidaIniciada: true } : prev));
+    if (grupoId) {
+      void carregar(grupoId, dados?.sorteio?.id, {
+        jogoId: dados?.jogoId,
+        rapido: true,
+      });
+    }
+  }
+
   async function selecionarSorteio(sorteioId: string) {
     if (!dados?.jogoId || trocandoSorteio || processandoAcao) {
       return;
@@ -251,6 +262,9 @@ export function TimesClient() {
         prev
           ? {
               ...prev,
+              podeGestao: jsonSort.permissoes?.podeGestao ?? prev.podeGestao,
+              partidaIniciada:
+                jsonSort.partidaIniciada ?? prev.partidaIniciada,
               qtdAutomaticos: jsonSort.qtdAutomaticos ?? prev.qtdAutomaticos,
               sorteiosAutoExtrasLiberados:
                 jsonSort.sorteiosAutoExtrasLiberados ??
@@ -313,6 +327,7 @@ export function TimesClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível liberar mais 2 sorteios.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         return;
       }
       mostrarSucesso("Mais 2 sorteios automáticos liberados (limite 4/4)!");
@@ -342,6 +357,7 @@ export function TimesClient() {
       if (!res.ok || !json.sorteio?.id) {
         setModalManualAberto(false);
         mostrarErro(json.erro || "Não foi possível abrir montagem manual.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         return;
       }
       setModalManualAberto(false);
@@ -380,6 +396,7 @@ export function TimesClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível confirmar o sorteio.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         return;
       }
       mostrarSucesso("Sorteio confirmado e publicado para todos!");

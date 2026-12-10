@@ -62,7 +62,7 @@ export async function GET(
 
   const { data: jogo, error } = await db
     .from("jogos")
-    .select("id, grupo_id, data_hora, status, nomes_times, sorteios_auto_extras_liberados, grupos!inner(nome, fuso, config)")
+    .select("id, grupo_id, data_hora, status, nomes_times, sorteios_auto_extras_liberados, partidas_encerradas_em, grupos!inner(nome, fuso, config)")
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -234,7 +234,10 @@ export async function GET(
         .limit(1)
         .maybeSingle(),
     ]);
-  const partidaIniciada = Boolean(partidaRes.data);
+  const partidaIniciada =
+    Boolean(partidaRes.data) ||
+    Boolean(jogo.partidas_encerradas_em) ||
+    jogo.status === "encerrado";
 
   const configSorteio = extrairConfigSorteio(grupo?.config);
   const mapaTitular = new Map(titulares.map((t) => [t.inscricaoId, t]));

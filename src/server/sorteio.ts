@@ -623,21 +623,33 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
  * não pode mais ser gerado, editado, confirmado ou alterado.
  */
 export async function exigirNenhumaPartidaIniciada(jogoId: string) {
-  const { data, error } = await getDb()
-    .from("partidas")
-    .select("id")
-    .eq("jogo_id", jogoId)
-    .limit(1)
-    .maybeSingle();
+  const db = getDb();
+  const [partidaRes, jogoRes] = await Promise.all([
+    db
+      .from("partidas")
+      .select("id")
+      .eq("jogo_id", jogoId)
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from("jogos")
+      .select("status, partidas_encerradas_em")
+      .eq("id", jogoId)
+      .maybeSingle(),
+  ]);
 
-  if (error) {
+  if (partidaRes.error || jogoRes.error) {
     return {
       ok: false as const,
       resposta: jsonErro("falha_banco", 500),
     };
   }
 
-  if (data) {
+  if (
+    partidaRes.data ||
+    jogoRes.data?.partidas_encerradas_em ||
+    jogoRes.data?.status === "encerrado"
+  ) {
     return {
       ok: false as const,
       resposta: jsonErro(

@@ -194,6 +194,14 @@ export function SorteioGestaoClient() {
     setToastMsg(msg);
   }
 
+  function aplicarTravaSePartidaIniciada(codigo?: string) {
+    if (codigo !== "sorteio_bloqueado_partida_iniciada") return;
+    setDados((prev) => (prev ? { ...prev, partidaIniciada: true } : prev));
+    if (grupoId) {
+      void carregar(grupoId, dados?.sorteio?.id);
+    }
+  }
+
   const carregar = useCallback(async (idGrupo: string, sorteioId?: string) => {
     const seq = ++loadSeqRef.current;
     try {
@@ -325,6 +333,7 @@ export function SorteioGestaoClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível liberar mais 2 sorteios.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         return;
       }
       setSugerirManual(false);
@@ -352,6 +361,7 @@ export function SorteioGestaoClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível abrir montagem manual.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         return;
       }
       setModalBaseManualAberto(false);
@@ -386,6 +396,7 @@ export function SorteioGestaoClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível trocar os jogadores.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         return;
       }
       setAvisoErro(null);
@@ -425,6 +436,7 @@ export function SorteioGestaoClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível mover o jogador.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         return;
       }
       setAvisoErro(null);
@@ -463,6 +475,7 @@ export function SorteioGestaoClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível confirmar o sorteio.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         setProcessando(false);
         return;
       }
@@ -535,6 +548,7 @@ export function SorteioGestaoClient() {
         mostrarErro(
           json.erro || "Não foi possível salvar as estrelas do convidado.",
         );
+        aplicarTravaSePartidaIniciada(json.codigo);
       }
     } catch {
       if (estrelasSeqRef.current[inscricaoId] === seq) {
@@ -604,6 +618,7 @@ export function SorteioGestaoClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível finalizar a edição manual.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         return;
       }
       setAvisoErro(null);
