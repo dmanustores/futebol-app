@@ -47,7 +47,17 @@ export function MembrosGestaoClient() {
   const [podeEditar, setPodeEditar] = useState(false);
   const [podeVerEstrelas, setPodeVerEstrelas] = useState(false);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
-  const [salvandoId, setSalvandoId] = useState<string | null>(null);
+  const [salvandoIds, setSalvandoIds] = useState<Record<string, boolean>>({});
+  const iniciarSalvamento = useCallback((id: string) => {
+    setSalvandoIds((prev) => ({ ...prev, [id]: true }));
+  }, []);
+  const finalizarSalvamento = useCallback((id: string) => {
+    setSalvandoIds((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }, []);
   const [editandoMembroId, setEditandoMembroId] = useState<string | null>(null);
   const [nomeRascunho, setNomeRascunho] = useState("");
   const [apelidoRascunho, setApelidoRascunho] = useState("");
@@ -129,7 +139,8 @@ export function MembrosGestaoClient() {
   }, [grupoId]);
 
   async function alterarEstrelas(membroId: string, valor: string) {
-    setSalvandoId(membroId);
+    if (salvandoIds[membroId]) return;
+    iniciarSalvamento(membroId);
     setErro(null);
     setMensagem(null);
 
@@ -166,7 +177,7 @@ export function MembrosGestaoClient() {
       );
       setErro("Erro de conexão.");
     } finally {
-      setSalvandoId(null);
+      finalizarSalvamento(membroId);
     }
   }
 
@@ -174,7 +185,8 @@ export function MembrosGestaoClient() {
     membro: MembroItem,
     campo: "papel_adm" | "papel_fiscal",
   ) {
-    setSalvandoId(membro.id);
+    if (salvandoIds[membro.id]) return;
+    iniciarSalvamento(membro.id);
     setErro(null);
     setMensagem(null);
 
@@ -235,13 +247,13 @@ export function MembrosGestaoClient() {
       );
       setErro("Erro de conexão.");
     } finally {
-      setSalvandoId(null);
+      finalizarSalvamento(membro.id);
     }
   }
 
   async function resetarSenha(membro: MembroItem) {
-    if (!grupoId) return;
-    setSalvandoId(membro.id);
+    if (!grupoId || salvandoIds[membro.id]) return;
+    iniciarSalvamento(membro.id);
     setErro(null);
     setMensagem(null);
     setSenhaGerada(null);
@@ -263,7 +275,7 @@ export function MembrosGestaoClient() {
     } catch {
       setErro("Erro de conexão.");
     } finally {
-      setSalvandoId(null);
+      finalizarSalvamento(membro.id);
     }
   }
 
@@ -306,7 +318,8 @@ export function MembrosGestaoClient() {
       return;
     }
 
-    setSalvandoId(membro.id);
+    if (salvandoIds[membro.id]) return;
+    iniciarSalvamento(membro.id);
     setErro(null);
     setMensagem(null);
 
@@ -359,14 +372,15 @@ export function MembrosGestaoClient() {
     } catch {
       setErro("Erro de conexão.");
     } finally {
-      setSalvandoId(null);
+      finalizarSalvamento(membro.id);
     }
   }
 
   async function executarInativarMembro() {
     if (!membroInativar) return;
     const alvo = membroInativar;
-    setSalvandoId(alvo.id);
+    if (salvandoIds[alvo.id]) return;
+    iniciarSalvamento(alvo.id);
     setErro(null);
     setMensagem(null);
 
@@ -385,7 +399,7 @@ export function MembrosGestaoClient() {
     } catch {
       setErro("Erro de conexão.");
     } finally {
-      setSalvandoId(null);
+      finalizarSalvamento(alvo.id);
     }
   }
 
@@ -443,7 +457,15 @@ export function MembrosGestaoClient() {
             </code>
             <button
               type="button"
-              onClick={() => navigator.clipboard.writeText(senhaGerada.senha)}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(senhaGerada.senha);
+                  setErro(null);
+                  setMensagem("Senha temporária copiada!");
+                } catch {
+                  setErro("Não foi possível copiar a senha automaticamente.");
+                }
+              }}
               className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold hover:bg-amber-100"
             >
               Copiar
@@ -621,7 +643,7 @@ export function MembrosGestaoClient() {
                             maxLength={120}
                             required
                             autoFocus
-                            disabled={salvandoId === m.id}
+                            disabled={Boolean(salvandoIds[m.id])}
                             aria-label={`Nome de cadastro de ${m.apelido}`}
                             className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
                           />
@@ -637,7 +659,7 @@ export function MembrosGestaoClient() {
                             minLength={2}
                             maxLength={60}
                             required
-                            disabled={salvandoId === m.id}
+                            disabled={Boolean(salvandoIds[m.id])}
                             aria-label={`Apelido de ${m.usuario.nome}`}
                             className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
                           />
@@ -652,7 +674,7 @@ export function MembrosGestaoClient() {
                             value={telefoneRascunho}
                             onChange={(e) => setTelefoneRascunho(e.target.value)}
                             required
-                            disabled={salvandoId === m.id}
+                            disabled={Boolean(salvandoIds[m.id])}
                             aria-label={`Telefone de ${m.apelido}`}
                             className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
                           />
@@ -668,7 +690,7 @@ export function MembrosGestaoClient() {
                                 e.target.value as "linha" | "goleiro",
                               )
                             }
-                            disabled={salvandoId === m.id}
+                            disabled={Boolean(salvandoIds[m.id])}
                             aria-label={`Posição de ${m.apelido}`}
                             className="mt-1 min-h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 disabled:opacity-60"
                           >
@@ -680,14 +702,14 @@ export function MembrosGestaoClient() {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="submit"
-                          disabled={salvandoId === m.id}
+                          disabled={Boolean(salvandoIds[m.id])}
                           className="inline-flex min-h-10 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                         >
-                          {salvandoId === m.id ? "Salvando..." : "Salvar dados"}
+                          {Boolean(salvandoIds[m.id]) ? "Salvando..." : "Salvar dados"}
                         </button>
                         <button
                           type="button"
-                          disabled={salvandoId === m.id}
+                          disabled={Boolean(salvandoIds[m.id])}
                           onClick={cancelarEdicaoDados}
                           className="inline-flex min-h-10 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] disabled:opacity-60"
                         >
@@ -710,7 +732,7 @@ export function MembrosGestaoClient() {
                       <>
                         <button
                           type="button"
-                          disabled={salvandoId === m.id}
+                          disabled={Boolean(salvandoIds[m.id])}
                           onClick={() => iniciarEdicaoDados(m)}
                           className="tap-target text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
                         >
@@ -718,7 +740,7 @@ export function MembrosGestaoClient() {
                         </button>
                         <button
                           type="button"
-                          disabled={salvandoId === m.id}
+                          disabled={Boolean(salvandoIds[m.id])}
                           onClick={() => setMembroInativar(m)}
                           className="tap-target text-xs font-semibold text-red-600 hover:underline disabled:opacity-60"
                         >
@@ -739,7 +761,7 @@ export function MembrosGestaoClient() {
                         {podeEditar ? (
                           <select
                             aria-label={`Estrelas de ${m.apelido}`}
-                            disabled={salvandoId === m.id}
+                            disabled={Boolean(salvandoIds[m.id])}
                             value={m.estrelas ?? ""}
                             onChange={(e) =>
                               alterarEstrelas(m.id, e.target.value)
@@ -775,7 +797,7 @@ export function MembrosGestaoClient() {
                       {!m.papel_adm && (
                         <button
                           type="button"
-                          disabled={salvandoId === m.id}
+                          disabled={Boolean(salvandoIds[m.id])}
                           aria-pressed={m.papel_fiscal}
                           title={
                             m.papel_fiscal ? "Remover Fiscal" : "Tornar Fiscal"
@@ -800,7 +822,7 @@ export function MembrosGestaoClient() {
 
                       <button
                         type="button"
-                        disabled={salvandoId === m.id}
+                        disabled={Boolean(salvandoIds[m.id])}
                         aria-pressed={m.papel_adm}
                         title={m.papel_adm ? "Remover Admin" : "Tornar Admin"}
                         onClick={() => alternarPapel(m, "papel_adm")}
@@ -822,7 +844,7 @@ export function MembrosGestaoClient() {
 
                       <button
                         type="button"
-                        disabled={salvandoId === m.id}
+                        disabled={Boolean(salvandoIds[m.id])}
                         title="Resetar senha"
                         onClick={() => resetarSenha(m)}
                         className="inline-flex min-h-10 flex-1 sm:flex-initial items-center justify-center whitespace-nowrap px-2.5 py-1.5 text-xs font-semibold text-[#5a6270] transition-colors hover:bg-[#f1f5f9] hover:text-[#1a1a2e] disabled:opacity-55 dark:text-[#cbd5e1] dark:hover:bg-[#132952] dark:hover:text-white"
@@ -850,7 +872,7 @@ export function MembrosGestaoClient() {
         }
         labelConfirmar="Inativar membro"
         variante="destrutivo"
-        processando={salvandoId !== null}
+        processando={Object.keys(salvandoIds).length > 0}
         onCancelar={() => setMembroInativar(null)}
         onConfirmar={() => void executarInativarMembro()}
       />

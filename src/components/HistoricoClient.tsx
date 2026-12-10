@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { StatusPagamentoBadge } from "@/src/components/StatusPagamentoBadge";
 import {
@@ -157,10 +158,8 @@ export function HistoricoClient({
 
   const { grupos: gruposCtx, inicializado: gruposInicializados } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const [grupoSelecionadoId, setGrupoIdLocal] = useState(grupoIdQuery ?? "");
-  const grupoIdLocal = resolverGrupoId(
+  const [grupoIdLocal, setGrupoIdLocal] = useSelecaoGrupoSincronizada(
     grupos,
-    grupoSelecionadoId,
     grupoIdQuery,
   );
   const grupoId = grupoIdExterno ?? grupoIdLocal;
@@ -172,6 +171,8 @@ export function HistoricoClient({
   const carregandoGrupos = !grupoIdExterno && !gruposInicializados;
   const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const cacheHistoricoRef = useRef<Map<string, HistoricoResponse>>(new Map());
+  const rodadaControllerRef = useRef<AbortController | null>(null);
 
   const carregando =
     carregandoGrupos || (Boolean(grupoId) && grupoCarregadoId !== grupoId);
@@ -182,6 +183,17 @@ export function HistoricoClient({
       jogoId?: string | null,
       signal?: AbortSignal,
     ) => {
+      const chaveCache = `${idGrupo}:${jogoId ?? "__ultima__"}`;
+      const emCache = cacheHistoricoRef.current.get(chaveCache);
+      if (emCache) {
+        setErro(null);
+        setDados(emCache);
+        setJogoSelecionadoId(emCache.detalhe?.jogo.id ?? null);
+        setGrupoCarregadoId(idGrupo);
+        setCarregandoDetalhe(false);
+        return;
+      }
+
       try {
         setErro(null);
         const qs = jogoId ? `?jogoId=${encodeURIComponent(jogoId)}` : "";
@@ -196,6 +208,7 @@ export function HistoricoClient({
           setErro(json.erro || "Não foi possível carregar o histórico.");
           return;
         }
+        cacheHistoricoRef.current.set(chaveCache, json);
         setDados(json);
         setJogoSelecionadoId(json.detalhe?.jogo.id ?? null);
       } catch (err) {
@@ -213,20 +226,25 @@ export function HistoricoClient({
 
   useEffect(() => {
     if (!grupoId) return;
+    rodadaControllerRef.current?.abort();
     const controller = new AbortController();
     (async () => {
       await carregarHistorico(grupoId, null, controller.signal);
     })();
     return () => {
       controller.abort();
+      rodadaControllerRef.current?.abort();
     };
   }, [grupoId, carregarHistorico]);
 
   function selecionarRodada(idJogo: string) {
     if (!grupoId || idJogo === jogoSelecionadoId) return;
+    rodadaControllerRef.current?.abort();
+    const controller = new AbortController();
+    rodadaControllerRef.current = controller;
     setJogoSelecionadoId(idJogo);
     setCarregandoDetalhe(true);
-    void carregarHistorico(grupoId, idJogo);
+    void carregarHistorico(grupoId, idJogo, controller.signal);
   }
 
   const fuso = dados?.grupo.fuso || "America/Sao_Paulo";

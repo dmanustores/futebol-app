@@ -1,6 +1,7 @@
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { podeJogadorCancelar } from "@/src/domain/inscricao";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
+import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -142,21 +143,25 @@ export async function DELETE(
 
       if (erroEstorno) return jsonErro("falha_banco", 500);
 
-      for (const pag of pagamentosAtivos) {
-        await registrarLog({
-          grupoId: jogo.grupo_id,
-          usuarioId: auth.dados.usuario.id,
-          acao: "pagamento_estornado",
-          entidade: "pagamentos",
-          entidadeId: pag.id,
-          antes: { estornado: false },
-          depois: {
-            estornado: true,
-            valor: Number(pag.valor),
-            motivo_estorno: motivoFinal,
-          },
-        });
-      }
+      await executarEmBackground("ESTORNO_REMOCAO_INSCRICAO", async () => {
+        await Promise.all(
+          pagamentosAtivos.map((pag) =>
+            registrarLog({
+              grupoId: jogo.grupo_id,
+              usuarioId: auth.dados.usuario.id,
+              acao: "pagamento_estornado",
+              entidade: "pagamentos",
+              entidadeId: pag.id,
+              antes: { estornado: false },
+              depois: {
+                estornado: true,
+                valor: Number(pag.valor),
+                motivo_estorno: motivoFinal,
+              },
+            }),
+          ),
+        );
+      });
     }
   }
 
@@ -186,36 +191,51 @@ export async function DELETE(
     creditoDevolvido = Boolean(devolvido);
   }
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: ehAdm ? "inscricao_removida_adm" : "convidado_cancelado",
-    entidade: "inscricoes",
-    entidadeId: inscricaoId,
-    antes: {
-      situacao: "ativa",
-      tipo: inscricao.tipo,
-      membro_id: inscricao.membro_id,
-      eh_convidado: inscricao.eh_convidado,
-      convidado_nome: inscricao.convidado_nome,
-    },
-    depois: {
-      situacao: novaSituacao,
-      estornado: temPixPago,
-    },
+  await executarEmBackground("REMOCAO_INSCRICAO_LOG", async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: ehAdm ? "inscricao_removida_adm" : "convidado_cancelado",
+      entidade: "inscricoes",
+      entidadeId: inscricaoId,
+      antes: {
+        situacao: "ativa",
+        tipo: inscricao.tipo,
+        membro_id: inscricao.membro_id,
+        eh_convidado: inscricao.eh_convidado,
+        convidado_nome: inscricao.convidado_nome,
+      },
+      depois: {
+        situacao: novaSituacao,
+        estornado: temPixPago,
+      },
+    });
   });
 
+  const grupoRel = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   let promovidos = 0;
   if (inscricao.tipo === "titular") {
-    const resumo = await executarPromocoesERemocoesJogo(jogoId, new Date());
+    const [resumo] = await Promise.all([
+      executarPromocoesERemocoesJogo(jogoId, new Date(), {
+        jogo: {
+          id: jogo.id,
+          grupo_id: jogo.grupo_id,
+          data_hora: jogo.data_hora,
+          status: jogo.status,
+        },
+        grupo: {
+          fuso: grupoRel?.fuso ?? null,
+          config: grupoRel?.config ?? null,
+        },
+      }),
+      marcarSorteioDesatualizadoSeConfirmado(
+        jogoId,
+        jogo.grupo_id,
+        auth.dados.usuario.id,
+      ),
+    ]);
     promovidos = resumo.promovidos;
-    await marcarSorteioDesatualizadoSeConfirmado(
-      jogoId,
-      jogo.grupo_id,
-      auth.dados.usuario.id,
-    );
   } else if (jogo.status === "fechado") {
-    const grupoRel = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
     const limites = calcularLimitesListaGrupo(grupoRel?.config);
     await reabrirListaSeHouverVaga(jogoId, limites.vagasTotais);
   }

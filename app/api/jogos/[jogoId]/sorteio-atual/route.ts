@@ -18,7 +18,6 @@ import {
   verificarPermissaoMembro,
 } from "@/src/server/guards";
 import {
-  avaliarSorteioCompleto,
   avaliarSorteioEmMemoria,
   contarSuplentesElegiveisParaSorteio,
   obterReferenciasRepeticao,
@@ -105,7 +104,9 @@ export async function GET(
   if (!podeGestao) {
     const { data: ultimo } = await db
       .from("sorteios")
-      .select("id, status")
+      .select(
+        "id, jogo_id, versao, tipo, status, permitir_incompleto, justificativa_repeticao, indice_repeticao, penalidade_total, confirmado_em, sorteio_alocacoes(inscricao_id, time, papel, inscricoes!inner(membro_id, eh_convidado, convidado_nome, membros!inscricoes_membro_id_fkey(apelido)))",
+      )
       .eq("jogo_id", jogoId)
       .in("status", ["confirmado", "desatualizado"])
       .order("versao", { ascending: false })
@@ -122,30 +123,51 @@ export async function GET(
         alocacoes: [],
       });
     }
-    const av = await avaliarSorteioCompleto(ultimo.id);
-    if (!av) {
-      return jsonOk({
-        grupo: grupoPayload,
-        jogo: jogoPayload,
-        nomesTimes,
-        limites,
-        sorteio: null,
-        alocacoes: [],
-      });
-    }
+
+    const alocRows = Array.isArray(ultimo.sorteio_alocacoes)
+      ? ultimo.sorteio_alocacoes
+      : [];
+
+    const alocacoes = alocRows.map((row) => {
+      const insc = Array.isArray(row.inscricoes)
+        ? row.inscricoes[0]
+        : row.inscricoes;
+      const membroRel = insc?.membros
+        ? Array.isArray(insc.membros)
+          ? insc.membros[0]
+          : insc.membros
+        : null;
+      const apelido = insc?.eh_convidado
+        ? `${insc.convidado_nome || "Convidado"} (conv.)`
+        : membroRel?.apelido || "Jogador";
+      return {
+        inscricaoId: row.inscricao_id as string,
+        membroId: (insc?.membro_id as string | null) ?? null,
+        apelido,
+        time: row.time as string,
+        papel: row.papel as string,
+      };
+    });
+
     return jsonOk({
       grupo: grupoPayload,
       jogo: jogoPayload,
       nomesTimes,
       limites,
-      sorteio: av.sorteio,
-      alocacoes: av.alocacoes.map((a) => ({
-        inscricaoId: a.inscricaoId,
-        membroId: a.membroId,
-        apelido: a.apelido,
-        time: a.time,
-        papel: a.papel,
-      })),
+      sorteio: {
+        id: ultimo.id,
+        jogo_id: ultimo.jogo_id,
+        grupo_id: jogo.grupo_id,
+        versao: ultimo.versao,
+        tipo: ultimo.tipo,
+        status: ultimo.status,
+        permitir_incompleto: Boolean(ultimo.permitir_incompleto),
+        justificativa_repeticao: ultimo.justificativa_repeticao,
+        indice_repeticao: ultimo.indice_repeticao ?? 0,
+        penalidade_total: ultimo.penalidade_total ?? 0,
+        confirmado_em: ultimo.confirmado_em,
+      },
+      alocacoes,
     });
   }
 

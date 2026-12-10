@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { obterComunicadosPendentesDeduplicado } from "@/src/lib/comunicados-cache";
 import { Sparkles } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
@@ -93,11 +94,12 @@ export function MuralAvisosClient({
 
   useEffect(() => {
     let ativo = true;
-    fetch("/api/me/comunicado-pendente")
-      .then((r) => (r.ok ? r.json() : null))
+    obterComunicadosPendentesDeduplicado()
       .then((data) => {
         if (!ativo || !data) return;
-        const lista = Array.isArray(data.ativos) ? data.ativos : [];
+        const lista = Array.isArray(data.ativos)
+          ? (data.ativos as NovidadeAtiva[])
+          : [];
         setNovidades(lista);
       })
       .catch(() => {});

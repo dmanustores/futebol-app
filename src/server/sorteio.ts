@@ -16,6 +16,7 @@ import {
   type TimeLetra,
 } from "@/src/domain/sorteio/tipos";
 import { validarRegrasDuras } from "@/src/domain/sorteio/validar";
+import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import { jsonErro } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -67,10 +68,12 @@ export async function obterReferenciasRepeticao(
       .filter((p): p is ParReferencia => p !== null);
   };
 
-  const anterior = await carregarPares(sorteiosAnteriores[0].id);
-  const retrasada = sorteiosAnteriores[1]
-    ? await carregarPares(sorteiosAnteriores[1].id)
-    : [];
+  const [anterior, retrasada] = await Promise.all([
+    carregarPares(sorteiosAnteriores[0].id),
+    sorteiosAnteriores[1]
+      ? carregarPares(sorteiosAnteriores[1].id)
+      : Promise.resolve([] as ParReferencia[]),
+  ]);
 
   return { anterior, retrasada };
 }
@@ -335,27 +338,31 @@ export async function marcarSorteioDesatualizadoSeConfirmado(
 
   if (!atualizados || atualizados.length === 0) return false;
 
-  for (const s of atualizados) {
-    await registrarLog({
-      grupoId,
-      usuarioId: usuarioId ?? null,
-      acao: "sorteio_desatualizado",
-      entidade: "sorteios",
-      entidadeId: s.id,
-      antes: { status: "confirmado" },
-      depois: { status: "desatualizado" },
-    });
-  }
-
-  const fiscaisAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
-  await criarAvisoENotificar({
-    grupoId,
-    tipo: "sorteio_desatualizado",
-    texto:
-      "⚠️ O sorteio ficou desatualizado após alteração na lista de titulares. Fiscal ou ADM precisa revisar os times.",
-    tituloPush: "Sorteio desatualizado",
-    urlPush: "/gestao/sorteio",
-    destinatariosUsuarioIds: fiscaisAdms,
+  await executarEmBackground("SORTEIO_DESATUALIZADO", async () => {
+    await Promise.all([
+      ...atualizados.map((s) =>
+        registrarLog({
+          grupoId,
+          usuarioId: usuarioId ?? null,
+          acao: "sorteio_desatualizado",
+          entidade: "sorteios",
+          entidadeId: s.id,
+          antes: { status: "confirmado" },
+          depois: { status: "desatualizado" },
+        }),
+      ),
+      obterFiscaisEAdmsDoGrupo(grupoId).then((fiscaisAdms) =>
+        criarAvisoENotificar({
+          grupoId,
+          tipo: "sorteio_desatualizado",
+          texto:
+            "⚠️ O sorteio ficou desatualizado após alteração na lista de titulares. Fiscal ou ADM precisa revisar os times.",
+          tituloPush: "Sorteio desatualizado",
+          urlPush: "/gestao/sorteio",
+          destinatariosUsuarioIds: fiscaisAdms,
+        }),
+      ),
+    ]);
   });
 
   return true;

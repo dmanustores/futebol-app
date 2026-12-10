@@ -11,6 +11,7 @@ import {
   MAX_BYTES_COMPROVANTE,
   registrarComprovanteSchema,
 } from "@/src/schemas/pagamentos";
+import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -36,19 +37,25 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ inscricaoId: string }> },
 ) {
-  const auth = await exigirSessao();
-  if (!auth.ok) return auth.resposta;
-
   const { inscricaoId } = await context.params;
+  const db = getDb();
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonErro("json_invalido", 400);
-  }
+  const [auth, bodyRes, inscRes] = await Promise.all([
+    exigirSessao(),
+    request.json().catch(() => null),
+    db
+      .from("inscricoes")
+      .select(
+        "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, data_hora, grupos!inner(config))",
+      )
+      .eq("id", inscricaoId)
+      .maybeSingle(),
+  ]);
 
-  const parsed = registrarComprovanteSchema.safeParse(body);
+  if (!auth.ok) return auth.resposta;
+  if (!bodyRes) return jsonErro("json_invalido", 400);
+
+  const parsed = registrarComprovanteSchema.safeParse(bodyRes);
   if (!parsed.success) {
     return jsonErro(
       parsed.error.issues[0]?.message ?? "dados_invalidos",
@@ -62,16 +69,8 @@ export async function POST(
     return jsonErro(validacaoE2e.erro, 400, "codigo_pix_invalido");
   }
 
-  const db = getDb();
-  const { data: insc, error } = await db
-    .from("inscricoes")
-    .select(
-      "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, data_hora, grupos!inner(config))",
-    )
-    .eq("id", inscricaoId)
-    .maybeSingle();
-
-  if (error) return jsonErro("falha_banco", 500);
+  if (inscRes.error) return jsonErro("falha_banco", 500);
+  const insc = inscRes.data;
   if (!insc || insc.situacao !== "ativa") {
     return jsonErro("inscricao_nao_encontrada", 404);
   }
@@ -534,21 +533,23 @@ export async function POST(
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
 
-  await registrarLog({
-    grupoId: membro.grupo_id,
-    usuarioId: auth.dados.id,
-    acao: "comprovante_enviado",
-    entidade: "pagamentos",
-    entidadeId: pagamento.id,
-    antes: { status_pagamento: insc.status_pagamento },
-    depois: {
-      status_pagamento: "pago",
-      codigo_transacao: pagamento.codigo_transacao,
-      valor: valorTotalEsperado,
-      pix_conjunto: ehPixConjunto,
-      quantidade_vagas: quantidadeVagas,
-      inscricoes_ids: todasInscricoesIds,
-    },
+  await executarEmBackground("COMPROVANTE_ENVIADO", async () => {
+    await registrarLog({
+      grupoId: membro.grupo_id,
+      usuarioId: auth.dados.id,
+      acao: "comprovante_enviado",
+      entidade: "pagamentos",
+      entidadeId: pagamento.id,
+      antes: { status_pagamento: insc.status_pagamento },
+      depois: {
+        status_pagamento: "pago",
+        codigo_transacao: pagamento.codigo_transacao,
+        valor: valorTotalEsperado,
+        pix_conjunto: ehPixConjunto,
+        quantidade_vagas: quantidadeVagas,
+        inscricoes_ids: todasInscricoesIds,
+      },
+    });
   });
 
   return jsonOk(

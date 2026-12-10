@@ -1,8 +1,15 @@
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { podeJogadorCancelar } from "@/src/domain/inscricao";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
+import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
   executarPromocoesERemocoesJogo,
@@ -22,16 +29,25 @@ export async function DELETE(
   const { jogoId } = await context.params;
   const db = getDb();
 
-  const { data: jogo, error: erroJogo } = await db
-    .from("jogos")
-    .select("id, grupo_id, data_hora, status")
-    .eq("id", jogoId)
-    .maybeSingle();
+  const [jogoRes, sessaoRes] = await Promise.all([
+    db
+      .from("jogos")
+      .select("id, grupo_id, data_hora, status, grupos!inner(fuso, config)")
+      .eq("id", jogoId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
 
-  if (erroJogo) return jsonErro("falha_banco", 500);
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  if (jogoRes.error) return jsonErro("falha_banco", 500);
+  const jogo = jogoRes.data;
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
+  const membroObtido = await obterMembroDoGrupo(
+    jogo.grupo_id,
+    sessaoRes.dados.id,
+  );
+  const auth = verificarPermissaoMembro(sessaoRes.dados, membroObtido, "membro");
   if (!auth.ok) return auth.resposta;
 
   const membro = auth.dados.membro;
@@ -47,11 +63,7 @@ export async function DELETE(
     );
   }
 
-  const { data: grupo } = await db
-    .from("grupos")
-    .select("fuso, config")
-    .eq("id", jogo.grupo_id)
-    .single();
+  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
 
   const agora = new Date();
   const rodada = calcularRodadaAtual(
@@ -102,27 +114,42 @@ export async function DELETE(
       .eq("status", "utilizado");
   }
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "inscricao_cancelada",
-    entidade: "inscricoes",
-    entidadeId: inscricao.id,
-    antes: { situacao: "ativa", tipo: inscricao.tipo },
-    depois: { situacao: "cancelada" },
+  await executarEmBackground("CANCELAR_MINHA_INSCRICAO", async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "inscricao_cancelada",
+      entidade: "inscricoes",
+      entidadeId: inscricao.id,
+      antes: { situacao: "ativa", tipo: inscricao.tipo },
+      depois: { situacao: "cancelada" },
+    });
   });
 
   // Se era titular, promove automaticamente (conforme regra do grupo) e marca sorteio desatualizado;
   // se a lista estava fechada e abriu vaga, reabre para "aberto".
   let promovidos = 0;
   if (inscricao.tipo === "titular") {
-    const resumo = await executarPromocoesERemocoesJogo(jogoId, agora);
+    const [resumo] = await Promise.all([
+      executarPromocoesERemocoesJogo(jogoId, agora, {
+        jogo: {
+          id: jogo.id,
+          grupo_id: jogo.grupo_id,
+          data_hora: jogo.data_hora,
+          status: jogo.status,
+        },
+        grupo: {
+          fuso: grupo?.fuso ?? null,
+          config: grupo?.config ?? null,
+        },
+      }),
+      marcarSorteioDesatualizadoSeConfirmado(
+        jogoId,
+        jogo.grupo_id,
+        auth.dados.usuario.id,
+      ),
+    ]);
     promovidos = resumo.promovidos;
-    await marcarSorteioDesatualizadoSeConfirmado(
-      jogoId,
-      jogo.grupo_id,
-      auth.dados.usuario.id,
-    );
   } else if (jogo.status === "fechado") {
     const limites = calcularLimitesListaGrupo(grupo?.config);
     await reabrirListaSeHouverVaga(jogoId, limites.vagasTotais);

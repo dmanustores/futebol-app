@@ -8,6 +8,7 @@ import {
   atualizarGrupoConfigSchema,
   extrairConfigGrupo,
 } from "@/src/schemas/grupos";
+import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -286,14 +287,16 @@ export async function PATCH(
 
   const configDepois = extrairConfigGrupo(atualizado.config);
 
-  await registrarLog({
-    grupoId,
-    usuarioId: auth.dados.usuario.id,
-    acao: "grupo_atualizado",
-    entidade: "grupos",
-    entidadeId: grupoId,
-    antes: { nome: atual.nome, ...configAntes },
-    depois: { nome: atualizado.nome, ...configDepois },
+  await executarEmBackground("GRUPO_CONFIG_ATUALIZADO", async () => {
+    await registrarLog({
+      grupoId,
+      usuarioId: auth.dados.usuario.id,
+      acao: "grupo_atualizado",
+      entidade: "grupos",
+      entidadeId: grupoId,
+      antes: { nome: atual.nome, ...configAntes },
+      depois: { nome: atualizado.nome, ...configDepois },
+    });
   });
 
   return jsonOk({

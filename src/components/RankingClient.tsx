@@ -28,8 +28,8 @@ import {
   type JogadorRankingAgregado,
   type PeriodoRanking,
 } from "@/src/domain/ranking";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
-import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { ColegaPerfilModal } from "@/src/components/ColegaPerfilModal";
 import { PageContainer } from "@/src/components/PageContainer";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
@@ -143,13 +143,9 @@ export function RankingClient() {
 
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const grupoSalvo = useGrupoSalvo();
-  const [grupoSelecionadoId, setGrupoId] = useState(grupoIdQuery ?? "");
-  const grupoId = resolverGrupoId(
+  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
     grupos,
-    grupoSelecionadoId,
     grupoIdQuery,
-    grupoSalvo,
   );
   const [periodo, setPeriodo] = useState<PeriodoRanking>("temporada");
   const [aba, setAba] = useState<AbaRanking>("gols");
@@ -162,9 +158,19 @@ export function RankingClient() {
   const [gerandoImagem, setGerandoImagem] = useState(false);
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const cacheRankingRef = useRef<Map<string, RankingV2Response>>(new Map());
 
   const carregar = useCallback(
     async (id: string, per: PeriodoRanking, signal?: AbortSignal) => {
+      const chaveCache = `${id}:${per}`;
+      const emCache = cacheRankingRef.current.get(chaveCache);
+      if (emCache) {
+        setErro(null);
+        setDados(emCache);
+        setCarregando(false);
+        return;
+      }
+
       try {
         const res = await fetch(`/api/grupos/${id}/ranking?periodo=${per}`, {
           signal,
@@ -178,6 +184,7 @@ export function RankingClient() {
           setDados(null);
           return;
         }
+        cacheRankingRef.current.set(chaveCache, json);
         setErro(null);
         setDados(json);
       } catch (err) {
@@ -433,7 +440,7 @@ export function RankingClient() {
                           `Ranking ${abaMeta.label} — ${dados.grupo.nome}`,
                         );
                       } catch {
-                        // ignora silenciosamente
+                        setErro("Não foi possível gerar a imagem do ranking.");
                       } finally {
                         setGerandoImagem(false);
                       }

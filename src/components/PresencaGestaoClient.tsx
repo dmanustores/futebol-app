@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
 import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
@@ -62,7 +62,8 @@ export function PresencaGestaoClient() {
   const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
   const [dados, setDados] = useState<PresencaResponse | null>(null);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
-  const [salvandoId, setSalvandoId] = useState<string | null>(null);
+  const [salvandoIds, setSalvandoIds] = useState<Record<string, boolean>>({});
+  const loadSeqRef = useRef(0);
 
   // Advertência manual (ADM)
   const [membroAdvId, setMembroAdvId] = useState("");
@@ -74,9 +75,12 @@ export function PresencaGestaoClient() {
   const fecharToast = useCallback(() => setToastMsg(null), []);
 
   const carregar = useCallback(async (idGrupo: string) => {
+    const seq = ++loadSeqRef.current;
     try {
       const res = await fetch(`/api/grupos/${idGrupo}/presenca`);
+      if (seq !== loadSeqRef.current) return;
       const json = (await res.json()) as PresencaResponse & { erro?: string };
+      if (seq !== loadSeqRef.current) return;
       if (!res.ok) {
         setToastTipo("erro");
         setToastMsg(json.erro || "Erro ao carregar presença.");
@@ -84,10 +88,14 @@ export function PresencaGestaoClient() {
       }
       setDados(json);
     } catch {
-      setToastTipo("erro");
-      setToastMsg("Erro de conexão.");
+      if (seq === loadSeqRef.current) {
+        setToastTipo("erro");
+        setToastMsg("Erro de conexão.");
+      }
     } finally {
-      setCarregando(false);
+      if (seq === loadSeqRef.current) {
+        setCarregando(false);
+      }
     }
   }, []);
 
@@ -107,10 +115,10 @@ export function PresencaGestaoClient() {
     item: TitularPresenca,
     presenca: "presente" | "falta",
   ) {
-    if (item.presenca === presenca || !dados) return;
+    if (item.presenca === presenca || !dados || salvandoIds[item.id]) return;
 
     const anterior = item.presenca;
-    setSalvandoId(item.id);
+    setSalvandoIds((prev) => ({ ...prev, [item.id]: true }));
     // Atualização otimista
     setDados((prev) =>
       prev
@@ -154,7 +162,9 @@ export function PresencaGestaoClient() {
             ? "Presença registrada."
             : "Falta registrada.",
       );
-      await carregar(grupoId);
+      if (json.advertenciaGerada) {
+        void carregar(grupoId);
+      }
     } catch {
       setDados((prev) =>
         prev
@@ -169,7 +179,85 @@ export function PresencaGestaoClient() {
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
     } finally {
-      setSalvandoId(null);
+      setSalvandoIds((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+    }
+  }
+
+  async function marcarTodosPresentes() {
+    if (!dados?.jogo?.dentro_prazo) return;
+    const pendentes = dados.titulares.filter(
+      (t) => t.presenca !== "presente" && !salvandoIds[t.id],
+    );
+    if (pendentes.length === 0) return;
+
+    const ids = pendentes.map((p) => p.id);
+    const anteriores = new Map(pendentes.map((p) => [p.id, p.presenca]));
+
+    setSalvandoIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = true;
+      return next;
+    });
+    setDados((prev) =>
+      prev
+        ? {
+            ...prev,
+            titulares: prev.titulares.map((t) =>
+              ids.includes(t.id) ? { ...t, presenca: "presente" } : t,
+            ),
+          }
+        : prev,
+    );
+
+    try {
+      const resultados = await Promise.all(
+        pendentes.map(async (item) => {
+          try {
+            const res = await fetch(`/api/inscricoes/${item.id}/presenca`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ presenca: "presente" }),
+            });
+            return { id: item.id, ok: res.ok };
+          } catch {
+            return { id: item.id, ok: false };
+          }
+        }),
+      );
+      const falhos = new Set(
+        resultados.filter((r) => !r.ok).map((r) => r.id),
+      );
+      if (falhos.size > 0) {
+        setDados((prev) =>
+          prev
+            ? {
+                ...prev,
+                titulares: prev.titulares.map((t) =>
+                  falhos.has(t.id)
+                    ? { ...t, presenca: anteriores.get(t.id) ?? null }
+                    : t,
+                ),
+              }
+            : prev,
+        );
+        setToastTipo("erro");
+        setToastMsg(
+          `Não foi possível salvar ${falhos.size} jogador(es). Tente novamente.`,
+        );
+      } else {
+        setToastTipo("sucesso");
+        setToastMsg(`${pendentes.length} presença(s) registrada(s).`);
+      }
+    } finally {
+      setSalvandoIds((prev) => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
     }
   }
 
@@ -207,7 +295,8 @@ export function PresencaGestaoClient() {
   }
 
   async function revogarAdvertencia(adv: AdvertenciaItem) {
-    setSalvandoId(adv.id);
+    if (salvandoIds[adv.id]) return;
+    setSalvandoIds((prev) => ({ ...prev, [adv.id]: true }));
     try {
       const res = await fetch(`/api/advertencias/${adv.id}/revogar`, {
         method: "POST",
@@ -225,7 +314,11 @@ export function PresencaGestaoClient() {
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
     } finally {
-      setSalvandoId(null);
+      setSalvandoIds((prev) => {
+        const next = { ...prev };
+        delete next[adv.id];
+        return next;
+      });
     }
   }
 
@@ -286,10 +379,21 @@ export function PresencaGestaoClient() {
                       {formatarDataHoraFuso(dados.jogo.prazo_presenca, fuso)}
                     </p>
                   </div>
-                  {!dados.jogo.dentro_prazo && (
+                  {!dados.jogo.dentro_prazo ? (
                     <span className="rounded-full bg-[#f1f5f9] px-3 py-1 text-xs font-semibold text-[#5a6270]">
                       Prazo encerrado
                     </span>
+                  ) : (
+                    dados.titulares.some((t) => t.presenca !== "presente") && (
+                      <button
+                        type="button"
+                        disabled={Object.keys(salvandoIds).length > 0}
+                        onClick={marcarTodosPresentes}
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[#0066e6] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d8ebff] disabled:opacity-50"
+                      >
+                        ✓ Marcar todos presentes
+                      </button>
+                    )
                   )}
                 </div>
 
@@ -319,7 +423,8 @@ export function PresencaGestaoClient() {
                           <button
                             type="button"
                             disabled={
-                              !dados.jogo?.dentro_prazo || salvandoId === t.id
+                              !dados.jogo?.dentro_prazo ||
+                              Boolean(salvandoIds[t.id])
                             }
                             onClick={() => marcarPresenca(t, "presente")}
                             className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
@@ -333,7 +438,8 @@ export function PresencaGestaoClient() {
                           <button
                             type="button"
                             disabled={
-                              !dados.jogo?.dentro_prazo || salvandoId === t.id
+                              !dados.jogo?.dentro_prazo ||
+                              Boolean(salvandoIds[t.id])
                             }
                             onClick={() => marcarPresenca(t, "falta")}
                             className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
@@ -381,7 +487,7 @@ export function PresencaGestaoClient() {
                     {dados.permissoes.podeGerenciarAdm && (
                       <button
                         type="button"
-                        disabled={salvandoId === adv.id}
+                        disabled={Boolean(salvandoIds[adv.id])}
                         onClick={() => revogarAdvertencia(adv)}
                         className="inline-flex min-h-11 items-center rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
                       >

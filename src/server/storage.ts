@@ -33,6 +33,30 @@ export async function criarUrlVisualizacaoComprovante(
   return data.signedUrl;
 }
 
+/**
+ * Gera URLs assinadas de visualização em lote (1 única requisição à Storage API).
+ */
+export async function criarUrlsVisualizacaoComprovantes(
+  paths: string[],
+): Promise<Map<string, string>> {
+  const mapa = new Map<string, string>();
+  const unicos = [...new Set(paths.filter(Boolean))];
+  if (unicos.length === 0) return mapa;
+
+  const { data, error } = await getDb()
+    .storage.from(BUCKET_COMPROVANTES)
+    .createSignedUrls(unicos, VALIDADE_URL_VISUALIZACAO_SEGUNDOS);
+
+  if (error || !data) return mapa;
+
+  for (const item of data) {
+    if (item.path && item.signedUrl && !item.error) {
+      mapa.set(item.path, item.signedUrl);
+    }
+  }
+  return mapa;
+}
+
 export async function baixarComprovanteStorage(
   path: string,
 ): Promise<Uint8Array | null> {

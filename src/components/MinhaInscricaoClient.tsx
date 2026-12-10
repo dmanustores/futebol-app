@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
-import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import {
@@ -134,13 +134,9 @@ export function MinhaInscricaoClient() {
 
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const grupoSalvo = useGrupoSalvo();
-  const [grupoSelecionadoId, setGrupoId] = useState("");
-  const grupoId = resolverGrupoId(
+  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
     grupos,
-    grupoSelecionadoId,
     grupoIdQuery,
-    grupoSalvo,
   );
   const [dados, setDados] = useState<JogoAtualResponse | null>(null);
   const [formaPagamento, setFormaPagamento] = useState<
@@ -427,13 +423,12 @@ export function MinhaInscricaoClient() {
 
   async function enviarComprovante(e: React.FormEvent) {
     e.preventDefault();
-    if (!dados?.minhaInscricao?.id) return;
+    if (enviandoComprovante || analisandoArquivo || !dados?.minhaInscricao?.id) {
+      return;
+    }
     if (!arquivo) {
       setToastTipo("erro");
       setToastMsg(PIX_MENSAGENS.selecioneComprovante(tomMensagens));
-      return;
-    }
-    if (analisandoArquivo) {
       return;
     }
     if (erroArquivo) {

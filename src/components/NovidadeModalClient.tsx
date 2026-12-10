@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
+import { obterComunicadosPendentesDeduplicado } from "@/src/lib/comunicados-cache";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface ComunicadoPendente {
@@ -26,14 +27,13 @@ export function NovidadeModalClient() {
 
   useEffect(() => {
     let ativo = true;
-    fetch("/api/me/comunicado-pendente")
-      .then((r) => (r.ok ? r.json() : null))
+    obterComunicadosPendentesDeduplicado()
       .then((data) => {
         if (!ativo || !data) return;
         const lista: ComunicadoPendente[] = Array.isArray(data.comunicados)
-          ? data.comunicados
+          ? (data.comunicados as ComunicadoPendente[])
           : data.comunicado
-            ? [data.comunicado]
+            ? [data.comunicado as ComunicadoPendente]
             : [];
         setComunicados(lista);
       })

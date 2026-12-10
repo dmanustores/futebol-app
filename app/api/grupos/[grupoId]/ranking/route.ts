@@ -339,7 +339,8 @@ export async function GET(
       "membro_id, data_jogo, papel, partidas, vitorias, empates, derrotas, gols, assistencias, gols_sofridos",
     )
     .eq("grupo_id", grupoId)
-    .order("data_jogo", { ascending: false });
+    .order("data_jogo", { ascending: false })
+    .limit(5000);
 
   if (dataCorte) {
     queryStats = queryStats.gte("data_jogo", dataCorte);

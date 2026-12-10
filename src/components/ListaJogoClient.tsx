@@ -8,8 +8,8 @@ import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
-import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import { PageContainer } from "@/src/components/PageContainer";
 import {
@@ -153,13 +153,9 @@ export function ListaJogoClient() {
 
   const { grupos: gruposCtx, recarregarGrupos } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const grupoSalvo = useGrupoSalvo();
-  const [grupoSelecionadoId, setGrupoId] = useState(grupoIdQuery ?? "");
-  const grupoId = resolverGrupoId(
+  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
     grupos,
-    grupoSelecionadoId,
     grupoIdQuery,
-    grupoSalvo,
   );
   const ultimoGrupoRecarregadoRef = useRef<string | null>(null);
   const [dadosJogo, setDadosJogo] = useState<JogoAtualResponse | null>(null);

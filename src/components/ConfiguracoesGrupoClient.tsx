@@ -150,12 +150,12 @@ export function ConfiguracoesGrupoClient() {
 
   useEffect(() => {
     if (!grupoId) return;
-    let ativo = true;
+    const controller = new AbortController();
 
-    fetch(`/api/grupos/${grupoId}/config`)
+    fetch(`/api/grupos/${grupoId}/config`, { signal: controller.signal })
       .then(async (res) => {
         const data = await res.json();
-        if (!ativo) return;
+        if (controller.signal.aborted) return;
         if (!res.ok) {
           setErro(data.erro || "Erro ao carregar dados do grupo.");
           return;
@@ -231,16 +231,15 @@ export function ConfiguracoesGrupoClient() {
           ...LEMBRETE_VAGAS_CONFIG_PADRAO,
           ...(g.config?.whatsapp_lembrete_config ?? {}),
         });
+        setGrupoCarregadoId(grupoId);
       })
-      .catch(() => {
-        if (ativo) setErro("Erro de conexão.");
-      })
-      .finally(() => {
-        if (ativo) setGrupoCarregadoId(grupoId);
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!controller.signal.aborted) setErro("Erro de conexão.");
       });
 
     return () => {
-      ativo = false;
+      controller.abort();
     };
   }, [grupoId]);
 

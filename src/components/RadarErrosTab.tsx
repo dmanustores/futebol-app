@@ -245,28 +245,34 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
       }
 
       const atualizado = json.erroItem;
-      setErros((prev) => {
-        const antigo = prev.find((e) => e.id === erroId);
-        const listaAtualizada = prev.map((e) =>
-          e.id === erroId
-            ? {
-                ...e,
-                status: atualizado.status,
-                nota_interna: atualizado.nota_interna,
-                atualizado_em: atualizado.atualizado_em,
-              }
-            : e,
-        );
-        if (antigo && antigo.status !== atualizado.status) {
-          const qtdNovos = listaAtualizada.filter((e) => e.status === "novo").length;
-          if (!filtroStatus) {
-            onNovosCountChange?.(qtdNovos);
-          } else {
-            recarregar();
-          }
+      const antigo = erros.find((e) => e.id === erroId);
+      const mudouStatus = Boolean(antigo && antigo.status !== atualizado.status);
+      const listaMapeada = erros.map((e) =>
+        e.id === erroId
+          ? {
+              ...e,
+              status: atualizado.status,
+              nota_interna: atualizado.nota_interna,
+              atualizado_em: atualizado.atualizado_em,
+            }
+          : e,
+      );
+      const listaFinal =
+        filtroStatus && mudouStatus && atualizado.status !== filtroStatus
+          ? listaMapeada.filter((e) => e.id !== erroId)
+          : listaMapeada;
+
+      setErros(listaFinal);
+
+      if (mudouStatus) {
+        if (!filtroStatus || filtroStatus === "novo") {
+          onNovosCountChange?.(
+            listaFinal.filter((e) => e.status === "novo").length,
+          );
+        } else if (antigo?.status === "novo" || atualizado.status === "novo") {
+          recarregar();
         }
-        return listaAtualizada;
-      });
+      }
 
       setToastTipo("sucesso");
       setToastMsg(mensagemSucesso);

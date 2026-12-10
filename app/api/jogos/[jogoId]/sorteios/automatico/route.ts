@@ -19,7 +19,6 @@ import {
   gerarESalvarSorteioAutomaticoJogo,
   obterTitularesParaSorteio,
 } from "@/src/server/sorteio";
-import { executarTickGrupo } from "@/src/server/tick";
 
 export async function POST(
   _request: Request,
@@ -46,7 +45,6 @@ export async function POST(
   const [membro, travaPartida] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
     exigirNenhumaPartidaIniciada(jogoId),
-    executarTickGrupo(jogo.grupo_id, agora),
   ]);
 
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");

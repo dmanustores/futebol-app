@@ -140,6 +140,7 @@ export function AppNav({
   const [feedbackInicial, setFeedbackInicial] =
     useState<FeedbackInicialPayload | null>(null);
   const [alternandoModo, setAlternandoModo] = useState(false);
+  const [saindo, setSaindo] = useState(false);
   const [erroIconePartidas, setErroIconePartidas] = useState(false);
   const drawerMaisRef = useRef<HTMLDivElement>(null);
   const { total: totalPendentes, abrirModal: abrirModalPendentes } =
@@ -297,15 +298,21 @@ export function AppNav({
   }
 
   async function sair() {
-    setMenuMaisAberto(false);
+    if (saindo) return;
+    setSaindo(true);
     try {
       window.sessionStorage.removeItem("futebol_app_pendentes_adiados_v1");
     } catch {
       // ignora
     }
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/login");
-    router.refresh();
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setMenuMaisAberto(false);
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setSaindo(false);
+    }
   }
 
   function isAtivo(href: string) {
@@ -503,10 +510,11 @@ export function AppNav({
           </Link>
           <button
             type="button"
+            disabled={saindo}
             onClick={sair}
             title="Sair da conta"
             aria-label="Sair da conta"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#3c506f] bg-[#021849]/60 text-[#c5d5e9] transition hover:bg-[#021849] hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#3c506f] bg-[#021849]/60 text-[#c5d5e9] transition hover:bg-[#021849] hover:text-white disabled:opacity-50"
           >
             <NavIcon name="sair" className="h-4 w-4" />
           </button>
@@ -706,11 +714,12 @@ export function AppNav({
 
             <button
               type="button"
+              disabled={saindo}
               onClick={sair}
-              className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 transition active:bg-red-100 dark:border-red-400/50 dark:bg-red-500/20 dark:text-red-200 dark:hover:bg-red-500/30"
+              className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 transition active:bg-red-100 disabled:opacity-60 dark:border-red-400/50 dark:bg-red-500/20 dark:text-red-200 dark:hover:bg-red-500/30"
             >
               <NavIcon name="sair" className="h-4 w-4" />
-              Sair da conta
+              {saindo ? "Saindo..." : "Sair da conta"}
             </button>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { executarEmBackground } from "@/src/server/background";
 import {
   calcularRodadaAtual,
   extrairConfigCronograma,
@@ -260,23 +261,33 @@ export async function executarTickGrupo(
         status: atualizado.status,
         aberto_em: atualizado.aberto_em,
       };
-      await registrarLog({
-        grupoId,
-        acao: "lista_aberta_automaticamente",
-        entidade: "jogos",
-        entidadeId: jogo.id,
-        antes: { status: "agendado" },
-        depois: { status: "aberto" },
-      });
+      const jogoIdAberto = jogo.id;
+      const notificarAbertura = async () => {
+        await Promise.all([
+          registrarLog({
+            grupoId,
+            acao: "lista_aberta_automaticamente",
+            entidade: "jogos",
+            entidadeId: jogoIdAberto,
+            antes: { status: "agendado" },
+            depois: { status: "aberto" },
+          }),
+          criarAvisoENotificar({
+            grupoId,
+            tipo: "lista_aberta",
+            texto:
+              "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
+            tituloPush: "Lista aberta!",
+            urlPush: `/lista?grupoId=${grupoId}`,
+          }),
+        ]);
+      };
 
-      await criarAvisoENotificar({
-        grupoId,
-        tipo: "lista_aberta",
-        texto:
-          "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
-        tituloPush: "Lista aberta!",
-        urlPush: `/lista?grupoId=${grupoId}`,
-      });
+      if (opcoes?.forcarManutencao) {
+        await notificarAbertura();
+      } else {
+        await executarEmBackground("TICK_LISTA_ABERTA", notificarAbertura);
+      }
     }
   }
 
@@ -332,24 +343,35 @@ export async function executarTickGrupo(
       });
 
       if (gerado.ok) {
-        const fiscaisAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
-        await criarAvisoENotificar({
-          grupoId,
-          tipo: "sorteio_aguardando_aprovacao",
-          texto:
-            "🎲 Sorteio automático gerado! Acesse Gestão → Sorteio para aprovar ou gerar um novo sorteio.",
-          tituloPush: "Sorteio aguardando aprovação",
-          urlPush: `/gestao/sorteio?grupoId=${grupoId}`,
-          gravarMural: false,
-          enviarWhatsappGrupo: false,
-          destinatariosUsuarioIds: fiscaisAdms,
-        });
+        const notificarSorteio = async () => {
+          const fiscaisAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
+          await criarAvisoENotificar({
+            grupoId,
+            tipo: "sorteio_aguardando_aprovacao",
+            texto:
+              "🎲 Sorteio automático gerado! Acesse Gestão → Sorteio para aprovar ou gerar um novo sorteio.",
+            tituloPush: "Sorteio aguardando aprovação",
+            urlPush: `/gestao/sorteio?grupoId=${grupoId}`,
+            gravarMural: false,
+            enviarWhatsappGrupo: false,
+            destinatariosUsuarioIds: fiscaisAdms,
+          });
+        };
+
+        if (opcoes?.forcarManutencao) {
+          await notificarSorteio();
+        } else {
+          await executarEmBackground("TICK_SORTEIO_AUTO", notificarSorteio);
+        }
       }
     }
   }
 
   // Encerra automaticamente partidas em andamento cujo tempo limite já expirou
-  await encerrarPartidasExpiradasDoJogo(jogo.id, grupoId, grupo.config, agora);
+  // (somente quando o jogo está aberto ou fechado; jogos agendados/encerrados/cancelados não têm partidas ativas)
+  if (statusFinal === "aberto" || statusFinal === "fechado") {
+    await encerrarPartidasExpiradasDoJogo(jogo.id, grupoId, grupo.config, agora);
+  }
 
   // Aquecimento na véspera (quinta) ou pré-animação no dia da abertura antes do horário
   if (opcoes?.forcarManutencao && statusFinal === "agendado") {

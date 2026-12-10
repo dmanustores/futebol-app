@@ -9,16 +9,22 @@ export async function GET() {
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();
-  const { data: grupos, error } = await db
-    .from("grupos")
-    .select("id, nome, codigo_convite, fuso, config, criado_em")
-    .order("criado_em", { ascending: false });
+  const [gruposRes, membrosRes] = await Promise.all([
+    db
+      .from("grupos")
+      .select("id, nome, codigo_convite, fuso, config, criado_em")
+      .order("criado_em", { ascending: false })
+      .limit(200),
+    db
+      .from("membros")
+      .select("grupo_id, status")
+      .in("status", ["ativo", "pendente"])
+      .limit(5000),
+  ]);
 
-  if (error) return jsonErro("falha_banco", 500);
-
-  const { data: membros } = await db
-    .from("membros")
-    .select("grupo_id, status");
+  if (gruposRes.error) return jsonErro("falha_banco", 500);
+  const grupos = gruposRes.data;
+  const membros = membrosRes.data;
 
   const contagem = new Map<string, { ativos: number; pendentes: number }>();
   for (const m of membros ?? []) {

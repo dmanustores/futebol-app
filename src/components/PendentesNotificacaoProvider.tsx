@@ -108,6 +108,7 @@ export function PendentesNotificacaoProvider({
   );
   const [modalManualAberto, setModalManualAberto] = useState(false);
   const modalPendentesRef = useRef<HTMLDivElement>(null);
+  const ultimaBuscaPendentesRef = useRef(0);
   const [acaoId, setAcaoId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     tipo: "sucesso" | "erro";
@@ -161,6 +162,7 @@ export function PendentesNotificacaoProvider({
 
   const recarregar = useCallback(async () => {
     if (!podeGestao) return;
+    ultimaBuscaPendentesRef.current = Date.now();
     try {
       const res = await fetch("/api/pendentes", { cache: "no-store" });
       if (!res.ok) return;
@@ -173,7 +175,7 @@ export function PendentesNotificacaoProvider({
     }
   }, [podeGestao]);
 
-  // Polling periódico + atualização ao voltar para a aba
+  // Polling periódico + atualização ao voltar para a aba (com throttle de 2s para evitar duplo disparo focus + visibilitychange)
   useEffect(() => {
     if (!podeGestao) return;
 
@@ -184,9 +186,9 @@ export function PendentesNotificacaoProvider({
     }, INTERVALO_POLLING_MS);
 
     const aoFocar = () => {
-      if (document.visibilityState === "visible") {
-        void recarregar();
-      }
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - ultimaBuscaPendentesRef.current < 2000) return;
+      void recarregar();
     };
 
     window.addEventListener("focus", aoFocar);

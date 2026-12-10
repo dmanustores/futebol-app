@@ -132,7 +132,7 @@ export function FeedbacksSuperadminClient() {
   );
   const [filtroTipo, setFiltroTipo] = useState<"" | TipoFeedback>("");
   const [carregando, setCarregando] = useState(true);
-  const [salvandoId, setSalvandoId] = useState<string | null>(null);
+  const [salvandoIds, setSalvandoIds] = useState<Record<string, boolean>>({});
   const [notasEditadas, setNotasEditadas] = useState<Record<string, string>>(
     {},
   );
@@ -238,7 +238,8 @@ export function FeedbacksSuperadminClient() {
     payload: { status?: StatusFeedback; nota_interna?: string | null },
     mensagemSucesso: string,
   ) {
-    setSalvandoId(feedbackId);
+    if (salvandoIds[feedbackId]) return;
+    setSalvandoIds((prev) => ({ ...prev, [feedbackId]: true }));
     try {
       const res = await fetch(`/api/superadmin/feedbacks/${feedbackId}`, {
         method: "PATCH",
@@ -307,7 +308,11 @@ export function FeedbacksSuperadminClient() {
       setToastTipo("erro");
       setToastMsg("Erro de conexão ao atualizar o relato.");
     } finally {
-      setSalvandoId(null);
+      setSalvandoIds((prev) => {
+        const next = { ...prev };
+        delete next[feedbackId];
+        return next;
+      });
     }
   }
 
@@ -538,7 +543,7 @@ export function FeedbacksSuperadminClient() {
       ) : (
         <section className="space-y-4">
           {feedbacks.map((item) => {
-            const salvando = salvandoId === item.id;
+            const salvando = Boolean(salvandoIds[item.id]);
             const copiado = copiadoId === item.id;
             const notaAtual = notasEditadas[item.id] ?? "";
             const notaAlterada = notaAtual.trim() !== (item.nota_interna ?? "");
@@ -667,7 +672,7 @@ export function FeedbacksSuperadminClient() {
                         <button
                           key={op.valor}
                           type="button"
-                          disabled={salvando || ativo}
+                          disabled={Boolean(salvandoIds[item.id]) || ativo}
                           onClick={() =>
                             atualizarFeedback(
                               item.id,
@@ -752,7 +757,7 @@ export function FeedbacksSuperadminClient() {
                   </div>
                   <button
                     type="button"
-                    disabled={salvando || !notaAlterada}
+                    disabled={Boolean(salvandoIds[item.id]) || !notaAlterada}
                     onClick={() =>
                       atualizarFeedback(
                         item.id,

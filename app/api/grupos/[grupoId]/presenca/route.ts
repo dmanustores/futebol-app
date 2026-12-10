@@ -22,22 +22,35 @@ export async function GET(
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();
-  const { data: grupo } = await db
-    .from("grupos")
-    .select("id, nome, fuso")
-    .eq("id", grupoId)
-    .maybeSingle();
+  const [grupoRes, jogosRes, advRes, membrosAtivosRes] = await Promise.all([
+    db.from("grupos").select("id, nome, fuso").eq("id", grupoId).maybeSingle(),
+    db
+      .from("jogos")
+      .select("id, data_hora, status")
+      .eq("grupo_id", grupoId)
+      .order("data_hora", { ascending: false })
+      .limit(5),
+    db
+      .from("advertencias")
+      .select(
+        "id, membro_id, jogo_id, motivo, criado_em, membros!inner(grupo_id, apelido)",
+      )
+      .eq("ativa", true)
+      .eq("membros.grupo_id", grupoId)
+      .order("criado_em", { ascending: false }),
+    db
+      .from("membros")
+      .select("id, apelido")
+      .eq("grupo_id", grupoId)
+      .eq("status", "ativo")
+      .order("apelido", { ascending: true }),
+  ]);
 
+  const grupo = grupoRes.data;
   if (!grupo) return jsonErro("grupo_nao_encontrado", 404);
   const fuso = grupo.fuso || "America/Sao_Paulo";
   const agora = new Date();
-
-  const { data: jogos } = await db
-    .from("jogos")
-    .select("id, data_hora, status")
-    .eq("grupo_id", grupoId)
-    .order("data_hora", { ascending: false })
-    .limit(5);
+  const jogos = jogosRes.data;
 
   // Prioriza o jogo mais recente que ainda está dentro do prazo de presença
   const jogoEscolhido =
@@ -86,16 +99,7 @@ export async function GET(
     });
   }
 
-  const { data: advRows } = await db
-    .from("advertencias")
-    .select(
-      "id, membro_id, jogo_id, motivo, criado_em, membros!inner(grupo_id, apelido)",
-    )
-    .eq("ativa", true)
-    .eq("membros.grupo_id", grupoId)
-    .order("criado_em", { ascending: false });
-
-  const advertenciasAtivas = (advRows ?? []).map((a) => {
+  const advertenciasAtivas = (advRes.data ?? []).map((a) => {
     const m = Array.isArray(a.membros) ? a.membros[0] : a.membros;
     return {
       id: a.id,
@@ -106,12 +110,7 @@ export async function GET(
     };
   });
 
-  const { data: membrosAtivos } = await db
-    .from("membros")
-    .select("id, apelido")
-    .eq("grupo_id", grupoId)
-    .eq("status", "ativo")
-    .order("apelido", { ascending: true });
+  const membrosAtivos = membrosAtivosRes.data;
 
   const podeGerenciarAdm =
     auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);

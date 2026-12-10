@@ -137,6 +137,7 @@ export function FinanceiroGestaoClient() {
     return () => setVoltarOverride(null);
   }, [secaoAtiva, setVoltarOverride]);
 
+  const loadSeqRef = useRef(0);
   const fecharToast = useCallback(() => setToastMsg(null), []);
   const notificar = useCallback((msg: string, tipo: "sucesso" | "erro") => {
     setToastTipo(tipo);
@@ -144,35 +145,50 @@ export function FinanceiroGestaoClient() {
   }, []);
 
   const carregar = useCallback(async (idGrupo: string) => {
+    const seq = ++loadSeqRef.current;
     try {
-      const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`);
+      const [resJogo, resCred] = await Promise.all([
+        fetch(`/api/grupos/${idGrupo}/jogo-atual`),
+        fetch(`/api/grupos/${idGrupo}/creditos`),
+      ]);
+      if (seq !== loadSeqRef.current) return;
+
+      if (resCred.ok) {
+        const jsonCred = (await resCred.json()) as CreditosGrupoResponse;
+        if (seq === loadSeqRef.current) {
+          setCreditosDados(jsonCred);
+        }
+      } else {
+        setCreditosDados(null);
+      }
+
       const jsonJogo = await resJogo.json();
+      if (seq !== loadSeqRef.current) return;
       if (!resJogo.ok || !jsonJogo.jogo?.id) {
         setDados(null);
         return;
       }
       setFuso(jsonJogo.grupo?.fuso || "America/Sao_Paulo");
 
-      const [resFin, resCred] = await Promise.all([
-        fetch(`/api/jogos/${jsonJogo.jogo.id}/financeiro`),
-        fetch(`/api/grupos/${idGrupo}/creditos`),
-      ]);
+      const resFin = await fetch(`/api/jogos/${jsonJogo.jogo.id}/financeiro`);
+      if (seq !== loadSeqRef.current) return;
       const jsonFin = await resFin.json();
+      if (seq !== loadSeqRef.current) return;
       if (!resFin.ok) {
         setToastTipo("erro");
         setToastMsg(jsonFin.erro || "Erro ao carregar financeiro.");
         return;
       }
       setDados(jsonFin as FinanceiroResponse);
-      if (resCred.ok) {
-        const jsonCred = (await resCred.json()) as CreditosGrupoResponse;
-        setCreditosDados(jsonCred);
-      }
     } catch {
-      setToastTipo("erro");
-      setToastMsg("Erro de conexão.");
+      if (seq === loadSeqRef.current) {
+        setToastTipo("erro");
+        setToastMsg("Erro de conexão.");
+      }
     } finally {
-      setCarregando(false);
+      if (seq === loadSeqRef.current) {
+        setCarregando(false);
+      }
     }
   }, []);
 
@@ -241,7 +257,20 @@ export function FinanceiroGestaoClient() {
           ? "Comprovante contestado."
           : "Estorno registrado no histórico.",
       );
-      await carregar(grupoId);
+      if (dados?.jogo.id) {
+        const [resFin, resCred] = await Promise.all([
+          fetch(`/api/jogos/${dados.jogo.id}/financeiro`),
+          fetch(`/api/grupos/${grupoId}/creditos`),
+        ]);
+        if (resFin.ok) {
+          setDados((await resFin.json()) as FinanceiroResponse);
+        }
+        if (resCred.ok) {
+          setCreditosDados((await resCred.json()) as CreditosGrupoResponse);
+        }
+      } else {
+        await carregar(grupoId);
+      }
     } catch {
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
@@ -315,6 +344,8 @@ export function FinanceiroGestaoClient() {
             value={grupoId}
             onChange={(e) => {
               setCarregando(true);
+              setDados(null);
+              setCreditosDados(null);
               setGrupoId(e.target.value);
             }}
             className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"

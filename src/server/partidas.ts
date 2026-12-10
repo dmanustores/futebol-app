@@ -9,6 +9,7 @@ import {
   extrairConfigPartidas,
   type TimeLetra,
 } from "@/src/domain/partidas";
+import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
 import {
@@ -104,6 +105,11 @@ export async function encerrarPartidasExpiradasDoJogo(
   let encerradas = 0;
   let pausadasNoLimite = 0;
   let ultimaEncerrada: ResumoEncerramentoAutomatico["ultimaEncerrada"] = null;
+  const notificacoesPendentes: Array<{
+    tituloPush: string;
+    texto: string;
+  }> = [];
+  const logsPendentes: Array<Parameters<typeof registrarLog>[0]> = [];
 
   for (const p of expiradas) {
     const duracao = Number(p.duracao_segundos) || cfg.tempo_partida_minutos * 60;
@@ -132,19 +138,10 @@ export async function encerrarPartidasExpiradasDoJogo(
 
       if (pausada) {
         pausadasNoLimite += 1;
-        const fiscaisEAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
-        if (fiscaisEAdms.length > 0) {
-          await criarAvisoENotificar({
-            grupoId,
-            tipo: "partidas_resumo",
-            tituloPush: "⏱️ Tempo esgotado!",
-            texto: `Partida #${p.numero} empatada (${nomeCasa} ${golsCasa} × ${golsVis} ${nomeVis}). Escolha qual time sai.`,
-            urlPush: `/partidas?grupoId=${encodeURIComponent(grupoId)}`,
-            destinatariosUsuarioIds: fiscaisEAdms,
-            gravarMural: false,
-            enviarWhatsappGrupo: false,
-          });
-        }
+        notificacoesPendentes.push({
+          tituloPush: "⏱️ Tempo esgotado!",
+          texto: `Partida #${p.numero} empatada (${nomeCasa} ${golsCasa} × ${golsVis} ${nomeVis}). Escolha qual time sai.`,
+        });
       }
       continue;
     }
@@ -188,7 +185,7 @@ export async function encerrarPartidasExpiradasDoJogo(
         quemFica: decisao.quemFica,
       };
 
-      await registrarLog({
+      logsPendentes.push({
         grupoId,
         acao: "partida_encerrada_tempo",
         entidade: "partidas",
@@ -202,25 +199,42 @@ export async function encerrarPartidasExpiradasDoJogo(
         },
       });
 
-      // Dispara Web Push para ADM e Fiscais (ativa vibração nativa mesmo com iPhone no silencioso)
-      const fiscaisEAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
-      if (fiscaisEAdms.length > 0) {
-        const resumoResultado =
-          decisao.vencedor === "empate"
-            ? `Empate — ${obterNomeTime(decisao.quemSai, nomesTimes)} sai.`
-            : `Vitória ${obterNomeTime(decisao.vencedor, nomesTimes)}!`;
-        await criarAvisoENotificar({
-          grupoId,
-          tipo: "partidas_resumo",
-          tituloPush: "⏱️ Fim de partida!",
-          texto: `#${p.numero} · ${nomeCasa} ${golsCasa} × ${golsVis} ${nomeVis} — ${resumoResultado}`,
-          urlPush: `/partidas?grupoId=${encodeURIComponent(grupoId)}`,
-          destinatariosUsuarioIds: fiscaisEAdms,
-          gravarMural: false,
-          enviarWhatsappGrupo: false,
-        });
-      }
+      const resumoResultado =
+        decisao.vencedor === "empate"
+          ? `Empate — ${obterNomeTime(decisao.quemSai, nomesTimes)} sai.`
+          : `Vitória ${obterNomeTime(decisao.vencedor, nomesTimes)}!`;
+      notificacoesPendentes.push({
+        tituloPush: "⏱️ Fim de partida!",
+        texto: `#${p.numero} · ${nomeCasa} ${golsCasa} × ${golsVis} ${nomeVis} — ${resumoResultado}`,
+      });
     }
+  }
+
+  if (logsPendentes.length > 0 || notificacoesPendentes.length > 0) {
+    await executarEmBackground("ENCERRAR_PARTIDAS_EXPIRADAS", async () => {
+      const fiscaisEAdms =
+        notificacoesPendentes.length > 0
+          ? await obterFiscaisEAdmsDoGrupo(grupoId)
+          : [];
+
+      await Promise.all([
+        ...logsPendentes.map((l) => registrarLog(l)),
+        ...(fiscaisEAdms.length > 0
+          ? notificacoesPendentes.map((n) =>
+              criarAvisoENotificar({
+                grupoId,
+                tipo: "partidas_resumo",
+                tituloPush: n.tituloPush,
+                texto: n.texto,
+                urlPush: `/partidas?grupoId=${encodeURIComponent(grupoId)}`,
+                destinatariosUsuarioIds: fiscaisEAdms,
+                gravarMural: false,
+                enviarWhatsappGrupo: false,
+              }),
+            )
+          : []),
+      ]);
+    });
   }
 
   return { encerradas, pausadasNoLimite, ultimaEncerrada };

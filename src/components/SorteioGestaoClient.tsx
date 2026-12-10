@@ -330,6 +330,8 @@ export function SorteioGestaoClient() {
       setSugerirManual(false);
       mostrarSucesso("Mais 2 sorteios automáticos liberados (limite 4/4)!");
       await carregar(grupoId);
+    } catch {
+      mostrarErro("Erro de conexão ao liberar mais sorteios.");
     } finally {
       setProcessando(false);
     }
@@ -356,6 +358,8 @@ export function SorteioGestaoClient() {
       setSugerirManual(false);
       setAvisoErro(null);
       await carregar(grupoId, json.sorteio?.id);
+    } catch {
+      mostrarErro("Erro de conexão ao abrir montagem manual.");
     } finally {
       setProcessando(false);
     }
@@ -398,6 +402,8 @@ export function SorteioGestaoClient() {
             }
           : prev,
       );
+    } catch {
+      mostrarErro("Erro de conexão ao trocar jogadores.");
     } finally {
       setProcessando(false);
     }
@@ -435,6 +441,8 @@ export function SorteioGestaoClient() {
             }
           : prev,
       );
+    } catch {
+      mostrarErro("Erro de conexão ao mover jogador.");
     } finally {
       setProcessando(false);
     }
@@ -602,6 +610,8 @@ export function SorteioGestaoClient() {
       router.push(
         grupoId ? `/times?grupoId=${encodeURIComponent(grupoId)}` : "/times",
       );
+    } catch {
+      mostrarErro("Erro de conexão ao finalizar edição manual.");
     } finally {
       setProcessando(false);
     }
@@ -1547,6 +1557,7 @@ export function SorteioGestaoClient() {
                       type="button"
                       disabled={
                         processando ||
+                        salvandoEstrelas > 0 ||
                         !sorteioAutomaticoLiberado ||
                         titulares.length !== vagasTitulares
                       }

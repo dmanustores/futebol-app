@@ -1,6 +1,12 @@
 "use client";
 
-import { Suspense, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useCallback,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
@@ -49,6 +55,44 @@ export function useGrupoSalvo(): string {
   return useSyncExternalStore(assinarGrupoSalvo, lerGrupoSalvo, () => "");
 }
 
+/**
+ * Sincroniza o grupo ativo da página com `?grupoId=` e `localStorage` (`GrupoSeletorTopo`).
+ * Sempre que o usuário troca de grupo no cabeçalho ou no seletor local, ambos permanecem alinhados.
+ */
+export function useSelecaoGrupoSincronizada(
+  grupos: Array<{ id: string }>,
+  grupoIdExterno?: string | null,
+): [string, (novoId: string) => void] {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const grupoSalvo = useGrupoSalvo();
+  const grupoIdQuery = grupoIdExterno ?? searchParams.get("grupoId");
+
+  const grupoId =
+    (grupoIdQuery && grupos.some((g) => g.id === grupoIdQuery)
+      ? grupoIdQuery
+      : null) ??
+    (grupoSalvo && grupos.some((g) => g.id === grupoSalvo)
+      ? grupoSalvo
+      : null) ??
+    grupos[0]?.id ??
+    "";
+
+  const selecionarGrupo = useCallback(
+    (novoId: string) => {
+      salvarGrupoAtivo(novoId);
+      if (searchParams.get("grupoId")) {
+        const params = new URLSearchParams({ grupoId: novoId });
+        router.replace(`${pathname}?${params.toString()}`);
+      }
+    },
+    [pathname, router, searchParams],
+  );
+
+  return [grupoId, selecionarGrupo];
+}
+
 function salvarGrupoAtivo(id: string) {
   try {
     window.localStorage.setItem(STORAGE_KEY, id);
@@ -94,8 +138,7 @@ function GrupoSeletorConteudo({
   function selecionarGrupo(id: string) {
     setAberto(false);
     salvarGrupoAtivo(id);
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("grupoId", id);
+    const params = new URLSearchParams({ grupoId: id });
     router.replace(`${pathname}?${params.toString()}`);
   }
 

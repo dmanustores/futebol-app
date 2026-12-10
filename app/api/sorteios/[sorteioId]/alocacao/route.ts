@@ -1,6 +1,13 @@
 import { alocacaoPatchSchema } from "@/src/schemas/sorteio";
+import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirSessao,
+  jsonErro,
+  jsonOk,
+  obterMembroDoGrupo,
+  verificarPermissaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
   avaliarSorteioCompleto,
@@ -36,20 +43,26 @@ export async function PATCH(
   }
 
   const db = getDb();
-  const { data: sorteio, error } = await db
-    .from("sorteios")
-    .select("id, jogo_id, status, jogos!inner(grupo_id)")
-    .eq("id", sorteioId)
-    .maybeSingle();
+  const [sorteioRes, sessaoRes] = await Promise.all([
+    db
+      .from("sorteios")
+      .select("id, jogo_id, status, jogos!inner(grupo_id)")
+      .eq("id", sorteioId)
+      .maybeSingle(),
+    exigirSessao(),
+  ]);
 
-  if (error) return jsonErro("falha_banco", 500);
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+  if (sorteioRes.error) return jsonErro("falha_banco", 500);
+  const sorteio = sorteioRes.data;
   if (!sorteio) return jsonErro("sorteio_nao_encontrado", 404);
 
   const jogo = Array.isArray(sorteio.jogos) ? sorteio.jogos[0] : sorteio.jogos;
-  const [auth, travaPartida] = await Promise.all([
-    exigirPermissaoGrupo(jogo.grupo_id, "fiscal"),
+  const [membro, travaPartida] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
     exigirNenhumaPartidaIniciada(sorteio.jogo_id),
   ]);
+  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;
 
@@ -104,23 +117,25 @@ export async function PATCH(
       avaliacaoTroca?.alocacoes.find((a) => a.inscricaoId === inscricaoIdB)
         ?.apelido ?? inscricaoIdB;
 
-    await registrarLog({
-      grupoId: jogo.grupo_id,
-      usuarioId: auth.dados.usuario.id,
-      acao: "sorteio_alocacao_trocada",
-      entidade: "sorteios",
-      entidadeId: sorteioId,
-      antes: {
-        [nomeA]: alocA.time,
-        [nomeB]: alocB.time,
-      },
-      depois: {
-        [nomeA]: alocB.time,
-        [nomeB]: alocA.time,
-        ...(avaliacaoTroca
-          ? { times: montarResumoTimesParaLog(avaliacaoTroca.alocacoes) }
-          : {}),
-      },
+    await executarEmBackground("SORTEIO_ALOCACAO_TROCADA", async () => {
+      await registrarLog({
+        grupoId: jogo.grupo_id,
+        usuarioId: auth.dados.usuario.id,
+        acao: "sorteio_alocacao_trocada",
+        entidade: "sorteios",
+        entidadeId: sorteioId,
+        antes: {
+          [nomeA]: alocA.time,
+          [nomeB]: alocB.time,
+        },
+        depois: {
+          [nomeA]: alocB.time,
+          [nomeB]: alocA.time,
+          ...(avaliacaoTroca
+            ? { times: montarResumoTimesParaLog(avaliacaoTroca.alocacoes) }
+            : {}),
+        },
+      });
     });
 
     return jsonOk({ ok: true, ...avaliacaoTroca });
@@ -128,16 +143,26 @@ export async function PATCH(
 
   const { inscricaoId, time, papel } = parsed.data;
 
-  // Confirma que a inscrição é titular ativa deste jogo
-  const { data: insc } = await db
-    .from("inscricoes")
-    .select("id, posicao, eh_convidado, convidado_nome, convidado_estrelas, membro:membros!inscricoes_membro_id_fkey(apelido, estrelas)")
-    .eq("id", inscricaoId)
-    .eq("jogo_id", sorteio.jogo_id)
-    .eq("situacao", "ativa")
-    .eq("tipo", "titular")
-    .maybeSingle();
+  // Confirma que a inscrição é titular ativa deste jogo e busca alocação anterior em paralelo
+  const [inscRes, anteriorRes] = await Promise.all([
+    db
+      .from("inscricoes")
+      .select("id, posicao, eh_convidado, convidado_nome, convidado_estrelas, membro:membros!inscricoes_membro_id_fkey(apelido, estrelas)")
+      .eq("id", inscricaoId)
+      .eq("jogo_id", sorteio.jogo_id)
+      .eq("situacao", "ativa")
+      .eq("tipo", "titular")
+      .maybeSingle(),
+    db
+      .from("sorteio_alocacoes")
+      .select("time, papel")
+      .eq("sorteio_id", sorteioId)
+      .eq("inscricao_id", inscricaoId)
+      .maybeSingle(),
+  ]);
 
+  const insc = inscRes.data;
+  const anterior = anteriorRes.data;
   if (!insc) {
     return jsonErro("Titular não encontrado neste jogo.", 404, "titular_nao_encontrado");
   }
@@ -152,13 +177,6 @@ export async function PATCH(
       : insc.eh_convidado
         ? (insc.convidado_estrelas ?? null)
         : (membroInsc?.estrelas ?? null);
-
-  const { data: anterior } = await db
-    .from("sorteio_alocacoes")
-    .select("time, papel")
-    .eq("sorteio_id", sorteioId)
-    .eq("inscricao_id", inscricaoId)
-    .maybeSingle();
 
   if (time === null) {
     await db
@@ -181,21 +199,23 @@ export async function PATCH(
 
   const avaliacao = await avaliarSorteioCompleto(sorteioId);
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "sorteio_alocacao_alterada",
-    entidade: "sorteios",
-    entidadeId: sorteioId,
-    antes: anterior ?? { time: null, papel: null },
-    depois: {
-      inscricao_id: inscricaoId,
-      apelido: apelidoJogador,
-      estrelas: estrelasJogador,
-      time,
-      papel: papel ?? anterior?.papel ?? insc.posicao,
-      ...(avaliacao ? { times: montarResumoTimesParaLog(avaliacao.alocacoes) } : {}),
-    },
+  await executarEmBackground("SORTEIO_ALOCACAO_ALTERADA", async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "sorteio_alocacao_alterada",
+      entidade: "sorteios",
+      entidadeId: sorteioId,
+      antes: anterior ?? { time: null, papel: null },
+      depois: {
+        inscricao_id: inscricaoId,
+        apelido: apelidoJogador,
+        estrelas: estrelasJogador,
+        time,
+        papel: papel ?? anterior?.papel ?? insc.posicao,
+        ...(avaliacao ? { times: montarResumoTimesParaLog(avaliacao.alocacoes) } : {}),
+      },
+    });
   });
 
   return jsonOk({ ok: true, ...avaliacao });

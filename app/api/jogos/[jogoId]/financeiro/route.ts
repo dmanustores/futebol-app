@@ -8,7 +8,7 @@ import {
   obterMembroDoGrupo,
   verificarPermissaoMembro,
 } from "@/src/server/guards";
-import { criarUrlVisualizacaoComprovante } from "@/src/server/storage";
+import { criarUrlsVisualizacaoComprovantes } from "@/src/server/storage";
 import { executarTickGrupo } from "@/src/server/tick";
 
 /**
@@ -47,72 +47,75 @@ export async function GET(
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
 
-  const { data: inscricoes } = await db
-    .from("inscricoes")
-    .select("id, tipo, situacao, status_pagamento")
-    .eq("jogo_id", jogoId);
+  const [inscricoesRes, pagamentosRes] = await Promise.all([
+    db
+      .from("inscricoes")
+      .select("id, tipo, situacao, status_pagamento")
+      .eq("jogo_id", jogoId),
+    db
+      .from("pagamentos")
+      .select(
+        "id, inscricao_id, valor, codigo_transacao, data_hora_pix, comprovante_path, pagador_comprovante, alerta_adm, pix_conjunto_lote_id, pix_conjunto_ressalva, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(jogo_id, situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
+      )
+      .eq("inscricoes.jogo_id", jogoId)
+      .order("criado_em", { ascending: false }),
+  ]);
 
-  const inscIds = (inscricoes ?? []).map((i) => i.id);
+  const inscricoes = inscricoesRes.data;
+  const pagamentosRows = pagamentosRes.data ?? [];
 
-  const { data: pagamentosRows } =
-    inscIds.length > 0
-      ? await db
-          .from("pagamentos")
-          .select(
-            "id, inscricao_id, valor, codigo_transacao, data_hora_pix, comprovante_path, pagador_comprovante, alerta_adm, pix_conjunto_lote_id, pix_conjunto_ressalva, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
-          )
-          .in("inscricao_id", inscIds)
-          .order("criado_em", { ascending: false })
-      : { data: [] };
-
-  const pagamentos = await Promise.all(
-    (pagamentosRows ?? []).map(async (p) => {
-      const insc = Array.isArray(p.inscricoes) ? p.inscricoes[0] : p.inscricoes;
-      const m = insc?.membro
-        ? Array.isArray(insc.membro)
-          ? insc.membro[0]
-          : insc.membro
-        : null;
-      const u = m?.usuarios
-        ? Array.isArray(m.usuarios)
-          ? m.usuarios[0]
-          : m.usuarios
-        : null;
-      const apelidoPag = insc?.eh_convidado
-        ? `${insc.convidado_nome ?? "Convidado"} (convidado)`
-        : (m?.apelido ?? "Jogador");
-      const nomePag = insc?.eh_convidado
-        ? apelidoPag
-        : (u?.nome ?? apelidoPag);
-
-      const comprovanteUrl = p.comprovante_path
-        ? await criarUrlVisualizacaoComprovante(p.comprovante_path)
-        : null;
-
-      return {
-        id: p.id,
-        inscricao_id: p.inscricao_id,
-        valor: Number(p.valor),
-        codigo_transacao: p.codigo_transacao,
-        data_hora_pix: p.data_hora_pix,
-        arquivo_disponivel: Boolean(p.comprovante_path),
-        comprovante_url: comprovanteUrl,
-        pagador_comprovante: p.pagador_comprovante ?? null,
-        alerta_adm: p.alerta_adm ?? null,
-        pix_conjunto_lote_id: p.pix_conjunto_lote_id ?? null,
-        pix_conjunto_ressalva: Boolean(p.pix_conjunto_ressalva),
-        contestado: Boolean(p.contestado),
-        motivo_contestacao: p.motivo_contestacao,
-        estornado: Boolean(p.estornado),
-        motivo_estorno: p.motivo_estorno,
-        criado_em: p.criado_em,
-        apelido: apelidoPag,
-        nome: nomePag,
-        situacao_inscricao: insc.situacao,
-        status_pagamento: insc.status_pagamento,
-      };
-    }),
+  const urlsPorPath = await criarUrlsVisualizacaoComprovantes(
+    pagamentosRows
+      .map((p) => p.comprovante_path as string | null)
+      .filter((path): path is string => Boolean(path)),
   );
+
+  const pagamentos = pagamentosRows.map((p) => {
+    const insc = Array.isArray(p.inscricoes) ? p.inscricoes[0] : p.inscricoes;
+    const m = insc?.membro
+      ? Array.isArray(insc.membro)
+        ? insc.membro[0]
+        : insc.membro
+      : null;
+    const u = m?.usuarios
+      ? Array.isArray(m.usuarios)
+        ? m.usuarios[0]
+        : m.usuarios
+      : null;
+    const apelidoPag = insc?.eh_convidado
+      ? `${insc.convidado_nome ?? "Convidado"} (convidado)`
+      : (m?.apelido ?? "Jogador");
+    const nomePag = insc?.eh_convidado
+      ? apelidoPag
+      : (u?.nome ?? apelidoPag);
+
+    const comprovanteUrl = p.comprovante_path
+      ? (urlsPorPath.get(p.comprovante_path) ?? null)
+      : null;
+
+    return {
+      id: p.id,
+      inscricao_id: p.inscricao_id,
+      valor: Number(p.valor),
+      codigo_transacao: p.codigo_transacao,
+      data_hora_pix: p.data_hora_pix,
+      arquivo_disponivel: Boolean(p.comprovante_path),
+      comprovante_url: comprovanteUrl,
+      pagador_comprovante: p.pagador_comprovante ?? null,
+      alerta_adm: p.alerta_adm ?? null,
+      pix_conjunto_lote_id: p.pix_conjunto_lote_id ?? null,
+      pix_conjunto_ressalva: Boolean(p.pix_conjunto_ressalva),
+      contestado: Boolean(p.contestado),
+      motivo_contestacao: p.motivo_contestacao,
+      estornado: Boolean(p.estornado),
+      motivo_estorno: p.motivo_estorno,
+      criado_em: p.criado_em,
+      apelido: apelidoPag,
+      nome: nomePag,
+      situacao_inscricao: insc.situacao,
+      status_pagamento: insc.status_pagamento,
+    };
+  });
 
   const resumo = calcularResumoFinanceiro(
     inscricoes ?? [],

@@ -50,7 +50,8 @@ export function PendentesClient() {
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [acaoId, setAcaoId] = useState<string | null>(null);
+  const [acoesIds, setAcoesIds] = useState<Record<string, boolean>>({});
+  const [renovando, setRenovando] = useState(false);
 
   useEffect(() => {
     if (!grupoId) return;
@@ -91,8 +92,8 @@ export function PendentesClient() {
   const grupoAtual = grupos.find((g) => g.id === grupoId);
 
   async function decidir(membroId: string, acao: "aprovar" | "recusar") {
-    if (!grupoId) return;
-    setAcaoId(membroId);
+    if (!grupoId || acoesIds[membroId]) return;
+    setAcoesIds((prev) => ({ ...prev, [membroId]: true }));
     setMensagem(null);
     setErro(null);
 
@@ -117,35 +118,51 @@ export function PendentesClient() {
     } catch {
       setErro("Erro de conexão.");
     } finally {
-      setAcaoId(null);
+      setAcoesIds((prev) => {
+        const next = { ...prev };
+        delete next[membroId];
+        return next;
+      });
     }
   }
 
   async function copiarLinkConvite() {
     if (!grupoAtual?.codigo_convite) return;
     const url = `${window.location.origin}/cadastro/${grupoAtual.codigo_convite}`;
-    await navigator.clipboard.writeText(url);
-    setMensagem("Link de convite copiado!");
+    try {
+      await navigator.clipboard.writeText(url);
+      setErro(null);
+      setMensagem("Link de convite copiado!");
+    } catch {
+      setErro("Não foi possível copiar o link automaticamente.");
+    }
   }
 
   async function renovarConvite() {
-    if (!grupoId) return;
+    if (!grupoId || renovando) return;
+    setRenovando(true);
     setMensagem(null);
     setErro(null);
-    const res = await fetch(`/api/grupos/${grupoId}/convite/renovar`, {
-      method: "POST",
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setErro(data.erro || "Não foi possível renovar o convite.");
-      return;
+    try {
+      const res = await fetch(`/api/grupos/${grupoId}/convite/renovar`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível renovar o convite.");
+        return;
+      }
+      setGrupos((prev) =>
+        prev.map((g) =>
+          g.id === grupoId ? { ...g, codigo_convite: data.codigo_convite } : g,
+        ),
+      );
+      setMensagem("Novo link de convite gerado!");
+    } catch {
+      setErro("Erro de conexão ao renovar código de convite.");
+    } finally {
+      setRenovando(false);
     }
-    setGrupos((prev) =>
-      prev.map((g) =>
-        g.id === grupoId ? { ...g, codigo_convite: data.codigo_convite } : g,
-      ),
-    );
-    setMensagem("Novo link de convite gerado!");
   }
 
   return (
@@ -163,7 +180,13 @@ export function PendentesClient() {
         {grupos.length > 1 && (
           <select
             value={grupoId}
-            onChange={(e) => setGrupoId(e.target.value)}
+            onChange={(e) => {
+              setCarregando(true);
+              setPendentes([]);
+              setMensagem(null);
+              setErro(null);
+              setGrupoId(e.target.value);
+            }}
             className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
           >
             {grupos.map((g) => (
@@ -194,10 +217,11 @@ export function PendentesClient() {
               </button>
               <button
                 type="button"
+                disabled={renovando}
                 onClick={renovarConvite}
-                className="min-h-11 rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white"
+                className="min-h-11 rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white disabled:opacity-60"
               >
-                Renovar código
+                {renovando ? "Renovando..." : "Renovar código"}
               </button>
             </div>
           </div>
@@ -251,7 +275,7 @@ export function PendentesClient() {
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
                   <button
                     type="button"
-                    disabled={acaoId === p.id}
+                    disabled={Boolean(acoesIds[p.id])}
                     onClick={() => decidir(p.id, "aprovar")}
                     className="min-h-11 rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                   >
@@ -259,7 +283,7 @@ export function PendentesClient() {
                   </button>
                   <button
                     type="button"
-                    disabled={acaoId === p.id}
+                    disabled={Boolean(acoesIds[p.id])}
                     onClick={() => decidir(p.id, "recusar")}
                     className="min-h-11 rounded-xl border border-red-200 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
                   >

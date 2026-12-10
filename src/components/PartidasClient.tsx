@@ -19,9 +19,13 @@ import {
   Volume2,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import {
+  calcularSegundosCorridos,
+  CronometroPartidaCard,
+} from "@/src/components/CronometroPartidaCard";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
-import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
   obterEstiloCorTime,
@@ -130,19 +134,6 @@ function formatarMinSeg(totalSegundos: number): string {
   return `${String(min).padStart(2, "0")}:${String(seg).padStart(2, "0")}`;
 }
 
-function calcularSegundosCorridos(p: PartidaItem, agoraMs: number): number {
-  const base = Number(p.segundos_acumulados) || 0;
-  const limite = Number(p.duracao_segundos) || Infinity;
-  if (p.status !== "em_andamento" || !p.retomada_em) {
-    return Math.min(base, limite);
-  }
-  const delta = Math.max(
-    0,
-    Math.floor((agoraMs - new Date(p.retomada_em).getTime()) / 1000),
-  );
-  return Math.min(base + delta, limite);
-}
-
 function BolinhaCor({
   letra,
   nomesTimes,
@@ -186,13 +177,9 @@ export function PartidasClient() {
   );
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const grupoSalvo = useGrupoSalvo();
-  const [grupoSelecionadoId, setGrupoId] = useState("");
-  const grupoId = resolverGrupoId(
+  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
     grupos,
-    grupoSelecionadoId,
     grupoIdQuery,
-    grupoSalvo,
   );
   const [jogoId, setJogoId] = useState<string | null>(null);
   const [dados, setDados] = useState<PartidasResponse | null>(null);
@@ -213,14 +200,14 @@ export function PartidasClient() {
   const [assistGolId, setAssistGolId] = useState("");
   const [golContra, setGolContra] = useState(false);
 
-  // Cronômetro ao vivo, sinal sonoro, alerta visual e tela sempre acesa (Wake Lock)
-  const [agoraMs, setAgoraMs] = useState(() => Date.now());
+  // Sinal sonoro, alerta visual e tela sempre acesa (Wake Lock)
   const [ouvindoVoz, setOuvindoVoz] = useState(false);
   const [somAtivo, setSomAtivo] = useState(true);
   const [manterTelaAtiva, setManterTelaAtiva] = useState(true);
   const [alertaFimVisual, setAlertaFimVisual] = useState<string | null>(null);
   const partidaExpiradaTratadaRef = useRef<string | null>(null);
   const coletesReqSeqRef = useRef(0);
+  const recVozRef = useRef<{ abort?: () => void } | null>(null);
 
   // Modal de dupla confirmação para encerrar / reabrir partidas do dia
   const [modalEncerrarDiaAberto, setModalEncerrarDiaAberto] = useState(false);
@@ -306,21 +293,6 @@ export function PartidasClient() {
     };
   }, [grupoId, carregar]);
 
-  // Atualiza relógio a cada 1 segundo (e ao voltar do segundo plano) quando há partida em andamento
-  useEffect(() => {
-    if (dados?.partidaAtiva?.status !== "em_andamento") return;
-    const atualizar = () => setAgoraMs(Date.now());
-    const id = setInterval(atualizar, 500);
-    const aoVoltarTela = () => {
-      if (document.visibilityState === "visible") atualizar();
-    };
-    document.addEventListener("visibilitychange", aoVoltarTela);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", aoVoltarTela);
-    };
-  }, [dados?.partidaAtiva?.status]);
-
   // Mantém a tela acesa automaticamente (Android e iOS 16.4+) enquanto a partida estiver em andamento
   const emAndamento = dados?.partidaAtiva?.status === "em_andamento";
   useEffect(() => {
@@ -363,28 +335,34 @@ export function PartidasClient() {
     };
   }, [emAndamento, manterTelaAtiva]);
 
+  useEffect(() => {
+    return () => {
+      try {
+        recVozRef.current?.abort?.();
+      } catch {
+        // ignora erro no cleanup
+      }
+      recVozRef.current = null;
+    };
+  }, []);
+
   // Apita e encerra automaticamente quando o tempo determinado chega ao fim
+  // Usa setTimeout exato + visibilitychange para zero re-renders durante o jogo
   const partidaAtivaId = dados?.partidaAtiva?.id ?? null;
   const partidaAtivaStatus = dados?.partidaAtiva?.status ?? null;
   const partidaAtivaDuracao = dados?.partidaAtiva?.duracao_segundos ?? 0;
-  const segundosCorridosEfeito = dados?.partidaAtiva
-    ? calcularSegundosCorridos(dados.partidaAtiva, agoraMs)
-    : 0;
+  const partidaAtivaAcumulados = dados?.partidaAtiva?.segundos_acumulados ?? 0;
+  const partidaAtivaRetomadaEm = dados?.partidaAtiva?.retomada_em ?? null;
 
   useEffect(() => {
     if (
       !partidaAtivaId ||
       partidaAtivaStatus !== "em_andamento" ||
       partidaAtivaDuracao <= 0 ||
-      segundosCorridosEfeito < partidaAtivaDuracao ||
+      !partidaAtivaRetomadaEm ||
       partidaExpiradaTratadaRef.current === partidaAtivaId
     ) {
       return;
-    }
-
-    partidaExpiradaTratadaRef.current = partidaAtivaId;
-    if (somAtivo) {
-      tocarApitoFinal();
     }
 
     const partidaAtual = dados?.partidaAtiva;
@@ -395,15 +373,26 @@ export function PartidasClient() {
     const regraManual = dados?.configPartidas.regra_empate === "manual";
     const nomesAtuais = dados?.nomesTimes ?? {};
 
-    (async () => {
-      // Recarrega da API — o servidor encerra automaticamente (ou pausa se empate manual)
+    let cancelado = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    const tratarExpiracao = async () => {
+      if (cancelado || partidaExpiradaTratadaRef.current === partidaAtivaId) {
+        return;
+      }
+      partidaExpiradaTratadaRef.current = partidaAtivaId;
+      if (somAtivo) {
+        tocarApitoFinal();
+      }
       if (!grupoId) return;
       try {
         const resPart = jogoId
           ? await fetch(`/api/jogos/${jogoId}/partidas`)
           : null;
+        if (cancelado) return;
         if (resPart && resPart.ok) {
           const jsonPart = (await resPart.json()) as PartidasResponse;
+          if (cancelado) return;
           setDados(jsonPart);
           setCasaNova(jsonPart.sugestaoProxima.time_casa);
           setVisitanteNova(jsonPart.sugestaoProxima.time_visitante);
@@ -436,13 +425,48 @@ export function PartidasClient() {
       } catch {
         // Fallback: recarrega pelo método padrão
       }
-      await carregar(grupoId);
-    })();
+      if (!cancelado) {
+        await carregar(grupoId);
+      }
+    };
+
+    const agendarOuDisparar = () => {
+      if (cancelado) return;
+      const retomadaMs = new Date(partidaAtivaRetomadaEm).getTime();
+      const restanteMs = Math.max(
+        0,
+        (partidaAtivaDuracao - Number(partidaAtivaAcumulados)) * 1000 -
+          (Date.now() - retomadaMs),
+      );
+      if (restanteMs <= 0) {
+        void tratarExpiracao();
+        return;
+      }
+      if (timerId) clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        void tratarExpiracao();
+      }, restanteMs + 50);
+    };
+
+    agendarOuDisparar();
+    const aoVoltarTela = () => {
+      if (document.visibilityState === "visible") {
+        agendarOuDisparar();
+      }
+    };
+    document.addEventListener("visibilitychange", aoVoltarTela);
+
+    return () => {
+      cancelado = true;
+      if (timerId) clearTimeout(timerId);
+      document.removeEventListener("visibilitychange", aoVoltarTela);
+    };
   }, [
     partidaAtivaId,
     partidaAtivaStatus,
     partidaAtivaDuracao,
-    segundosCorridosEfeito,
+    partidaAtivaAcumulados,
+    partidaAtivaRetomadaEm,
     somAtivo,
     dados?.partidaAtiva,
     dados?.configPartidas.regra_empate,
@@ -522,7 +546,7 @@ export function PartidasClient() {
   }
 
   async function iniciarPartida() {
-    if (!jogoId || !dados) return;
+    if (processando || !jogoId || !dados) return;
     if (!dados.temTimesConfirmados) {
       setToastTipo("erro");
       setToastMsg(
@@ -568,7 +592,6 @@ export function PartidasClient() {
       partidaExpiradaTratadaRef.current = null;
       setAlertaFimVisual(null);
       setColetesAberto(false);
-      setAgoraMs(Date.now());
       setDados((atual) =>
         atual
           ? {
@@ -591,7 +614,7 @@ export function PartidasClient() {
     acao: "pausar" | "retomar" | "encerrar",
     quemSaiManual?: TimeLetra | null,
   ) {
-    if (!dados?.partidaAtiva) return;
+    if (processando || !dados?.partidaAtiva) return;
     desbloquearAudio();
     setProcessando(true);
     try {
@@ -627,7 +650,6 @@ export function PartidasClient() {
         );
       } else {
         const partidaIdAtual = dados.partidaAtiva.id;
-        setAgoraMs(Date.now());
         setDados((atual) => {
           if (!atual?.partidaAtiva || atual.partidaAtiva.id !== partidaIdAtual) {
             return atual;
@@ -674,7 +696,7 @@ export function PartidasClient() {
   }
 
   async function encerrarPartidasDoDia() {
-    if (!jogoId || !confirmouEncerrarDia) return;
+    if (processando || !jogoId || !confirmouEncerrarDia) return;
     setProcessando(true);
     try {
       const res = await fetch(`/api/jogos/${jogoId}/partidas/encerrar-dia`, {
@@ -712,7 +734,7 @@ export function PartidasClient() {
   }
 
   async function reabrirPartidasDoDia() {
-    if (!jogoId) return;
+    if (processando || !jogoId) return;
     setProcessando(true);
     try {
       const res = await fetch(`/api/jogos/${jogoId}/partidas/encerrar-dia`, {
@@ -747,7 +769,7 @@ export function PartidasClient() {
     autorId: string | null;
     assistId: string | null;
   }) {
-    if (!dados?.partidaAtiva) return;
+    if (processando || !dados?.partidaAtiva) return;
     desbloquearAudio();
     setProcessando(true);
     try {
@@ -818,7 +840,7 @@ export function PartidasClient() {
   }
 
   async function desfazerGol(eventoId: string) {
-    if (!dados?.partidaAtiva) return;
+    if (processando || !dados?.partidaAtiva) return;
     setProcessando(true);
     try {
       const res = await fetch(
@@ -866,7 +888,9 @@ export function PartidasClient() {
       onerror: (() => void) | null;
       onend: (() => void) | null;
       start: () => void;
+      abort?: () => void;
     };
+    recVozRef.current = rec;
 
     rec.lang = "pt-BR";
     rec.interimResults = false;
@@ -907,8 +931,18 @@ export function PartidasClient() {
       setToastTipo("erro");
       setToastMsg("Não foi possível captar o áudio.");
     };
-    rec.onend = () => setOuvindoVoz(false);
-    rec.start();
+    rec.onend = () => {
+      recVozRef.current = null;
+      setOuvindoVoz(false);
+    };
+    try {
+      rec.start();
+    } catch {
+      recVozRef.current = null;
+      setOuvindoVoz(false);
+      setToastTipo("erro");
+      setToastMsg("Não foi possível iniciar o microfone.");
+    }
   }
 
   const nomesTimes = dados?.nomesTimes ?? {};
@@ -920,12 +954,6 @@ export function PartidasClient() {
   const encerradas = (dados?.partidas ?? []).filter(
     (p) => p.status === "encerrada",
   );
-
-  const segundosAtuais = partidaAtiva
-    ? calcularSegundosCorridos(partidaAtiva, agoraMs)
-    : 0;
-  const tempoEsgotado =
-    partidaAtiva !== null && segundosAtuais >= partidaAtiva.duracao_segundos;
 
   const empatadoAgora =
     partidaAtiva !== null &&
@@ -1259,141 +1287,12 @@ export function PartidasClient() {
                 </div>
               </div>
 
-              {/* Cronômetro em destaque abaixo do placar */}
-              {(() => {
-                const duracao = Math.max(1, partidaAtiva.duracao_segundos);
-                const segundosRestantes = Math.max(0, duracao - segundosAtuais);
-                const progressoPct = Math.min(
-                  100,
-                  Math.round((segundosAtuais / duracao) * 100),
-                );
-                const ultimoMinuto =
-                  !tempoEsgotado && segundosRestantes <= 60;
-                const retaFinal = !tempoEsgotado && segundosRestantes <= 15;
-                const pausada = partidaAtiva.status === "pausada";
-
-                return (
-                  <div className="space-y-2">
-                    <div
-                      className={`rounded-2xl border px-4 py-3.5 transition ${
-                        tempoEsgotado
-                          ? "border-red-300 bg-red-50/70"
-                          : pausada
-                            ? "border-amber-300 bg-amber-50 dark:border-amber-400/50 dark:bg-amber-500/15"
-                            : retaFinal
-                              ? "border-red-200 bg-red-50/40"
-                              : ultimoMinuto
-                                ? "border-amber-200 bg-amber-50/40"
-                                : "border-[#e2e8f0] bg-[#f8fafc]"
-                      }`}
-                    >
-                      {/* Apenas o badge de status no topo, bem limpo */}
-                      <div className="flex justify-center">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider ${
-                            tempoEsgotado
-                              ? "bg-red-600 text-white"
-                              : pausada
-                                ? "bg-amber-400 text-slate-950"
-                                : "bg-red-600 text-white"
-                          }`}
-                        >
-                          {!pausada && !tempoEsgotado && (
-                            <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                          )}
-                          {pausada && !tempoEsgotado && (
-                            <Pause size={11} strokeWidth={2.5} aria-hidden="true" />
-                          )}
-                          {tempoEsgotado
-                            ? "Tempo esgotado"
-                            : pausada
-                              ? "Pausada"
-                              : "Ao vivo"}
-                        </span>
-                      </div>
-
-                      <div className="mt-3 flex flex-col items-center justify-center text-center">
-                        <span
-                          className={`font-mono text-5xl font-black leading-none tracking-tight tabular-nums sm:text-6xl ${
-                            tempoEsgotado || (!pausada && retaFinal)
-                              ? "text-red-600"
-                              : pausada
-                                ? "text-amber-700 dark:text-amber-300"
-                                : ultimoMinuto
-                                  ? "text-amber-600"
-                                  : "text-[#021849]"
-                          }`}
-                        >
-                          {formatarMinSeg(segundosAtuais)}
-                        </span>
-                        {!tempoEsgotado && (
-                          <p
-                            className={`mt-2 text-xs font-bold tracking-wide ${
-                              pausada || ultimoMinuto
-                                ? "text-amber-700"
-                                : "text-[#5a6270]"
-                            }`}
-                          >
-                            Faltam {formatarMinSeg(segundosRestantes)}
-                            {pausada ? " · cronômetro pausado" : ""}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0]">
-                        <div
-                          style={{ width: `${progressoPct}%` }}
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            tempoEsgotado || (!pausada && retaFinal)
-                              ? "bg-red-600"
-                              : pausada || ultimoMinuto
-                                ? "bg-amber-400"
-                                : "bg-[#0066e6]"
-                          }`}
-                        />
-                      </div>
-
-                      <div className="mt-3 text-center">
-                        {(() => {
-                          const defensor = partidaAtiva.time_defensor;
-                          const regra = dados.configPartidas.regra_empate;
-                          let linhaPrincipal: string;
-                          let linhaDetalhe: string | null = null;
-
-                          if (regra === "manual") {
-                            linhaPrincipal = "Em caso de empate";
-                            linhaDetalhe = "(ADM/FISCAL define quem sai)";
-                          } else if (partidaAtiva.numero === 1 || !defensor) {
-                            linhaPrincipal =
-                              "Em caso de empate, decide no Par ou Ímpar";
-                            linhaDetalhe =
-                              partidaAtiva.numero === 1
-                                ? "(1ª partida · sem vencedor anterior)"
-                                : "(Sem vencedor anterior)";
-                          } else if (regra === "sai_quem_entrou_por_ultimo") {
-                            linhaPrincipal = `Em caso de empate, fica ${obterNomeTime(defensor, nomesTimes)}`;
-                            linhaDetalhe = "(Sai Quem Entrou Agora)";
-                          } else {
-                            linhaPrincipal = `Em caso de empate, sai ${obterNomeTime(defensor, nomesTimes)}`;
-                            linhaDetalhe = "(Vencedor Anterior)";
-                          }
-
-                          return (
-                            <p className="text-xs font-bold leading-snug text-[#0066e6]">
-                              <span className="block">{linhaPrincipal}</span>
-                              {linhaDetalhe && (
-                                <span className="mt-0.5 block text-xs font-semibold text-[#021849]/80">
-                                  {linhaDetalhe}
-                                </span>
-                              )}
-                            </p>
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
+              {/* Cronômetro isolado em componente próprio */}
+              <CronometroPartidaCard
+                partidaAtiva={partidaAtiva}
+                regraEmpate={dados.configPartidas.regra_empate}
+                nomesTimes={nomesTimes}
+              />
 
               {/* Controles de Fiscal / ADM */}
               {dados.permissoes.podeControlar && (
@@ -1682,8 +1581,9 @@ export function PartidasClient() {
                         {dados.permissoes.podeControlar && (
                           <button
                             type="button"
+                            disabled={processando}
                             onClick={() => desfazerGol(ev.id)}
-                            className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
+                            className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
                           >
                             Desfazer
                           </button>

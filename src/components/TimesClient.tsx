@@ -16,8 +16,8 @@ import {
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { EscolherSorteioManualModal } from "@/src/components/EscolherSorteioManualModal";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
-import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
 import { Toast } from "@/src/components/Toast";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
@@ -98,13 +98,9 @@ export function TimesClient() {
 
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const grupoSalvo = useGrupoSalvo();
-  const [grupoSelecionadoId, setGrupoId] = useState("");
-  const grupoId = resolverGrupoId(
+  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
     grupos,
-    grupoSelecionadoId,
     grupoIdQuery,
-    grupoSalvo,
   );
   const [dados, setDados] = useState<TimesData | null>(null);
   const [carregando, setCarregando] = useState(
@@ -417,7 +413,7 @@ export function TimesClient() {
   useEffect(() => {
     if (!grupoId) return;
     const usarJogoDaQuery = Boolean(
-      jogoIdQuery && (!grupoSelecionadoId || grupoSelecionadoId === grupoIdQuery),
+      jogoIdQuery && (!grupoIdQuery || grupoId === grupoIdQuery),
     );
     void carregar(grupoId, sorteioIdQuery || undefined, {
       jogoId: usarJogoDaQuery ? jogoIdQuery || undefined : undefined,
@@ -425,7 +421,6 @@ export function TimesClient() {
     });
   }, [
     grupoId,
-    grupoSelecionadoId,
     grupoIdQuery,
     jogoIdQuery,
     rapidoQuery,

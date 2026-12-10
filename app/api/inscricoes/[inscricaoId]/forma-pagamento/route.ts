@@ -3,6 +3,7 @@ import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
 import { normalizarFormasPagamentoAceitas } from "@/src/schemas/grupos";
 import { trocarFormaPagamentoSchema } from "@/src/schemas/pagamentos";
 import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
+import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import {
   exigirSessao,
@@ -20,19 +21,25 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ inscricaoId: string }> },
 ) {
-  const auth = await exigirSessao();
-  if (!auth.ok) return auth.resposta;
-
   const { inscricaoId } = await context.params;
+  const db = getDb();
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonErro("json_invalido", 400);
-  }
+  const [auth, bodyRes, inscRes] = await Promise.all([
+    exigirSessao(),
+    request.json().catch(() => null),
+    db
+      .from("inscricoes")
+      .select(
+        "id, tipo, situacao, eh_convidado, forma_pagamento, status_pagamento, prazo_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), jogos!inner(id, data_hora, status, grupos!inner(fuso, config))",
+      )
+      .eq("id", inscricaoId)
+      .maybeSingle(),
+  ]);
 
-  const parsed = trocarFormaPagamentoSchema.safeParse(body);
+  if (!auth.ok) return auth.resposta;
+  if (!bodyRes) return jsonErro("json_invalido", 400);
+
+  const parsed = trocarFormaPagamentoSchema.safeParse(bodyRes);
   if (!parsed.success) {
     return jsonErro(
       parsed.error.issues[0]?.message ?? "dados_invalidos",
@@ -41,16 +48,8 @@ export async function PATCH(
     );
   }
 
-  const db = getDb();
-  const { data: insc, error } = await db
-    .from("inscricoes")
-    .select(
-      "id, tipo, situacao, eh_convidado, forma_pagamento, status_pagamento, prazo_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), jogos!inner(id, data_hora, status)",
-    )
-    .eq("id", inscricaoId)
-    .maybeSingle();
-
-  if (error) return jsonErro("falha_banco", 500);
+  if (inscRes.error) return jsonErro("falha_banco", 500);
+  const insc = inscRes.data;
   if (!insc) return jsonErro("inscricao_nao_encontrada", 404);
 
   if (insc.eh_convidado) {
@@ -102,11 +101,8 @@ export async function PATCH(
     );
   }
 
-  const { data: grupo } = await db
-    .from("grupos")
-    .select("fuso, config")
-    .eq("id", membro.grupo_id)
-    .single();
+  const grupoRel = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const grupo = grupoRel as { fuso?: string | null; config?: unknown } | undefined;
 
   const agora = new Date();
   const rodada = calcularRodadaAtual(
@@ -170,21 +166,23 @@ export async function PATCH(
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
 
-  await registrarLog({
-    grupoId: membro.grupo_id,
-    usuarioId: auth.dados.id,
-    acao: ehAdm && !ehDono ? "forma_pagamento_alterada_adm" : "forma_pagamento_alterada",
-    entidade: "inscricoes",
-    entidadeId: inscricaoId,
-    antes: {
-      forma_pagamento: insc.forma_pagamento,
-      status_pagamento: insc.status_pagamento,
-    },
-    depois: {
-      forma_pagamento: novaForma,
-      status_pagamento: novoStatus,
-      por_adm: ehAdm && !ehDono,
-    },
+  await executarEmBackground("FORMA_PAGAMENTO_ALTERADA", async () => {
+    await registrarLog({
+      grupoId: membro.grupo_id,
+      usuarioId: auth.dados.id,
+      acao: ehAdm && !ehDono ? "forma_pagamento_alterada_adm" : "forma_pagamento_alterada",
+      entidade: "inscricoes",
+      entidadeId: inscricaoId,
+      antes: {
+        forma_pagamento: insc.forma_pagamento,
+        status_pagamento: insc.status_pagamento,
+      },
+      depois: {
+        forma_pagamento: novaForma,
+        status_pagamento: novoStatus,
+        por_adm: ehAdm && !ehDono,
+      },
+    });
   });
 
   return jsonOk({
