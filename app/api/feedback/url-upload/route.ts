@@ -36,27 +36,32 @@ export async function POST(request: Request) {
     );
   }
 
-  const umaHoraAtras = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count, error: countError } = await getDb()
-    .from("feedbacks")
-    .select("id", { count: "exact", head: true })
-    .eq("usuario_id", auth.dados.id)
-    .gte("criado_em", umaHoraAtras);
+  const isSuperadmin =
+    auth.dados.is_superadmin || auth.dados.is_superadmin_real;
 
-  if (countError) {
-    return jsonErro(
-      "Não foi possível verificar o limite de envios.",
-      500,
-      "falha_banco",
-    );
-  }
+  if (!isSuperadmin) {
+    const umaHoraAtras = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { count, error: countError } = await getDb()
+      .from("feedbacks")
+      .select("id", { count: "exact", head: true })
+      .eq("usuario_id", auth.dados.id)
+      .gte("criado_em", umaHoraAtras);
 
-  if ((count ?? 0) >= LIMITE_ENVIOS_POR_HORA) {
-    return jsonErro(
-      `Você já enviou ${LIMITE_ENVIOS_POR_HORA} relatos na última hora. Aguarde um pouco para enviar outro.`,
-      429,
-      "muitos_envios",
-    );
+    if (countError) {
+      return jsonErro(
+        "Não foi possível verificar o limite de envios.",
+        500,
+        "falha_banco",
+      );
+    }
+
+    if ((count ?? 0) >= LIMITE_ENVIOS_POR_HORA) {
+      return jsonErro(
+        `Você já enviou ${LIMITE_ENVIOS_POR_HORA} relatos na última hora. Aguarde um pouco para enviar outro.`,
+        429,
+        "muitos_envios",
+      );
+    }
   }
 
   const ext = EXTENSOES[parsed.data.contentType] ?? "jpg";
