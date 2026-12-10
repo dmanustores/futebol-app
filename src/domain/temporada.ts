@@ -23,6 +23,7 @@ export interface EstatisticasTemporada {
   ano: number;
   apelido: string;
   posicao: "linha" | "goleiro";
+  grupoId?: string | null;
   grupoNome: string | null;
   rodadas: number;
   partidas: number;

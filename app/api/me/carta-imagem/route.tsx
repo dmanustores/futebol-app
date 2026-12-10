@@ -3,16 +3,20 @@ import { connection } from "next/server";
 import { exigirSessao, jsonErro } from "@/src/server/guards";
 import { obterEstatisticasTemporadaUsuario } from "@/src/server/temporada";
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
 
   const auth = await exigirSessao();
   if (!auth.ok) return auth.resposta;
 
+  const url = new URL(request.url);
+  const grupoIdParam = url.searchParams.get("grupoId")?.trim() || undefined;
+
   const usuario = auth.dados;
   const stats = await obterEstatisticasTemporadaUsuario(
     usuario.id,
     usuario.nome,
+    grupoIdParam,
   );
 
   if (!stats) {

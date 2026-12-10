@@ -139,6 +139,7 @@ async function calcularPosicoesNoGrupo(
 export async function obterEstatisticasTemporadaUsuario(
   usuarioId: string,
   nomeFallback: string,
+  grupoId?: string,
 ): Promise<EstatisticasTemporada> {
   const ano = new Date().getFullYear();
   const inicioAnoIso = `${ano}-01-01T00:00:00.000Z`;
@@ -147,19 +148,29 @@ export async function obterEstatisticasTemporadaUsuario(
 
   const db = getDb();
 
-  const membrosRes = await db
+  let queryMembros = db
     .from("membros")
     .select("id, grupo_id, apelido, posicao, numero_camisa, grupos!inner(nome)")
     .eq("usuario_id", usuarioId)
     .eq("status", "ativo");
 
+  if (grupoId) {
+    queryMembros = queryMembros.eq("grupo_id", grupoId);
+  }
+
+  const membrosRes = await queryMembros;
+
   let membros = membrosRes.data;
   if (membrosRes.error) {
-    const fallback = await db
+    let queryFallback = db
       .from("membros")
       .select("id, grupo_id, apelido, posicao, grupos!inner(nome)")
       .eq("usuario_id", usuarioId)
       .eq("status", "ativo");
+    if (grupoId) {
+      queryFallback = queryFallback.eq("grupo_id", grupoId);
+    }
+    const fallback = await queryFallback;
     membros = (fallback.data ?? []).map((m) => ({
       ...m,
       numero_camisa: null,
@@ -168,37 +179,45 @@ export async function obterEstatisticasTemporadaUsuario(
 
   const listaMembros = membros ?? [];
   if (listaMembros.length === 0) {
-    return calcularResumoTemporada({
-      ano,
-      apelido: primeiroNome,
-      posicao: "linha",
-      grupoNome: null,
-      jogosIdsParticipados: [],
-      alocacoesPorJogo: new Map(),
-      partidasEncerradas: [],
-      gols: 0,
-      assistencias: 0,
-    });
+    return {
+      ...calcularResumoTemporada({
+        ano,
+        apelido: primeiroNome,
+        posicao: "linha",
+        grupoNome: null,
+        jogosIdsParticipados: [],
+        alocacoesPorJogo: new Map(),
+        partidasEncerradas: [],
+        gols: 0,
+        assistencias: 0,
+      }),
+      grupoId: grupoId ?? null,
+    };
   }
 
-  const primeiroMembro = listaMembros[0];
-  const grupoPrimeiro = Array.isArray(primeiroMembro.grupos)
-    ? primeiroMembro.grupos[0]
-    : primeiroMembro.grupos;
+  const membroAlvo =
+    (grupoId
+      ? listaMembros.find((m) => m.grupo_id === grupoId)
+      : undefined) ?? listaMembros[0];
+  const grupoAlvo = Array.isArray(membroAlvo.grupos)
+    ? membroAlvo.grupos[0]
+    : membroAlvo.grupos;
 
-  const membroIds = listaMembros.map((m) => m.id as string);
+  const membroId = membroAlvo.id as string;
+  const grupoAlvoId = membroAlvo.grupo_id as string;
   const numeroCamisa =
-    typeof primeiroMembro.numero_camisa === "number"
-      ? primeiroMembro.numero_camisa
+    typeof membroAlvo.numero_camisa === "number"
+      ? membroAlvo.numero_camisa
       : null;
 
-  // Tenta ler da base permanente `estatisticas_rodada`
+  // Tenta ler da base permanente `estatisticas_rodada` apenas do grupo/membro selecionado
   const statsPermRes = await db
     .from("estatisticas_rodada")
     .select(
       "membro_id, data_jogo, papel, partidas, vitorias, empates, derrotas, gols, assistencias, gols_sofridos",
     )
-    .in("membro_id", membroIds)
+    .eq("membro_id", membroId)
+    .eq("grupo_id", grupoAlvoId)
     .gte("data_jogo", inicioAnoData)
     .order("data_jogo", { ascending: false });
 
@@ -228,7 +247,6 @@ export async function obterEstatisticasTemporadaUsuario(
         : 0;
 
     const formaRecente: FormaRecenteRodada[] = rows
-      .filter((r) => r.membro_id === primeiroMembro.id)
       .slice(0, 5)
       .map((r) => ({
         dataJogo: r.data_jogo as string,
@@ -243,16 +261,17 @@ export async function obterEstatisticasTemporadaUsuario(
       }));
 
     const posicoes = await calcularPosicoesNoGrupo(
-      primeiroMembro.grupo_id as string,
-      primeiroMembro.id as string,
+      grupoAlvoId,
+      membroId,
       inicioAnoData,
     );
 
     return {
       ano,
-      apelido: (primeiroMembro.apelido as string) || primeiroNome,
-      posicao: primeiroMembro.posicao === "goleiro" ? "goleiro" : "linha",
-      grupoNome: (grupoPrimeiro?.nome as string | undefined) ?? null,
+      apelido: (membroAlvo.apelido as string) || primeiroNome,
+      posicao: membroAlvo.posicao === "goleiro" ? "goleiro" : "linha",
+      grupoId: grupoAlvoId,
+      grupoNome: (grupoAlvo?.nome as string | undefined) ?? null,
       rodadas: datas.size,
       partidas,
       vitorias,
@@ -268,12 +287,13 @@ export async function obterEstatisticasTemporadaUsuario(
     };
   }
 
-  // Fallback para leitura direta em `jogos` caso `estatisticas_rodada` ainda esteja vazia
+  // Fallback para leitura direta em `jogos` encerrados caso `estatisticas_rodada` ainda esteja vazia
   const { data: inscricoesRows } = await db
     .from("inscricoes")
     .select("id, jogo_id, tipo, situacao, jogos!inner(id, data_hora, status)")
-    .in("membro_id", membroIds)
+    .eq("membro_id", membroId)
     .eq("situacao", "ativa")
+    .eq("jogos.status", "encerrado")
     .gte("jogos.data_hora", inicioAnoIso);
 
   const inscricoes = inscricoesRows ?? [];
@@ -281,15 +301,16 @@ export async function obterEstatisticasTemporadaUsuario(
     return {
       ...calcularResumoTemporada({
         ano,
-        apelido: (primeiroMembro.apelido as string) || primeiroNome,
-        posicao: primeiroMembro.posicao === "goleiro" ? "goleiro" : "linha",
-        grupoNome: (grupoPrimeiro?.nome as string | undefined) ?? null,
+        apelido: (membroAlvo.apelido as string) || primeiroNome,
+        posicao: membroAlvo.posicao === "goleiro" ? "goleiro" : "linha",
+        grupoNome: (grupoAlvo?.nome as string | undefined) ?? null,
         jogosIdsParticipados: [],
         alocacoesPorJogo: new Map(),
         partidasEncerradas: [],
         gols: 0,
         assistencias: 0,
       }),
+      grupoId: grupoAlvoId,
       numeroCamisa,
     };
   }
@@ -366,17 +387,40 @@ export async function obterEstatisticasTemporadaUsuario(
   return {
     ...calcularResumoTemporada({
       ano,
-      apelido: (primeiroMembro.apelido as string) || primeiroNome,
-      posicao: primeiroMembro.posicao === "goleiro" ? "goleiro" : "linha",
-      grupoNome: (grupoPrimeiro?.nome as string | undefined) ?? null,
+      apelido: (membroAlvo.apelido as string) || primeiroNome,
+      posicao: membroAlvo.posicao === "goleiro" ? "goleiro" : "linha",
+      grupoNome: (grupoAlvo?.nome as string | undefined) ?? null,
       jogosIdsParticipados: jogosParticipados,
       alocacoesPorJogo,
       partidasEncerradas,
       gols: (golsRes.data ?? []).length,
       assistencias: (assistenciasRes.data ?? []).length,
     }),
+    grupoId: grupoAlvoId,
     numeroCamisa,
   };
+}
+
+export async function obterEstatisticasTemporadaPorGrupo(
+  usuarioId: string,
+  nomeFallback: string,
+  grupoIds: string[],
+): Promise<Record<string, EstatisticasTemporada>> {
+  const unicos = Array.from(new Set(grupoIds.filter(Boolean)));
+  if (unicos.length === 0) return {};
+
+  const entradas = await Promise.all(
+    unicos.map(async (gId) => {
+      const stats = await obterEstatisticasTemporadaUsuario(
+        usuarioId,
+        nomeFallback,
+        gId,
+      );
+      return [gId, stats] as const;
+    }),
+  );
+
+  return Object.fromEntries(entradas);
 }
 
 /**

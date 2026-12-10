@@ -46,8 +46,11 @@ export function CartaJogadorCard({ nomeUsuario, stats }: Props) {
     if (gerandoImagem) return;
     setGerandoImagem(true);
     try {
+      const urlImagem = stats.grupoId
+        ? `/api/me/carta-imagem?grupoId=${encodeURIComponent(stats.grupoId)}`
+        : "/api/me/carta-imagem";
       await compartilharOuBaixarImagem(
-        "/api/me/carta-imagem",
+        urlImagem,
         `peneira-carta-${stats.ano}.png`,
         `Carta do Jogador — ${stats.apelido || nomeUsuario}`,
       );
