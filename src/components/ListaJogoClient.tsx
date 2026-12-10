@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Repeat, Trash2 } from "lucide-react";
@@ -151,7 +151,7 @@ export function ListaJogoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
 
-  const { grupos: gruposCtx } = useGrupos();
+  const { grupos: gruposCtx, recarregarGrupos } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
   const grupoSalvo = useGrupoSalvo();
   const [grupoSelecionadoId, setGrupoId] = useState(grupoIdQuery ?? "");
@@ -161,6 +161,7 @@ export function ListaJogoClient() {
     grupoIdQuery,
     grupoSalvo,
   );
+  const ultimoGrupoRecarregadoRef = useRef<string | null>(null);
   const [dadosJogo, setDadosJogo] = useState<JogoAtualResponse | null>(null);
   const [titulares, setTitulares] = useState<LinhaInscricao[]>([]);
   const [suplentes, setSuplentes] = useState<LinhaInscricao[]>([]);
@@ -259,6 +260,14 @@ export function ListaJogoClient() {
     },
     [],
   );
+
+  useEffect(() => {
+    if (!grupoIdQuery) return;
+    if (gruposCtx.some((g) => g.id === grupoIdQuery)) return;
+    if (ultimoGrupoRecarregadoRef.current === grupoIdQuery) return;
+    ultimoGrupoRecarregadoRef.current = grupoIdQuery;
+    void recarregarGrupos();
+  }, [grupoIdQuery, gruposCtx, recarregarGrupos]);
 
   useEffect(() => {
     if (!grupoId) return;

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { obterSessao } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
 import {
   extrairIpRequisicao,
@@ -27,12 +28,16 @@ export async function GET(
   }
 
   const { codigoConvite } = await context.params;
+  const db = getDb();
 
-  const { data: grupo, error } = await getDb()
-    .from("grupos")
-    .select("id, nome")
-    .eq("codigo_convite", codigoConvite)
-    .maybeSingle();
+  const [{ data: grupo, error }, sessao] = await Promise.all([
+    db
+      .from("grupos")
+      .select("id, nome")
+      .eq("codigo_convite", codigoConvite)
+      .maybeSingle(),
+    obterSessao().catch(() => null),
+  ]);
 
   if (error) {
     return jsonErro("falha_banco", 500);
@@ -41,5 +46,35 @@ export async function GET(
     return jsonErro("convite_invalido", 404);
   }
 
-  return jsonOk({ grupo });
+  let usuarioLogado: {
+    id: string;
+    nome: string;
+    isSuperadmin: boolean;
+  } | null = null;
+  let statusMembro: "ativo" | "pendente" | "recusado" | "inativo" | null = null;
+
+  if (sessao && !sessao.usuario.senha_temporaria) {
+    usuarioLogado = {
+      id: sessao.usuario.id,
+      nome: sessao.usuario.nome,
+      isSuperadmin: sessao.usuario.is_superadmin,
+    };
+
+    const { data: membro } = await db
+      .from("membros")
+      .select("status")
+      .eq("grupo_id", grupo.id)
+      .eq("usuario_id", sessao.usuario.id)
+      .maybeSingle();
+
+    statusMembro =
+      (membro?.status as
+        | "ativo"
+        | "pendente"
+        | "recusado"
+        | "inativo"
+        | undefined) ?? null;
+  }
+
+  return jsonOk({ grupo, usuarioLogado, statusMembro });
 }

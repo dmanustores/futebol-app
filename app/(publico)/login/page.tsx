@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
+import { sanitizarDestinoPosLogin } from "@/src/lib/redirect-seguro";
 import {
   mascararTelefoneDigitacao,
   normalizarTelefone,
 } from "@/src/lib/telefone";
 
-export default function LoginPage() {
-  const router = useRouter();
+function LoginForm() {
+  const searchParams = useSearchParams();
+  const nextDestino = sanitizarDestinoPosLogin(searchParams.get("next"));
   const [telefone, setTelefone] = useState("");
   const [senha, setSenha] = useState("");
   const [erroTelefone, setErroTelefone] = useState<string | null>(null);
@@ -51,11 +53,11 @@ export default function LoginPage() {
       }
 
       if (data.usuario?.senha_temporaria) {
-        router.replace("/trocar-senha");
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/trocar-senha");
       } else {
-        router.replace("/inicio");
+        window.location.assign(nextDestino);
       }
-      router.refresh();
     } catch {
       setErro("Erro de conexão. Tente novamente.");
     } finally {
@@ -182,5 +184,13 @@ export default function LoginPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

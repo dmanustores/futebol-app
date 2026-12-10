@@ -124,14 +124,55 @@ export async function POST(
     inscricaoPorAdm = true;
   } else {
     const membro = auth.dados.membro;
-    if (!membro || membro.status !== "ativo") {
+    if (membro && membro.status === "ativo") {
+      membroAlvoId = membro.id;
+    } else if (auth.dados.usuario.is_superadmin) {
+      // Superadmin em modo superadmin pode entrar direto na lista de um grupo recém-criado
+      if (membro) {
+        const { error: erroAtivar } = await db
+          .from("membros")
+          .update({ status: "ativo", papel_adm: true })
+          .eq("id", membro.id);
+
+        if (erroAtivar) {
+          return jsonErro("falha_banco", 500, undefined, erroAtivar);
+        }
+        membroAlvoId = membro.id;
+      } else {
+        const apelidoPadrao =
+          auth.dados.usuario.nome.trim().split(/\s+/)[0]?.slice(0, 40) ||
+          auth.dados.usuario.nome.trim().slice(0, 40);
+        const { data: novoMembro, error: erroCriarMembro } = await db
+          .from("membros")
+          .insert({
+            usuario_id: auth.dados.usuario.id,
+            grupo_id: jogo.grupo_id,
+            apelido: apelidoPadrao.length >= 2 ? apelidoPadrao : "Superadmin",
+            posicao: "linha",
+            status: "ativo",
+            papel_adm: true,
+            papel_fiscal: false,
+          })
+          .select("id")
+          .single();
+
+        if (erroCriarMembro || !novoMembro) {
+          return jsonErro(
+            "Não foi possível vincular seu perfil ao grupo.",
+            500,
+            "falha_banco",
+            erroCriarMembro,
+          );
+        }
+        membroAlvoId = novoMembro.id;
+      }
+    } else {
       return jsonErro(
         "Você precisa ser membro ativo deste grupo para se inscrever na lista.",
         403,
         "membro_nao_ativo",
       );
     }
-    membroAlvoId = membro.id;
   }
 
   const grupo = tick.grupo;

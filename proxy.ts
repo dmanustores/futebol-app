@@ -2,6 +2,26 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const METODOS_MUTACAO = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const ROTAS_ISENTAS_CSRF = new Set(["/api/tick"]);
+const NOME_COOKIE_SESSAO = "futebol_sessao";
+const PREFIXOS_PROTEGIDOS = [
+  "/inicio",
+  "/lista",
+  "/minha-inscricao",
+  "/times",
+  "/partidas",
+  "/ranking",
+  "/historico",
+  "/perfil",
+  "/gestao",
+  "/superadmin",
+  "/trocar-senha",
+];
+
+function ehRotaProtegida(pathname: string): boolean {
+  return PREFIXOS_PROTEGIDOS.some(
+    (prefixo) => pathname === prefixo || pathname.startsWith(`${prefixo}/`),
+  );
+}
 
 function obterOrigensPermitidas(request: NextRequest): Set<string> {
   const origens = new Set<string>([request.nextUrl.origin]);
@@ -110,6 +130,21 @@ export function proxy(request: NextRequest) {
       res.headers.set("Vary", "Origin");
     }
     return res;
+  }
+
+  // 3. Preserva o caminho completo (?next=...) ao redirecionar navegador sem sessão para /login
+  if (
+    request.method === "GET" &&
+    ehRotaProtegida(pathname) &&
+    !request.cookies.get(NOME_COOKIE_SESSAO)?.value &&
+    !request.headers.get("next-router-prefetch") &&
+    request.headers.get("accept")?.includes("text/html")
+  ) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    loginUrl.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(loginUrl);
   }
 
   return NextResponse.next();

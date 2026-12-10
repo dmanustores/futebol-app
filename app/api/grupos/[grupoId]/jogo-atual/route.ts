@@ -238,7 +238,9 @@ export async function GET(
           ehMesmoDiaNoFuso(agora, new Date(jogo.data_hora), fuso) &&
           titularesLista.length + suplentesLista.length > 0,
         podeReabrirJogo: auth.dados.usuario.is_superadmin,
-        podeInscrever: Boolean(membro && membro.status === "ativo"),
+        podeInscrever:
+          auth.dados.usuario.is_superadmin ||
+          Boolean(membro && membro.status === "ativo"),
         podeCancelar,
         podeTrocarForma,
         podeConfigurarConvidados: podeLiberar,

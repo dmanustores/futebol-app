@@ -41,17 +41,20 @@ export function GruposProvider({
   gruposIniciais: GrupoContextoItem[];
   children: ReactNode;
 }) {
-  const [grupos, setGrupos] = useState<GrupoContextoItem[]>(gruposIniciais);
+  const [gruposAtualizados, setGruposAtualizados] = useState<
+    GrupoContextoItem[] | null
+  >(null);
+  const grupos = gruposAtualizados ?? gruposIniciais;
 
   const recarregarGrupos = useCallback(async () => {
     try {
-      const res = await fetch("/api/grupos");
+      const res = await fetch("/api/grupos", { cache: "no-store" });
       if (!res.ok) return grupos;
       const data = await res.json();
       const lista = Array.isArray(data.grupos)
         ? (data.grupos as GrupoContextoItem[])
         : [];
-      setGrupos(lista);
+      setGruposAtualizados(lista);
       return lista;
     } catch {
       return grupos;
