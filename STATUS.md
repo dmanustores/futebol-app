@@ -1,6 +1,6 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 09/12/2026  
+**Última atualização:** 10/12/2026  
 **Último commit de referência:** `8ed9979` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
@@ -9,9 +9,9 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 93/93 testes aprovados em 19 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 95/95 testes aprovados em 20 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
-- **Build de produção (`npm run build`):** aprovado (59/59 páginas geradas)
+- **Build de produção (`npm run build`):** aprovado (60/60 páginas geradas)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
 
 ---
@@ -182,7 +182,7 @@
 
 ## Estrutura de Banco e Testes
 
-- **Migrations (`supabase/migrations/`):** 30 arquivos (`0001_base.sql` até `0027_seguranca_rls_e_rpc.sql`).
+- **Migrations (`supabase/migrations/`):** 31 arquivos (`0001_base.sql` até `0027_erros_sistema_origem_feedback.sql`).
 - **Base permanente de estatísticas por rodada (Fase 1 — Ranking e Perfil) `[CONCLUÍDO]`** *(migration `0022_estatisticas_rodada.sql` aplicada no Supabase; 0 jogos encerrados pendentes de backfill)*:
   - `supabase/migrations/0022_estatisticas_rodada.sql`: tabela `estatisticas_rodada` (RLS ativo sem políticas, `unique (membro_id, data_jogo)`, sem FK para `jogos` para sobreviver à limpeza de 90 dias) e colunas `mostrar_no_ranking` / `numero_camisa` em `membros`.
   - `src/domain/estatisticas.ts` e `tests/unit/estatisticas.test.ts`: cálculo puro de partidas, vitórias, empates, derrotas, gols, assistências e gols sofridos por goleiro, ignorando convidados.
@@ -204,7 +204,8 @@
   - Fase 2: `app/api/superadmin/feedbacks/route.ts` (`GET` sem telefone, filtro `ativos=1` e contagem `resolvidosCount`), `app/api/superadmin/feedbacks/[feedbackId]/route.ts` (`PATCH` com `registrarLog`), `src/components/FeedbacksSuperadminClient.tsx` (cabeçalho enxuto com título + pílulas de contagem e **Atualizar** em lados opostos, 3 abas em `grid-cols-3` — **Relatos**, **Radar de erros** e **Histórico** para casos resolvidos — e botão de cópia em ícone compacto), `app/superadmin/feedbacks/page.tsx` e atalhos em `app/(app)/inicio/page.tsx`, `app/superadmin/page.tsx` e `src/components/SuperadminNav.tsx`.
   - Fase 3: limpeza global de relatos `resolvido` (> 90 dias) em `executarTickTodosGrupos` (`src/server/tick.ts`), atualização do Termo LGPD em `app/(publico)/termos/page.tsx` e documentação em `docs/PRD.md`.
   - Print opcional (Fase 4): `supabase/migrations/0020_feedbacks_print.sql` (`print_path`), `app/api/feedback/url-upload/route.ts` (URL assinada no bucket privado `comprovantes/feedbacks/...`), compressão no navegador (`src/lib/comprimir-imagem.ts`) em `FeedbackModal`, visualização por URL assinada em `FeedbacksSuperadminClient.tsx` e remoção automática dos arquivos no Storage ao limpar relatos resolvidos (`src/server/tick.ts`).
-- **Radar automático de erros do sistema `[CONCLUÍDO]`** *(migration `0026_erros_sistema.sql` aplicada no Supabase)*:
+- **Radar automático de erros do sistema `[CONCLUÍDO]`** *(migrations `0026_erros_sistema.sql` e `0027_erros_sistema_origem_feedback.sql` aplicadas no Supabase)*:
+  - `app/api/feedback/route.ts` e `src/components/RadarErrosTab.tsx`: relatos enviados pelos jogadores com tipo **Erro** (`bug`) também alimentam automaticamente o Radar de erros com origem `feedback_usuario` (*Relato do jogador*).
   - `supabase/migrations/0026_erros_sistema.sql`: tabela `erros_sistema` (RLS ativo sem políticas públicas, índice único parcial por `assinatura` enquanto `status in ('novo', 'em_analise', 'ignorado')`) e função RPC atômica `registrar_erro_sistema` para agrupar ocorrências repetidas em uma única linha com contador e reabrir linha nova em regressões após `resolvido`.
   - `src/schemas/erros-sistema.ts` e `tests/unit/erros-sistema.test.ts`: validação Zod, mascaramento de tokens/JWTs/chaves e normalização de rotas/mensagens com UUIDs (`90/90` testes aprovados).
   - `src/server/radar-erros.ts`, `src/server/auth/sessao.ts`, `src/server/guards.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts`, `app/api/jogos/[jogoId]/lista/route.ts` e `src/server/tick.ts`: captura automática em `after()` de respostas `>= 500` em `jsonErro` (com cabeçalho `x-radar-erro-registrado` para evitar duplicidade) e limpeza automática de erros `resolvido`/`ignorado` com mais de 90 dias em `executarTickTodosGrupos`.
@@ -212,7 +213,11 @@
   - `app/api/superadmin/erros/route.ts`, `app/api/superadmin/erros/[erroId]/route.ts`, `src/components/RadarErrosTab.tsx`, `src/components/FeedbacksSuperadminClient.tsx` e `app/superadmin/page.tsx`: aba **Radar de erros** dentro de `/superadmin/feedbacks` com tabela em linhas (desktop) e cards (mobile), filtros por status/origem, detalhes técnicos expansíveis, nota interna, troca de status com auditoria e botão **Copiar** formatado para análise.
   - **Botão "Reportar" com print automático nos Toasts de erro (`src/components/Toast.tsx`, `src/lib/capturar-print-tela.ts`, `src/lib/feedback-evento.ts`, `src/components/FeedbackCard.tsx`, `src/components/AppNav.tsx`):** todo `Toast` vermelho (`tipo="erro"`) exibe o atalho **Reportar** para qualquer usuário autenticado; ao tocar, captura automaticamente a tela em JPEG (<= 2 MB via `modern-screenshot`, com fallback seguro caso o navegador bloqueie) mantendo o erro visível e abre o `FeedbackModal` já com tipo `Erro`, mensagem do erro preenchida e prévia do print anexado para revisar/completar antes de enviar.
 - **CSP em desenvolvimento para React (`next.config.ts`):** incluído `'unsafe-eval'` em `script-src` apenas quando `NODE_ENV === "development"` (mantendo produção sem `'unsafe-eval'`) para eliminar o `Console Error` de reconstrução de callstacks do React no Next.js 16 em modo dev.
-- **Testes unitários (`tests/unit/`):** 19 suítes (90 testes aprovados) cobrindo caixa, radar de erros, estatísticas por rodada, feedback, lembrete de vagas, catálogo de mensagens/planos, mural, pagamento, partidas, perfil/ranking schema, Pix, presença, promoção, ranking v2, semana completa, sorteio e temporada.
+- **Fluxo de convite, retorno pós-login e entrada direta do Superadmin na lista (`proxy.ts`, `src/lib/redirect-seguro.ts`, `app/(publico)/login/page.tsx`, `app/api/convites/[codigoConvite]/route.ts`, `app/api/convites/[codigoConvite]/entrar/route.ts`, `src/components/CadastroForm.tsx`, `app/api/grupos/[grupoId]/jogo-atual/route.ts`, `app/api/jogos/[jogoId]/inscricoes/route.ts`, `src/components/GruposProvider.tsx`, `src/components/ListaJogoClient.tsx`, `tests/unit/redirect-seguro.test.ts`):**
+  - `proxy.ts` passa a preservar a rota de destino em `?next=` quando um acesso sem cookie de sessão é redirecionado para `/login`, e `LoginPage` redireciona via `window.location.assign(sanitizarDestinoPosLogin(next))` evitando cache obsoleto do roteador e abrindo diretamente `/lista?grupoId=...` ou `/cadastro/...`.
+  - `GET /api/convites/[codigoConvite]` informa se o usuário já está logado e seu status no grupo; `CadastroForm` exibe acesso direto à lista ou solicitação em 1 clique para contas já logadas (e preserva `?next=` no link **Entrar**).
+  - `POST /api/convites/[codigoConvite]/entrar`, `jogo-atual/route.ts` (`podeInscrever`) e `POST /api/jogos/[jogoId]/inscricoes` permitem ao Superadmin entrar diretamente na lista de grupos recém-criados (ativando o vínculo de membro automaticamente), enquanto `GruposProvider` / `ListaJogoClient` sincronizam grupos novos quando acessados via `?grupoId=`. Validado com `95/95` testes (`tests/unit/redirect-seguro.test.ts`).
+- **Testes unitários (`tests/unit/`):** 20 suítes (95 testes aprovados) cobrindo caixa, radar de erros, estatísticas por rodada, feedback, lembrete de vagas, catálogo de mensagens/planos, mural, pagamento, partidas, perfil/ranking schema, Pix, presença, promoção, ranking v2, redirect seguro, semana completa, sorteio e temporada.
 - **Skills do agente (`.agent/skills/`):** adicionadas as skills `tdd`, `code-review` e `diagnosing-bugs` adaptadas de `mattpocock/skills` (`.agent/skills/tdd/SKILL.md`, `.agent/skills/code-review/SKILL.md` e `.agent/skills/diagnosing-bugs/SKILL.md`), além da skill `qa-seguranca` (`.agent/skills/qa-seguranca/SKILL.md`) e do reforço de trava de segurança em `.agent/rules/validacao-projeto.md` para prevenção de ações destrutivas, QA sistemático em fluxos críticos e atualização obrigatória do `STATUS.md`.
 - **Correções P1/P2 pós-auditoria completa (`src/components/RankingClient.tsx`, `src/components/MinhaInscricaoClient.tsx`, `src/components/LogsGestaoClient.tsx`):** em `/ranking`, aplicada classe `no-scrollbar` nos filtros e ajustada a barra `"Sua posição"` para `bottom-[calc(6.25rem+env(safe-area-inset-bottom))] lg:static` (evitando sobreposição ao botão `Partidas` no mobile e à classificação no desktop); em `/minha-inscricao`, corrigido contraste no modo escuro de `"Posição travada / Pagamento"` (`text-[#334155] dark:text-[#cbd5e1]`) e ampliados alvos de toque (`.tap-target` e `min-h-11`); em `/gestao/logs`, aplicada `table-fixed` e `[overflow-wrap:anywhere]` na coluna `Detalhes` para evitar rolagem horizontal com JSON longo no desktop.
 - **Auditoria de layout (`.agent/skills/impeccable/`, `.agent/skills/hallmark/`, `.agents/hooks.json`, `.gitignore`, `eslint.config.mjs`, `PRODUCT.md`, `DESIGN.md`):** instalados o **Impeccable** (motor `v0.1.36`) e o **Hallmark** em versão enxuta; `eslint.config.mjs` atualizado para ignorar `.agent/**` e `.agents/**`; criados `PRODUCT.md` e `DESIGN.md` na raiz consolidando as regras do `docs/PRD.md`, tokens de `app/globals.css`, navegação de `AppNav.tsx` e os critérios validados na auditoria.
