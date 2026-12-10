@@ -179,7 +179,7 @@ export async function GET(
     ]),
   );
 
-  const [titulares, suplentesConvidados, suplentesElegiveis, refs, alocRes] =
+  const [titulares, suplentesConvidados, suplentesElegiveis, refs, alocRes, partidaRes] =
     await Promise.all([
       obterTitularesParaSorteio(jogoId),
       obterSuplentesConvidadosParaSorteio(jogoId),
@@ -193,7 +193,14 @@ export async function GET(
             .select("sorteio_id, inscricao_id, time, papel")
             .in("sorteio_id", idsParaDetalhar)
         : Promise.resolve({ data: [] }),
+      db
+        .from("partidas")
+        .select("id")
+        .eq("jogo_id", jogoId)
+        .limit(1)
+        .maybeSingle(),
     ]);
+  const partidaIniciada = Boolean(partidaRes.data);
 
   const configSorteio = extrairConfigSorteio(grupo?.config);
   const mapaTitular = new Map(titulares.map((t) => [t.inscricaoId, t]));
@@ -297,6 +304,7 @@ export async function GET(
     sorteiosAutoExtrasLiberados: cota.extrasLiberados,
     limiteAutomaticos: cota.limiteAtual,
     permissoes: { podeGestao, podeLiberarIncompleto },
+    partidaIniciada,
     titulares: titularesLista,
     suplentesConvidados,
     sorteios: listaSorteiosVisiveis,

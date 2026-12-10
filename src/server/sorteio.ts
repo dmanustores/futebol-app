@@ -17,6 +17,7 @@ import {
 } from "@/src/domain/sorteio/tipos";
 import { validarRegrasDuras } from "@/src/domain/sorteio/validar";
 import { getDb } from "@/src/server/db";
+import { jsonErro } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
   criarAvisoENotificar,
@@ -608,4 +609,37 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
     versao,
     avaliacao,
   };
+}
+
+/**
+ * Trava de segurança: após o início de qualquer partida na rodada, o sorteio
+ * não pode mais ser gerado, editado, confirmado ou alterado.
+ */
+export async function exigirNenhumaPartidaIniciada(jogoId: string) {
+  const { data, error } = await getDb()
+    .from("partidas")
+    .select("id")
+    .eq("jogo_id", jogoId)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    return {
+      ok: false as const,
+      resposta: jsonErro("falha_banco", 500),
+    };
+  }
+
+  if (data) {
+    return {
+      ok: false as const,
+      resposta: jsonErro(
+        "O sorteio não pode mais ser alterado após o início da primeira partida.",
+        409,
+        "sorteio_bloqueado_partida_iniciada",
+      ),
+    };
+  }
+
+  return { ok: true as const };
 }

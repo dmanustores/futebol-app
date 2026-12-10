@@ -6,6 +6,9 @@ import {
 import {
   normalizarPlanoGrupo,
   planoPermiteGolPorVoz,
+  RESUMO_PARTIDAS_WHATSAPP,
+  sortearVarianteSemRepetir,
+  tomDoPlano,
 } from "@/src/domain/mensagens-catalogo";
 import {
   calcularClassificacaoDia,
@@ -233,12 +236,16 @@ export async function GET(
   );
 
   const ranking = calcularRankingJogadores(eventos, jogadoresTimes);
+  const fraseAnimacao = sortearVarianteSemRepetir(
+    RESUMO_PARTIDAS_WHATSAPP[tomDoPlano(planoGrupo)],
+  );
   const textoResumo = gerarTextoResumoPartidas({
     grupoNome: grupo?.nome ?? "Futebol",
     classificacao,
     ranking,
     totalPartidas: encerradas.length,
     nomesTimes,
+    fraseAnimacao,
   });
 
   const baseUrl = obterBaseUrlRequisicao(request);

@@ -284,6 +284,19 @@ export const MENSAGENS_PLANO_SEMANAL: Record<
   },
 };
 
+export const RESUMO_PARTIDAS_WHATSAPP: Record<TomMensagens, readonly string[]> =
+  {
+    padrao: [
+      "📲 Confira os gols, assistências e todos os detalhes no link abaixo:",
+    ],
+    boleiro: [
+      "🔥 O resto agora é resenha! Confere quem cravou, quem deu assistência e os placares no link:",
+      "🍺 Quem ganhou comemora, quem perdeu já vai alongando! Todos os gols e detalhes no link:",
+      "⚽ Pelada encerrada! Vai lá conferir a artilharia, assistências e placares completos no link:",
+      "🏆 Fim de jogo! Quer ver quem brilhou e quem pipocou? Clica no link abaixo:",
+    ],
+  };
+
 /**
  * Sorteia uma variante da lista evitando repetir a última mensagem enviada.
  */

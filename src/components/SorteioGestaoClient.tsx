@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Lock,
   RefreshCw,
   Shirt,
   Shuffle,
@@ -108,6 +109,7 @@ interface SorteioGestaoResponse {
   titulares: TitularItem[];
   suplentesConvidados?: SuplenteConvidadoItem[];
   permissoes: { podeGestao: boolean; podeLiberarIncompleto: boolean };
+  partidaIniciada?: boolean;
   sorteios?: SorteioResumoItem[];
   detalhesPorSorteio?: Record<string, DetalheSorteioGestaoCache>;
   sorteio: {
@@ -271,7 +273,7 @@ export function SorteioGestaoClient() {
   }, [grupoId, sorteioIdQuery, carregar]);
 
   async function sortearAutomatico() {
-    if (!dados?.jogo.id || processando) return;
+    if (!dados?.jogo.id || processando || dados.partidaIniciada) return;
     if ((dados.qtdAutomaticos ?? 0) >= (dados.limiteAutomaticos ?? 2)) {
       setSugerirManual(true);
       return;
@@ -313,7 +315,7 @@ export function SorteioGestaoClient() {
   }
 
   async function liberarMaisDoisSorteios() {
-    if (!dados?.jogo.id) return;
+    if (!dados?.jogo.id || dados.partidaIniciada) return;
     setProcessando(true);
     try {
       const res = await fetch(
@@ -337,7 +339,7 @@ export function SorteioGestaoClient() {
     permitirIncompleto = false,
     copiarDeSorteioId?: string,
   ) {
-    if (!dados?.jogo.id) return;
+    if (!dados?.jogo.id || dados.partidaIniciada) return;
     setProcessando(true);
     try {
       const res = await fetch(`/api/jogos/${dados.jogo.id}/sorteios/rascunho`, {
@@ -360,6 +362,7 @@ export function SorteioGestaoClient() {
   }
 
   function clicarMontagemManual() {
+    if (dados?.partidaIniciada) return;
     if ((dados?.sorteios?.length ?? 0) > 0) {
       setModalBaseManualAberto(true);
       return;
@@ -368,7 +371,7 @@ export function SorteioGestaoClient() {
   }
 
   async function trocarJogadores(inscricaoIdA: string, inscricaoIdB: string) {
-    if (!dados?.sorteio?.id) return;
+    if (!dados?.sorteio?.id || dados.partidaIniciada) return;
     setProcessando(true);
     try {
       const res = await fetch(`/api/sorteios/${dados.sorteio.id}/alocacao`, {
@@ -405,7 +408,7 @@ export function SorteioGestaoClient() {
     time: "A" | "B" | "C" | null,
     papel?: "goleiro" | "linha",
   ) {
-    if (!dados?.sorteio?.id) return;
+    if (!dados?.sorteio?.id || dados.partidaIniciada) return;
     setProcessando(true);
     try {
       const res = await fetch(`/api/sorteios/${dados.sorteio.id}/alocacao`, {
@@ -438,7 +441,7 @@ export function SorteioGestaoClient() {
   }
 
   async function confirmarSorteio() {
-    if (!dados?.sorteio?.id || processando) return;
+    if (!dados?.sorteio?.id || processando || dados.partidaIniciada) return;
     setProcessando(true);
     try {
       const res = await fetch(`/api/sorteios/${dados.sorteio.id}/confirmar`, {
@@ -472,6 +475,7 @@ export function SorteioGestaoClient() {
     inscricaoId: string,
     estrelas: number | null,
   ) {
+    if (dados?.partidaIniciada) return;
     const anteriorEstrelas =
       dados?.titulares.find((t) => t.inscricaoId === inscricaoId)?.estrelas ??
       dados?.suplentesConvidados?.find((s) => s.inscricaoId === inscricaoId)
@@ -567,11 +571,13 @@ export function SorteioGestaoClient() {
   const convidadosTitularesSemEstrelas = convidadosLinhaTitularesSemEstrelas.filter(
     (t) => t.estrelas === null,
   ).length;
+  const partidaIniciada = Boolean(dados?.partidaIniciada);
   const alocadosMap = new Map(
     (dados?.alocacoes ?? []).map((a) => [a.inscricaoId, a]),
   );
   const modoEdicaoManual = Boolean(
-    dados?.sorteio &&
+    !partidaIniciada &&
+      dados?.sorteio &&
       dados.sorteio.tipo === "manual" &&
       dados.sorteio.status !== "confirmado",
   );
@@ -580,7 +586,7 @@ export function SorteioGestaoClient() {
   );
 
   async function finalizarEdicaoManual() {
-    if (!dados?.sorteio?.id) return;
+    if (!dados?.sorteio?.id || partidaIniciada) return;
     setProcessando(true);
     try {
       const res = await fetch(
@@ -619,7 +625,7 @@ export function SorteioGestaoClient() {
         onFechar={() => setModalBaseManualAberto(false)}
       />
 
-      {jogadorParaTrocar && dados && (
+      {jogadorParaTrocar && dados && !partidaIniciada && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center"
           role="dialog"
@@ -879,20 +885,22 @@ export function SorteioGestaoClient() {
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex min-w-0 items-center gap-2">
-                                    <button
-                                      type="button"
-                                      disabled={processando}
-                                      aria-label={`Trocar ${j.apelido}`}
-                                      title={`Trocar ${j.apelido} com outro time`}
-                                      onClick={() => setJogadorParaTrocar(j)}
-                                      className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
-                                    >
-                                      <ArrowLeftRight
-                                        size={14}
-                                        strokeWidth={ICON_STROKE}
-                                        aria-hidden="true"
-                                      />
-                                    </button>
+                                    {!partidaIniciada && (
+                                      <button
+                                        type="button"
+                                        disabled={processando}
+                                        aria-label={`Trocar ${j.apelido}`}
+                                        title={`Trocar ${j.apelido} com outro time`}
+                                        onClick={() => setJogadorParaTrocar(j)}
+                                        className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
+                                      >
+                                        <ArrowLeftRight
+                                          size={14}
+                                          strokeWidth={ICON_STROKE}
+                                          aria-hidden="true"
+                                        />
+                                      </button>
+                                    )}
                                     <span className="truncate font-bold text-[#1a1a2e]">
                                       {j.apelido}
                                       {j.papel === "linha" && j.estrelas
@@ -900,26 +908,38 @@ export function SorteioGestaoClient() {
                                         : ""}
                                     </span>
                                   </div>
-                                  <button
-                                    type="button"
-                                    disabled={processando}
-                                    onClick={() =>
-                                      moverJogador(
-                                        j.inscricaoId,
-                                        letra,
+                                  {partidaIniciada ? (
+                                    <span
+                                      className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
                                         j.papel === "goleiro"
-                                          ? "linha"
-                                          : "goleiro",
-                                      )
-                                    }
-                                    className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
-                                      j.papel === "goleiro"
-                                        ? "border border-amber-300 bg-amber-100 text-amber-900"
-                                        : "bg-[#e2e8f0] text-[#1a1a2e]"
-                                    }`}
-                                  >
-                                    {j.papel}
-                                  </button>
+                                          ? "border border-amber-300 bg-amber-100 text-amber-900"
+                                          : "bg-[#e2e8f0] text-[#1a1a2e]"
+                                      }`}
+                                    >
+                                      {j.papel}
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={processando}
+                                      onClick={() =>
+                                        moverJogador(
+                                          j.inscricaoId,
+                                          letra,
+                                          j.papel === "goleiro"
+                                            ? "linha"
+                                            : "goleiro",
+                                        )
+                                      }
+                                      className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
+                                        j.papel === "goleiro"
+                                          ? "border border-amber-300 bg-amber-100 text-amber-900"
+                                          : "bg-[#e2e8f0] text-[#1a1a2e]"
+                                      }`}
+                                    >
+                                      {j.papel}
+                                    </button>
+                                  )}
                                 </div>
                               </li>
                             ))}
@@ -991,6 +1011,20 @@ export function SorteioGestaoClient() {
           ) : (
             <>
               {/* Barra de ações */}
+          {partidaIniciada ? (
+            <section className="flex items-center gap-2.5 rounded-2xl border border-[#cbd5e1] bg-[#f8fafc] px-4 py-3.5 text-xs font-semibold text-[#475569]">
+              <Lock
+                size={ICON_SIZE.sm}
+                strokeWidth={ICON_STROKE}
+                className="shrink-0 text-[#0066e6]"
+                aria-hidden="true"
+              />
+              <span>
+                Partida já iniciada — a tela de sorteio está bloqueada apenas
+                para visualização.
+              </span>
+            </section>
+          ) : (
           <section
             ref={acoesRef}
             className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4"
@@ -1157,8 +1191,9 @@ export function SorteioGestaoClient() {
               </div>
             )}
           </section>
+          )}
 
-          {coletesAberto && grupoId && (
+          {!partidaIniciada && coletesAberto && grupoId && (
             <CoresColetesCard
               grupoId={grupoId}
               podeGerenciar={dados.permissoes.podeGestao}
@@ -1167,8 +1202,9 @@ export function SorteioGestaoClient() {
           )}
 
           {/* Estrelas de convidados pendentes (apenas quando faltar definir) */}
-          {(convidadosLinhaTitularesSemEstrelas.length > 0 ||
-            convidadosLinhaSuplentesSemEstrelas.length > 0) && (
+          {!partidaIniciada &&
+            (convidadosLinhaTitularesSemEstrelas.length > 0 ||
+              convidadosLinhaSuplentesSemEstrelas.length > 0) && (
             <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50/70 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1477,7 +1513,7 @@ export function SorteioGestaoClient() {
                     <p className="font-bold">
                       {dados.repeticao.alerta.mensagem}
                     </p>
-                    {dados.repeticao.alerta.exigeJustificativa && (
+                    {!partidaIniciada && dados.repeticao.alerta.exigeJustificativa && (
                       <input
                         type="text"
                         placeholder="Informe a justificativa obrigatória para confirmar..."
@@ -1489,6 +1525,7 @@ export function SorteioGestaoClient() {
                   </div>
                 )}
 
+                {!partidaIniciada && (
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   <button
                     type="button"
@@ -1520,6 +1557,7 @@ export function SorteioGestaoClient() {
                     </button>
                   )}
                 </div>
+                )}
               </section>
 
               {/* 3 colunas: Time A, Time B, Time C */}
@@ -1573,20 +1611,22 @@ export function SorteioGestaoClient() {
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex min-w-0 items-center gap-2">
-                                    <button
-                                      type="button"
-                                      disabled={processando}
-                                      aria-label={`Trocar ${j.apelido}`}
-                                      title={`Trocar ${j.apelido} com outro time`}
-                                      onClick={() => setJogadorParaTrocar(j)}
-                                      className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
-                                    >
-                                      <ArrowLeftRight
-                                        size={14}
-                                        strokeWidth={ICON_STROKE}
-                                        aria-hidden="true"
-                                      />
-                                    </button>
+                                    {!partidaIniciada && (
+                                      <button
+                                        type="button"
+                                        disabled={processando}
+                                        aria-label={`Trocar ${j.apelido}`}
+                                        title={`Trocar ${j.apelido} com outro time`}
+                                        onClick={() => setJogadorParaTrocar(j)}
+                                        className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
+                                      >
+                                        <ArrowLeftRight
+                                          size={14}
+                                          strokeWidth={ICON_STROKE}
+                                          aria-hidden="true"
+                                        />
+                                      </button>
+                                    )}
                                     <span className="truncate font-bold text-[#1a1a2e]">
                                       {j.apelido}
                                       {j.papel === "linha" && j.estrelas
@@ -1594,26 +1634,38 @@ export function SorteioGestaoClient() {
                                         : ""}
                                     </span>
                                   </div>
-                                  <button
-                                    type="button"
-                                    disabled={processando}
-                                    onClick={() =>
-                                      moverJogador(
-                                        j.inscricaoId,
-                                        letra,
+                                  {partidaIniciada ? (
+                                    <span
+                                      className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
                                         j.papel === "goleiro"
-                                          ? "linha"
-                                          : "goleiro",
-                                      )
-                                    }
-                                    className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
-                                      j.papel === "goleiro"
-                                        ? "border border-amber-300 bg-amber-100 text-amber-900"
-                                        : "bg-[#e2e8f0] text-[#1a1a2e]"
-                                    }`}
-                                  >
-                                    {j.papel}
-                                  </button>
+                                          ? "border border-amber-300 bg-amber-100 text-amber-900"
+                                          : "bg-[#e2e8f0] text-[#1a1a2e]"
+                                      }`}
+                                    >
+                                      {j.papel}
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={processando}
+                                      onClick={() =>
+                                        moverJogador(
+                                          j.inscricaoId,
+                                          letra,
+                                          j.papel === "goleiro"
+                                            ? "linha"
+                                            : "goleiro",
+                                        )
+                                      }
+                                      className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
+                                        j.papel === "goleiro"
+                                          ? "border border-amber-300 bg-amber-100 text-amber-900"
+                                          : "bg-[#e2e8f0] text-[#1a1a2e]"
+                                      }`}
+                                    >
+                                      {j.papel}
+                                    </button>
+                                  )}
                                 </div>
                               </li>
                             ))}
@@ -1626,6 +1678,7 @@ export function SorteioGestaoClient() {
               </div>
 
               {/* Lista de titulares (alocados aparecem riscados — PRD 9.7) */}
+              {!partidaIniciada && (
               <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
                 <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#5a6270]">
                   Titulares ({titulares.length}) — toque em A, B ou C para alocar
@@ -1682,6 +1735,7 @@ export function SorteioGestaoClient() {
                   })}
                 </ul>
               </section>
+              )}
             </>
           )}
             </>

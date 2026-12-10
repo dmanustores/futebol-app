@@ -197,11 +197,22 @@ describe("Regras de partidas ao vivo, empate e comando de voz", () => {
           saldo: 2,
         },
       ],
-      ranking: [],
+      ranking: [
+        {
+          inscricaoId: "m1",
+          apelido: "Rapha",
+          time: "A",
+          gols: 2,
+          assistencias: 1,
+        },
+      ],
       totalPartidas: 1,
       nomesTimes,
+      fraseAnimacao: "🔥 O resto agora é resenha!",
     });
     assert.ok(resumo.includes("Time Azul: 1V 0E 0D"));
+    assert.ok(resumo.includes("🔥 O resto agora é resenha!"));
+    assert.equal(resumo.includes("Artilharia e assistências"), false);
   });
 
   it("sugere Time A x Time B no modo sequencial e sorteia par válido no modo aleatório", () => {

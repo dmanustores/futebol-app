@@ -102,7 +102,7 @@ export async function PATCH(
         retomada_em: agora,
       })
       .eq("id", partidaId);
-    return jsonOk({ ok: true, status: "em_andamento" });
+    return jsonOk({ ok: true, status: "em_andamento", retomada_em: agora });
   }
 
   // Encerrar partida

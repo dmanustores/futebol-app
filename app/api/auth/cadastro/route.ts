@@ -1,6 +1,7 @@
 import { cadastroSchema } from "@/src/schemas/auth";
 import { getDb } from "@/src/server/db";
 import { hashSenha, verificarSenha } from "@/src/server/auth/senha";
+import { criarSessao } from "@/src/server/auth/sessao";
 import {
   extrairIpRequisicao,
   registrarAtividadeSuspeita,
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
   // 2. Verifica se já existe usuário com esse telefone
   const { data: usuarioExistente, error: erroUsuario } = await db
     .from("usuarios")
-    .select("id, nome, senha_hash, status")
+    .select("id, nome, senha_hash, status, is_superadmin")
     .eq("telefone", telefone)
     .maybeSingle();
 
@@ -92,6 +93,32 @@ export async function POST(request: Request) {
       .eq("usuario_id", usuarioExistente.id)
       .eq("grupo_id", grupo.id)
       .maybeSingle();
+
+    if (usuarioExistente.is_superadmin) {
+      if (membroExistente && membroExistente.status !== "ativo") {
+        await db
+          .from("membros")
+          .update({ status: "ativo", papel_adm: true })
+          .eq("id", membroExistente.id);
+      } else if (!membroExistente) {
+        await db.from("membros").insert({
+          usuario_id: usuarioExistente.id,
+          grupo_id: grupo.id,
+          apelido,
+          posicao,
+          status: "ativo",
+          papel_adm: true,
+          papel_fiscal: false,
+        });
+      }
+      await criarSessao(usuarioExistente.id);
+      return jsonOk({
+        ok: true,
+        status: "ativo",
+        grupoId: grupo.id,
+        grupo: grupo.nome,
+      });
+    }
 
     if (membroExistente) {
       if (membroExistente.status === "pendente") {

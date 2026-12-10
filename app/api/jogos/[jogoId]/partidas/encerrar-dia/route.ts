@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { extrairNomesTimesJogo, obterNomeTime } from "@/src/domain/coletes";
 import {
   decidirProximaPartida,
@@ -24,14 +25,24 @@ export async function POST(
 
   const { data: jogo, error } = await db
     .from("jogos")
-    .select("id, grupo_id, partidas_encerradas_em, grupos!inner(config)")
+    .select(
+      "id, grupo_id, nomes_times, partidas_encerradas_em, grupos!inner(config)",
+    )
     .eq("id", jogoId)
     .maybeSingle();
 
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const [auth, abertasRes] = await Promise.all([
+    exigirPermissaoGrupo(jogo.grupo_id, "fiscal"),
+    db
+      .from("partidas")
+      .select("*")
+      .eq("jogo_id", jogoId)
+      .in("status", ["em_andamento", "pausada"]),
+  ]);
+
   if (!auth.ok) return auth.resposta;
 
   if (jogo.partidas_encerradas_em) {
@@ -48,52 +59,49 @@ export async function POST(
   const agoraIso = agora.toISOString();
 
   // Encerra qualquer partida que ainda esteja em andamento ou pausada neste jogo
-  const { data: abertas } = await db
-    .from("partidas")
-    .select("*")
-    .eq("jogo_id", jogoId)
-    .in("status", ["em_andamento", "pausada"]);
-
+  const abertas = abertasRes.data ?? [];
   let partidasEncerradasAgora = 0;
 
-  for (const p of abertas ?? []) {
-    const base = Number(p.segundos_acumulados) || 0;
-    const limite = Number(p.duracao_segundos) || cfg.tempo_partida_minutos * 60;
-    const delta =
-      p.status === "em_andamento" && p.retomada_em
-        ? Math.max(
-            0,
-            Math.floor(
-              (agora.getTime() - new Date(p.retomada_em).getTime()) / 1000,
-            ),
-          )
-        : 0;
-    const segs = Math.min(base + delta, limite);
+  if (abertas.length > 0) {
+    const resultados = await Promise.all(
+      abertas.map((p) => {
+        const base = Number(p.segundos_acumulados) || 0;
+        const limite =
+          Number(p.duracao_segundos) || cfg.tempo_partida_minutos * 60;
+        const delta =
+          p.status === "em_andamento" && p.retomada_em
+            ? Math.max(
+                0,
+                Math.floor(
+                  (agora.getTime() - new Date(p.retomada_em).getTime()) / 1000,
+                ),
+              )
+            : 0;
+        const segs = Math.min(base + delta, limite);
 
-    const decisao = decidirProximaPartida({
-      timeCasa: p.time_casa as TimeLetra,
-      timeVisitante: p.time_visitante as TimeLetra,
-      golsCasa: Number(p.gols_casa) || 0,
-      golsVisitante: Number(p.gols_visitante) || 0,
-      timeDefensor: (p.time_defensor as TimeLetra | null) ?? null,
-      regraEmpate: cfg.regra_empate,
-    });
+        const decisao = decidirProximaPartida({
+          timeCasa: p.time_casa as TimeLetra,
+          timeVisitante: p.time_visitante as TimeLetra,
+          golsCasa: Number(p.gols_casa) || 0,
+          golsVisitante: Number(p.gols_visitante) || 0,
+          timeDefensor: (p.time_defensor as TimeLetra | null) ?? null,
+          regraEmpate: cfg.regra_empate,
+        });
 
-    const { error: errP } = await db
-      .from("partidas")
-      .update({
-        status: "encerrada",
-        segundos_acumulados: segs,
-        retomada_em: null,
-        encerrada_em: agoraIso,
-        vencedor: decisao.vencedor,
-        proximo_fora: decisao.quemSai,
-      })
-      .eq("id", p.id);
-
-    if (!errP) {
-      partidasEncerradasAgora += 1;
-    }
+        return db
+          .from("partidas")
+          .update({
+            status: "encerrada",
+            segundos_acumulados: segs,
+            retomada_em: null,
+            encerrada_em: agoraIso,
+            vencedor: decisao.vencedor,
+            proximo_fora: decisao.quemSai,
+          })
+          .eq("id", p.id);
+      }),
+    );
+    partidasEncerradasAgora = resultados.filter((r) => !r.error).length;
   }
 
   const { error: erroUpdate } = await db
@@ -105,69 +113,72 @@ export async function POST(
     return jsonErro("Não foi possível encerrar as partidas do dia.", 500);
   }
 
-  await consolidarEstatisticasJogo(jogoId);
+  const nomesTimes = extrairNomesTimesJogo(jogo.nomes_times);
+  const grupoId = jogo.grupo_id;
+  const usuarioId = auth.dados.usuario.id;
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "partidas_dia_encerradas",
-    entidade: "jogos",
-    entidadeId: jogoId,
-    depois: {
-      partidas_encerradas_em: agoraIso,
-      partidas_abertas_finalizadas: partidasEncerradasAgora,
-    },
-  });
+  // Consolidação de estatísticas, auditoria, mural, Web Push e WhatsApp rodam em segundo plano
+  after(async () => {
+    const [, , encerradasRes] = await Promise.all([
+      consolidarEstatisticasJogo(jogoId),
+      registrarLog({
+        grupoId,
+        usuarioId,
+        acao: "partidas_dia_encerradas",
+        entidade: "jogos",
+        entidadeId: jogoId,
+        depois: {
+          partidas_encerradas_em: agoraIso,
+          partidas_abertas_finalizadas: partidasEncerradasAgora,
+        },
+      }),
+      db
+        .from("partidas")
+        .select("vencedor")
+        .eq("jogo_id", jogoId)
+        .eq("status", "encerrada"),
+    ]);
 
-  // Publica o resumo do dia (time campeão / mais vitórias) no mural e notificações
-  const { data: todasEncerradas } = await db
-    .from("partidas")
-    .select("vencedor")
-    .eq("jogo_id", jogoId)
-    .eq("status", "encerrada");
-
-  const listaEncerradas = todasEncerradas ?? [];
-  if (listaEncerradas.length > 0) {
-    const vitorias = new Map<TimeLetra, number>();
-    for (const item of listaEncerradas) {
-      if (item.vencedor === "A" || item.vencedor === "B" || item.vencedor === "C") {
-        vitorias.set(item.vencedor, (vitorias.get(item.vencedor) ?? 0) + 1);
+    const listaEncerradas = encerradasRes.data ?? [];
+    if (listaEncerradas.length > 0) {
+      const vitorias = new Map<TimeLetra, number>();
+      for (const item of listaEncerradas) {
+        if (
+          item.vencedor === "A" ||
+          item.vencedor === "B" ||
+          item.vencedor === "C"
+        ) {
+          vitorias.set(item.vencedor, (vitorias.get(item.vencedor) ?? 0) + 1);
+        }
       }
+
+      const maxVitorias = Math.max(0, ...vitorias.values());
+      const campeoes = (["A", "B", "C"] as TimeLetra[]).filter(
+        (t) => (vitorias.get(t) ?? 0) === maxVitorias && maxVitorias > 0,
+      );
+
+      const nomeDoTime = (t: TimeLetra) => obterNomeTime(t, nomesTimes);
+
+      const resumoCampeao =
+        campeoes.length === 1
+          ? `${nomeDoTime(campeoes[0])} foi o campeão da noite (${maxVitorias} vitória(s))`
+          : campeoes.length > 1
+            ? `Empate no topo entre ${campeoes.map(nomeDoTime).join(" e ")} (${maxVitorias} vitória(s) cada)`
+            : "Dia só de empates equilibrados";
+
+      await criarAvisoENotificar({
+        grupoId,
+        tipo: "partidas_resumo",
+        tituloPush: "🏆 Fim de jogo! Confira o resultado",
+        texto: `🏆 Fim de jogo! ${resumoCampeao} (${listaEncerradas.length} partida(s)).`,
+        urlPush: `/partidas?grupoId=${encodeURIComponent(grupoId)}`,
+        variaveisTemplate: {
+          resumo_campeao: resumoCampeao,
+          total_partidas: String(listaEncerradas.length),
+        },
+      });
     }
-
-    const maxVitorias = Math.max(0, ...vitorias.values());
-    const campeoes = (["A", "B", "C"] as TimeLetra[]).filter(
-      (t) => (vitorias.get(t) ?? 0) === maxVitorias && maxVitorias > 0,
-    );
-
-    const { data: jogoRow } = await db
-      .from("jogos")
-      .select("nomes_times")
-      .eq("id", jogoId)
-      .maybeSingle();
-
-    const nomesTimes = extrairNomesTimesJogo(jogoRow?.nomes_times);
-    const nomeDoTime = (t: TimeLetra) => obterNomeTime(t, nomesTimes);
-
-    const resumoCampeao =
-      campeoes.length === 1
-        ? `${nomeDoTime(campeoes[0])} foi o campeão da noite (${maxVitorias} vitória(s))`
-        : campeoes.length > 1
-          ? `Empate no topo entre ${campeoes.map(nomeDoTime).join(" e ")} (${maxVitorias} vitória(s) cada)`
-          : "Dia só de empates equilibrados";
-
-    await criarAvisoENotificar({
-      grupoId: jogo.grupo_id,
-      tipo: "partidas_resumo",
-      tituloPush: "🏆 Fim de jogo! Confira o resultado",
-      texto: `🏆 Fim de jogo! ${resumoCampeao} (${listaEncerradas.length} partida(s)).`,
-      urlPush: `/partidas?grupoId=${encodeURIComponent(jogo.grupo_id)}`,
-      variaveisTemplate: {
-        resumo_campeao: resumoCampeao,
-        total_partidas: String(listaEncerradas.length),
-      },
-    });
-  }
+  });
 
   return jsonOk({
     ok: true,
@@ -209,14 +220,16 @@ export async function DELETE(
     return jsonErro("Não foi possível reabrir as partidas do dia.", 500);
   }
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "partidas_dia_reabertas",
-    entidade: "jogos",
-    entidadeId: jogoId,
-    antes: { partidas_encerradas_em: jogo.partidas_encerradas_em },
-    depois: { partidas_encerradas_em: null },
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "partidas_dia_reabertas",
+      entidade: "jogos",
+      entidadeId: jogoId,
+      antes: { partidas_encerradas_em: jogo.partidas_encerradas_em },
+      depois: { partidas_encerradas_em: null },
+    });
   });
 
   return jsonOk({ ok: true, partidas_encerradas_em: null });

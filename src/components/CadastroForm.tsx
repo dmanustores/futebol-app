@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import {
   mascararTelefoneDigitacao,
@@ -9,6 +10,9 @@ import {
 } from "@/src/lib/telefone";
 
 export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
+  const searchParams = useSearchParams();
+  const autoEntrar = searchParams.get("auto") === "1";
+  const autoTentadoRef = useRef(false);
   const [grupoId, setGrupoId] = useState<string | null>(null);
   const [nomeGrupo, setNomeGrupo] = useState<string | null>(null);
   const [usuarioLogado, setUsuarioLogado] = useState<{
@@ -50,17 +54,49 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
         if (!ativo) return;
         if (!res.ok) {
           setErroConvite("Link de convite inválido ou expirado.");
-        } else {
-          setGrupoId(data.grupo?.id ?? null);
-          setNomeGrupo(data.grupo?.nome ?? "Grupo");
-          setUsuarioLogado(data.usuarioLogado ?? null);
-          setStatusMembro(data.statusMembro ?? null);
-          if (data.usuarioLogado?.nome) {
-            const primeiro =
-              String(data.usuarioLogado.nome).trim().split(/\s+/)[0] ?? "";
-            if (primeiro.length >= 2) {
-              setApelido((atual) => atual || primeiro);
-            }
+          return;
+        }
+        const gId: string | null = data.grupo?.id ?? null;
+        const logado = data.usuarioLogado ?? null;
+        const stMembro = data.statusMembro ?? null;
+
+        if (
+          autoEntrar &&
+          !autoTentadoRef.current &&
+          logado &&
+          (logado.isSuperadmin || stMembro === "ativo")
+        ) {
+          autoTentadoRef.current = true;
+          if (stMembro === "ativo" && gId) {
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign(`/lista?grupoId=${encodeURIComponent(gId)}`);
+            return;
+          }
+          const resEntrar = await fetch(
+            `/api/convites/${encodeURIComponent(codigoConvite)}/entrar`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({}),
+            },
+          );
+          const dataEntrar = await resEntrar.json();
+          if (resEntrar.ok && dataEntrar.status === "ativo" && (dataEntrar.grupoId || gId)) {
+            const alvoId = dataEntrar.grupoId || gId;
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign(`/lista?grupoId=${encodeURIComponent(alvoId)}`);
+            return;
+          }
+        }
+
+        setGrupoId(gId);
+        setNomeGrupo(data.grupo?.nome ?? "Grupo");
+        setUsuarioLogado(logado);
+        setStatusMembro(stMembro);
+        if (logado?.nome) {
+          const primeiro = String(logado.nome).trim().split(/\s+/)[0] ?? "";
+          if (primeiro.length >= 2) {
+            setApelido((atual) => atual || primeiro);
           }
         }
       })
@@ -73,7 +109,7 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
     return () => {
       ativo = false;
     };
-  }, [codigoConvite]);
+  }, [autoEntrar, codigoConvite]);
 
   async function entrarLogadoNoGrupo(abrirListaDireto: boolean) {
     if (enviando) return;
@@ -169,6 +205,14 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
         return;
       }
 
+      if (data.status === "ativo" && data.grupoId) {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign(
+          `/lista?grupoId=${encodeURIComponent(data.grupoId)}`,
+        );
+        return;
+      }
+
       setSucesso(
         data.mensagem ||
           "Cadastro enviado! Aguarde a aprovação do ADM do grupo.",
@@ -181,7 +225,7 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
   }
 
   const urlLoginComRetorno = `/login?next=${encodeURIComponent(
-    `/cadastro/${codigoConvite}`,
+    `/cadastro/${codigoConvite}?auto=1`,
   )}`;
   const urlLoginParaLista = grupoId
     ? `/login?next=${encodeURIComponent(`/lista?grupoId=${grupoId}`)}`

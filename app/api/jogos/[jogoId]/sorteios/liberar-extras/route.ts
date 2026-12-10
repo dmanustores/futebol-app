@@ -8,6 +8,7 @@ import {
   verificarPermissaoMembro,
 } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { exigirNenhumaPartidaIniciada } from "@/src/server/sorteio";
 
 /**
  * POST /api/jogos/[jogoId]/sorteios/liberar-extras
@@ -35,9 +36,13 @@ export async function POST(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const membro = await obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id);
+  const [membro, travaPartida] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    exigirNenhumaPartidaIniciada(jogoId),
+  ]);
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
+  if (!travaPartida.ok) return travaPartida.resposta;
 
   if (jogo.sorteios_auto_extras_liberados) {
     return jsonOk({

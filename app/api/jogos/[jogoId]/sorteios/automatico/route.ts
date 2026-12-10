@@ -15,6 +15,7 @@ import {
 } from "@/src/server/guards";
 import {
   contarSuplentesElegiveisParaSorteio,
+  exigirNenhumaPartidaIniciada,
   gerarESalvarSorteioAutomaticoJogo,
   obterTitularesParaSorteio,
 } from "@/src/server/sorteio";
@@ -42,13 +43,15 @@ export async function POST(
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
   const agora = new Date();
-  const [membro] = await Promise.all([
+  const [membro, travaPartida] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    exigirNenhumaPartidaIniciada(jogoId),
     executarTickGrupo(jogo.grupo_id, agora),
   ]);
 
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
+  if (!travaPartida.ok) return travaPartida.resposta;
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const fuso = grupo?.fuso || "America/Sao_Paulo";

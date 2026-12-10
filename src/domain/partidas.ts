@@ -509,9 +509,10 @@ export function interpretarComandoVoz(
 export function gerarTextoResumoPartidas(params: {
   grupoNome: string;
   classificacao: LinhaClassificacao[];
-  ranking: LinhaRankingJogador[];
+  ranking?: LinhaRankingJogador[];
   totalPartidas: number;
   nomesTimes?: Partial<Record<TimeLetra, { nome: string }>> | null;
+  fraseAnimacao?: string;
 }): string {
   const nomeDoTime = (letra: TimeLetra) => {
     const custom = params.nomesTimes?.[letra]?.nome?.trim();
@@ -520,9 +521,9 @@ export function gerarTextoResumoPartidas(params: {
   };
 
   const linhas: string[] = [
-    `⚽ Resultado final — ${params.grupoNome} (${params.totalPartidas} partidas)`,
+    `⚽ Resultado final — ${params.grupoNome} (${params.totalPartidas} ${params.totalPartidas === 1 ? "partida" : "partidas"})`,
     "",
-    "🏆 Classificação (Vitórias / Empates / Derrotas):",
+    "🏆 Classificação (V / E / D):",
   ];
 
   for (const c of params.classificacao) {
@@ -531,18 +532,10 @@ export function gerarTextoResumoPartidas(params: {
     );
   }
 
-  if (params.ranking.length > 0) {
-    linhas.push("", "🔥 Artilharia e assistências:");
-    for (const j of params.ranking.slice(0, 8)) {
-      const partes = [];
-      if (j.gols > 0) partes.push(`${j.gols} gol${j.gols > 1 ? "s" : ""}`);
-      if (j.assistencias > 0)
-        partes.push(
-          `${j.assistencias} assist.${j.assistencias > 1 ? "" : ""}`,
-        );
-      linhas.push(`• ${j.apelido}: ${partes.join(" · ")}`);
-    }
-  }
+  const chamada =
+    params.fraseAnimacao?.trim() ||
+    "📲 Confira os gols, assistências e todos os detalhes no link abaixo:";
+  linhas.push("", chamada);
 
   return linhas.join("\n");
 }

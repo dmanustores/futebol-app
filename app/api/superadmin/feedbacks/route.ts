@@ -43,6 +43,9 @@ export async function GET(request: Request) {
   }
   if (parsed.data.tipo) {
     query = query.eq("tipo", parsed.data.tipo);
+  } else {
+    // Relatos do tipo 'bug' ficam centralizados exclusivamente no Radar de erros
+    query = query.in("tipo", ["sugestao", "duvida"]);
   }
 
   const [
@@ -54,11 +57,13 @@ export async function GET(request: Request) {
     db
       .from("feedbacks")
       .select("id", { count: "exact", head: true })
-      .eq("status", "novo"),
+      .eq("status", "novo")
+      .in("tipo", ["sugestao", "duvida"]),
     db
       .from("feedbacks")
       .select("id", { count: "exact", head: true })
-      .eq("status", "resolvido"),
+      .eq("status", "resolvido")
+      .in("tipo", ["sugestao", "duvida"]),
   ]);
 
   if (error || countError || resolvidosError) {

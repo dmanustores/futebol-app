@@ -3,6 +3,7 @@ import { atualizarEstrelasSchema } from "@/src/schemas/membros";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { exigirNenhumaPartidaIniciada } from "@/src/server/sorteio";
 
 /**
  * PATCH /api/inscricoes/[inscricaoId]/estrelas
@@ -48,8 +49,12 @@ export async function PATCH(
     ? inscricao.jogos[0]
     : inscricao.jogos;
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const [auth, travaPartida] = await Promise.all([
+    exigirPermissaoGrupo(jogo.grupo_id, "fiscal"),
+    exigirNenhumaPartidaIniciada(inscricao.jogo_id),
+  ]);
   if (!auth.ok) return auth.resposta;
+  if (!travaPartida.ok) return travaPartida.resposta;
 
   if (!inscricao.eh_convidado) {
     return jsonErro(

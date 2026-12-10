@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Lock,
   RefreshCw,
   Shuffle,
   SlidersHorizontal,
@@ -58,6 +59,7 @@ interface TimesData {
   fuso: string;
   jogoDataHora: string;
   podeGestao: boolean;
+  partidaIniciada?: boolean;
   sorteioAutomaticoLiberado?: boolean;
   horarioSorteioAutomatico?: string;
   qtdAutomaticos?: number;
@@ -191,6 +193,7 @@ export function TimesClient() {
           fuso: jsonSort.grupo?.fuso || fusoAlvo,
           jogoDataHora: jsonSort.jogo?.data_hora ?? jogoDataHoraAlvo,
           podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
+          partidaIniciada: Boolean(jsonSort.partidaIniciada),
           sorteioAutomaticoLiberado: jsonSort.sorteioAutomaticoLiberado,
           horarioSorteioAutomatico: jsonSort.horarioSorteioAutomatico,
           qtdAutomaticos: jsonSort.qtdAutomaticos,
@@ -291,7 +294,7 @@ export function TimesClient() {
   }
 
   async function refazerSorteio() {
-    if (!dados?.jogoId || processandoAcao) return;
+    if (!dados?.jogoId || processandoAcao || dados.partidaIniciada) return;
     setProcessandoAcao(true);
     setAcaoEmCurso("refazer");
     try {
@@ -320,7 +323,7 @@ export function TimesClient() {
   }
 
   async function liberarMaisDoisSorteios() {
-    if (!dados?.jogoId || processandoAcao) return;
+    if (!dados?.jogoId || processandoAcao || dados.partidaIniciada) return;
     setProcessandoAcao(true);
     setAcaoEmCurso("liberar");
     try {
@@ -345,7 +348,7 @@ export function TimesClient() {
   }
 
   async function abrirMontagemManualComBase(copiarDeSorteioId?: string) {
-    if (!dados?.jogoId || processandoAcao) return;
+    if (!dados?.jogoId || processandoAcao || dados.partidaIniciada) return;
     setProcessandoAcao(true);
     try {
       const res = await fetch(`/api/jogos/${dados.jogoId}/sorteios/rascunho`, {
@@ -372,6 +375,7 @@ export function TimesClient() {
   }
 
   function clicarAjustarManual() {
+    if (dados?.partidaIniciada) return;
     if ((dados?.sorteios?.length ?? 0) > 0) {
       setModalManualAberto(true);
       return;
@@ -382,7 +386,7 @@ export function TimesClient() {
   }
 
   async function confirmarSorteioSelecionado() {
-    if (!dados?.sorteio?.id || processandoAcao) return;
+    if (!dados?.sorteio?.id || processandoAcao || dados.partidaIniciada) return;
     setProcessandoAcao(true);
     setAcaoEmCurso("confirmar");
     try {
@@ -500,6 +504,7 @@ export function TimesClient() {
     }
   }
 
+  const partidaIniciada = Boolean(dados?.partidaIniciada);
   const qtdAutomaticos = dados?.qtdAutomaticos ?? 0;
   const limiteAutomaticos = dados?.limiteAutomaticos ?? 2;
   const extrasLiberados = Boolean(dados?.sorteiosAutoExtrasLiberados);
@@ -632,11 +637,13 @@ export function TimesClient() {
             Sorteio ainda não confirmado
           </p>
           <p className="text-sm text-[#5a6270]">
-            {dados?.podeGestao
-              ? "Realize e confirme o sorteio em Gestão → Sorteio para publicar os 3 times da rodada."
-              : "Assim que o ADM ou FISCAL confirmar o sorteio da rodada, os 3 times aparecerão aqui."}
+            {partidaIniciada
+              ? "Já há partida iniciada nesta rodada. O sorteio está bloqueado apenas para visualização."
+              : dados?.podeGestao
+                ? "Realize e confirme o sorteio em Gestão → Sorteio para publicar os 3 times da rodada."
+                : "Assim que o ADM ou FISCAL confirmar o sorteio da rodada, os 3 times aparecerão aqui."}
           </p>
-          {dados?.podeGestao && (
+          {dados?.podeGestao && !partidaIniciada && (
             <div className="pt-1">
               <Link
                 href={
@@ -653,8 +660,22 @@ export function TimesClient() {
         </div>
       ) : (
         <>
-          {dados.podeGestao && (
-            <div className="space-y-3 rounded-2xl border border-[#bfdbfe] bg-[#e8f4ff] p-4 text-xs text-[#021849]">
+          {dados.podeGestao &&
+            (partidaIniciada ? (
+              <div className="flex items-center gap-2 rounded-2xl border border-[#cbd5e1] bg-[#f8fafc] px-4 py-3 text-xs font-semibold text-[#475569]">
+                <Lock
+                  size={ICON_SIZE.sm}
+                  strokeWidth={ICON_STROKE}
+                  className="shrink-0 text-[#0066e6]"
+                  aria-hidden="true"
+                />
+                <span>
+                  Partida já iniciada — sorteio bloqueado para alterações
+                  (apenas visualização).
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-2xl border border-[#bfdbfe] bg-[#e8f4ff] p-4 text-xs text-[#021849]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">
                   {dados.sorteio.status === "confirmado"
@@ -734,7 +755,7 @@ export function TimesClient() {
                 </div>
               )}
             </div>
-          )}
+            ))}
 
           {dados.sorteio.status === "desatualizado" && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
@@ -742,7 +763,7 @@ export function TimesClient() {
                 Sorteio desatualizado: houve alteração na lista de titulares
                 após a confirmação. Aguarde o ajuste do FISCAL ou ADM.
               </span>
-              {dados.podeGestao && (
+              {dados.podeGestao && !partidaIniciada && (
                 <Link
                   href={
                     grupoId
@@ -868,6 +889,7 @@ export function TimesClient() {
                   )}
 
                   {mostrarTimes &&
+                    !partidaIniciada &&
                     dados.sorteio &&
                     dados.sorteio.status !== "confirmado" && (
                     <div className="space-y-2.5">

@@ -513,7 +513,6 @@ export function FeedbacksSuperadminClient() {
               className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm font-medium text-[#1a1a2e]"
             >
               <option value="">Todos os tipos</option>
-              <option value="bug">Erro</option>
               <option value="sugestao">Sugestão</option>
               <option value="duvida">Dúvida</option>
             </select>
@@ -556,16 +555,32 @@ export function FeedbacksSuperadminClient() {
                       {item.usuario_nome}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="truncate rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-medium text-[#5a6270]">
                       {item.grupo_nome || "Sem grupo"}
                     </span>
-                    <time
-                      dateTime={item.criado_em}
-                      className="shrink-0 text-xs font-medium text-[#5a6270]"
-                    >
-                      {formatarDataBr(item.criado_em)}
-                    </time>
+                    {item.status === "em_analise" ? (
+                      <time
+                        dateTime={item.atualizado_em}
+                        className="inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800"
+                      >
+                        Em análise · {formatarDataBr(item.atualizado_em)}
+                      </time>
+                    ) : item.status === "resolvido" ? (
+                      <time
+                        dateTime={item.atualizado_em}
+                        className="inline-flex shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800"
+                      >
+                        Resolvido · {formatarDataBr(item.atualizado_em)}
+                      </time>
+                    ) : (
+                      <time
+                        dateTime={item.criado_em}
+                        className="shrink-0 text-xs font-medium text-[#5a6270]"
+                      >
+                        {formatarDataBr(item.criado_em)}
+                      </time>
+                    )}
                   </div>
                 </div>
 
@@ -601,6 +616,19 @@ export function FeedbacksSuperadminClient() {
                     Detalhes técnicos
                   </summary>
                   <div className="mt-2 space-y-1 border-t border-[#e2e8f0] pt-2">
+                    <p>
+                      <strong className="text-[#1a1a2e]">Enviado em:</strong>{" "}
+                      {formatarDataBr(item.criado_em)}
+                      {item.atualizado_em !== item.criado_em && (
+                        <>
+                          {" "}·{" "}
+                          <strong className="text-[#1a1a2e]">
+                            Atualizado em:
+                          </strong>{" "}
+                          {formatarDataBr(item.atualizado_em)}
+                        </>
+                      )}
+                    </p>
                     <p>
                       <strong className="text-[#1a1a2e]">Tela:</strong>{" "}
                       {item.rota || "Não informada"}

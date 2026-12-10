@@ -415,9 +415,12 @@ export function PartidasClient() {
             setToastMsg(msg);
           } else if (jsonPart.encerradaAutomaticamente) {
             const enc = jsonPart.encerradaAutomaticamente;
+            const semDefensor = enc.numero === 1 || !partidaAtual?.time_defensor;
             const msg =
               enc.vencedor === "empate"
-                ? `Empate! ${obterNomeTime(enc.quemSai, nomesAtuais)} sai, ${obterNomeTime(enc.quemFica, nomesAtuais)} fica.`
+                ? semDefensor
+                  ? "Empate na 1ª partida! Decidam no Par ou Ímpar e escolham os times abaixo."
+                  : `Empate! ${obterNomeTime(enc.quemSai, nomesAtuais)} sai, ${obterNomeTime(enc.quemFica, nomesAtuais)} fica.`
                 : `Vitória do ${obterNomeTime(enc.vencedor, nomesAtuais)}!`;
             setAlertaFimVisual(msg);
             setToastTipo("sucesso");
@@ -561,12 +564,24 @@ export function PartidasClient() {
         setToastMsg(json.erro || "Não foi possível iniciar a partida.");
         return;
       }
+      const novaPartida = json.partida as PartidaItem;
       partidaExpiradaTratadaRef.current = null;
       setAlertaFimVisual(null);
       setColetesAberto(false);
+      setAgoraMs(Date.now());
+      setDados((atual) =>
+        atual
+          ? {
+              ...atual,
+              partidaAtiva: novaPartida,
+              partidas: atual.partidas.some((p) => p.id === novaPartida.id)
+                ? atual.partidas
+                : [...atual.partidas, novaPartida],
+            }
+          : atual,
+      );
       setToastTipo("sucesso");
-      setToastMsg(`Partida #${json.partida.numero} iniciada!`);
-      await recarregarPartidas(jogoId);
+      setToastMsg(`Partida #${novaPartida.numero} iniciada!`);
     } finally {
       setProcessando(false);
     }
@@ -599,15 +614,53 @@ export function PartidasClient() {
           | TimeLetra
           | "empate"
           | undefined;
+        const semDefensor =
+          dados.partidaAtiva.numero === 1 || !dados.partidaAtiva.time_defensor;
         setToastMsg(
-          vencedor === "empate" && quemSai && quemFica
-            ? `Empate! ${obterNomeTime(quemSai, dados.nomesTimes)} sai, ${obterNomeTime(quemFica, dados.nomesTimes)} fica.`
-            : vencedor && vencedor !== "empate"
-              ? `Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
-              : "Partida encerrada!",
+          vencedor === "empate" && semDefensor && !quemSaiManual
+            ? "Empate na 1ª partida! Decidam no Par ou Ímpar e escolham os times abaixo."
+            : vencedor === "empate" && quemSai && quemFica
+              ? `Empate! ${obterNomeTime(quemSai, dados.nomesTimes)} sai, ${obterNomeTime(quemFica, dados.nomesTimes)} fica.`
+              : vencedor && vencedor !== "empate"
+                ? `Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
+                : "Partida encerrada!",
         );
       } else {
+        const partidaIdAtual = dados.partidaAtiva.id;
+        setAgoraMs(Date.now());
+        setDados((atual) => {
+          if (!atual?.partidaAtiva || atual.partidaAtiva.id !== partidaIdAtual) {
+            return atual;
+          }
+          const atualizada: PartidaItem =
+            acao === "pausar"
+              ? {
+                  ...atual.partidaAtiva,
+                  status: "pausada",
+                  segundos_acumulados:
+                    typeof json.segundos_acumulados === "number"
+                      ? json.segundos_acumulados
+                      : atual.partidaAtiva.segundos_acumulados,
+                  retomada_em: null,
+                }
+              : {
+                  ...atual.partidaAtiva,
+                  status: "em_andamento",
+                  retomada_em:
+                    (json.retomada_em as string | undefined) ??
+                    new Date().toISOString(),
+                };
+          return {
+            ...atual,
+            partidaAtiva: atualizada,
+            partidas: atual.partidas.map((p) =>
+              p.id === partidaIdAtual ? atualizada : p,
+            ),
+          };
+        });
         setToastMsg(acao === "pausar" ? "Partida pausada." : "Partida retomada!");
+        setTimeGolAberto(null);
+        return;
       }
       setTimeGolAberto(null);
       if (jogoId) {
@@ -636,9 +689,23 @@ export function PartidasClient() {
       setModalEncerrarDiaAberto(false);
       setConfirmouEncerrarDia(false);
       setAlertaFimVisual(null);
+      setDados((atual) =>
+        atual
+          ? {
+              ...atual,
+              partidasDiaEncerradas: true,
+              partidasEncerradasEm:
+                (json.partidas_encerradas_em as string | null) ??
+                new Date().toISOString(),
+              partidaAtiva: null,
+            }
+          : atual,
+      );
       setToastTipo("sucesso");
       setToastMsg("Partidas do dia encerradas!");
-      await recarregarPartidas(jogoId);
+      if ((json.partidasEncerradasAgora ?? 0) > 0) {
+        await recarregarPartidas(jogoId);
+      }
     } finally {
       setProcessando(false);
     }
@@ -658,9 +725,17 @@ export function PartidasClient() {
         return;
       }
       setModalReabrirDiaAberto(false);
+      setDados((atual) =>
+        atual
+          ? {
+              ...atual,
+              partidasDiaEncerradas: false,
+              partidasEncerradasEm: null,
+            }
+          : atual,
+      );
       setToastTipo("sucesso");
       setToastMsg("Partidas do dia reabertas! Já é possível iniciar novas partidas.");
-      await recarregarPartidas(jogoId);
     } finally {
       setProcessando(false);
     }
@@ -1288,20 +1363,19 @@ export function PartidasClient() {
                           if (regra === "manual") {
                             linhaPrincipal = "Em caso de empate";
                             linhaDetalhe = "(ADM/FISCAL define quem sai)";
+                          } else if (partidaAtiva.numero === 1 || !defensor) {
+                            linhaPrincipal =
+                              "Em caso de empate, decide no Par ou Ímpar";
+                            linhaDetalhe =
+                              partidaAtiva.numero === 1
+                                ? "(1ª partida · sem vencedor anterior)"
+                                : "(Sem vencedor anterior)";
                           } else if (regra === "sai_quem_entrou_por_ultimo") {
-                            linhaPrincipal = defensor
-                              ? `Em caso de empate, fica ${obterNomeTime(defensor, nomesTimes)}`
-                              : "Em caso de empate, sai quem entrou por último";
-                            linhaDetalhe = defensor
-                              ? "(Sai Quem Entrou Agora)"
-                              : null;
+                            linhaPrincipal = `Em caso de empate, fica ${obterNomeTime(defensor, nomesTimes)}`;
+                            linhaDetalhe = "(Sai Quem Entrou Agora)";
                           } else {
-                            linhaPrincipal = defensor
-                              ? `Em caso de empate, sai ${obterNomeTime(defensor, nomesTimes)}`
-                              : "Em caso de empate, sai o Vencedor Anterior";
-                            linhaDetalhe = defensor
-                              ? "(Vencedor Anterior)"
-                              : null;
+                            linhaPrincipal = `Em caso de empate, sai ${obterNomeTime(defensor, nomesTimes)}`;
+                            linhaDetalhe = "(Vencedor Anterior)";
                           }
 
                           return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
@@ -20,6 +20,28 @@ function LoginForm() {
   const [erro, setErro] = useState<string | null>(null);
   const [erroLogo, setErroLogo] = useState(false);
   const [carregando, setCarregando] = useState(false);
+
+  useEffect(() => {
+    let ativo = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then(async (res) => {
+        if (!ativo || !res.ok) return;
+        const data = await res.json();
+        if (!ativo || !data?.usuario) return;
+        if (data.usuario.senha_temporaria) {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign("/trocar-senha");
+        } else {
+          window.location.assign(nextDestino);
+        }
+      })
+      .catch(() => {
+        // segue normalmente na tela de login
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [nextDestino]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

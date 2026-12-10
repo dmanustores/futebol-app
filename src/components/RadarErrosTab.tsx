@@ -330,6 +330,10 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
             <strong className="text-[#1a1a2e]">Assinatura:</strong>{" "}
             <span className="font-mono">{item.assinatura.slice(0, 12)}</span>
           </p>
+          <p>
+            <strong className="text-[#1a1a2e]">Última alteração:</strong>{" "}
+            {formatarDataBr(item.atualizado_em)}
+          </p>
         </div>
 
         {item.rotas_recentes.length > 0 && (
@@ -591,6 +595,11 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
                             >
                               {LABEL_STATUS[item.status]}
                             </span>
+                            {item.status !== "novo" && (
+                              <p className="mt-1 font-mono text-[10px] text-[#5a6270]">
+                                {formatarDataBr(item.atualizado_em)}
+                              </p>
+                            )}
                           </td>
                           <td className="px-4 py-3 text-right align-top whitespace-nowrap">
                             <div className="inline-flex items-center justify-end gap-1.5">
@@ -703,6 +712,16 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
                     <p className="mt-1 font-mono text-[11px] text-[#5a6270]">
                       Último visto: {formatarDataBr(item.ultimo_visto_em)}
                     </p>
+                    {item.status !== "novo" && (
+                      <p className="mt-1.5">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${CLASSE_STATUS[item.status]}`}
+                        >
+                          {LABEL_STATUS[item.status]} ·{" "}
+                          {formatarDataBr(item.atualizado_em)}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between gap-2">

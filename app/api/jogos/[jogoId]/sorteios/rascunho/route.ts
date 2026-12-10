@@ -12,6 +12,7 @@ import {
 import { registrarLog } from "@/src/server/logs";
 import {
   avaliarSorteioCompleto,
+  exigirNenhumaPartidaIniciada,
   montarResumoTimesParaLog,
   obterTitularesParaSorteio,
 } from "@/src/server/sorteio";
@@ -51,13 +52,15 @@ export async function POST(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const [membro] = await Promise.all([
+  const [membro, travaPartida] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    exigirNenhumaPartidaIniciada(jogoId),
     executarTickGrupo(jogo.grupo_id),
   ]);
 
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
+  if (!travaPartida.ok) return travaPartida.resposta;
 
   const titulares = await obterTitularesParaSorteio(jogoId);
 

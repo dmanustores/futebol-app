@@ -7,6 +7,7 @@ import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
 import {
   avaliarSorteioCompleto,
+  exigirNenhumaPartidaIniciada,
   montarResumoTimesParaLog,
 } from "@/src/server/sorteio";
 
@@ -42,8 +43,12 @@ export async function POST(
   const avaliacao = await avaliarSorteioCompleto(sorteioId);
   if (!avaliacao) return jsonErro("sorteio_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(avaliacao.sorteio.grupo_id, "fiscal");
+  const [auth, travaPartida] = await Promise.all([
+    exigirPermissaoGrupo(avaliacao.sorteio.grupo_id, "fiscal"),
+    exigirNenhumaPartidaIniciada(avaliacao.sorteio.jogo_id),
+  ]);
   if (!auth.ok) return auth.resposta;
+  if (!travaPartida.ok) return travaPartida.resposta;
 
   if (!avaliacao.validacaoDura.valido) {
     return jsonErro(
