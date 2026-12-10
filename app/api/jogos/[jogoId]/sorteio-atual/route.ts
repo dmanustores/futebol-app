@@ -4,7 +4,10 @@ import {
   calcularRodadaAtual,
   podeIniciarSorteioAutomatico,
 } from "@/src/domain/cronograma";
-import { calcularCotaSorteiosAutomaticos } from "@/src/domain/sorteio/tipos";
+import {
+  calcularCotaSorteiosAutomaticos,
+  extrairConfigSorteio,
+} from "@/src/domain/sorteio/tipos";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import {
@@ -16,7 +19,9 @@ import {
 } from "@/src/server/guards";
 import {
   avaliarSorteioCompleto,
+  avaliarSorteioEmMemoria,
   contarSuplentesElegiveisParaSorteio,
+  obterReferenciasRepeticao,
   obterSuplentesConvidadosParaSorteio,
   obterTitularesParaSorteio,
 } from "@/src/server/sorteio";
@@ -34,13 +39,15 @@ export async function GET(
 ) {
   await connection();
   const { jogoId } = await context.params;
-  const sorteioIdParam = new URL(request.url).searchParams.get("sorteioId");
+  const searchParams = new URL(request.url).searchParams;
+  const sorteioIdParam = searchParams.get("sorteioId");
+  const modoRapido = Boolean(sorteioIdParam) || searchParams.get("rapido") === "1";
   const db = getDb();
 
   const [jogoRes, sessaoRes] = await Promise.all([
     db
       .from("jogos")
-      .select("id, grupo_id, data_hora, status, nomes_times, sorteios_auto_extras_liberados, grupos!inner(fuso, config)")
+      .select("id, grupo_id, data_hora, status, nomes_times, sorteios_auto_extras_liberados, grupos!inner(nome, fuso, config)")
       .eq("id", jogoId)
       .maybeSingle(),
     exigirSessao(),
@@ -53,14 +60,21 @@ export async function GET(
 
   const [membro] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
-    executarTickGrupo(jogo.grupo_id),
+    modoRapido ? Promise.resolve(null) : executarTickGrupo(jogo.grupo_id),
   ]);
 
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "membro");
   if (!auth.ok) return auth.resposta;
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
-  const fuso = (grupo as { fuso?: string } | null)?.fuso || "America/Sao_Paulo";
+  const grupoInfo = grupo as { nome?: string; fuso?: string; config?: unknown } | null;
+  const grupoNome = grupoInfo?.nome || "";
+  const fuso = grupoInfo?.fuso || "America/Sao_Paulo";
+  const grupoPayload = {
+    id: jogo.grupo_id,
+    nome: grupoNome,
+    fuso,
+  };
   const limites = calcularLimitesListaGrupo(grupo?.config);
   const rodadaJogo = calcularRodadaAtual(
     new Date(jogo.data_hora),
@@ -99,11 +113,28 @@ export async function GET(
       .maybeSingle();
 
     if (!ultimo) {
-      return jsonOk({ jogo: jogoPayload, nomesTimes, limites, sorteio: null, alocacoes: [] });
+      return jsonOk({
+        grupo: grupoPayload,
+        jogo: jogoPayload,
+        nomesTimes,
+        limites,
+        sorteio: null,
+        alocacoes: [],
+      });
     }
     const av = await avaliarSorteioCompleto(ultimo.id);
-    if (!av) return jsonOk({ jogo: jogoPayload, nomesTimes, limites, sorteio: null, alocacoes: [] });
+    if (!av) {
+      return jsonOk({
+        grupo: grupoPayload,
+        jogo: jogoPayload,
+        nomesTimes,
+        limites,
+        sorteio: null,
+        alocacoes: [],
+      });
+    }
     return jsonOk({
+      grupo: grupoPayload,
       jogo: jogoPayload,
       nomesTimes,
       limites,
@@ -121,7 +152,7 @@ export async function GET(
   const { data: todosSorteios } = await db
     .from("sorteios")
     .select(
-      "id, versao, tipo, status, manual_finalizado, indice_repeticao, penalidade_total, criado_em, confirmado_em",
+      "id, versao, tipo, status, manual_finalizado, permitir_incompleto, justificativa_repeticao, indice_repeticao, penalidade_total, criado_em, confirmado_em",
     )
     .eq("jogo_id", jogoId)
     .order("versao", { ascending: true });
@@ -141,15 +172,90 @@ export async function GET(
     listaSorteiosVisiveis[listaSorteiosVisiveis.length - 1] ??
     null;
 
-  const [titulares, suplentesConvidados, avaliacao, suplentesElegiveis] =
+  const idsParaDetalhar = Array.from(
+    new Set([
+      ...listaSorteiosVisiveis.map((s) => s.id),
+      ...(sorteioAlvo ? [sorteioAlvo.id] : []),
+    ]),
+  );
+
+  const [titulares, suplentesConvidados, suplentesElegiveis, refs, alocRes] =
     await Promise.all([
       obterTitularesParaSorteio(jogoId),
       obterSuplentesConvidadosParaSorteio(jogoId),
-      sorteioAlvo ? avaliarSorteioCompleto(sorteioAlvo.id) : Promise.resolve(null),
       contarSuplentesElegiveisParaSorteio(jogoId),
+      idsParaDetalhar.length > 0
+        ? obterReferenciasRepeticao(jogo.grupo_id, jogoId)
+        : Promise.resolve({ anterior: [], retrasada: [] }),
+      idsParaDetalhar.length > 0
+        ? db
+            .from("sorteio_alocacoes")
+            .select("sorteio_id, inscricao_id, time, papel")
+            .in("sorteio_id", idsParaDetalhar)
+        : Promise.resolve({ data: [] }),
     ]);
 
-  const titularesLista = avaliacao?.titulares ?? titulares;
+  const configSorteio = extrairConfigSorteio(grupo?.config);
+  const mapaTitular = new Map(titulares.map((t) => [t.inscricaoId, t]));
+  const alocPorSorteio = new Map<
+    string,
+    Array<{ inscricao_id: string; time: string; papel: string }>
+  >();
+
+  for (const row of (alocRes.data ?? []) as Array<{
+    sorteio_id: string;
+    inscricao_id: string;
+    time: string;
+    papel: string;
+  }>) {
+    const lista = alocPorSorteio.get(row.sorteio_id);
+    if (lista) {
+      lista.push(row);
+    } else {
+      alocPorSorteio.set(row.sorteio_id, [row]);
+    }
+  }
+
+  const mapaSorteiosPorId = new Map(listaSorteios.map((s) => [s.id, s]));
+  const detalhesPorSorteio: Record<
+    string,
+    Omit<ReturnType<typeof avaliarSorteioEmMemoria>, "titulares">
+  > = {};
+
+  for (const idSort of idsParaDetalhar) {
+    const s = mapaSorteiosPorId.get(idSort);
+    if (!s) continue;
+    const av = avaliarSorteioEmMemoria({
+      sorteio: {
+        id: s.id,
+        jogo_id: jogoId,
+        grupo_id: jogo.grupo_id,
+        versao: s.versao,
+        tipo: s.tipo as "automatico" | "manual",
+        status: s.status,
+        permitir_incompleto: Boolean(s.permitir_incompleto),
+        justificativa_repeticao: (s.justificativa_repeticao as string | null) ?? null,
+        confirmado_em: (s.confirmado_em as string | null) ?? null,
+      },
+      titulares,
+      mapaTitular,
+      alocRows: alocPorSorteio.get(idSort) ?? [],
+      refs,
+      configSorteio,
+    });
+    detalhesPorSorteio[idSort] = {
+      sorteio: av.sorteio,
+      alocacoes: av.alocacoes,
+      validacaoDura: av.validacaoDura,
+      penalidades: av.penalidades,
+      repeticao: av.repeticao,
+    };
+  }
+
+  const avaliacao = sorteioAlvo
+    ? (detalhesPorSorteio[sorteioAlvo.id] ?? null)
+    : null;
+  const titularesLista = titulares;
   const titularesIrregulares = titularesLista.filter(
     (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
   ).length;
@@ -175,6 +281,7 @@ export async function GET(
   );
 
   return jsonOk({
+    grupo: grupoPayload,
     jogo: jogoPayload,
     nomesTimes,
     limites,
@@ -193,6 +300,7 @@ export async function GET(
     titulares: titularesLista,
     suplentesConvidados,
     sorteios: listaSorteiosVisiveis,
+    detalhesPorSorteio,
     sorteio: avaliacao?.sorteio ?? null,
     alocacoes: avaliacao?.alocacoes ?? [],
     validacaoDura: avaliacao?.validacaoDura ?? null,

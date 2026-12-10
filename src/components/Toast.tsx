@@ -59,19 +59,19 @@ export function Toast({
 
   const estilos =
     tipo === "erro"
-      ? "bg-red-600 text-white"
-      : "bg-[#021849] text-white ring-1 ring-[#38c6ff]/40";
+      ? "bg-red-600 text-white ring-2 ring-red-300/80 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+      : "bg-emerald-600 text-white ring-2 ring-emerald-300/80 shadow-[0_12px_32px_rgba(0,0,0,0.45)]";
 
   return (
     <div
       role={tipo === "erro" ? "alert" : "status"}
       aria-live={tipo === "erro" ? "assertive" : "polite"}
-      className={`pointer-events-auto fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto inline-flex w-fit max-w-md items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-semibold leading-snug shadow-lg lg:inset-x-auto lg:right-6 lg:bottom-6 ${estilos}`}
+      className={`pointer-events-auto fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto inline-flex w-fit max-w-md items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-semibold leading-snug lg:inset-x-auto lg:right-6 lg:bottom-6 ${estilos}`}
     >
       {tipo === "erro" ? (
         <AlertCircle size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />
       ) : (
-        <CheckCircle2 size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0 text-[#38c6ff]" aria-hidden="true" />
+        <CheckCircle2 size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0 text-white" aria-hidden="true" />
       )}
       <span className="min-w-0 flex-1 break-words">{mensagem}</span>
       {tipo === "erro" && !ocultarReportar && (

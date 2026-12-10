@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -45,6 +45,13 @@ interface SorteioResumoItem {
   penalidade_total: number;
 }
 
+interface DetalheSorteioCache {
+  sorteio: NonNullable<TimesData["sorteio"]>;
+  alocacoes: AlocacaoPublica[];
+  validacaoDura: TimesData["validacaoDura"];
+  repeticao: TimesData["repeticao"];
+}
+
 interface TimesData {
   jogoId: string;
   grupoNome: string;
@@ -57,6 +64,7 @@ interface TimesData {
   sorteiosAutoExtrasLiberados?: boolean;
   limiteAutomaticos?: number;
   sorteios?: SorteioResumoItem[];
+  detalhesPorSorteio?: Record<string, DetalheSorteioCache>;
   sorteio: {
     id: string;
     versao: number;
@@ -82,6 +90,8 @@ export function TimesClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
+  const jogoIdQuery = searchParams.get("jogoId");
+  const rapidoQuery = searchParams.get("rapido") === "1";
   const sorteioIdQuery = searchParams.get("sorteioId");
 
   const { grupos: gruposCtx } = useGrupos();
@@ -95,13 +105,20 @@ export function TimesClient() {
     grupoSalvo,
   );
   const [dados, setDados] = useState<TimesData | null>(null);
-  const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
+  const [carregando, setCarregando] = useState(
+    () => gruposCtx.length > 0 || Boolean(jogoIdQuery),
+  );
+  const [grupoCarregado, setGrupoCarregado] = useState<string | null>(null);
+  const loadSeqRef = useRef(0);
 
   const [cardSelecionadoId, setCardSelecionadoId] = useState<string | null>(
     sorteioIdQuery,
   );
   const [trocandoSorteio, setTrocandoSorteio] = useState(false);
   const [processandoAcao, setProcessandoAcao] = useState(false);
+  const [acaoEmCurso, setAcaoEmCurso] = useState<
+    "refazer" | "liberar" | "confirmar" | "manual" | null
+  >(null);
   const [modalManualAberto, setModalManualAberto] = useState(false);
   const [justificativa, setJustificativa] = useState("");
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -121,55 +138,92 @@ export function TimesClient() {
     setToastMsg(msg);
   }
 
-  const carregar = useCallback(async (idGrupo: string, sorteioId?: string) => {
-    try {
-      const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`);
-      const jsonJogo = await resJogo.json();
-      if (!resJogo.ok || !jsonJogo.jogo?.id) {
-        setDados(null);
-        return;
-      }
+  const carregar = useCallback(
+    async (
+      idGrupo: string,
+      sorteioId?: string,
+      opcoes?: { jogoId?: string; rapido?: boolean },
+    ) => {
+      const seq = ++loadSeqRef.current;
+      try {
+        let jogoIdAlvo = opcoes?.jogoId ?? "";
+        let grupoNomeAlvo = "";
+        let fusoAlvo = "America/Sao_Paulo";
+        let jogoDataHoraAlvo = "";
 
-      const querySort = sorteioId
-        ? `?sorteioId=${encodeURIComponent(sorteioId)}`
-        : "";
-      const resSort = await fetch(
-        `/api/jogos/${jsonJogo.jogo.id}/sorteio-atual${querySort}`,
-      );
-      const jsonSort = await resSort.json();
-      setDados({
-        jogoId: jsonJogo.jogo.id,
-        grupoNome: jsonJogo.grupo?.nome ?? "",
-        fuso: jsonJogo.grupo?.fuso || "America/Sao_Paulo",
-        jogoDataHora: jsonJogo.jogo.data_hora,
-        podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
-        sorteioAutomaticoLiberado: jsonSort.sorteioAutomaticoLiberado,
-        horarioSorteioAutomatico: jsonSort.horarioSorteioAutomatico,
-        qtdAutomaticos: jsonSort.qtdAutomaticos,
-        sorteiosAutoExtrasLiberados: jsonSort.sorteiosAutoExtrasLiberados,
-        limiteAutomaticos: jsonSort.limiteAutomaticos,
-        sorteios: jsonSort.sorteios ?? undefined,
-        sorteio: jsonSort.sorteio ?? null,
-        alocacoes: jsonSort.alocacoes ?? [],
-        validacaoDura: jsonSort.validacaoDura ?? null,
-        repeticao: jsonSort.repeticao ?? null,
-      });
+        if (!jogoIdAlvo) {
+          const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`, {
+            cache: "no-store",
+          });
+          const jsonJogo = await resJogo.json();
+          if (seq !== loadSeqRef.current) return;
+          if (!resJogo.ok || !jsonJogo.jogo?.id) {
+            setDados(null);
+            return;
+          }
+          jogoIdAlvo = jsonJogo.jogo.id;
+          grupoNomeAlvo = jsonJogo.grupo?.nome ?? "";
+          fusoAlvo = jsonJogo.grupo?.fuso || "America/Sao_Paulo";
+          jogoDataHoraAlvo = jsonJogo.jogo.data_hora;
+        }
 
-      const listaSorteios = (jsonSort.sorteios ?? []) as SorteioResumoItem[];
-      const confirmado = listaSorteios.find((s) => s.status === "confirmado");
-      if (sorteioId) {
-        setCardSelecionadoId(jsonSort.sorteio?.id ?? sorteioId);
-      } else if (confirmado) {
-        setCardSelecionadoId(confirmado.id);
-      } else if (jsonSort.permissoes?.podeGestao) {
-        setCardSelecionadoId(null);
-      } else {
-        setCardSelecionadoId(jsonSort.sorteio?.id ?? null);
+        const paramsSort = new URLSearchParams();
+        if (sorteioId) paramsSort.set("sorteioId", sorteioId);
+        if (opcoes?.rapido) paramsSort.set("rapido", "1");
+        const querySort = paramsSort.toString()
+          ? `?${paramsSort.toString()}`
+          : "";
+
+        const resSort = await fetch(
+          `/api/jogos/${jogoIdAlvo}/sorteio-atual${querySort}`,
+          { cache: "no-store" },
+        );
+        const jsonSort = await resSort.json();
+        if (seq !== loadSeqRef.current) return;
+        if (!resSort.ok) {
+          setDados(null);
+          return;
+        }
+
+        setDados({
+          jogoId: jsonSort.jogo?.id ?? jogoIdAlvo,
+          grupoNome: jsonSort.grupo?.nome ?? grupoNomeAlvo,
+          fuso: jsonSort.grupo?.fuso || fusoAlvo,
+          jogoDataHora: jsonSort.jogo?.data_hora ?? jogoDataHoraAlvo,
+          podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
+          sorteioAutomaticoLiberado: jsonSort.sorteioAutomaticoLiberado,
+          horarioSorteioAutomatico: jsonSort.horarioSorteioAutomatico,
+          qtdAutomaticos: jsonSort.qtdAutomaticos,
+          sorteiosAutoExtrasLiberados: jsonSort.sorteiosAutoExtrasLiberados,
+          limiteAutomaticos: jsonSort.limiteAutomaticos,
+          sorteios: jsonSort.sorteios ?? undefined,
+          detalhesPorSorteio: jsonSort.detalhesPorSorteio ?? undefined,
+          sorteio: jsonSort.sorteio ?? null,
+          alocacoes: jsonSort.alocacoes ?? [],
+          validacaoDura: jsonSort.validacaoDura ?? null,
+          repeticao: jsonSort.repeticao ?? null,
+        });
+
+        const listaSorteios = (jsonSort.sorteios ?? []) as SorteioResumoItem[];
+        const confirmado = listaSorteios.find((s) => s.status === "confirmado");
+        if (sorteioId) {
+          setCardSelecionadoId(jsonSort.sorteio?.id ?? sorteioId);
+        } else if (confirmado) {
+          setCardSelecionadoId(confirmado.id);
+        } else if (jsonSort.permissoes?.podeGestao) {
+          setCardSelecionadoId(null);
+        } else {
+          setCardSelecionadoId(jsonSort.sorteio?.id ?? null);
+        }
+      } finally {
+        if (seq === loadSeqRef.current) {
+          setGrupoCarregado(idGrupo);
+          setCarregando(false);
+        }
       }
-    } finally {
-      setCarregando(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   async function selecionarSorteio(sorteioId: string) {
     if (!dados?.jogoId || trocandoSorteio || processandoAcao) {
@@ -184,11 +238,29 @@ export function TimesClient() {
       setAvisoErro(null);
       return;
     }
+    const detalheEmMemoria = dados.detalhesPorSorteio?.[sorteioId];
+    if (detalheEmMemoria) {
+      setAvisoErro(null);
+      setCardSelecionadoId(sorteioId);
+      setDados((prev) =>
+        prev
+          ? {
+              ...prev,
+              sorteio: detalheEmMemoria.sorteio,
+              alocacoes: detalheEmMemoria.alocacoes,
+              validacaoDura: detalheEmMemoria.validacaoDura ?? null,
+              repeticao: detalheEmMemoria.repeticao ?? null,
+            }
+          : prev,
+      );
+      return;
+    }
     setTrocandoSorteio(true);
     setAvisoErro(null);
     try {
       const resSort = await fetch(
         `/api/jogos/${dados.jogoId}/sorteio-atual?sorteioId=${encodeURIComponent(sorteioId)}`,
+        { cache: "no-store" },
       );
       const jsonSort = await resSort.json();
       if (!resSort.ok) return;
@@ -204,6 +276,8 @@ export function TimesClient() {
               limiteAutomaticos:
                 jsonSort.limiteAutomaticos ?? prev.limiteAutomaticos,
               sorteios: jsonSort.sorteios ?? prev.sorteios,
+              detalhesPorSorteio:
+                jsonSort.detalhesPorSorteio ?? prev.detalhesPorSorteio,
               sorteio: jsonSort.sorteio ?? null,
               alocacoes: jsonSort.alocacoes ?? [],
               validacaoDura: jsonSort.validacaoDura ?? null,
@@ -219,19 +293,28 @@ export function TimesClient() {
   async function refazerSorteio() {
     if (!dados?.jogoId || processandoAcao) return;
     setProcessandoAcao(true);
+    setAcaoEmCurso("refazer");
     try {
       const res = await fetch(`/api/jogos/${dados.jogoId}/sorteios/automatico`, {
         method: "POST",
+        cache: "no-store",
       });
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível refazer o sorteio.");
-        await carregar(grupoId);
+        await carregar(grupoId, undefined, {
+          jogoId: dados.jogoId,
+          rapido: true,
+        });
         return;
       }
       mostrarSucesso("Novo sorteio gerado! Selecione o que preferir para confirmar.");
-      await carregar(grupoId);
+      await carregar(grupoId, undefined, {
+        jogoId: dados.jogoId,
+        rapido: true,
+      });
     } finally {
+      setAcaoEmCurso(null);
       setProcessandoAcao(false);
     }
   }
@@ -239,10 +322,11 @@ export function TimesClient() {
   async function liberarMaisDoisSorteios() {
     if (!dados?.jogoId || processandoAcao) return;
     setProcessandoAcao(true);
+    setAcaoEmCurso("liberar");
     try {
       const res = await fetch(
         `/api/jogos/${dados.jogoId}/sorteios/liberar-extras`,
-        { method: "POST" },
+        { method: "POST", cache: "no-store" },
       );
       const json = await res.json();
       if (!res.ok) {
@@ -250,8 +334,12 @@ export function TimesClient() {
         return;
       }
       mostrarSucesso("Mais 2 sorteios automáticos liberados (limite 4/4)!");
-      await carregar(grupoId, dados.sorteio?.id);
+      await carregar(grupoId, dados.sorteio?.id, {
+        jogoId: dados.jogoId,
+        rapido: true,
+      });
     } finally {
+      setAcaoEmCurso(null);
       setProcessandoAcao(false);
     }
   }
@@ -296,9 +384,11 @@ export function TimesClient() {
   async function confirmarSorteioSelecionado() {
     if (!dados?.sorteio?.id || processandoAcao) return;
     setProcessandoAcao(true);
+    setAcaoEmCurso("confirmar");
     try {
       const res = await fetch(`/api/sorteios/${dados.sorteio.id}/confirmar`, {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           justificativaRepeticao: justificativa || undefined,
@@ -310,23 +400,34 @@ export function TimesClient() {
         return;
       }
       mostrarSucesso("Sorteio confirmado e publicado para todos!");
-      await carregar(grupoId, dados.sorteio.id);
+      await carregar(grupoId, dados.sorteio.id, {
+        jogoId: dados.jogoId,
+        rapido: true,
+      });
     } finally {
+      setAcaoEmCurso(null);
       setProcessandoAcao(false);
     }
   }
 
   useEffect(() => {
     if (!grupoId) return;
-    let ativo = true;
-    (async () => {
-      await carregar(grupoId, sorteioIdQuery || undefined);
-      if (!ativo) return;
-    })();
-    return () => {
-      ativo = false;
-    };
-  }, [grupoId, sorteioIdQuery, carregar]);
+    const usarJogoDaQuery = Boolean(
+      jogoIdQuery && (!grupoSelecionadoId || grupoSelecionadoId === grupoIdQuery),
+    );
+    void carregar(grupoId, sorteioIdQuery || undefined, {
+      jogoId: usarJogoDaQuery ? jogoIdQuery || undefined : undefined,
+      rapido: usarJogoDaQuery && rapidoQuery,
+    });
+  }, [
+    grupoId,
+    grupoSelecionadoId,
+    grupoIdQuery,
+    jogoIdQuery,
+    rapidoQuery,
+    sorteioIdQuery,
+    carregar,
+  ]);
 
   const times: Array<"A" | "B" | "C"> = ["A", "B", "C"];
   const [copiado, setCopiado] = useState(false);
@@ -523,7 +624,7 @@ export function TimesClient() {
         </div>
       </div>
 
-      {carregando ? (
+      {carregando || (Boolean(grupoId) && grupoCarregado !== grupoId) ? (
         <AppLoader mensagem="Carregando times sorteados..." />
       ) : !dados?.sorteio ? (
         <div className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center">
@@ -575,11 +676,13 @@ export function TimesClient() {
                       <RefreshCw
                         size={ICON_SIZE.sm}
                         strokeWidth={ICON_STROKE}
-                        className={processandoAcao ? "animate-spin" : ""}
+                        className={acaoEmCurso === "refazer" ? "animate-spin" : ""}
                         aria-hidden="true"
                       />
                       <span>
-                        Refazer sorteio ({qtdAutomaticos}/{limiteAutomaticos})
+                        {acaoEmCurso === "refazer"
+                          ? "Gerando sorteio..."
+                          : `Refazer sorteio (${qtdAutomaticos}/${limiteAutomaticos})`}
                       </span>
                     </button>
                   )}
@@ -807,14 +910,28 @@ export function TimesClient() {
                             dados.validacaoDura?.valido === false
                           }
                           onClick={() => void confirmarSorteioSelecionado()}
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
                         >
-                          <CheckCircle2
-                            size={ICON_SIZE.sm}
-                            strokeWidth={ICON_STROKE}
-                            aria-hidden="true"
-                          />
-                          <span>Confirmar {nomeSorteioSelecionado}</span>
+                          {acaoEmCurso === "confirmar" ? (
+                            <>
+                              <RefreshCw
+                                size={ICON_SIZE.sm}
+                                strokeWidth={ICON_STROKE}
+                                className="animate-spin"
+                                aria-hidden="true"
+                              />
+                              <span>Confirmando sorteio...</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2
+                                size={ICON_SIZE.sm}
+                                strokeWidth={ICON_STROKE}
+                                aria-hidden="true"
+                              />
+                              <span>Confirmar {nomeSorteioSelecionado}</span>
+                            </>
+                          )}
                         </button>
                       </div>
                     </div>

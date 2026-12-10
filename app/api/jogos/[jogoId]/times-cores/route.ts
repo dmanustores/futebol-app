@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   extrairNomesTimesJogo,
   normalizarNomeColete,
@@ -29,18 +30,19 @@ export async function PATCH(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const [auth, partidaRes] = await Promise.all([
+    exigirPermissaoGrupo(jogo.grupo_id, "fiscal"),
+    db
+      .from("partidas")
+      .select("id")
+      .eq("jogo_id", jogoId)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
   if (!auth.ok) return auth.resposta;
-
-  const { data: partidaExistente, error: erroPartida } = await db
-    .from("partidas")
-    .select("id")
-    .eq("jogo_id", jogoId)
-    .limit(1)
-    .maybeSingle();
-
-  if (erroPartida) return jsonErro("falha_banco", 500);
-  if (partidaExistente) {
+  if (partidaRes.error) return jsonErro("falha_banco", 500);
+  if (partidaRes.data) {
     return jsonErro(
       "As cores dos times não podem mais ser alteradas após o início da primeira partida.",
       409,
@@ -97,14 +99,16 @@ export async function PATCH(
     return jsonErro("Não foi possível salvar os nomes dos times.", 500);
   }
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "times_cores_atualizados",
-    entidade: "jogos",
-    entidadeId: jogoId,
-    antes,
-    depois: novoMapa,
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "times_cores_atualizados",
+      entidade: "jogos",
+      entidadeId: jogoId,
+      antes,
+      depois: novoMapa,
+    });
   });
 
   return jsonOk({ ok: true, nomesTimes: novoMapa });

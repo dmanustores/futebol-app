@@ -162,36 +162,34 @@ export async function obterSuplentesConvidadosParaSorteio(jogoId: string) {
   });
 }
 
-/**
- * Avalia um sorteio existente (regras duras, penalidades, repetição e alerta).
- */
-export async function avaliarSorteioCompleto(sorteioId: string) {
-  const db = getDb();
-  const { data: sorteio } = await db
-    .from("sorteios")
-    .select(
-      "id, jogo_id, versao, tipo, status, permitir_incompleto, justificativa_repeticao, confirmado_em, jogos!inner(grupo_id, data_hora, grupos!inner(config))",
-    )
-    .eq("id", sorteioId)
-    .maybeSingle();
+export interface SorteioRegistroParaAvaliacao {
+  id: string;
+  jogo_id: string;
+  grupo_id: string;
+  versao: number;
+  tipo: "automatico" | "manual";
+  status: string;
+  permitir_incompleto: boolean;
+  justificativa_repeticao: string | null;
+  confirmado_em: string | null;
+}
 
-  if (!sorteio) return null;
+export function avaliarSorteioEmMemoria(params: {
+  sorteio: SorteioRegistroParaAvaliacao;
+  titulares: Awaited<ReturnType<typeof obterTitularesParaSorteio>>;
+  mapaTitular?: Map<
+    string,
+    Awaited<ReturnType<typeof obterTitularesParaSorteio>>[number]
+  >;
+  alocRows: Array<{ inscricao_id: string; time: string; papel: string }>;
+  refs: { anterior: ParReferencia[]; retrasada: ParReferencia[] };
+  configSorteio: ReturnType<typeof extrairConfigSorteio>;
+}) {
+  const { sorteio, titulares, alocRows, refs, configSorteio } = params;
+  const mapaTitular =
+    params.mapaTitular ?? new Map(titulares.map((t) => [t.inscricaoId, t]));
 
-  const jogo = Array.isArray(sorteio.jogos) ? sorteio.jogos[0] : sorteio.jogos;
-  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
-  const configSorteio = extrairConfigSorteio(grupo?.config);
-
-  const titulares = await obterTitularesParaSorteio(sorteio.jogo_id);
-  const mapaTitular = new Map<string, (typeof titulares)[number]>(
-    titulares.map((t) => [t.inscricaoId, t]),
-  );
-
-  const { data: alocRows } = await db
-    .from("sorteio_alocacoes")
-    .select("id, inscricao_id, time, papel")
-    .eq("sorteio_id", sorteioId);
-
-  const alocacoes: AlocacaoSorteio[] = (alocRows ?? [])
+  const alocacoes: AlocacaoSorteio[] = alocRows
     .filter((a) => mapaTitular.has(a.inscricao_id))
     .map((a) => {
       const t = mapaTitular.get(a.inscricao_id)!;
@@ -206,7 +204,6 @@ export async function avaliarSorteioCompleto(sorteioId: string) {
       };
     });
 
-  const refs = await obterReferenciasRepeticao(jogo.grupo_id, sorteio.jogo_id);
   const repAnterior = calcularIndiceRepeticao(alocacoes, refs.anterior);
   const repRetrasada = calcularIndiceRepeticao(alocacoes, refs.retrasada);
   const alertaRepeticao = avaliarAlertaRepeticao(
@@ -226,20 +223,11 @@ export async function avaliarSorteioCompleto(sorteioId: string) {
     configSorteio,
   );
 
-  // Atualiza métricas no registro do sorteio
-  await db
-    .from("sorteios")
-    .update({
-      indice_repeticao: repAnterior.indicePercentual,
-      penalidade_total: penalidades.total,
-    })
-    .eq("id", sorteioId);
-
   return {
     sorteio: {
       id: sorteio.id,
       jogo_id: sorteio.jogo_id,
-      grupo_id: jogo.grupo_id as string,
+      grupo_id: sorteio.grupo_id,
       versao: sorteio.versao,
       tipo: sorteio.tipo,
       status: sorteio.status,
@@ -262,6 +250,68 @@ export async function avaliarSorteioCompleto(sorteioId: string) {
       alerta: alertaRepeticao,
     },
   };
+}
+
+/**
+ * Avalia um sorteio existente (regras duras, penalidades, repetição e alerta).
+ */
+export async function avaliarSorteioCompleto(sorteioId: string) {
+  const db = getDb();
+  const { data: sorteio } = await db
+    .from("sorteios")
+    .select(
+      "id, jogo_id, versao, tipo, status, permitir_incompleto, justificativa_repeticao, confirmado_em, jogos!inner(grupo_id, data_hora, grupos!inner(config))",
+    )
+    .eq("id", sorteioId)
+    .maybeSingle();
+
+  if (!sorteio) return null;
+
+  const jogo = Array.isArray(sorteio.jogos) ? sorteio.jogos[0] : sorteio.jogos;
+  const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
+  const configSorteio = extrairConfigSorteio(grupo?.config);
+
+  const [titulares, alocRes, refs] = await Promise.all([
+    obterTitularesParaSorteio(sorteio.jogo_id),
+    db
+      .from("sorteio_alocacoes")
+      .select("id, inscricao_id, time, papel")
+      .eq("sorteio_id", sorteioId),
+    obterReferenciasRepeticao(jogo.grupo_id, sorteio.jogo_id),
+  ]);
+
+  const avaliacao = avaliarSorteioEmMemoria({
+    sorteio: {
+      id: sorteio.id,
+      jogo_id: sorteio.jogo_id,
+      grupo_id: jogo.grupo_id as string,
+      versao: sorteio.versao,
+      tipo: sorteio.tipo as "automatico" | "manual",
+      status: sorteio.status,
+      permitir_incompleto: Boolean(sorteio.permitir_incompleto),
+      justificativa_repeticao: sorteio.justificativa_repeticao as string | null,
+      confirmado_em: sorteio.confirmado_em as string | null,
+    },
+    titulares,
+    alocRows: (alocRes.data ?? []) as Array<{
+      inscricao_id: string;
+      time: string;
+      papel: string;
+    }>,
+    refs,
+    configSorteio,
+  });
+
+  // Atualiza métricas no registro do sorteio
+  await db
+    .from("sorteios")
+    .update({
+      indice_repeticao: avaliacao.sorteio.indice_repeticao,
+      penalidade_total: avaliacao.sorteio.penalidade_total,
+    })
+    .eq("id", sorteioId);
+
+  return avaliacao;
 }
 
 /**
@@ -375,12 +425,26 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
   grupoConfig: unknown;
   usuarioId: string | null;
   origem: "painel_gestao" | "automatico_16h30";
+  titularesPreCarregados?: Awaited<ReturnType<typeof obterTitularesParaSorteio>>;
+  incluirAvaliacao?: boolean;
+  agendarLog?: (tarefa: () => Promise<void>) => void;
 }) {
-  const { jogoId, grupoId, grupoConfig, usuarioId, origem } = params;
+  const {
+    jogoId,
+    grupoId,
+    grupoConfig,
+    usuarioId,
+    origem,
+    titularesPreCarregados,
+    incluirAvaliacao = true,
+    agendarLog,
+  } = params;
   const db = getDb();
 
   const [titulares, refs, jogoCotaRes, qtdAutoRes] = await Promise.all([
-    obterTitularesParaSorteio(jogoId),
+    titularesPreCarregados
+      ? Promise.resolve(titularesPreCarregados)
+      : obterTitularesParaSorteio(jogoId),
     obterReferenciasRepeticao(grupoId, jogoId),
     db
       .from("jogos")
@@ -511,23 +575,33 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
   const mapaApelidos = new Map(titulares.map((t) => [t.inscricaoId, t.apelido]));
   const timesResumo = montarResumoTimesParaLog(resultado.alocacoes, mapaApelidos);
 
-  await registrarLog({
-    grupoId,
-    usuarioId,
-    acao: "sorteio_automatico_gerado",
-    entidade: "sorteios",
-    entidadeId: sorteio.id,
-    depois: {
-      versao,
-      origem,
-      status: "rascunho",
-      penalidade_total: resultado.penalidadeTotal,
-      indice_repeticao: resultado.indiceRepeticao,
-      times: timesResumo,
-    },
-  });
+  const salvarLog = async () => {
+    await registrarLog({
+      grupoId,
+      usuarioId,
+      acao: "sorteio_automatico_gerado",
+      entidade: "sorteios",
+      entidadeId: sorteio.id,
+      depois: {
+        versao,
+        origem,
+        status: "rascunho",
+        penalidade_total: resultado.penalidadeTotal,
+        indice_repeticao: resultado.indiceRepeticao,
+        times: timesResumo,
+      },
+    });
+  };
 
-  const avaliacao = await avaliarSorteioCompleto(sorteio.id);
+  if (agendarLog) {
+    agendarLog(salvarLog);
+  } else {
+    await salvarLog();
+  }
+
+  const avaliacao = incluirAvaliacao
+    ? await avaliarSorteioCompleto(sorteio.id)
+    : null;
   return {
     ok: true as const,
     sorteioId: sorteio.id,

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { atualizarEstrelasSchema } from "@/src/schemas/membros";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
@@ -75,14 +76,16 @@ export async function PATCH(
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
 
-  await registrarLog({
-    grupoId: jogo.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "convidado_estrelas_atualizadas",
-    entidade: "inscricoes",
-    entidadeId: inscricaoId,
-    antes: { convidado_estrelas: inscricao.convidado_estrelas },
-    depois: { convidado_estrelas: estrelas, convidado_nome: inscricao.convidado_nome },
+  after(async () => {
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "convidado_estrelas_atualizadas",
+      entidade: "inscricoes",
+      entidadeId: inscricaoId,
+      antes: { convidado_estrelas: inscricao.convidado_estrelas },
+      depois: { convidado_estrelas: estrelas, convidado_nome: inscricao.convidado_nome },
+    });
   });
 
   return jsonOk({ ok: true, estrelas });

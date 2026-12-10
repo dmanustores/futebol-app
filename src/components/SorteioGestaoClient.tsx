@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  RefreshCw,
   Shirt,
   Shuffle,
   SlidersHorizontal,
@@ -72,6 +73,14 @@ interface SorteioResumoItem {
   confirmado_em?: string | null;
 }
 
+interface DetalheSorteioGestaoCache {
+  sorteio: NonNullable<SorteioGestaoResponse["sorteio"]>;
+  alocacoes: AlocacaoItem[];
+  validacaoDura: SorteioGestaoResponse["validacaoDura"];
+  penalidades: SorteioGestaoResponse["penalidades"];
+  repeticao: SorteioGestaoResponse["repeticao"];
+}
+
 interface SorteioGestaoResponse {
   jogo: { id: string; data_hora: string; status: string };
   nomesTimes?: NomesTimesJogo;
@@ -100,6 +109,7 @@ interface SorteioGestaoResponse {
   suplentesConvidados?: SuplenteConvidadoItem[];
   permissoes: { podeGestao: boolean; podeLiberarIncompleto: boolean };
   sorteios?: SorteioResumoItem[];
+  detalhesPorSorteio?: Record<string, DetalheSorteioGestaoCache>;
   sorteio: {
     id: string;
     versao: number;
@@ -150,6 +160,7 @@ export function SorteioGestaoClient() {
   const [dados, setDados] = useState<SorteioGestaoResponse | null>(null);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [processando, setProcessando] = useState(false);
+  const [gerandoSorteio, setGerandoSorteio] = useState(false);
   const [justificativa, setJustificativa] = useState("");
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -160,6 +171,13 @@ export function SorteioGestaoClient() {
   const [modalBaseManualAberto, setModalBaseManualAberto] = useState(false);
   const [jogadorParaTrocar, setJogadorParaTrocar] =
     useState<AlocacaoItem | null>(null);
+  const [convidadosEditadosIds, setConvidadosEditadosIds] = useState<string[]>(
+    [],
+  );
+  const [salvandoEstrelas, setSalvandoEstrelas] = useState(0);
+  const estrelasSeqRef = useRef<Record<string, number>>({});
+  const loadSeqRef = useRef(0);
+  const acoesRef = useRef<HTMLElement | null>(null);
   const fecharToast = useCallback(() => setToastMsg(null), []);
 
   function mostrarErro(msg: string) {
@@ -175,9 +193,13 @@ export function SorteioGestaoClient() {
   }
 
   const carregar = useCallback(async (idGrupo: string, sorteioId?: string) => {
+    const seq = ++loadSeqRef.current;
     try {
-      const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`);
+      const resJogo = await fetch(`/api/grupos/${idGrupo}/jogo-atual`, {
+        cache: "no-store",
+      });
       const jsonJogo = await resJogo.json();
+      if (seq !== loadSeqRef.current) return;
       if (!resJogo.ok || !jsonJogo.jogo?.id) {
         setDados(null);
         return;
@@ -188,8 +210,10 @@ export function SorteioGestaoClient() {
         : "";
       const resSort = await fetch(
         `/api/jogos/${jsonJogo.jogo.id}/sorteio-atual${querySort}`,
+        { cache: "no-store" },
       );
       const jsonSort = await resSort.json();
+      if (seq !== loadSeqRef.current) return;
       if (!resSort.ok) {
         setToastTipo("erro");
         setToastMsg(jsonSort.erro || "Erro ao carregar sorteio.");
@@ -197,15 +221,35 @@ export function SorteioGestaoClient() {
       }
       setDados(jsonSort as SorteioGestaoResponse);
     } catch {
+      if (seq !== loadSeqRef.current) return;
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
     } finally {
-      setCarregando(false);
+      if (seq === loadSeqRef.current) {
+        setCarregando(false);
+      }
     }
   }, []);
 
   async function selecionarSorteio(sorteioId: string) {
     if (!grupoId || processando || sorteioId === dados?.sorteio?.id) return;
+    const detalheEmMemoria = dados?.detalhesPorSorteio?.[sorteioId];
+    if (detalheEmMemoria) {
+      setAvisoErro(null);
+      setDados((prev) =>
+        prev
+          ? {
+              ...prev,
+              sorteio: detalheEmMemoria.sorteio,
+              alocacoes: detalheEmMemoria.alocacoes,
+              validacaoDura: detalheEmMemoria.validacaoDura,
+              penalidades: detalheEmMemoria.penalidades,
+              repeticao: detalheEmMemoria.repeticao,
+            }
+          : prev,
+      );
+      return;
+    }
     setProcessando(true);
     try {
       await carregar(grupoId, sorteioId);
@@ -227,15 +271,17 @@ export function SorteioGestaoClient() {
   }, [grupoId, sorteioIdQuery, carregar]);
 
   async function sortearAutomatico() {
-    if (!dados?.jogo.id) return;
+    if (!dados?.jogo.id || processando) return;
     if ((dados.qtdAutomaticos ?? 0) >= (dados.limiteAutomaticos ?? 2)) {
       setSugerirManual(true);
       return;
     }
     setProcessando(true);
+    setGerandoSorteio(true);
     try {
       const res = await fetch(`/api/jogos/${dados.jogo.id}/sorteios/automatico`, {
         method: "POST",
+        cache: "no-store",
       });
       const json = await res.json();
       if (!res.ok) {
@@ -247,16 +293,21 @@ export function SorteioGestaoClient() {
         ) {
           setSugerirManual(true);
         }
+        setGerandoSorteio(false);
+        setProcessando(false);
         await carregar(grupoId);
         return;
       }
       setSugerirManual(false);
       setAvisoErro(null);
-      router.push(
-        grupoId ? `/times?grupoId=${encodeURIComponent(grupoId)}` : "/times",
-      );
-      return;
-    } finally {
+      const params = new URLSearchParams();
+      if (grupoId) params.set("grupoId", grupoId);
+      params.set("jogoId", dados.jogo.id);
+      params.set("rapido", "1");
+      router.push(`/times?${params.toString()}`);
+    } catch {
+      mostrarErro("Erro de conexão ao gerar sorteio.");
+      setGerandoSorteio(false);
       setProcessando(false);
     }
   }
@@ -387,11 +438,12 @@ export function SorteioGestaoClient() {
   }
 
   async function confirmarSorteio() {
-    if (!dados?.sorteio?.id) return;
+    if (!dados?.sorteio?.id || processando) return;
     setProcessando(true);
     try {
       const res = await fetch(`/api/sorteios/${dados.sorteio.id}/confirmar`, {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           justificativaRepeticao: justificativa || undefined,
@@ -400,14 +452,18 @@ export function SorteioGestaoClient() {
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível confirmar o sorteio.");
+        setProcessando(false);
         return;
       }
       setAvisoErro(null);
-      router.push(
-        `/times?${grupoId ? `grupoId=${encodeURIComponent(grupoId)}&` : ""}sorteioId=${encodeURIComponent(dados.sorteio.id)}`,
-      );
-      return;
-    } finally {
+      const params = new URLSearchParams();
+      if (grupoId) params.set("grupoId", grupoId);
+      params.set("jogoId", dados.jogo.id);
+      params.set("sorteioId", dados.sorteio.id);
+      params.set("rapido", "1");
+      router.push(`/times?${params.toString()}`);
+    } catch {
+      mostrarErro("Erro de conexão ao confirmar sorteio.");
       setProcessando(false);
     }
   }
@@ -416,7 +472,43 @@ export function SorteioGestaoClient() {
     inscricaoId: string,
     estrelas: number | null,
   ) {
-    setProcessando(true);
+    const anteriorEstrelas =
+      dados?.titulares.find((t) => t.inscricaoId === inscricaoId)?.estrelas ??
+      dados?.suplentesConvidados?.find((s) => s.inscricaoId === inscricaoId)
+        ?.estrelas ??
+      null;
+
+    const seq = (estrelasSeqRef.current[inscricaoId] ?? 0) + 1;
+    estrelasSeqRef.current[inscricaoId] = seq;
+
+    // Mantém o convidado fixo na lista durante a sessão para evitar que a tela pule ao clicar em sequência
+    setConvidadosEditadosIds((prev) =>
+      prev.includes(inscricaoId) ? prev : [...prev, inscricaoId],
+    );
+
+    // Atualização otimista instantânea (sem travar os outros botões nem recarregar a página inteira)
+    const aplicarEstrelasLocal = (valor: number | null) => {
+      setDados((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          detalhesPorSorteio: undefined,
+          titulares: prev.titulares.map((t) =>
+            t.inscricaoId === inscricaoId ? { ...t, estrelas: valor } : t,
+          ),
+          suplentesConvidados: prev.suplentesConvidados?.map((s) =>
+            s.inscricaoId === inscricaoId ? { ...s, estrelas: valor } : s,
+          ),
+          alocacoes: prev.alocacoes.map((a) =>
+            a.inscricaoId === inscricaoId ? { ...a, estrelas: valor } : a,
+          ),
+        };
+      });
+    };
+
+    aplicarEstrelasLocal(estrelas);
+    setSalvandoEstrelas((c) => c + 1);
+
     try {
       const res = await fetch(`/api/inscricoes/${inscricaoId}/estrelas`, {
         method: "PATCH",
@@ -425,15 +517,20 @@ export function SorteioGestaoClient() {
       });
       const json = await res.json();
       if (!res.ok) {
-        mostrarErro(json.erro || "Não foi possível salvar as estrelas do convidado.");
-        return;
+        if (estrelasSeqRef.current[inscricaoId] === seq) {
+          aplicarEstrelasLocal(anteriorEstrelas);
+        }
+        mostrarErro(
+          json.erro || "Não foi possível salvar as estrelas do convidado.",
+        );
       }
-      mostrarSucesso(
-        estrelas ? `Estrelas do convidado definidas para ${estrelas}★.` : "Estrelas removidas.",
-      );
-      await carregar(grupoId);
+    } catch {
+      if (estrelasSeqRef.current[inscricaoId] === seq) {
+        aplicarEstrelasLocal(anteriorEstrelas);
+      }
+      mostrarErro("Erro de conexão ao salvar as estrelas do convidado.");
     } finally {
-      setProcessando(false);
+      setSalvandoEstrelas((c) => Math.max(0, c - 1));
     }
   }
 
@@ -457,13 +554,19 @@ export function SorteioGestaoClient() {
     (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
   ).length;
   const convidadosLinhaTitularesSemEstrelas = titulares.filter(
-    (t) => t.ehConvidado && t.posicao === "linha" && t.estrelas === null,
+    (t) =>
+      t.ehConvidado &&
+      t.posicao === "linha" &&
+      (t.estrelas === null || convidadosEditadosIds.includes(t.inscricaoId)),
   );
   const convidadosLinhaSuplentesSemEstrelas = suplentesConvidados.filter(
-    (s) => s.posicao === "linha" && s.estrelas === null,
+    (s) =>
+      s.posicao === "linha" &&
+      (s.estrelas === null || convidadosEditadosIds.includes(s.inscricaoId)),
   );
-  const convidadosTitularesSemEstrelas =
-    convidadosLinhaTitularesSemEstrelas.length;
+  const convidadosTitularesSemEstrelas = convidadosLinhaTitularesSemEstrelas.filter(
+    (t) => t.estrelas === null,
+  ).length;
   const alocadosMap = new Map(
     (dados?.alocacoes ?? []).map((a) => [a.inscricaoId, a]),
   );
@@ -888,36 +991,52 @@ export function SorteioGestaoClient() {
           ) : (
             <>
               {/* Barra de ações */}
-          <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <section
+            ref={acoesRef}
+            className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4"
+          >
+            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
               {!cotaAutomaticoEsgotada ? (
                 <button
                   type="button"
                   disabled={
                     processando ||
+                    salvandoEstrelas > 0 ||
                     !sorteioAutomaticoLiberado ||
                     titulares.length !== vagasTitulares
                   }
                   onClick={() => void sortearAutomatico()}
-                  className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
+                  className="col-span-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-70 sm:w-auto"
                 >
-                  {!sorteioAutomaticoLiberado
-                    ? `Sorteio automático (${horarioSorteioAutomatico})`
-                    : dados.sorteio
-                      ? `Gerar novo sorteio (${qtdAutomaticos}/${limiteAutomaticos})`
-                      : "Realizar sorteio automático"}
+                  {gerandoSorteio ? (
+                    <>
+                      <RefreshCw
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        className="animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>Gerando sorteio...</span>
+                    </>
+                  ) : !sorteioAutomaticoLiberado ? (
+                    `Sorteio automático (${horarioSorteioAutomatico})`
+                  ) : dados.sorteio ? (
+                    `Gerar novo sorteio (${qtdAutomaticos}/${limiteAutomaticos})`
+                  ) : (
+                    "Realizar sorteio automático"
+                  )}
                 </button>
               ) : podeOptarMaisDois ? (
                 <button
                   type="button"
                   disabled={processando}
                   onClick={() => void liberarMaisDoisSorteios()}
-                  className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50"
+                  className="col-span-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#021849] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50 sm:w-auto"
                 >
                   Liberar +2 sorteios
                 </button>
               ) : (
-                <span className="inline-flex min-h-11 items-center rounded-xl bg-[#f1f5f9] px-3.5 py-2 text-xs font-bold text-[#5a6270]">
+                <span className="col-span-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#f1f5f9] px-3.5 py-2 text-xs font-bold text-[#5a6270] sm:w-auto">
                   Automático esgotado (4/4)
                 </span>
               )}
@@ -926,7 +1045,7 @@ export function SorteioGestaoClient() {
                 type="button"
                 disabled={processando || titulares.length < vagasTitulares}
                 onClick={clicarMontagemManual}
-                className="inline-flex min-h-11 items-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50 sm:w-auto"
               >
                 Montagem manual
               </button>
@@ -938,7 +1057,7 @@ export function SorteioGestaoClient() {
                     type="button"
                     disabled={processando}
                     onClick={() => void criarRascunhoManual(true)}
-                    className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+                    className="col-span-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50 sm:w-auto"
                   >
                     Liberar manual incompleto ({titulares.length}/{vagasTitulares} · ADM)
                   </button>
@@ -948,7 +1067,7 @@ export function SorteioGestaoClient() {
                 type="button"
                 aria-expanded={coletesAberto}
                 onClick={() => setColetesAberto((v) => !v)}
-                className={`ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition sm:ml-auto sm:w-auto ${
                   coletesAberto
                     ? "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
                     : "border-[#e2e8f0] bg-[#f8fafc] text-[#0066e6] hover:border-[#cbd5e1] hover:bg-[#e8f4ff]"
@@ -1060,10 +1179,27 @@ export function SorteioGestaoClient() {
                     Defina a nota (1★ a 5★) de quem está sem estrelas.
                   </p>
                 </div>
-                {convidadosTitularesSemEstrelas > 0 && (
+                {convidadosTitularesSemEstrelas > 0 ? (
                   <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-900">
                     {convidadosTitularesSemEstrelas} titular(es) sem ★
                   </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={salvandoEstrelas > 0}
+                    onClick={() => {
+                      setConvidadosEditadosIds([]);
+                      acoesRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                      });
+                    }}
+                    className="inline-flex min-h-9 items-center rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {salvandoEstrelas > 0
+                      ? "Salvando..."
+                      : "Concluir e ocultar ✓"}
+                  </button>
                 )}
               </div>
 
@@ -1101,15 +1237,17 @@ export function SorteioGestaoClient() {
                         <button
                           key={nota}
                           type="button"
-                          disabled={processando}
                           onClick={() =>
-                            atualizarEstrelasConvidado(conv.inscricaoId, nota)
+                            void atualizarEstrelasConvidado(
+                              conv.inscricaoId,
+                              nota,
+                            )
                           }
                           className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
                             conv.estrelas === nota
                               ? "border-[#0066e6] bg-[#0066e6] text-white"
                               : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f4f7fc]"
-                          } disabled:opacity-50`}
+                          }`}
                         >
                           {nota}★
                         </button>
@@ -1118,6 +1256,27 @@ export function SorteioGestaoClient() {
                   </li>
                 ))}
               </ul>
+
+              {convidadosTitularesSemEstrelas === 0 &&
+                convidadosLinhaSuplentesSemEstrelas.every(
+                  (s) => s.estrelas !== null,
+                ) && (
+                  <div className="flex justify-center pt-1">
+                    <button
+                      type="button"
+                      disabled={salvandoEstrelas > 0}
+                      onClick={() => {
+                        setConvidadosEditadosIds([]);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className="inline-flex min-h-11 items-center rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      {salvandoEstrelas > 0
+                        ? "Salvando..."
+                        : "Concluir e ocultar ✓"}
+                    </button>
+                  </div>
+                )}
             </section>
           )}
 

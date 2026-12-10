@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { confirmarSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
@@ -68,57 +69,14 @@ export async function POST(
   const db = getDb();
   const agora = new Date().toISOString();
 
-  // Marca sorteios anteriores deste jogo como substituídos
-  await db
-    .from("sorteios")
-    .update({ status: "substituido" })
-    .eq("jogo_id", avaliacao.sorteio.jogo_id)
-    .neq("id", sorteioId)
-    .in("status", ["confirmado", "desatualizado"]);
-
-  const { error: erroConf } = await db
-    .from("sorteios")
-    .update({
-      status: "confirmado",
-      justificativa_repeticao: justificativa,
-      confirmado_por: auth.dados.usuario.id,
-      confirmado_em: agora,
-    })
-    .eq("id", sorteioId);
-
-  if (erroConf) return jsonErro("falha_banco", 500);
-
-  await db
-    .from("jogos")
-    .update({ status: "sorteado" })
-    .eq("id", avaliacao.sorteio.jogo_id)
-    .in("status", ["aberto", "fechado", "sorteado"]);
-
-  const timesResumo = montarResumoTimesParaLog(avaliacao.alocacoes);
-  const papelAprovador =
-    auth.dados.usuario.is_superadmin || auth.dados.membro?.papel_adm
-      ? "ADM"
-      : "Fiscal";
-
-  await registrarLog({
-    grupoId: avaliacao.sorteio.grupo_id,
-    usuarioId: auth.dados.usuario.id,
-    acao: "sorteio_confirmado",
-    entidade: "sorteios",
-    entidadeId: sorteioId,
-    depois: {
-      versao: avaliacao.sorteio.versao,
-      tipo: avaliacao.sorteio.tipo,
-      aprovado_por_papel: papelAprovador,
-      indice_repeticao: avaliacao.sorteio.indice_repeticao,
-      penalidade_total: avaliacao.sorteio.penalidade_total,
-      justificativa_repeticao: justificativa,
-      times: timesResumo,
-    },
-  });
-
-  const [atualizado, jogoRes] = await Promise.all([
-    avaliarSorteioCompleto(sorteioId),
+  // Marca sorteios anteriores deste jogo como substituídos e busca data/fuso do jogo em paralelo
+  const [, jogoRes] = await Promise.all([
+    db
+      .from("sorteios")
+      .update({ status: "substituido" })
+      .eq("jogo_id", avaliacao.sorteio.jogo_id)
+      .neq("id", sorteioId)
+      .in("status", ["confirmado", "desatualizado"]),
     db
       .from("jogos")
       .select("data_hora, grupos!inner(fuso)")
@@ -126,49 +84,120 @@ export async function POST(
       .maybeSingle(),
   ]);
 
-  if (atualizado) {
-    const jogoRow = jogoRes.data;
-    const grupoRow = jogoRow
-      ? Array.isArray(jogoRow.grupos)
-        ? jogoRow.grupos[0]
-        : jogoRow.grupos
-      : null;
-    const fuso = grupoRow?.fuso || "America/Sao_Paulo";
+  const [resConf] = await Promise.all([
+    db
+      .from("sorteios")
+      .update({
+        status: "confirmado",
+        justificativa_repeticao: justificativa,
+        confirmado_por: auth.dados.usuario.id,
+        confirmado_em: agora,
+      })
+      .eq("id", sorteioId),
+    db
+      .from("jogos")
+      .update({ status: "sorteado" })
+      .eq("id", avaliacao.sorteio.jogo_id)
+      .in("status", ["aberto", "fechado", "sorteado"]),
+  ]);
 
-    const blocosTimes: string[] = [];
-    if (jogoRow?.data_hora) {
-      blocosTimes.push(`📅 ${formatarDataHoraFuso(jogoRow.data_hora, fuso)}`);
-    }
+  if (resConf.error) return jsonErro("falha_banco", 500);
 
-    for (const letra of ["A", "B", "C"] as const) {
-      const jogs = atualizado.alocacoes
-        .filter((a) => a.time === letra)
-        .sort((a, b) =>
-          a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
-        );
-      if (jogs.length === 0) continue;
+  const timesResumo = montarResumoTimesParaLog(avaliacao.alocacoes);
+  const papelAprovador =
+    auth.dados.usuario.is_superadmin || auth.dados.membro?.papel_adm
+      ? "ADM"
+      : "Fiscal";
 
-      blocosTimes.push("", `*Time ${letra}:*`);
-      for (const j of jogs) {
-        blocosTimes.push(
-          j.papel === "goleiro" ? `🧤 ${j.apelido} (Goleiro)` : `• ${j.apelido}`,
-        );
-      }
-    }
+  const jogoRow = jogoRes.data;
+  const grupoRow = jogoRow
+    ? Array.isArray(jogoRow.grupos)
+      ? jogoRow.grupos[0]
+      : jogoRow.grupos
+    : null;
+  const fuso = grupoRow?.fuso || "America/Sao_Paulo";
 
-    const blocoTimes = blocosTimes.join("\n").trim();
-
-    await criarAvisoENotificar({
-      grupoId: avaliacao.sorteio.grupo_id,
-      tipo: "times_confirmados",
-      texto: `🏆 Times confirmados para a partida!\n${blocoTimes}`,
-      tituloPush: "Times sorteados!",
-      urlPush: "/times",
-      variaveisTemplate: {
-        times: blocoTimes,
-      },
-    });
+  const blocosTimes: string[] = [];
+  if (jogoRow?.data_hora) {
+    blocosTimes.push(`📅 ${formatarDataHoraFuso(jogoRow.data_hora, fuso)}`);
   }
 
-  return jsonOk({ ok: true, ...atualizado });
+  for (const letra of ["A", "B", "C"] as const) {
+    const jogs = avaliacao.alocacoes
+      .filter((a) => a.time === letra)
+      .sort((a, b) =>
+        a.papel === b.papel ? 0 : a.papel === "goleiro" ? -1 : 1,
+      );
+    if (jogs.length === 0) continue;
+
+    blocosTimes.push("", `*Time ${letra}:*`);
+    for (const j of jogs) {
+      blocosTimes.push(
+        j.papel === "goleiro" ? `🧤 ${j.apelido} (Goleiro)` : `• ${j.apelido}`,
+      );
+    }
+  }
+
+  const blocoTimes = blocosTimes.join("\n").trim();
+
+  const executarPosConfirmacao = async () => {
+    await Promise.all([
+      registrarLog({
+        grupoId: avaliacao.sorteio.grupo_id,
+        usuarioId: auth.dados.usuario.id,
+        acao: "sorteio_confirmado",
+        entidade: "sorteios",
+        entidadeId: sorteioId,
+        depois: {
+          versao: avaliacao.sorteio.versao,
+          tipo: avaliacao.sorteio.tipo,
+          aprovado_por_papel: papelAprovador,
+          indice_repeticao: avaliacao.sorteio.indice_repeticao,
+          penalidade_total: avaliacao.sorteio.penalidade_total,
+          justificativa_repeticao: justificativa,
+          times: timesResumo,
+        },
+      }),
+      criarAvisoENotificar({
+        grupoId: avaliacao.sorteio.grupo_id,
+        tipo: "times_confirmados",
+        texto: `🏆 Times confirmados para a partida!\n${blocoTimes}`,
+        tituloPush: "Times sorteados!",
+        urlPush: "/times",
+        variaveisTemplate: {
+          times: blocoTimes,
+        },
+      }),
+    ]);
+  };
+
+  try {
+    after(async () => {
+      try {
+        await executarPosConfirmacao();
+      } catch (err) {
+        console.error(
+          "[SORTEIO] Falha ao gravar log/notificações pós-confirmação:",
+          err,
+        );
+      }
+    });
+  } catch {
+    await executarPosConfirmacao();
+  }
+
+  return jsonOk({
+    ok: true,
+    sorteio: {
+      ...avaliacao.sorteio,
+      status: "confirmado",
+      justificativa_repeticao: justificativa,
+      confirmado_por: auth.dados.usuario.id,
+      confirmado_em: agora,
+    },
+    alocacoes: avaliacao.alocacoes,
+    validacaoDura: avaliacao.validacaoDura,
+    penalidades: avaliacao.penalidades,
+    repeticao: avaliacao.repeticao,
+  });
 }

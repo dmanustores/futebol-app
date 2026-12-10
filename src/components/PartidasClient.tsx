@@ -220,6 +220,7 @@ export function PartidasClient() {
   const [manterTelaAtiva, setManterTelaAtiva] = useState(true);
   const [alertaFimVisual, setAlertaFimVisual] = useState<string | null>(null);
   const partidaExpiradaTratadaRef = useRef<string | null>(null);
+  const coletesReqSeqRef = useRef(0);
 
   // Modal de dupla confirmação para encerrar / reabrir partidas do dia
   const [modalEncerrarDiaAberto, setModalEncerrarDiaAberto] = useState(false);
@@ -454,6 +455,7 @@ export function PartidasClient() {
     const coresAtivas = (dados.coletesCores ?? []).filter((c) => c.ativo);
     const selecionado = coresAtivas.find((c) => c.id === coleteId) ?? null;
 
+    const mapaAnterior: NomesTimesJogo = { ...dados.nomesTimes };
     const proximoMapa: NomesTimesJogo = { ...dados.nomesTimes };
     if (selecionado) {
       proximoMapa[letra] = {
@@ -464,7 +466,11 @@ export function PartidasClient() {
       delete proximoMapa[letra];
     }
 
+    // Atualização otimista imediata (permite definir A, B e C em sequência sem travar a tela)
+    const reqSeq = ++coletesReqSeqRef.current;
+    setDados((atual) => (atual ? { ...atual, nomesTimes: proximoMapa } : atual));
     setSalvandoColetes(true);
+
     try {
       const res = await fetch(`/api/jogos/${jogoId}/times-cores`, {
         method: "PATCH",
@@ -476,10 +482,21 @@ export function PartidasClient() {
         }),
       });
       const json = await res.json();
+      if (reqSeq !== coletesReqSeqRef.current) return;
+
       if (!res.ok) {
+        setDados((atual) =>
+          atual ? { ...atual, nomesTimes: mapaAnterior } : atual,
+        );
         setToastTipo("erro");
         setToastMsg(json.erro || "Não foi possível alterar a cor do time.");
         return;
+      }
+
+      if (json.nomesTimes) {
+        setDados((atual) =>
+          atual ? { ...atual, nomesTimes: json.nomesTimes } : atual,
+        );
       }
       setToastTipo("sucesso");
       setToastMsg(
@@ -487,12 +504,17 @@ export function PartidasClient() {
           ? `Time ${letra} definido como Time ${selecionado.nome}.`
           : `Time ${letra} voltou ao padrão.`,
       );
-      await recarregarPartidas(jogoId);
     } catch {
+      if (reqSeq !== coletesReqSeqRef.current) return;
+      setDados((atual) =>
+        atual ? { ...atual, nomesTimes: mapaAnterior } : atual,
+      );
       setToastTipo("erro");
       setToastMsg("Erro de conexão ao salvar cor.");
     } finally {
-      setSalvandoColetes(false);
+      if (reqSeq === coletesReqSeqRef.current) {
+        setSalvandoColetes(false);
+      }
     }
   }
 
@@ -883,7 +905,7 @@ export function PartidasClient() {
             ) : null}
           </div>
 
-          {abaAtiva === "hoje" && partidaAtiva && (
+          {abaAtiva === "hoje" && dados && (
             <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
               <button
                 type="button"
@@ -1791,12 +1813,11 @@ export function PartidasClient() {
                             </label>
                             <select
                               id={`colete-time-${letra}`}
-                              disabled={salvandoColetes}
                               value={valorAtual}
                               onChange={(e) =>
                                 atualizarCorTime(letra, e.target.value)
                               }
-                              className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6] disabled:opacity-60"
+                              className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                             >
                               <option value="">Padrão (Time {letra})</option>
                               {coresAtivas.map((c) => {
@@ -1860,12 +1881,18 @@ export function PartidasClient() {
 
                   <button
                     type="button"
-                    disabled={processando || !dados.temTimesConfirmados}
+                    disabled={
+                      processando ||
+                      salvandoColetes ||
+                      !dados.temTimesConfirmados
+                    }
                     onClick={iniciarPartida}
                     className="h-11 w-full shrink-0 rounded-xl bg-[#0066e6] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60 sm:w-auto sm:text-xs"
                   >
                     {processando ? (
                       "Iniciando..."
+                    ) : salvandoColetes ? (
+                      "Salvando cores..."
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
                         <Play size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />

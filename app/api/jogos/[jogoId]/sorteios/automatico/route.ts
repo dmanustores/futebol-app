@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   calcularRodadaAtual,
   podeIniciarSorteioAutomatico,
@@ -57,6 +58,10 @@ export async function POST(
     fuso,
   );
 
+  let titularesPreCarregados:
+    | Awaited<ReturnType<typeof obterTitularesParaSorteio>>
+    | undefined;
+
   if (
     !auth.dados.usuario.is_superadmin &&
     agora.getTime() < rodada.dataHoraSorteio.getTime()
@@ -74,6 +79,7 @@ export async function POST(
       obterTitularesParaSorteio(jogoId),
       contarSuplentesElegiveisParaSorteio(jogoId),
     ]);
+    titularesPreCarregados = titulares;
     const titularesIrregulares = titulares.filter(
       (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
     ).length;
@@ -109,11 +115,34 @@ export async function POST(
     grupoConfig: grupo?.config,
     usuarioId: auth.dados.usuario.id,
     origem: "painel_gestao",
+    titularesPreCarregados,
+    incluirAvaliacao: false,
+    agendarLog: (tarefa) => {
+      try {
+        after(async () => {
+          try {
+            await tarefa();
+          } catch (err) {
+            console.error("[SORTEIO] Falha ao gravar log em background:", err);
+          }
+        });
+      } catch {
+        void tarefa();
+      }
+    },
   });
 
   if (!res.ok) {
     return jsonErro(res.erro, res.statusHttp, res.codigo);
   }
 
-  return jsonOk({ ok: true, ...res.avaliacao }, 201);
+  return jsonOk(
+    {
+      ok: true,
+      sorteioId: res.sorteioId,
+      versao: res.versao,
+      sorteio: { id: res.sorteioId, versao: res.versao },
+    },
+    201,
+  );
 }
