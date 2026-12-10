@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
+  Image as ImageIcon,
   RefreshCw,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -37,6 +39,7 @@ export interface ErroSistemaItem {
   user_agent: string | null;
   viewport: string | null;
   pwa: boolean | null;
+  print_url: string | null;
   ocorrencias: number;
   status: StatusErroSistema;
   nota_interna: string | null;
@@ -340,6 +343,29 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
           <p className="break-all">
             <strong className="text-[#1a1a2e]">User-Agent:</strong> {item.user_agent}
           </p>
+        )}
+
+        {item.print_url && (
+          <div>
+            <a
+              href={item.print_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+            >
+              <ImageIcon
+                size={ICON_SIZE.sm}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
+              <span>Ver print anexado</span>
+              <ExternalLink
+                size={ICON_SIZE.sm}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
+            </a>
+          </div>
         )}
 
         {item.detalhe_tecnico && (

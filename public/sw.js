@@ -1,3 +1,41 @@
+const CACHE_OFFLINE = "peneira-offline-v1";
+const URL_OFFLINE = "/offline.html";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_OFFLINE)
+      .then((cache) => cache.add(new Request(URL_OFFLINE, { cache: "reload" })))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((nomes) =>
+        Promise.all(
+          nomes
+            .filter((nome) => nome !== CACHE_OFFLINE)
+            .map((nome) => caches.delete(nome)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return;
+
+  event.respondWith(
+    fetch(event.request).catch(async () => {
+      const cache = await caches.open(CACHE_OFFLINE);
+      return (await cache.match(URL_OFFLINE)) || Response.error();
+    }),
+  );
+});
+
 self.addEventListener("push", (event) => {
   if (!event.data) return;
   let payload = { title: "Peneira FC", body: "", url: "/inicio" };

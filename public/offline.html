@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sem conexão · Peneira FC</title>
+    <style>
+      :root {
+        --bg: #f4f7fc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --text: #1a1a2e;
+        --muted: #5a6270;
+        --brand: #0066e6;
+        --brand-hover: #0052bd;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #040b18;
+          --card: #0d1e3d;
+          --border: #1e3a6e;
+          --text: #f1f5f9;
+          --muted: #9fb3d1;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .card {
+        width: 100%;
+        max-width: 380px;
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        padding: 28px 24px;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(2, 24, 73, 0.08);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #021849, #0066e6);
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 18px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      p {
+        margin: 0 0 22px;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      button {
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--brand);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 150ms ease, transform 120ms ease;
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+      button:hover {
+        background: var(--brand-hover);
+      }
+      .status {
+        margin-top: 14px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge" aria-hidden="true">PF</div>
+      <h1>Você está sem internet</h1>
+      <p>
+        A conexão caiu durante a troca de rede. Assim que o sinal voltar, a página recarrega sozinha ou você pode tentar agora.
+      </p>
+      <button type="button" id="btn-recarregar">Tentar novamente</button>
+      <p class="status" id="status-rede">Aguardando conexão...</p>
+    </main>
+    <script>
+      (function () {
+        var btn = document.getElementById("btn-recarregar");
+        var status = document.getElementById("status-rede");
+
+        function tentarRecarregar() {
+          if (status) status.textContent = "Reconectando...";
+          window.location.reload();
+        }
+
+        if (btn) {
+          btn.addEventListener("click", tentarRecarregar);
+        }
+
+        window.addEventListener("online", function () {
+          if (status) status.textContent = "Conexão restabelecida! Abrindo...";
+          window.setTimeout(function () {
+            window.location.reload();
+          }, 350);
+        });
+      })();
+    </script>
+  </body>
+</html>

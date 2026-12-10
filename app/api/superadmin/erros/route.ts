@@ -1,7 +1,13 @@
 import { connection } from "next/server";
-import { listarErrosSistemaQuerySchema } from "@/src/schemas/erros-sistema";
+import {
+  listarErrosSistemaQuerySchema,
+  type OrigemErroSistema,
+} from "@/src/schemas/erros-sistema";
 import { getDb } from "@/src/server/db";
 import { exigirSuperadmin, jsonErro, jsonOk } from "@/src/server/guards";
+import { criarUrlVisualizacaoComprovante } from "@/src/server/storage";
+
+const REGEX_RELATO_ID = /Relato #([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})/i;
 
 /**
  * GET /api/superadmin/erros
@@ -55,16 +61,56 @@ export async function GET(request: Request) {
     return jsonErro("Falha ao listar erros do sistema.", 500, "falha_banco", error ?? countError);
   }
 
-  const erros = (rows ?? []).map((row) => {
+  const listaRows = rows ?? [];
+  const feedbackIds = Array.from(
+    new Set(
+      listaRows
+        .filter((row) => row.origem === "feedback_usuario" && typeof row.detalhe_tecnico === "string")
+        .map((row) => {
+          const match = REGEX_RELATO_ID.exec(row.detalhe_tecnico as string);
+          return match?.[1] ?? null;
+        })
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  const printUrlPorFeedback = new Map<string, string>();
+  if (feedbackIds.length > 0) {
+    const { data: feedbacksPrint } = await db
+      .from("feedbacks")
+      .select("id, print_path")
+      .in("id", feedbackIds)
+      .not("print_path", "is", null);
+
+    await Promise.all(
+      (feedbacksPrint ?? []).map(async (fb) => {
+        const path = fb.print_path as string | null;
+        if (!path) return;
+        const url = await criarUrlVisualizacaoComprovante(path);
+        if (url) {
+          printUrlPorFeedback.set(fb.id as string, url);
+        }
+      }),
+    );
+  }
+
+  const erros = listaRows.map((row) => {
     const usuarioRel = Array.isArray(row.usuarios)
       ? row.usuarios[0]
       : row.usuarios;
     const grupoRel = Array.isArray(row.grupos) ? row.grupos[0] : row.grupos;
+    const matchRelato =
+      row.origem === "feedback_usuario" && typeof row.detalhe_tecnico === "string"
+        ? REGEX_RELATO_ID.exec(row.detalhe_tecnico)
+        : null;
+    const printUrl = matchRelato?.[1]
+      ? (printUrlPorFeedback.get(matchRelato[1]) ?? null)
+      : null;
 
     return {
       id: row.id as string,
       assinatura: row.assinatura as string,
-      origem: row.origem as "api_500" | "react_render" | "client_js" | "client_fetch",
+      origem: row.origem as OrigemErroSistema,
       nivel: row.nivel as "erro" | "fatal",
       codigo: (row.codigo as string | null) ?? null,
       mensagem: row.mensagem as string,
@@ -77,6 +123,7 @@ export async function GET(request: Request) {
       user_agent: (row.user_agent as string | null) ?? null,
       viewport: (row.viewport as string | null) ?? null,
       pwa: typeof row.pwa === "boolean" ? row.pwa : null,
+      print_url: printUrl,
       ocorrencias: Number(row.ocorrencias ?? 1),
       status: row.status as "novo" | "em_analise" | "resolvido" | "ignorado",
       nota_interna: (row.nota_interna as string | null) ?? null,
