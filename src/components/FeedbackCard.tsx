@@ -219,7 +219,11 @@ export function FeedbackModal({
         printPath = urlJson.path;
       }
 
-      const grupoId = lerGrupoSalvo() || undefined;
+      const grupoIdQuery =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("grupoId")
+          : null;
+      const grupoId = grupoIdQuery || lerGrupoSalvo() || undefined;
       const rotasRecentes = lerRotasRecentes();
       const viewport =
         typeof window !== "undefined"

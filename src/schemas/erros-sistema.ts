@@ -6,6 +6,7 @@ export const ORIGENS_ERRO_SISTEMA = [
   "react_render",
   "client_js",
   "client_fetch",
+  "feedback_usuario",
 ] as const;
 export type OrigemErroSistema = (typeof ORIGENS_ERRO_SISTEMA)[number];
 

@@ -2,20 +2,32 @@ import {
   criarFeedbackSchema,
   LIMITE_ENVIOS_POR_HORA,
 } from "@/src/schemas/feedback";
+import type { UsuarioSessao } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarErroSistema } from "@/src/server/radar-erros";
 
 async function resolverGrupoDoUsuario(
-  usuarioId: string,
+  usuario: UsuarioSessao,
   grupoIdInformado: string | null,
 ): Promise<string | null> {
   const db = getDb();
 
   if (grupoIdInformado) {
+    if (usuario.is_superadmin || usuario.is_superadmin_real) {
+      const { data: grupo } = await db
+        .from("grupos")
+        .select("id")
+        .eq("id", grupoIdInformado)
+        .maybeSingle();
+
+      if (grupo?.id) return grupo.id as string;
+    }
+
     const { data: vinculo } = await db
       .from("membros")
       .select("grupo_id")
-      .eq("usuario_id", usuarioId)
+      .eq("usuario_id", usuario.id)
       .eq("grupo_id", grupoIdInformado)
       .eq("status", "ativo")
       .maybeSingle();
@@ -26,7 +38,7 @@ async function resolverGrupoDoUsuario(
   const { data: gruposAtivos } = await db
     .from("membros")
     .select("grupo_id")
-    .eq("usuario_id", usuarioId)
+    .eq("usuario_id", usuario.id)
     .eq("status", "ativo")
     .limit(2);
 
@@ -81,7 +93,7 @@ export async function POST(request: Request) {
   }
 
   const dados = parsed.data;
-  const grupoId = await resolverGrupoDoUsuario(auth.dados.id, dados.grupo_id);
+  const grupoId = await resolverGrupoDoUsuario(auth.dados, dados.grupo_id);
   const userAgentBruto = request.headers.get("user-agent")?.trim() ?? "";
   const userAgent = userAgentBruto ? userAgentBruto.slice(0, 300) : null;
   const printPath =
@@ -110,6 +122,25 @@ export async function POST(request: Request) {
 
   if (insertError || !inserido) {
     return jsonErro("Não foi possível registrar seu relato.", 500, "falha_banco");
+  }
+
+  if (dados.tipo === "bug") {
+    await registrarErroSistema({
+      origem: "feedback_usuario",
+      nivel: "erro",
+      codigo: "FEEDBACK_ERRO",
+      mensagem: dados.mensagem,
+      detalheTecnico: printPath
+        ? `Relato #${inserido.id as string} (com print anexado)`
+        : `Relato #${inserido.id as string}`,
+      rota: dados.rota,
+      rotasRecentes: dados.rotas_recentes,
+      ultimoUsuarioId: auth.dados.id,
+      ultimoGrupoId: grupoId,
+      userAgent,
+      viewport: dados.viewport,
+      pwa: dados.pwa,
+    });
   }
 
   return jsonOk({ ok: true, id: inserido.id as string }, 201);

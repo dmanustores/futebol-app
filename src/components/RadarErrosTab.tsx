@@ -52,6 +52,7 @@ const LABEL_ORIGEM: Record<OrigemErroSistema, string> = {
   react_render: "Tela React",
   client_js: "JS Navegador",
   client_fetch: "Fetch 5xx",
+  feedback_usuario: "Relato do jogador",
 };
 
 const CLASSE_ORIGEM: Record<OrigemErroSistema, string> = {
@@ -59,6 +60,7 @@ const CLASSE_ORIGEM: Record<OrigemErroSistema, string> = {
   react_render: "border-amber-200 bg-amber-50 text-amber-800",
   client_js: "border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6]",
   client_fetch: "border-red-200 bg-red-50 text-red-700",
+  feedback_usuario: "border-amber-200 bg-amber-50 text-amber-800",
 };
 
 const LABEL_STATUS: Record<StatusErroSistema, string> = {
@@ -469,6 +471,7 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
               <option value="react_render">Tela React (Crash)</option>
               <option value="client_js">JS Navegador</option>
               <option value="client_fetch">Fetch 5xx</option>
+              <option value="feedback_usuario">Relato do jogador</option>
             </select>
           </div>
 

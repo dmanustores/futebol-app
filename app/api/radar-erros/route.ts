@@ -42,7 +42,23 @@ async function resolverGrupoValido(
 ): Promise<string | null> {
   if (!usuarioId || !grupoId) return null;
   try {
-    const { data } = await getDb()
+    const db = getDb();
+    const { data: usuario } = await db
+      .from("usuarios")
+      .select("is_superadmin")
+      .eq("id", usuarioId)
+      .maybeSingle();
+
+    if (usuario?.is_superadmin) {
+      const { data: grupo } = await db
+        .from("grupos")
+        .select("id")
+        .eq("id", grupoId)
+        .maybeSingle();
+      if (grupo?.id) return grupo.id as string;
+    }
+
+    const { data } = await db
       .from("membros")
       .select("grupo_id")
       .eq("usuario_id", usuarioId)
