@@ -90,12 +90,12 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
             return (
               <article
                 key={g.id}
-                className={`overflow-hidden rounded-2xl border bg-white transition dark:bg-[#081636] ${
-                  aberto
-                    ? "border-[#93c5fd] shadow-xs dark:border-[#38c6ff]/50"
-                    : ehAtivo
-                      ? "border-[#bfdbfe] hover:border-[#93c5fd] dark:border-[#1e3a6e] dark:hover:border-[#38c6ff]/40"
-                      : "border-[#e2e8f0] hover:border-[#cbd5e1] dark:border-[#1e3a6e]/80 dark:hover:border-[#274884]"
+                className={`overflow-hidden rounded-2xl border transition ${
+                  ehAtivo
+                    ? "border-[#0066e6] bg-[#f4f9ff] ring-1 ring-[#0066e6]/20 dark:border-[#38c6ff]/75 dark:bg-[#0a214d] dark:ring-1 dark:ring-[#38c6ff]/25"
+                    : aberto
+                      ? "border-[#93c5fd] bg-white shadow-xs dark:border-[#38c6ff]/50 dark:bg-[#081636]"
+                      : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1] dark:border-[#1e3a6e]/70 dark:bg-[#081636] dark:hover:border-[#274884]"
                 }`}
               >
                 <button
@@ -109,9 +109,9 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
-                        aberto
-                          ? "bg-[#0066e6] text-white"
-                          : "bg-[#e8f4ff] text-[#0066e6] dark:bg-[#0e2d66] dark:text-[#60b5ff]"
+                        ehAtivo || aberto
+                          ? "bg-[#0066e6] text-white shadow-xs"
+                          : "bg-[#f1f5f9] text-[#5a6270] dark:bg-[#0b1e47] dark:text-[#6482b0]"
                       }`}
                     >
                       <Shield
