@@ -13,6 +13,8 @@ const envSchema = z.object({
   WHATSAPP_BOT_SECRET: z.string().min(16).optional(),
   GEMINI_API_KEYS: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   OPENROUTER_API_KEY: z.string().optional(),
 });
@@ -40,6 +42,8 @@ export function getEnv(): Env {
     WHATSAPP_BOT_SECRET: process.env.WHATSAPP_BOT_SECRET?.trim() || undefined,
     GEMINI_API_KEYS: process.env.GEMINI_API_KEYS?.trim() || undefined,
     GOOGLE_API_KEY: process.env.GOOGLE_API_KEY?.trim() || undefined,
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID?.trim() || undefined,
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET?.trim() || undefined,
     GROQ_API_KEY: process.env.GROQ_API_KEY?.trim() || undefined,
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY?.trim() || undefined,
   });

@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import { Smartphone, X } from "lucide-react";
 import { PasswordInput } from "@/src/components/PasswordInput";
@@ -12,7 +18,14 @@ import {
   normalizarTelefone,
 } from "@/src/lib/telefone";
 
-type MetodoLogin = "celular" | "apple" | "google";
+type MetodoLogin = "celular" | "google";
+
+interface GooglePendenteInfo {
+  email: string;
+  nome: string;
+  next: string;
+  codigoConvite: string | null;
+}
 
 const STORAGE_ULTIMO_LOGIN = "peneira_ultimo_login";
 
@@ -24,6 +37,17 @@ const FRASES_BOLEIRAS = [
   "Sem migué: entra aí e garante sua vaga.",
   "A lista já tá rodando — bora pro campo!",
 ];
+
+const MENSAGENS_ERRO_GOOGLE: Record<string, string> = {
+  google_nao_configurado:
+    "Login com Google ainda não foi configurado neste ambiente (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). Use Continuar com Celular.",
+  google_cancelado: "Login com Google cancelado.",
+  google_state_invalido:
+    "Sessão de verificação do Google expirou. Tente novamente.",
+  google_falha: "Não foi possível validar sua conta Google. Tente novamente.",
+  conta_bloqueada: "Esta conta está bloqueada.",
+  falha_banco: "Erro ao consultar sua conta. Tente novamente.",
+};
 
 let fraseClienteCache: string | null = null;
 
@@ -51,7 +75,7 @@ function subscribeStorage(callback: () => void) {
 function getUltimoLoginCliente(): MetodoLogin | null {
   try {
     const salvo = window.localStorage.getItem(STORAGE_ULTIMO_LOGIN);
-    if (salvo === "celular" || salvo === "apple" || salvo === "google") {
+    if (salvo === "celular" || salvo === "google") {
       return salvo;
     }
   } catch {
@@ -67,10 +91,17 @@ function getUltimoLoginServidor(): MetodoLogin | null {
 function LoginForm() {
   const searchParams = useSearchParams();
   const nextDestino = sanitizarDestinoPosLogin(searchParams.get("next"));
+  const erroQuery = searchParams.get("erro");
+  const googlePendenteQuery = searchParams.get("google_pendente") === "1";
+
   const telefoneInputRef = useRef<HTMLInputElement>(null);
+  const googleTelefoneInputRef = useRef<HTMLInputElement>(null);
 
   const [modalCelularAberto, setModalCelularAberto] = useState(false);
-  const [avisoProvedor, setAvisoProvedor] = useState<string | null>(null);
+  const [googlePendente, setGooglePendente] =
+    useState<GooglePendenteInfo | null>(null);
+  const [avisoErroTopo, setAvisoErroTopo] = useState<string | null>(null);
+
   const ultimoLogin = useSyncExternalStore(
     subscribeStorage,
     getUltimoLoginCliente,
@@ -82,6 +113,7 @@ function LoginForm() {
     getFraseServidor,
   );
 
+  // Estado do login por Celular
   const [telefone, setTelefone] = useState("");
   const [senha, setSenha] = useState("");
   const [erroTelefone, setErroTelefone] = useState<string | null>(null);
@@ -89,6 +121,17 @@ function LoginForm() {
   const [erro, setErro] = useState<string | null>(null);
   const [erroLogo, setErroLogo] = useState(false);
   const [carregando, setCarregando] = useState(false);
+
+  // Estado do complemento obrigatório de WhatsApp pós-Google
+  const [gTelefone, setGTelefone] = useState("");
+  const [gSenha, setGSenha] = useState("");
+  const [gCodigoConvite, setGCodigoConvite] = useState("");
+  const [gApelido, setGApelido] = useState("");
+  const [gPosicao, setGPosicao] = useState<"linha" | "goleiro">("linha");
+  const [gPrecisaSenha, setGPrecisaSenha] = useState(false);
+  const [gPrecisaConvite, setGPrecisaConvite] = useState(false);
+  const [gErro, setGErro] = useState<string | null>(null);
+  const [gCarregando, setGCarregando] = useState(false);
 
   useEffect(() => {
     let ativo = true;
@@ -113,6 +156,29 @@ function LoginForm() {
   }, [nextDestino]);
 
   useEffect(() => {
+    if (!googlePendenteQuery) return;
+    let ativo = true;
+    fetch("/api/auth/google/pendente", { cache: "no-store" })
+      .then(async (res) => {
+        if (!ativo || !res.ok) return;
+        const data = (await res.json()) as {
+          pendente: GooglePendenteInfo | null;
+        };
+        if (!ativo || !data.pendente) return;
+        setGooglePendente(data.pendente);
+        if (data.pendente.codigoConvite) {
+          setGCodigoConvite(data.pendente.codigoConvite);
+        }
+      })
+      .catch(() => {
+        // ignora erro transitório
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [googlePendenteQuery]);
+
+  useEffect(() => {
     if (!modalCelularAberto) return;
     const timer = window.setTimeout(() => {
       telefoneInputRef.current?.focus();
@@ -120,19 +186,38 @@ function LoginForm() {
     return () => window.clearTimeout(timer);
   }, [modalCelularAberto]);
 
+  useEffect(() => {
+    if (!googlePendente) return;
+    const timer = window.setTimeout(() => {
+      googleTelefoneInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [googlePendente]);
+
+  const erroExibido =
+    avisoErroTopo ??
+    (erroQuery ? (MENSAGENS_ERRO_GOOGLE[erroQuery] ?? "Não foi possível entrar.") : null);
+
   function abrirModalCelular() {
-    setAvisoProvedor(null);
+    setAvisoErroTopo(null);
     setErro(null);
     setModalCelularAberto(true);
   }
 
-  function handleProvedorEmBreve(nome: "Apple" | "Google") {
-    setAvisoProvedor(
-      `Login com ${nome} será ativado em breve. Por enquanto, entre com seu Celular.`,
+  function handleContinuarComGoogle() {
+    setAvisoErroTopo(null);
+    try {
+      window.localStorage.setItem(STORAGE_ULTIMO_LOGIN, "google");
+    } catch {
+      // ignora indisponibilidade de storage
+    }
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(
+      `/api/auth/google?next=${encodeURIComponent(nextDestino)}`,
     );
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmitCelular(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
     setErroTelefone(null);
@@ -140,7 +225,9 @@ function LoginForm() {
 
     const digitos = normalizarTelefone(telefone);
     if (digitos.length < 10) {
-      setErroTelefone("Informe o WhatsApp completo com DDD (ex.: (11) 99999-8888).");
+      setErroTelefone(
+        "Informe o WhatsApp completo com DDD (ex.: (11) 99999-8888).",
+      );
       return;
     }
     if (!senha) {
@@ -182,6 +269,61 @@ function LoginForm() {
     }
   }
 
+  async function handleSubmitGoogleWhatsapp(e: React.FormEvent) {
+    e.preventDefault();
+    setGErro(null);
+
+    const digitos = normalizarTelefone(gTelefone);
+    if (digitos.length < 10) {
+      setGErro("Informe um WhatsApp válido com DDD (ex.: (11) 99999-8888).");
+      return;
+    }
+
+    setGCarregando(true);
+    try {
+      const res = await fetch("/api/auth/google/pendente", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          telefone: digitos,
+          ...(gPrecisaSenha ? { senha: gSenha } : {}),
+          ...(gPrecisaConvite
+            ? {
+                codigoConvite: gCodigoConvite,
+                apelido: gApelido,
+                posicao: gPosicao,
+              }
+            : {}),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.precisa_senha) {
+          setGPrecisaSenha(true);
+          setGPrecisaConvite(false);
+        } else if (data.precisa_convite) {
+          setGPrecisaConvite(true);
+          setGPrecisaSenha(false);
+        }
+        setGErro(data.erro || "Não foi possível concluir o vínculo.");
+        return;
+      }
+
+      try {
+        window.localStorage.setItem(STORAGE_ULTIMO_LOGIN, "google");
+      } catch {
+        // ignora indisponibilidade de storage
+      }
+
+      window.location.assign(data.destino || nextDestino);
+    } catch {
+      setGErro("Erro de conexão. Tente novamente.");
+    } finally {
+      setGCarregando(false);
+    }
+  }
+
   return (
     <main className="flex min-h-[100dvh] flex-1 flex-col items-center justify-between bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 pt-10 pb-8 text-white">
       {/* Metade superior: Logo oficial + Nome + Frase boleiragem aleatória */}
@@ -206,16 +348,16 @@ function LoginForm() {
         </p>
       </div>
 
-      {/* Metade inferior: Ações principais + Instalar PWA + Termos */}
+      {/* Metade inferior: Celular + Google + Instalar PWA + Termos */}
       <div className="w-full max-w-md space-y-4">
         <InstalarAppBanner modo="login" />
 
-        {avisoProvedor && (
+        {erroExibido && (
           <div
             role="status"
-            className="rounded-xl border border-[#38c6ff]/30 bg-[#062b6e]/80 px-4 py-3 text-center text-xs font-medium text-[#e0f2fe]"
+            className="rounded-xl border border-[#38c6ff]/30 bg-[#062b6e]/85 px-4 py-3 text-center text-xs font-medium text-[#e0f2fe]"
           >
-            {avisoProvedor}
+            {erroExibido}
           </div>
         )}
 
@@ -243,30 +385,11 @@ function LoginForm() {
             <div className="h-px flex-1 bg-white/15" />
           </div>
 
-          {/* Continuar com Apple */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => handleProvedorEmBreve("Apple")}
-              className="flex h-[52px] w-full items-center justify-center gap-3 rounded-2xl bg-[#ffffff] px-4 text-[15px] font-semibold text-[#0B0B0D] shadow-sm transition hover:bg-[#f3f4f6] active:scale-[0.99]"
-            >
-              <svg className="-mt-0.5 h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
-              </svg>
-              <span>Continuar com Apple</span>
-            </button>
-            {ultimoLogin === "apple" && (
-              <span className="absolute -top-2.5 right-3 rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-[#032217] shadow-sm">
-                Último usado
-              </span>
-            )}
-          </div>
-
           {/* Continuar com Google */}
           <div className="relative">
             <button
               type="button"
-              onClick={() => handleProvedorEmBreve("Google")}
+              onClick={handleContinuarComGoogle}
               className="flex h-[52px] w-full items-center justify-center gap-3 rounded-2xl border border-white/20 bg-[#0d2861] px-4 text-[15px] font-semibold text-white transition hover:bg-[#123378] active:scale-[0.99]"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -295,7 +418,7 @@ function LoginForm() {
         </p>
       </div>
 
-      {/* Modal / Bottom Sheet para entrar com Celular + Senha */}
+      {/* Modal / Bottom Sheet: Entrar com Celular + Senha */}
       {modalCelularAberto && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
@@ -323,7 +446,7 @@ function LoginForm() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmitCelular} className="space-y-4">
               <div>
                 <label
                   htmlFor="telefone"
@@ -413,6 +536,166 @@ function LoginForm() {
                 ADM.
               </p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal / Bottom Sheet: Etapa obrigatória de WhatsApp pós-Google */}
+      {googlePendente && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-google-whatsapp"
+        >
+          <div className="w-full max-w-md rounded-t-3xl bg-white p-6 text-[#1a1a2e] shadow-2xl sm:rounded-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#0066e6]">
+                  Google conectado ({googlePendente.email})
+                </p>
+                <h2 id="titulo-google-whatsapp" className="text-lg font-bold text-[#1a1a2e]">
+                  Falta só seu WhatsApp
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGooglePendente(null)}
+                aria-label="Fechar"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mb-4 text-xs leading-relaxed text-[#5a6270]">
+              Seu celular é a base do cadastro para confirmar presença na lista,
+              receber avisos do grupo e validar pagamentos Pix.
+            </p>
+
+            <form onSubmit={handleSubmitGoogleWhatsapp} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="google-telefone"
+                  className="block text-sm font-semibold text-[#1a1a2e]"
+                >
+                  Celular (WhatsApp com DDD)
+                </label>
+                <input
+                  ref={googleTelefoneInputRef}
+                  id="google-telefone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  required
+                  placeholder="(11) 99999-8888"
+                  value={gTelefone}
+                  onChange={(e) => {
+                    setGTelefone(mascararTelefoneDigitacao(e.target.value));
+                    setGPrecisaSenha(false);
+                    setGPrecisaConvite(false);
+                    if (gErro) setGErro(null);
+                  }}
+                  className="mt-1.5 block w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] placeholder:text-[#5a6270] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20"
+                />
+              </div>
+
+              {gPrecisaSenha && (
+                <div>
+                  <label
+                    htmlFor="google-senha"
+                    className="block text-sm font-semibold text-[#1a1a2e]"
+                  >
+                    Senha atual da sua conta
+                  </label>
+                  <PasswordInput
+                    id="google-senha"
+                    autoComplete="current-password"
+                    required
+                    value={gSenha}
+                    onChange={(e) => {
+                      setGSenha(e.target.value);
+                      if (gErro) setGErro(null);
+                    }}
+                    className="py-3"
+                  />
+                </div>
+              )}
+
+              {gPrecisaConvite && (
+                <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
+                  <div>
+                    <label
+                      htmlFor="google-convite"
+                      className="block text-xs font-semibold text-[#1a1a2e]"
+                    >
+                      Código de convite do grupo
+                    </label>
+                    <input
+                      id="google-convite"
+                      type="text"
+                      required
+                      placeholder="Ex.: pelada-quarta"
+                      value={gCodigoConvite}
+                      onChange={(e) => setGCodigoConvite(e.target.value)}
+                      className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label
+                        htmlFor="google-apelido"
+                        className="block text-xs font-semibold text-[#1a1a2e]"
+                      >
+                        Apelido
+                      </label>
+                      <input
+                        id="google-apelido"
+                        type="text"
+                        required
+                        placeholder="Como te chamam"
+                        value={gApelido}
+                        onChange={(e) => setGApelido(e.target.value)}
+                        className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="google-posicao"
+                        className="block text-xs font-semibold text-[#1a1a2e]"
+                      >
+                        Posição
+                      </label>
+                      <select
+                        id="google-posicao"
+                        value={gPosicao}
+                        onChange={(e) =>
+                          setGPosicao(e.target.value === "goleiro" ? "goleiro" : "linha")
+                        }
+                        className="mt-1 block w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      >
+                        <option value="linha">Linha</option>
+                        <option value="goleiro">Goleiro</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {gErro && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
+                  {gErro}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={gCarregando}
+                className="flex h-12 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+              >
+                {gCarregando ? "Validando..." : "Vincular e entrar"}
+              </button>
+            </form>
           </div>
         </div>
       )}
