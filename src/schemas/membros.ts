@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizarTelefone } from "@/src/lib/telefone";
+import { nomeCompletoSchema } from "@/src/schemas/auth";
 
 const telefoneSchema = z
   .string()
@@ -49,21 +50,12 @@ export const atualizarApelidoSchema = z.object({
 });
 
 export const atualizarNomeUsuarioSchema = z.object({
-  nome: z
-    .string()
-    .trim()
-    .min(2, "O nome deve ter pelo menos 2 caracteres.")
-    .max(120, "O nome pode ter no máximo 120 caracteres."),
+  nome: nomeCompletoSchema,
 });
 
 export const atualizarDadosMembroSchema = z
   .object({
-    nome: z
-      .string()
-      .trim()
-      .min(2, "O nome deve ter pelo menos 2 caracteres.")
-      .max(120, "O nome pode ter no máximo 120 caracteres.")
-      .optional(),
+    nome: nomeCompletoSchema.optional(),
     apelido: z
       .string()
       .trim()
@@ -88,12 +80,7 @@ export const atualizarDadosMembroSchema = z
 
 export const atualizarDadosUsuarioSuperadminSchema = z
   .object({
-    nome: z
-      .string()
-      .trim()
-      .min(2, "O nome deve ter pelo menos 2 caracteres.")
-      .max(120, "O nome pode ter no máximo 120 caracteres.")
-      .optional(),
+    nome: nomeCompletoSchema.optional(),
     telefone: telefoneSchema.optional(),
   })
   .refine((v) => v.nome !== undefined || v.telefone !== undefined, {

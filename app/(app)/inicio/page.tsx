@@ -24,10 +24,13 @@ import {
   obterEstatisticasTemporadaUsuario,
 } from "@/src/server/temporada";
 import { AppLoader } from "@/src/components/AppLoader";
-import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import { MuralAvisosClient } from "@/src/components/MuralAvisosClient";
 import { NotificacoesPushCard } from "@/src/components/NotificacoesPushCard";
 import { PageContainer } from "@/src/components/PageContainer";
+import {
+  SeusGruposInicioClient,
+  type GrupoInicioResumo,
+} from "@/src/components/SeusGruposInicioClient";
 import { SuaTemporadaInicioClient } from "@/src/components/SuaTemporadaInicioClient";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarMoedaReal as formatarReal } from "@/src/domain/moeda";
@@ -262,48 +265,10 @@ async function InicioConteudo() {
         </div>
 
         <div className="space-y-6 xl:col-span-6">
-          {/* Seus grupos */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
-            Seus grupos ({grupos.length})
-          </h2>
-          {usuario.is_superadmin && (
-            <div className="flex flex-wrap items-center gap-4">
-              <Link
-                href="/superadmin/feedbacks"
-                className="tap-target text-xs font-semibold text-[#0066e6] hover:underline"
-              >
-                Feedbacks →
-              </Link>
-              <Link
-                href="/superadmin/grupos"
-                className="tap-target text-xs font-semibold text-[#0066e6] hover:underline"
-              >
-                Gerenciar grupos →
-              </Link>
-            </div>
-          )}
-        </div>
-
-        {grupos.length === 0 ? (
-          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-center text-sm text-[#5a6270]">
-            Nenhum grupo encontrado ainda.
-            {usuario.is_superadmin && (
-              <>
-                {" "}
-                <Link
-                  href="/superadmin/grupos"
-                  className="font-semibold text-[#0066e6] hover:underline"
-                >
-                  Criar primeiro grupo
-                </Link>
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            {grupos.map((g) => {
+          {/* Seus grupos (cards compactos expansíveis) */}
+          <SeusGruposInicioClient
+            isSuperadmin={usuario.is_superadmin}
+            grupos={grupos.map((g): GrupoInicioResumo => {
               const diaTexto = formatarDiaSemana(g.config.dia_jogo);
               const horarioTexto = [
                 diaTexto,
@@ -311,136 +276,34 @@ async function InicioConteudo() {
               ]
                 .filter(Boolean)
                 .join(" ");
-
-              return (
-                <article
-                  key={g.id}
-                  className="rounded-2xl border border-[#e2e8f0] bg-white p-5 transition hover:border-[#cbd5e1]"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-bold tracking-tight text-[#1a1a2e]">
-                          {g.nome}
-                        </h3>
-                        <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
-                          {g.papel}
-                        </span>
-                      </div>
-                    </div>
-
-                    {g.saldoCaixa && (
-                      <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-right">
-                        <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#5a6270]">
-                          Caixa ·{" "}
-                          {formatarMesReferencia(
-                            g.saldoCaixa.ano,
-                            g.saldoCaixa.mes,
-                          )}
-                        </p>
-                        <p
-                          className={`text-sm font-extrabold ${
-                            g.saldoCaixa.saldoAtual >= 0
-                              ? "text-[#0066e6]"
-                              : "text-red-700"
-                          }`}
-                        >
-                          {formatarReal(g.saldoCaixa.saldoAtual)}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {(horarioTexto ||
-                    g.config.chave_pix ||
-                    g.config.local_nome ||
-                    g.config.local_url) && (
-                    <div className="mt-4 grid gap-2.5 rounded-xl bg-[#f4f7fc] p-3.5 text-xs text-[#5a6270] sm:grid-cols-2">
-                      {horarioTexto && (
-                        <div>
-                          <p className="font-semibold uppercase tracking-wider text-[0.6875rem] text-[#5a6270]">
-                            Horário do jogo
-                          </p>
-                          <p className="mt-0.5 text-sm font-semibold text-[#1a1a2e]">
-                            {horarioTexto}
-                          </p>
-                        </div>
-                      )}
-                      {(g.config.local_nome || g.config.local_url) && (
-                        <div>
-                          <p className="font-semibold uppercase tracking-wider text-[0.6875rem] text-[#5a6270]">
-                            Local
-                          </p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#1a1a2e]">
-                            <span>
-                              {g.config.local_nome || "Localização cadastrada"}
-                            </span>
-                            <MapaLinksIcones
-                              localUrl={g.config.local_url}
-                              localLat={g.config.local_lat}
-                              localLng={g.config.local_lng}
-                              localNome={g.config.local_nome}
-                            />
-                          </div>
-                        </div>
-                      )}
-                      {g.config.chave_pix && (
-                        <div className="sm:col-span-2">
-                          <p className="font-semibold uppercase tracking-wider text-[0.6875rem] text-[#5a6270]">
-                            Chave Pix
-                          </p>
-                          <code className="mt-1 inline-block rounded-lg border border-[#e2e8f0] bg-white px-2.5 py-1 text-xs font-semibold text-[#1a1a2e]">
-                            {g.config.chave_pix}
-                          </code>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Link
-                      href={`/lista?grupoId=${g.id}`}
-                      className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd]"
-                    >
-                      Lista
-                    </Link>
-                    <Link
-                      href={`/minha-inscricao?grupoId=${g.id}`}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
-                    >
-                      Inscrição
-                    </Link>
-                    <Link
-                      href={`/times?grupoId=${g.id}`}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
-                    >
-                      Times
-                    </Link>
-                    {(usuario.is_superadmin || g.papel.includes("ADM")) && (
-                      <Link
-                        href={`/gestao/configuracoes?grupoId=${g.id}`}
-                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
-                      >
-                        Configurações
-                      </Link>
-                    )}
-                    {(usuario.is_superadmin ||
-                      g.papel.includes("ADM") ||
-                      g.papel.includes("FISCAL")) && (
-                      <Link
-                        href={`/gestao/pendentes?grupoId=${g.id}`}
-                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
-                      >
-                        Pendentes
-                      </Link>
-                    )}
-                  </div>
-                </article>
-              );
+              return {
+                id: g.id,
+                nome: g.nome,
+                papel: g.papel,
+                horarioTexto,
+                localNome: g.config.local_nome ?? "",
+                localUrl: g.config.local_url ?? "",
+                localLat: g.config.local_lat ?? null,
+                localLng: g.config.local_lng ?? null,
+                chavePix: g.config.chave_pix ?? "",
+                saldoCaixaTexto: g.saldoCaixa
+                  ? formatarReal(g.saldoCaixa.saldoAtual)
+                  : null,
+                saldoCaixaPositivo: g.saldoCaixa
+                  ? g.saldoCaixa.saldoAtual >= 0
+                  : true,
+                saldoCaixaMesLabel: g.saldoCaixa
+                  ? formatarMesReferencia(g.saldoCaixa.ano, g.saldoCaixa.mes)
+                  : null,
+                podeConfigurar:
+                  usuario.is_superadmin || g.papel.includes("ADM"),
+                podeVerPendentes:
+                  usuario.is_superadmin ||
+                  g.papel.includes("ADM") ||
+                  g.papel.includes("FISCAL"),
+              };
             })}
-          </div>
-        )}
-      </section>
+          />
 
       <MuralAvisosClient
         grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}

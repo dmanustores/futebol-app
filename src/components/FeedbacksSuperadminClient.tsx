@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Bug,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
-  ExternalLink,
   HelpCircle,
   Image as ImageIcon,
   Lightbulb,
@@ -13,7 +14,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
-import { RadarErrosTab } from "@/src/components/RadarErrosTab";
+import {
+  RadarErrosTab,
+  type ErroSistemaItem,
+} from "@/src/components/RadarErrosTab";
 import { Toast } from "@/src/components/Toast";
 import {
   BUTTON_BASE,
@@ -36,6 +40,8 @@ interface FeedbackItem {
   pwa: boolean | null;
   print_url: string | null;
   status: StatusFeedback;
+  status_radar?: "resolvido" | "ignorado";
+  origem_radar?: string;
   nota_interna: string | null;
   criado_em: string;
   atualizado_em: string;
@@ -126,6 +132,7 @@ export function FeedbacksSuperadminClient() {
     "relatos",
   );
   const [errosNovosCount, setErrosNovosCount] = useState(0);
+  const [errosHistoricoCount, setErrosHistoricoCount] = useState(0);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [novosCount, setNovosCount] = useState(0);
   const [resolvidosCount, setResolvidosCount] = useState(0);
@@ -135,6 +142,7 @@ export function FeedbacksSuperadminClient() {
   const [filtroTipo, setFiltroTipo] = useState<"" | TipoFeedback>("");
   const [carregando, setCarregando] = useState(true);
   const [salvandoIds, setSalvandoIds] = useState<Record<string, boolean>>({});
+  const [expandidoId, setExpandidoId] = useState<string | null>(null);
   const [notasEditadas, setNotasEditadas] = useState<Record<string, string>>(
     {},
   );
@@ -160,35 +168,110 @@ export function FeedbacksSuperadminClient() {
         } else {
           params.set("ativos", "1");
         }
-        if (filtroTipo) params.set("tipo", filtroTipo);
+        if (filtroTipo && filtroTipo !== "bug") {
+          params.set("tipo", filtroTipo);
+        }
         const query = params.toString();
 
-        const res = await fetch(
-          `/api/superadmin/feedbacks${query ? `?${query}` : ""}`,
-          { cache: "no-store" },
-        );
-        const json = (await res.json().catch(() => ({}))) as {
-          feedbacks?: FeedbackItem[];
-          novosCount?: number;
-          resolvidosCount?: number;
-          erro?: string;
-        };
+        const precisaErrosHistorico =
+          abaAtiva === "historico" && (!filtroTipo || filtroTipo === "bug");
+        const precisaFeedbacks =
+          abaAtiva !== "historico" || !filtroTipo || filtroTipo !== "bug";
+
+        const [resFeedbacks, resErros] = await Promise.all([
+          precisaFeedbacks
+            ? fetch(`/api/superadmin/feedbacks${query ? `?${query}` : ""}`, {
+                cache: "no-store",
+              })
+            : Promise.resolve(null),
+          precisaErrosHistorico
+            ? fetch("/api/superadmin/erros?historico=1", { cache: "no-store" })
+            : Promise.resolve(null),
+        ]);
+
+        const json = resFeedbacks
+          ? ((await resFeedbacks.json().catch(() => ({}))) as {
+              feedbacks?: FeedbackItem[];
+              novosCount?: number;
+              resolvidosCount?: number;
+              erro?: string;
+            })
+          : { feedbacks: [] as FeedbackItem[] };
+
+        const jsonErros = resErros
+          ? ((await resErros.json().catch(() => ({}))) as {
+              erros?: ErroSistemaItem[];
+              novosCount?: number;
+              historicoCount?: number;
+              erro?: string;
+            })
+          : null;
 
         if (cancelado) return;
 
-        if (!res.ok) {
+        if (resFeedbacks && !resFeedbacks.ok) {
           setToastTipo("erro");
           setToastMsg(json.erro || "Não foi possível carregar os feedbacks.");
           return;
         }
+        if (resErros && !resErros.ok) {
+          setToastTipo("erro");
+          setToastMsg(
+            jsonErros?.erro || "Não foi possível carregar o histórico de erros.",
+          );
+          return;
+        }
 
-        const lista = json.feedbacks ?? [];
-        setFeedbacks(lista);
-        setNovosCount(json.novosCount ?? 0);
-        setResolvidosCount(json.resolvidosCount ?? 0);
+        const listaFeedbacks = json.feedbacks ?? [];
+        const listaErrosConvertidos: FeedbackItem[] = (
+          jsonErros?.erros ?? []
+        ).map((err) => ({
+          id: `erro-${err.id}`,
+          tipo: "bug",
+          mensagem: err.codigo ? `[${err.codigo}] ${err.mensagem}` : err.mensagem,
+          resumo: err.resumo,
+          rota: err.rota,
+          rotas_recentes: err.rotas_recentes,
+          user_agent: err.user_agent,
+          viewport: err.viewport,
+          pwa: err.pwa,
+          print_url: err.print_url,
+          status: "resolvido",
+          status_radar:
+            err.status === "ignorado" ? "ignorado" : "resolvido",
+          origem_radar: err.origem,
+          nota_interna: err.nota_interna,
+          criado_em: err.primeiro_visto_em,
+          atualizado_em: err.atualizado_em,
+          usuario_nome: err.ultimo_usuario_nome || "Sistema",
+          grupo_nome: err.ultimo_grupo_nome,
+        }));
+
+        const listaCombinada =
+          abaAtiva === "historico"
+            ? [...listaFeedbacks, ...listaErrosConvertidos].sort(
+                (a, b) =>
+                  new Date(b.atualizado_em).getTime() -
+                  new Date(a.atualizado_em).getTime(),
+              )
+            : listaFeedbacks;
+
+        setFeedbacks(listaCombinada);
+        if (typeof json.novosCount === "number") {
+          setNovosCount(json.novosCount);
+        }
+        if (typeof json.resolvidosCount === "number") {
+          setResolvidosCount(json.resolvidosCount);
+        }
+        if (typeof jsonErros?.historicoCount === "number") {
+          setErrosHistoricoCount(jsonErros.historicoCount);
+        }
+        if (typeof jsonErros?.novosCount === "number") {
+          setErrosNovosCount(jsonErros.novosCount);
+        }
         setNotasEditadas((prev) => {
           const prox = { ...prev };
-          for (const f of lista) {
+          for (const f of listaCombinada) {
             if (prox[f.id] === undefined) {
               prox[f.id] = f.nota_interna ?? "";
             }
@@ -217,9 +300,14 @@ export function FeedbacksSuperadminClient() {
     let cancelado = false;
     fetch("/api/superadmin/erros?status=novo", { cache: "no-store" })
       .then((r) => r.json())
-      .then((json: { novosCount?: number }) => {
-        if (!cancelado && typeof json.novosCount === "number") {
-          setErrosNovosCount(json.novosCount);
+      .then((json: { novosCount?: number; historicoCount?: number }) => {
+        if (!cancelado) {
+          if (typeof json.novosCount === "number") {
+            setErrosNovosCount(json.novosCount);
+          }
+          if (typeof json.historicoCount === "number") {
+            setErrosHistoricoCount(json.historicoCount);
+          }
         }
       })
       .catch(() => {
@@ -357,7 +445,11 @@ export function FeedbacksSuperadminClient() {
               ? `${novosCount} ${novosCount === 1 ? "novo" : "novos"}`
               : abaAtiva === "radar"
                 ? `${errosNovosCount} ${errosNovosCount === 1 ? "erro novo" : "erros novos"}`
-                : `${resolvidosCount} ${resolvidosCount === 1 ? "resolvido" : "resolvidos"}`}
+                : `${resolvidosCount + errosHistoricoCount} ${
+                    resolvidosCount + errosHistoricoCount === 1
+                      ? "concluído"
+                      : "concluídos"
+                  }`}
           </span>
 
           {abaAtiva !== "radar" && (
@@ -392,6 +484,7 @@ export function FeedbacksSuperadminClient() {
           onClick={() => {
             if (abaAtiva !== "relatos") {
               setCarregando(true);
+              if (filtroTipo === "bug") setFiltroTipo("");
               setAbaAtiva("relatos");
             }
           }}
@@ -462,13 +555,16 @@ export function FeedbacksSuperadminClient() {
                 : "bg-[#f1f5f9] text-[#5a6270]"
             }`}
           >
-            {resolvidosCount}
+            {resolvidosCount + errosHistoricoCount}
           </span>
         </button>
       </div>
 
       {abaAtiva === "radar" ? (
-        <RadarErrosTab onNovosCountChange={setErrosNovosCount} />
+        <RadarErrosTab
+          onNovosCountChange={setErrosNovosCount}
+          onHistoricoCountChange={setErrosHistoricoCount}
+        />
       ) : (
         <>
           {/* Filtros */}
@@ -520,6 +616,7 @@ export function FeedbacksSuperadminClient() {
               className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm font-medium text-[#1a1a2e]"
             >
               <option value="">Todos os tipos</option>
+              {abaAtiva === "historico" && <option value="bug">Erro</option>}
               <option value="sugestao">Sugestão</option>
               <option value="duvida">Dúvida</option>
             </select>
@@ -546,6 +643,7 @@ export function FeedbacksSuperadminClient() {
         <section className="space-y-4">
           {feedbacks.map((item) => {
             const salvando = Boolean(salvandoIds[item.id]);
+            const expandido = expandidoId === item.id;
             const copiado = copiadoId === item.id;
             const notaAtual = notasEditadas[item.id] ?? "";
             const notaAlterada = notaAtual.trim() !== (item.nota_interna ?? "");
@@ -553,7 +651,7 @@ export function FeedbacksSuperadminClient() {
             return (
               <article
                 key={item.id}
-                className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5"
+                className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5"
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -576,9 +674,16 @@ export function FeedbacksSuperadminClient() {
                     ) : item.status === "resolvido" ? (
                       <time
                         dateTime={item.atualizado_em}
-                        className="inline-flex shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800"
+                        className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                          item.status_radar === "ignorado"
+                            ? "border-red-200 bg-red-50 text-red-700"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        }`}
                       >
-                        Resolvido · {formatarDataBr(item.atualizado_em)}
+                        {item.status_radar === "ignorado"
+                          ? "Ignorado"
+                          : "Resolvido"}{" "}
+                        · {formatarDataBr(item.atualizado_em)}
                       </time>
                     ) : (
                       <time
@@ -595,91 +700,157 @@ export function FeedbacksSuperadminClient() {
                   {item.resumo || resumirRelatoLocalmente(item.mensagem)}
                 </p>
 
-                <details className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270]">
-                  <summary className="cursor-pointer font-bold text-[#1a1a2e]">
-                    Ver relato completo e detalhes
-                  </summary>
-                  <div className="mt-2.5 space-y-2.5 border-t border-[#e2e8f0] pt-2.5">
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a2e]">
-                      {item.mensagem}
-                    </p>
-                    {item.print_url && (
-                      <div>
-                        <a
-                          href={item.print_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
-                        >
-                          <ImageIcon
-                            size={ICON_SIZE.sm}
-                            strokeWidth={ICON_STROKE}
-                            aria-hidden="true"
-                          />
-                          <span>Ver print anexado</span>
-                          <ExternalLink
-                            size={ICON_SIZE.sm}
-                            strokeWidth={ICON_STROKE}
-                            aria-hidden="true"
-                          />
-                        </a>
-                      </div>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandidoId((atual) =>
+                        atual === item.id ? null : item.id,
+                      )
+                    }
+                    aria-expanded={expandido}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+                  >
+                    <span>
+                      {expandido
+                        ? "Ocultar detalhes"
+                        : item.status === "resolvido"
+                          ? "Ver relato e detalhes"
+                          : "Analisar e alterar status"}
+                    </span>
+                    {expandido ? (
+                      <ChevronUp
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <ChevronDown
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
                     )}
-                    <div className="space-y-1 border-t border-[#e2e8f0] pt-2">
-                    <p>
-                      <strong className="text-[#1a1a2e]">Enviado em:</strong>{" "}
-                      {formatarDataBr(item.criado_em)}
-                      {item.atualizado_em !== item.criado_em && (
-                        <>
-                          {" "}·{" "}
-                          <strong className="text-[#1a1a2e]">
-                            Atualizado em:
-                          </strong>{" "}
-                          {formatarDataBr(item.atualizado_em)}
-                        </>
-                      )}
-                    </p>
-                    <p>
-                      <strong className="text-[#1a1a2e]">Tela:</strong>{" "}
-                      {item.rota || "Não informada"}
-                    </p>
-                    {item.rotas_recentes.length > 0 && (
-                      <p>
-                        <strong className="text-[#1a1a2e]">
-                          Telas anteriores:
-                        </strong>{" "}
-                        {item.rotas_recentes.join(" → ")}
+                  </button>
+
+                  {item.print_url && (
+                    <a
+                      href={item.print_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Ver print anexado"
+                      title="Ver print anexado"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#d6ebff] active:scale-[0.98]"
+                    >
+                      <ImageIcon
+                        size={ICON_SIZE.md}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    </a>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => copiarParaAntigravity(item)}
+                    aria-label={
+                      copiado
+                        ? "Contexto copiado"
+                        : "Copiar contexto para o Antigravity"
+                    }
+                    title={
+                      copiado
+                        ? "Copiado!"
+                        : "Copiar contexto para o Antigravity"
+                    }
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition active:scale-[0.98] ${
+                      copiado
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                        : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f1f5f9] dark:border-[#274884] dark:bg-[#0d1e3d] dark:text-[#f1f5f9] dark:hover:bg-[#18366b]"
+                    }`}
+                  >
+                    {copiado ? (
+                      <Check
+                        size={ICON_SIZE.md}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy
+                        size={ICON_SIZE.md}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                </div>
+
+                {expandido && (
+                  <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 text-xs text-[#5a6270]">
+                    <div>
+                      <p className="mb-1 font-bold text-[#1a1a2e]">
+                        Relato completo
                       </p>
-                    )}
-                    <p>
-                      <strong className="text-[#1a1a2e]">Viewport:</strong>{" "}
-                      {item.viewport || "Não informada"} ·{" "}
-                      <strong className="text-[#1a1a2e]">Modo:</strong>{" "}
-                      {item.pwa === null
-                        ? "Não informado"
-                        : item.pwa
-                          ? "PWA instalado"
-                          : "Navegador"}
-                    </p>
-                    <p className="break-all">
-                      <strong className="text-[#1a1a2e]">User-Agent:</strong>{" "}
-                      {item.user_agent || "Não informado"}
-                    </p>
+                      <p className="whitespace-pre-wrap break-words rounded-lg border border-[#e2e8f0] bg-white p-3 text-xs leading-relaxed text-[#1a1a2e]">
+                        {item.mensagem}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p>
+                        <strong className="text-[#1a1a2e]">Enviado em:</strong>{" "}
+                        {formatarDataBr(item.criado_em)}
+                        {item.atualizado_em !== item.criado_em && (
+                          <>
+                            {" "}·{" "}
+                            <strong className="text-[#1a1a2e]">
+                              Atualizado em:
+                            </strong>{" "}
+                            {formatarDataBr(item.atualizado_em)}
+                          </>
+                        )}
+                      </p>
+                      <p>
+                        <strong className="text-[#1a1a2e]">Tela:</strong>{" "}
+                        {item.rota || "Não informada"}
+                      </p>
+                      {item.rotas_recentes.length > 0 && (
+                        <p>
+                          <strong className="text-[#1a1a2e]">
+                            Telas anteriores:
+                          </strong>{" "}
+                          {item.rotas_recentes.join(" → ")}
+                        </p>
+                      )}
+                      <p>
+                        <strong className="text-[#1a1a2e]">Viewport:</strong>{" "}
+                        {item.viewport || "Não informada"} ·{" "}
+                        <strong className="text-[#1a1a2e]">Modo:</strong>{" "}
+                        {item.pwa === null
+                          ? "Não informado"
+                          : item.pwa
+                            ? "PWA instalado"
+                            : "Navegador"}
+                      </p>
+                      <p className="break-all">
+                        <strong className="text-[#1a1a2e]">User-Agent:</strong>{" "}
+                        {item.user_agent || "Não informado"}
+                      </p>
                     </div>
 
                     {item.status === "resolvido" ? (
-                      item.nota_interna && (
-                        <div className="border-t border-[#e2e8f0] pt-2">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#5a6270]">
+                      item.nota_interna ? (
+                        <div className="border-t border-[#e2e8f0] pt-3">
+                          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#5a6270]">
                             Nota interna (só superadmin)
                           </p>
-                          <p className="mt-0.5 whitespace-pre-wrap text-xs text-[#1a1a2e]">
+                          <p className="whitespace-pre-wrap rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-xs text-[#1a1a2e]">
                             {item.nota_interna}
                           </p>
                         </div>
-                      )
+                      ) : null
                     ) : (
-                      <div className="flex flex-col gap-2 border-t border-[#e2e8f0] pt-2 sm:flex-row sm:items-end">
+                      <div className="flex flex-col gap-2 border-t border-[#e2e8f0] pt-3 sm:flex-row sm:items-end">
                         <div className="flex-1">
                           <label
                             htmlFor={`nota-${item.id}`}
@@ -704,7 +875,7 @@ export function FeedbacksSuperadminClient() {
                         </div>
                         <button
                           type="button"
-                          disabled={Boolean(salvandoIds[item.id]) || !notaAlterada}
+                          disabled={salvando || !notaAlterada}
                           onClick={() =>
                             atualizarFeedback(
                               item.id,
@@ -718,82 +889,53 @@ export function FeedbacksSuperadminClient() {
                         </button>
                       </div>
                     )}
-                  </div>
-                </details>
 
-                {/* Troca de status em 1 toque (casos já resolvidos permanecem bloqueados) */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  {item.status === "resolvido" ? (
-                    <span className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800">
-                      Concluído · não pode ser reaberto
-                    </span>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {OPCOES_STATUS.map((op) => {
-                        const ativo = item.status === op.valor;
-                        return (
-                          <button
-                            key={op.valor}
-                            type="button"
-                            disabled={Boolean(salvandoIds[item.id]) || ativo}
-                            onClick={() =>
-                              atualizarFeedback(
-                                item.id,
-                                { status: op.valor },
-                                `Status alterado para ${op.label}.`,
-                              )
-                            }
-                            className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs font-bold transition disabled:cursor-default ${
-                              ativo
-                                ? op.valor === "em_analise"
-                                  ? "border-amber-300 bg-amber-50 text-amber-800"
-                                  : "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
-                                : "border-[#e2e8f0] bg-[#f8fafc] text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
-                            }`}
-                          >
-                            {op.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {item.status !== "resolvido" && (
-                    <button
-                      type="button"
-                      onClick={() => copiarParaAntigravity(item)}
-                      aria-label={
-                        copiado
-                          ? "Contexto copiado"
-                          : "Copiar contexto para o Antigravity"
-                      }
-                      title={
-                        copiado
-                          ? "Copiado!"
-                          : "Copiar contexto para o Antigravity"
-                      }
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition active:scale-[0.98] ${
-                        copiado
-                          ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                          : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f1f5f9] dark:border-[#274884] dark:bg-[#0d1e3d] dark:text-[#f1f5f9] dark:hover:bg-[#18366b]"
-                      }`}
-                    >
-                      {copiado ? (
-                        <Check
-                          size={ICON_SIZE.md}
-                          strokeWidth={ICON_STROKE}
-                          aria-hidden="true"
-                        />
+                    <div className="border-t border-[#e2e8f0] pt-3">
+                      {item.status === "resolvido" ? (
+                        <span
+                          className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 py-2 text-xs font-bold ${
+                            item.status_radar === "ignorado"
+                              ? "border-red-200 bg-red-50 text-red-700"
+                              : "border-emerald-300 bg-emerald-50 text-emerald-800"
+                          }`}
+                        >
+                          {item.status_radar === "ignorado"
+                            ? "Ignorado · encerrado"
+                            : "Concluído · não pode ser reaberto"}
+                        </span>
                       ) : (
-                        <Copy
-                          size={ICON_SIZE.md}
-                          strokeWidth={ICON_STROKE}
-                          aria-hidden="true"
-                        />
+                        <div className="grid grid-cols-3 gap-2">
+                          {OPCOES_STATUS.map((op) => {
+                            const ativo = item.status === op.valor;
+                            return (
+                              <button
+                                key={op.valor}
+                                type="button"
+                                disabled={salvando || ativo}
+                                onClick={() =>
+                                  atualizarFeedback(
+                                    item.id,
+                                    { status: op.valor },
+                                    `Status alterado para ${op.label}.`,
+                                  )
+                                }
+                                className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition disabled:cursor-default ${
+                                  ativo
+                                    ? op.valor === "em_analise"
+                                      ? "border-amber-300 bg-amber-50 text-amber-800"
+                                      : "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
+                                    : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                                }`}
+                              >
+                                {op.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       )}
-                    </button>
-                  )}
-                </div>
+                    </div>
+                  </div>
+                )}
               </article>
             );
           })}

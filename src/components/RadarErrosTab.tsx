@@ -80,7 +80,7 @@ const CLASSE_STATUS: Record<StatusErroSistema, string> = {
   novo: "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]",
   em_analise: "border-amber-300 bg-amber-50 text-amber-800",
   resolvido: "border-emerald-300 bg-emerald-50 text-emerald-800",
-  ignorado: "border-[#e2e8f0] bg-[#f1f5f9] text-[#5a6270]",
+  ignorado: "border-red-200 bg-red-50 text-red-700",
 };
 
 const OPCOES_STATUS: { valor: StatusErroSistema; label: string }[] = [
@@ -137,9 +137,13 @@ function montarTextoAntigravityErro(item: ErroSistemaItem): string {
 
 interface RadarErrosTabProps {
   onNovosCountChange?: (count: number) => void;
+  onHistoricoCountChange?: (count: number) => void;
 }
 
-export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
+export function RadarErrosTab({
+  onNovosCountChange,
+  onHistoricoCountChange,
+}: RadarErrosTabProps) {
   const [erros, setErros] = useState<ErroSistemaItem[]>([]);
   const [filtroStatus, setFiltroStatus] = useState<"" | StatusErroSistema>("");
   const [filtroOrigem, setFiltroOrigem] = useState<"" | OrigemErroSistema>("");
@@ -177,6 +181,7 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
         const json = (await res.json().catch(() => ({}))) as {
           erros?: ErroSistemaItem[];
           novosCount?: number;
+          historicoCount?: number;
           erro?: string;
         };
 
@@ -191,6 +196,9 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
         const lista = json.erros ?? [];
         setErros(lista);
         onNovosCountChange?.(json.novosCount ?? 0);
+        if (typeof json.historicoCount === "number") {
+          onHistoricoCountChange?.(json.historicoCount);
+        }
         setNotasEditadas((prev) => {
           const prox = { ...prev };
           for (const item of lista) {
@@ -216,7 +224,13 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
     return () => {
       cancelado = true;
     };
-  }, [filtroStatus, filtroOrigem, recarregarSeq, onNovosCountChange]);
+  }, [
+    filtroStatus,
+    filtroOrigem,
+    recarregarSeq,
+    onNovosCountChange,
+    onHistoricoCountChange,
+  ]);
 
   function recarregar() {
     setCarregando(true);
@@ -264,8 +278,10 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
             }
           : e,
       );
+      const foiParaHistorico =
+        atualizado.status === "resolvido" || atualizado.status === "ignorado";
       const deveSairDaLista =
-        atualizado.status === "resolvido" ||
+        foiParaHistorico ||
         (filtroStatus && mudouStatus && atualizado.status !== filtroStatus);
 
       const listaFinal = deveSairDaLista
@@ -275,7 +291,9 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
       setErros(listaFinal);
 
       if (mudouStatus) {
-        if (!filtroStatus || filtroStatus === "novo") {
+        if (foiParaHistorico) {
+          recarregar();
+        } else if (!filtroStatus || filtroStatus === "novo") {
           onNovosCountChange?.(
             listaFinal.filter((e) => e.status === "novo").length,
           );
@@ -381,33 +399,6 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
-          {OPCOES_STATUS.map((op) => {
-            const ativo = item.status === op.valor;
-            return (
-              <button
-                key={op.valor}
-                type="button"
-                disabled={salvando || ativo}
-                onClick={() =>
-                  atualizarErro(
-                    item.id,
-                    { status: op.valor },
-                    `Status alterado para ${op.label}.`,
-                  )
-                }
-                className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition disabled:cursor-default ${
-                  ativo
-                    ? CLASSE_STATUS[op.valor]
-                    : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
-                }`}
-              >
-                {op.label}
-              </button>
-            );
-          })}
-        </div>
-
         <div className="flex flex-col gap-2 border-t border-[#e2e8f0] pt-3 sm:flex-row sm:items-end">
           <div className="flex-1">
             <label
@@ -446,6 +437,33 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
             Salvar nota
           </button>
         </div>
+
+        <div className="grid grid-cols-2 gap-2 border-t border-[#e2e8f0] pt-3 sm:grid-cols-4">
+          {OPCOES_STATUS.map((op) => {
+            const ativo = item.status === op.valor;
+            return (
+              <button
+                key={op.valor}
+                type="button"
+                disabled={salvando || ativo}
+                onClick={() =>
+                  atualizarErro(
+                    item.id,
+                    { status: op.valor },
+                    `Status alterado para ${op.label}.`,
+                  )
+                }
+                className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition disabled:cursor-default ${
+                  ativo
+                    ? CLASSE_STATUS[op.valor]
+                    : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                }`}
+              >
+                {op.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }
@@ -475,7 +493,6 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
               <option value="">Todos os ativos</option>
               <option value="novo">Novo</option>
               <option value="em_analise">Em análise</option>
-              <option value="ignorado">Ignorado</option>
             </select>
           </div>
 

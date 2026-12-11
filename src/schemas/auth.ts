@@ -9,9 +9,21 @@ const telefoneSchema = z
     message: "Informe um telefone (WhatsApp) válido com DDD.",
   });
 
+export const nomeCompletoSchema = z
+  .string()
+  .trim()
+  .min(2, "Informe seu nome completo.")
+  .max(120, "O nome pode ter no máximo 120 caracteres.")
+  .refine((v) => !/[0-9]/.test(v), {
+    message: "Informe seu nome real (não coloque números ou telefone neste campo).",
+  })
+  .refine((v) => (v.match(/[A-Za-zÀ-ÖØ-öø-ÿ]/g) ?? []).length >= 2, {
+    message: "Informe seu nome completo usando letras.",
+  });
+
 export const cadastroSchema = z.object({
   codigoConvite: z.string().trim().min(4, "Código de convite inválido."),
-  nome: z.string().trim().min(2, "Informe seu nome completo.").max(120),
+  nome: nomeCompletoSchema,
   telefone: telefoneSchema,
   apelido: z.string().trim().min(2, "Informe seu apelido.").max(60),
   posicao: z.enum(["linha", "goleiro"], {

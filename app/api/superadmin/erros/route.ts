@@ -23,6 +23,7 @@ export async function GET(request: Request) {
   const statusParam = searchParams.get("status") || undefined;
   const origemParam = searchParams.get("origem") || undefined;
   const apenasAtivos = searchParams.get("ativos") === "1";
+  const apenasHistorico = searchParams.get("historico") === "1";
 
   const parsed = listarErrosSistemaQuerySchema.safeParse({
     status: statusParam,
@@ -39,29 +40,40 @@ export async function GET(request: Request) {
     .select(
       "id, assinatura, origem, nivel, codigo, mensagem, resumo, detalhe_tecnico, rota, rotas_recentes, metodo_http, user_agent, viewport, pwa, ocorrencias, status, nota_interna, primeiro_visto_em, ultimo_visto_em, atualizado_em, usuarios(nome), grupos(nome)",
     )
-    .order("ultimo_visto_em", { ascending: false })
+    .order(apenasHistorico ? "atualizado_em" : "ultimo_visto_em", {
+      ascending: false,
+    })
     .limit(100);
 
   if (parsed.data.status) {
     query = query.eq("status", parsed.data.status);
+  } else if (apenasHistorico) {
+    query = query.in("status", ["resolvido", "ignorado"]);
   } else if (apenasAtivos) {
-    query = query.in("status", ["novo", "em_analise", "ignorado"]);
+    query = query.in("status", ["novo", "em_analise"]);
   }
   if (parsed.data.origem) {
     query = query.eq("origem", parsed.data.origem);
   }
 
-  const [{ data: rows, error }, { count: novosCount, error: countError }] =
-    await Promise.all([
-      query,
-      db
-        .from("erros_sistema")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "novo"),
-    ]);
+  const [
+    { data: rows, error },
+    { count: novosCount, error: countError },
+    { count: historicoCount, error: historicoError },
+  ] = await Promise.all([
+    query,
+    db
+      .from("erros_sistema")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "novo"),
+    db
+      .from("erros_sistema")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["resolvido", "ignorado"]),
+  ]);
 
-  if (error || countError) {
-    return jsonErro("Falha ao listar erros do sistema.", 500, "falha_banco", error ?? countError);
+  if (error || countError || historicoError) {
+    return jsonErro("Falha ao listar erros do sistema.", 500, "falha_banco", error ?? countError ?? historicoError);
   }
 
   const listaRows = rows ?? [];
@@ -143,5 +155,6 @@ export async function GET(request: Request) {
   return jsonOk({
     erros,
     novosCount: novosCount ?? 0,
+    historicoCount: historicoCount ?? 0,
   });
 }

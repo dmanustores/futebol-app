@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, Clock, MessageSquareQuote } from "lucide-react";
+import { BellRing, Clock, MessageSquareQuote, ShieldCheck } from "lucide-react";
 import {
   HORAS_SEM_INSCRICAO_LEMBRETE_OPCOES,
   type LembreteVagasConfig,
@@ -24,7 +24,7 @@ import {
 } from "@/src/components/WhatsappFrasesBotCard";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
-export type SubsecaoBot = "eventos" | "frases";
+export type SubsecaoBot = "eventos" | "regras" | "frases";
 
 interface StatusBot {
   status: "desconectado" | "conectando" | "aguardando_qr" | "conectado";
@@ -263,10 +263,20 @@ export function WhatsappBotConfigCard({
     (i) => eventos[i.chave as keyof WhatsappEventosAtivosConfig],
   ).length;
 
+  const nomesJanelasAtivas = [
+    lembreteConfig.enviar_manha ? "Manhã" : null,
+    lembreteConfig.enviar_tarde ? "Tarde" : null,
+    lembreteConfig.enviar_noite ? "Noite" : null,
+  ].filter(Boolean);
+  const resumoJanelas =
+    nomesJanelasAtivas.length > 0
+      ? nomesJanelasAtivas.join(", ")
+      : "Nenhuma janela";
+
   if (subsecao === "eventos") {
     return (
       <section className="space-y-4">
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+        <div className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-[#1a1a2e]">
@@ -277,141 +287,81 @@ export function WhatsappBotConfigCard({
                 do WhatsApp.
               </p>
             </div>
-            <span className="rounded-full bg-[#e8f4ff] px-2.5 py-1 text-[11px] font-bold text-[#0066e6]">
-              {totalEventosAtivos}/{eventosConfiguraveis.length} ativos
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                botAtivo
+                  ? "bg-[#e8f4ff] text-[#0066e6]"
+                  : "bg-[#f1f5f9] text-[#64748b]"
+              }`}
+            >
+              {botAtivo
+                ? `${totalEventosAtivos}/${eventosConfiguraveis.length} ativos`
+                : "Avisos pausados"}
             </span>
           </div>
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#bfdbfe] bg-[#f8fbff] p-3 text-xs font-bold text-[#1a1a2e]">
+            <span>Enviar avisos automáticos no grupo do WhatsApp</span>
+            <input
+              type="checkbox"
+              checked={botAtivo}
+              onChange={(e) => onBotAtivoChange(e.target.checked)}
+              disabled={salvando}
+              className="h-4 w-4 shrink-0 accent-[#0066e6]"
+            />
+          </label>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <div
+          className={`grid grid-cols-1 gap-3 xl:grid-cols-2 ${
+            !botAtivo ? "opacity-60" : ""
+          }`}
+        >
           {eventosConfiguraveis.map((item) => {
             const chave = item.chave as keyof WhatsappEventosAtivosConfig;
             const ativoEvento = eventos[chave];
             return (
-              <div
+              <label
                 key={item.chave}
-                className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5 transition hover:border-[#cbd5e1]"
+                className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-3.5 transition hover:border-[#cbd5e1]"
               >
-                <label className="flex cursor-pointer items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-extrabold text-[#1a1a2e]">
-                        {item.titulo}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          ativoEvento
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-[#f1f5f9] text-[#64748b]"
-                        }`}
-                      >
-                        {ativoEvento ? "Ativo" : "Pausado"}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
-                      {item.quando}
-                    </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-extrabold text-[#1a1a2e]">
+                      {item.titulo}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        ativoEvento && botAtivo
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-[#f1f5f9] text-[#64748b]"
+                      }`}
+                    >
+                      {!botAtivo
+                        ? "Bot pausado"
+                        : ativoEvento
+                          ? "Ativo"
+                          : "Pausado"}
+                    </span>
                   </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
+                    {item.quando}
+                  </p>
+                </div>
 
-                  <input
-                    type="checkbox"
-                    checked={ativoEvento}
-                    onChange={(e) =>
-                      onEventosChange({
-                        ...eventos,
-                        [chave]: e.target.checked,
-                      })
-                    }
-                    disabled={salvando}
-                    className="mt-1 h-4 w-4 shrink-0 accent-[#0066e6]"
-                  />
-                </label>
-
-                {item.chave === "lembrete_vagas" && ativoEvento && (
-                  <div className="mt-3 space-y-3 border-t border-[#f1f5f9] pt-3">
-                    <div>
-                      <p className="flex items-center gap-1.5 text-xs font-bold text-[#1a1a2e]">
-                        <Clock
-                          size={13}
-                          strokeWidth={ICON_STROKE}
-                          className="text-[#0066e6]"
-                          aria-hidden="true"
-                        />
-                        <span>Tempo sem nova inscrição antes de lembrar</span>
-                      </p>
-                      <div className="mt-2 grid grid-cols-4 gap-1.5">
-                        {HORAS_SEM_INSCRICAO_LEMBRETE_OPCOES.map((horas) => {
-                          const selecionado =
-                            lembreteConfig.horas_sem_inscricao === horas;
-                          return (
-                            <button
-                              key={horas}
-                              type="button"
-                              disabled={salvando}
-                              onClick={() =>
-                                onLembreteConfigChange({
-                                  ...lembreteConfig,
-                                  horas_sem_inscricao: horas,
-                                })
-                              }
-                              className={`min-h-10 rounded-xl border px-2 py-1.5 text-xs font-bold transition ${
-                                selecionado
-                                  ? "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
-                                  : "border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:border-[#cbd5e1]"
-                              }`}
-                            >
-                              {horas}h{horas === 3 ? " (padrão)" : ""}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-bold text-[#1a1a2e]">
-                        Janelas permitidas (máx. 1x por período, sempre antes do jogo)
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {(
-                          [
-                            {
-                              campo: "enviar_manha" as const,
-                              label: "Manhã (08h–13h)",
-                            },
-                            {
-                              campo: "enviar_tarde" as const,
-                              label: "Tarde (13h–19h)",
-                            },
-                            {
-                              campo: "enviar_noite" as const,
-                              label: "Início da noite (19h–21h)",
-                            },
-                          ] as const
-                        ).map((janela) => (
-                          <label
-                            key={janela.campo}
-                            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-[#1a1a2e]"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={lembreteConfig[janela.campo]}
-                              disabled={salvando}
-                              onChange={(e) =>
-                                onLembreteConfigChange({
-                                  ...lembreteConfig,
-                                  [janela.campo]: e.target.checked,
-                                })
-                              }
-                              className="h-4 w-4 accent-[#0066e6]"
-                            />
-                            <span>{janela.label}</span>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+                <input
+                  type="checkbox"
+                  checked={ativoEvento}
+                  onChange={(e) =>
+                    onEventosChange({
+                      ...eventos,
+                      [chave]: e.target.checked,
+                    })
+                  }
+                  disabled={salvando || !botAtivo}
+                  className="mt-1 h-4 w-4 shrink-0 accent-[#0066e6]"
+                />
+              </label>
             );
           })}
         </div>
@@ -424,6 +374,153 @@ export function WhatsappBotConfigCard({
             className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0066e6] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
           >
             {salvando ? "Salvando..." : "Salvar eventos"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (subsecao === "regras") {
+    return (
+      <section className="space-y-4">
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-[#1a1a2e]">
+                Horários e Regras do Bot
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
+                Ajuste a frequência do lembrete de vagas abertas e confira as
+                regras automáticas de proteção contra spam.
+              </p>
+            </div>
+            <span className="rounded-full bg-[#e8f4ff] px-2.5 py-1 text-[11px] font-bold text-[#0066e6]">
+              Lembrete {lembreteConfig.horas_sem_inscricao}h
+            </span>
+          </div>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+          <div>
+            <p className="flex items-center gap-1.5 text-xs font-bold text-[#1a1a2e]">
+              <Clock
+                size={14}
+                strokeWidth={ICON_STROKE}
+                className="text-[#0066e6]"
+                aria-hidden="true"
+              />
+              <span>Tempo sem nova inscrição antes de lembrar vagas abertas</span>
+            </p>
+            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {HORAS_SEM_INSCRICAO_LEMBRETE_OPCOES.map((horas) => {
+                const selecionado =
+                  lembreteConfig.horas_sem_inscricao === horas;
+                return (
+                  <button
+                    key={horas}
+                    type="button"
+                    disabled={salvando}
+                    onClick={() =>
+                      onLembreteConfigChange({
+                        ...lembreteConfig,
+                        horas_sem_inscricao: horas,
+                      })
+                    }
+                    className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      selecionado
+                        ? "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
+                        : "border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:border-[#cbd5e1]"
+                    }`}
+                  >
+                    {horas}h{horas === 3 ? " (padrão)" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-[#f1f5f9] pt-4">
+            <p className="text-xs font-bold text-[#1a1a2e]">
+              Janelas permitidas (máx. 1x por período, sempre antes do jogo)
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {(
+                [
+                  {
+                    campo: "enviar_manha" as const,
+                    label: "Manhã (08h–13h)",
+                  },
+                  {
+                    campo: "enviar_tarde" as const,
+                    label: "Tarde (13h–19h)",
+                  },
+                  {
+                    campo: "enviar_noite" as const,
+                    label: "Início da noite (19h–21h)",
+                  },
+                ] as const
+              ).map((janela) => (
+                <label
+                  key={janela.campo}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2 text-xs font-semibold text-[#1a1a2e]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={lembreteConfig[janela.campo]}
+                    disabled={salvando}
+                    onChange={(e) =>
+                      onLembreteConfigChange({
+                        ...lembreteConfig,
+                        [janela.campo]: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 accent-[#0066e6]"
+                  />
+                  <span>{janela.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-2 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-4 text-xs text-[#475569]">
+          <p className="flex items-center gap-1.5 font-extrabold text-[#1a1a2e]">
+            <ShieldCheck
+              size={14}
+              strokeWidth={ICON_STROKE}
+              className="text-[#0066e6]"
+              aria-hidden="true"
+            />
+            <span>Regras automáticas ativas no grupo</span>
+          </p>
+          <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed">
+            <li>
+              <strong>Pré-abertura:</strong> envia contagem regressiva{" "}
+              <strong>2h antes</strong> e <strong>1h antes</strong> da abertura,
+              e libera a lista na hora configurada.
+            </li>
+            <li>
+              <strong>Lembrete de vagas:</strong> aguarda no mínimo{" "}
+              <strong>2h após a abertura</strong>, dispara no máximo{" "}
+              <strong>1x por janela</strong> e para automaticamente quando a
+              lista enche ou chega a hora do jogo.
+            </li>
+            <li>
+              <strong>Anti-spam de comandos:</strong> intervalo de{" "}
+              <strong>60s</strong> por comando repetido, <strong>10s</strong>{" "}
+              entre comandos e limite de <strong>6 respostas a cada 5 min</strong>.
+            </li>
+          </ul>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={salvando}
+            onClick={() => void onSalvarBot()}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0066e6] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
+          >
+            {salvando ? "Salvando..." : "Salvar horários e regras"}
           </button>
         </div>
       </section>
@@ -570,17 +667,6 @@ export function WhatsappBotConfigCard({
 
       {/* Configuração do grupo destino e frases */}
       <div className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5">
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-[#1a1a2e]">
-          <input
-            type="checkbox"
-            checked={botAtivo}
-            onChange={(e) => onBotAtivoChange(e.target.checked)}
-            disabled={salvando}
-            className="h-4 w-4 accent-[#0066e6]"
-          />
-          <span>Enviar avisos automáticos no grupo do WhatsApp</span>
-        </label>
-
         <label className="flex cursor-pointer items-start gap-2.5 text-xs font-semibold text-[#334155]">
           <input
             type="checkbox"
@@ -646,8 +732,8 @@ export function WhatsappBotConfigCard({
           )}
         </div>
 
-        {/* Submenus em cascata dentro do Bot: Eventos e Frases */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {/* Submenus em cascata dentro do Bot: Eventos, Horários e Regras, e Frases */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <button
             type="button"
             onClick={() => onSubsecaoChange("eventos")}
@@ -670,8 +756,36 @@ export function WhatsappBotConfigCard({
                 Eventos
               </p>
               <p className="mt-0.5 truncate text-xs text-[#5a6270]">
-                {totalEventosAtivos}/{eventosConfiguraveis.length} ativos ·
-                Ativar ou pausar avisos
+                {botAtivo
+                  ? `${totalEventosAtivos}/${eventosConfiguraveis.length} ativos · Ligar ou pausar`
+                  : "Avisos pausados · Configurar"}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSubsecaoChange("regras")}
+            className="group flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-3.5 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+                <Clock
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                →
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
+                Horários e Regras
+              </p>
+              <p className="mt-0.5 truncate text-xs text-[#5a6270]">
+                Lembrete {lembreteConfig.horas_sem_inscricao}h · {resumoJanelas}
               </p>
             </div>
           </button>

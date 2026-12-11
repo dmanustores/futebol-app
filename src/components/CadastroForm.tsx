@@ -160,8 +160,14 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
     e.preventDefault();
     setErro(null);
     const novosErros: typeof errosCampo = {};
-    if (nome.trim().length < 2) {
+    const nomeLimpo = nome.trim();
+    if (nomeLimpo.length < 2) {
       novosErros.nome = "Informe seu nome completo (mínimo 2 letras).";
+    } else if (/[0-9]/.test(nomeLimpo)) {
+      novosErros.nome =
+        "Informe seu nome real (não coloque números ou telefone neste campo).";
+    } else if ((nomeLimpo.match(/[A-Za-zÀ-ÖØ-öø-ÿ]/g) ?? []).length < 2) {
+      novosErros.nome = "Informe seu nome completo usando letras.";
     }
     if (apelido.trim().length < 2) {
       novosErros.apelido = "Informe seu apelido (mínimo 2 caracteres).";
@@ -442,7 +448,10 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
           </label>
           <input
             id="cadastro-nome"
+            name="name"
             type="text"
+            autoComplete="name"
+            placeholder="Ex.: João Silva"
             required
             aria-invalid={Boolean(errosCampo.nome)}
             value={nome}
@@ -466,7 +475,10 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
           </label>
           <input
             id="cadastro-apelido"
+            name="nickname"
             type="text"
+            autoComplete="nickname"
+            placeholder="Ex.: Joãozinho"
             required
             aria-invalid={Boolean(errosCampo.apelido)}
             value={apelido}
@@ -490,6 +502,7 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
           </label>
           <input
             id="cadastro-telefone"
+            name="tel"
             type="tel"
             inputMode="numeric"
             autoComplete="tel"
