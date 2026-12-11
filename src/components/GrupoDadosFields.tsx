@@ -456,23 +456,33 @@ export function GrupoDadosFields({
             }
             className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           >
-            {[
-              { linha: 3, modalidade: "futsal 4×4" },
-              { linha: 4, modalidade: "futsal 5×5" },
-              { linha: 5, modalidade: "society 6×6" },
-              { linha: 6, modalidade: "society 7×7" },
-              { linha: 7, modalidade: "society 8×8" },
-              { linha: 8, modalidade: "society 9×9" },
-              { linha: 9, modalidade: "campo 10×10" },
-              { linha: 10, modalidade: "futebol de campo oficial" },
-            ].map(({ linha, modalidade }) => {
-              const porTime = linha + 1;
-              return (
-                <option key={linha} value={linha}>
-                  1 gol + {linha} linha ({porTime} por time): {modalidade}
+            {(() => {
+              const opcoesBase = [
+                { linha: 4, label: "1 gol + 4 linha (5 por time): futsal 5×5" },
+                { linha: 5, label: "1 gol + 5 linha (6 por time): society 6×6" },
+                { linha: 6, label: "1 gol + 6 linha (7 por time): society 7×7" },
+                {
+                  linha: 10,
+                  label: "1 gol + 10 linha (11 por time): futebol de campo oficial",
+                },
+              ];
+              const valorAtual = valores.jogadores_linha_por_time ?? 4;
+              const temAtual = opcoesBase.some((o) => o.linha === valorAtual);
+              const opcoes = temAtual
+                ? opcoesBase
+                : [
+                    ...opcoesBase,
+                    {
+                      linha: valorAtual,
+                      label: `1 gol + ${valorAtual} linha (${valorAtual + 1} por time)`,
+                    },
+                  ];
+              return opcoes.map((o) => (
+                <option key={o.linha} value={o.linha}>
+                  {o.label}
                 </option>
-              );
-            })}
+              ));
+            })()}
           </select>
         </div>
 
