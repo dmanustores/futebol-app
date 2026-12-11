@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
+import { BotaoReportarErro } from "@/src/components/BotaoReportarErro";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
 import type { PendenteResumo } from "@/src/server/pendentes";
 
@@ -224,6 +225,36 @@ export function PendentesNotificacaoProvider({
       );
       const data = await res.json();
       if (!res.ok) {
+        const jaProcessado =
+          res.status === 409 ||
+          res.status === 404 ||
+          data.codigo === "cadastro_nao_esta_pendente" ||
+          data.erro === "cadastro_nao_esta_pendente";
+
+        if (jaProcessado) {
+          const restantes = pendentes.filter((item) => item.id !== pendente.id);
+          setPendentes(restantes);
+          window.dispatchEvent(
+            new CustomEvent("pendentes:atualizado", {
+              detail: { membroId: pendente.id, grupoId: pendente.grupo_id, acao },
+            }),
+          );
+          void recarregar();
+          setFeedback({
+            tipo: "sucesso",
+            texto:
+              data.erro && data.erro !== "cadastro_nao_esta_pendente"
+                ? data.erro
+                : "Este cadastro já foi processado anteriormente.",
+          });
+          if (restantes.length === 0) {
+            window.setTimeout(() => {
+              setModalManualAberto(false);
+            }, 900);
+          }
+          return;
+        }
+
         setFeedback({
           tipo: "erro",
           texto: data.erro || "Não foi possível processar a solicitação.",
@@ -381,13 +412,22 @@ export function PendentesNotificacaoProvider({
             <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
               {feedback && (
                 <div
-                  className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                  role={feedback.tipo === "erro" ? "alert" : "status"}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
                     feedback.tipo === "sucesso"
                       ? "border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6]"
                       : "border-red-200 bg-red-50 text-red-700"
                   }`}
                 >
-                  {feedback.texto}
+                  <span className="min-w-0 flex-1 break-words">
+                    {feedback.texto}
+                  </span>
+                  {feedback.tipo === "erro" && (
+                    <BotaoReportarErro
+                      mensagemErro={feedback.texto}
+                      onAposCapturar={fecharModal}
+                    />
+                  )}
                 </div>
               )}
 

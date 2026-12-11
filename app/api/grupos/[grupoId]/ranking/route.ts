@@ -387,6 +387,9 @@ export async function GET(
     );
   }
 
+  // Só contabiliza registros/rodadas com pelo menos 1 partida realizada
+  registros = registros.filter((r) => r.partidas > 0);
+
   const datasDistintas = Array.from(
     new Set(registros.map((r) => r.dataJogo).filter(Boolean)),
   ).sort((a, b) => b.localeCompare(a));

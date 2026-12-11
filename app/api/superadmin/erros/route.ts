@@ -22,6 +22,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const statusParam = searchParams.get("status") || undefined;
   const origemParam = searchParams.get("origem") || undefined;
+  const apenasAtivos = searchParams.get("ativos") === "1";
 
   const parsed = listarErrosSistemaQuerySchema.safeParse({
     status: statusParam,
@@ -43,6 +44,8 @@ export async function GET(request: Request) {
 
   if (parsed.data.status) {
     query = query.eq("status", parsed.data.status);
+  } else if (apenasAtivos) {
+    query = query.in("status", ["novo", "em_analise", "ignorado"]);
   }
   if (parsed.data.origem) {
     query = query.eq("origem", parsed.data.origem);

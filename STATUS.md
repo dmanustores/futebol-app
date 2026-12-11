@@ -1,6 +1,6 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 10/12/2026  
+**Última atualização:** 11/12/2026  
 **Último commit de referência:** `8ed9979` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 95/95 testes aprovados em 20 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 96/96 testes aprovados em 20 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (60/60 páginas geradas)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -165,6 +165,8 @@
   - `src/domain/mensagens-catalogo.ts`, `src/schemas/grupos.ts`, `src/server/notificacoes.ts`, `bot/src/comandos.mjs`, `src/components/WhatsappFrasesBotCard.tsx` e `src/components/WhatsappBotConfigCard.tsx`: adicionados `aquecimento_vespera`, `pre_abertura_hoje`, `lista_completa_dia_jogo` e `partidas_resumo` à lista cronológica de Eventos/Frases (com toggle Ativo/Pausado e até 5 variações no Pro), além das 5 categorias de frases do `!clima` (`clima_temporal`, `clima_garoa`, `clima_calor`, `clima_frio`, `clima_bom`) editáveis na aba Comandos.
 - **Resumo compartilhado de partidas mais enxuto e boleiro:**
   - `src/domain/partidas.ts`, `src/domain/mensagens-catalogo.ts`, `app/api/jogos/[jogoId]/partidas/route.ts` e `tests/unit/partidas.test.ts`: `gerarTextoResumoPartidas` passou a exibir apenas o resultado final e a classificação (`V / E / D`) dos times, removendo o bloco detalhado de artilharia/assistências e adicionando frase boleira (no Plano Pro) chamando para conferir os detalhes no link `/partidas`.
+- **Contagem regressiva de 2h e 1h antes da abertura da lista:**
+  - `src/domain/lembrete-vagas.ts`, `src/server/tick.ts`, `src/domain/mensagens-catalogo.ts`, `src/schemas/grupos.ts`, `src/components/WhatsappFrasesBotCard.tsx` e `tests/unit/lembrete-vagas.test.ts`: substituído o aviso genérico único da manhã por dois marcos exatos de contagem regressiva (**2 horas antes** e **1 hora antes** do horário configurado para abrir a lista, com `{contagem_regressiva}`), seguidos pelo disparo automático de `lista_aberta` no horário de abertura.
   - **Correção de localização sem coordenadas salvas:** `bot/src/comandos.mjs` (`resolverCoordenadasGrupo`) e `app/api/grupos/[grupoId]/config/route.ts` (`resolverCoordsDeLinkMapa`) agora extraem automaticamente `local_lat` e `local_lng` de links do Google Maps (inclusive links curtos `maps.app.goo.gl`) ou do nome do local via Nominatim, persistindo em `grupos.config` para as próximas consultas.
 - **Remoção do termo `"racha"`, banner PWA minimalista e contraste no modo claro:**
   - `app/(app)/inicio/page.tsx`, `src/components/AppNav.tsx` e `src/components/NotificacoesPushCard.tsx`: substituídas todas as ocorrências de `"racha"` por `"jogo"` / `"partida"` (`"Seu jogo organizado"`, `"Seu painel do jogo"`, `"avisos da partida"`, `"notificações da partida"`).
@@ -209,6 +211,10 @@
   - `src/components/AppNav.tsx`: removido `translate-z-0` da barra inferior mobile (`<nav>`) para eliminar a dessincronização da camada GPU durante rolagem/foco em inputs no Safari iOS.
 - **Alinhamento dos botões de status no Radar de Erros (`src/components/RadarErrosTab.tsx`):** alterado o container dos botões (`Novo`, `Em análise`, `Resolvido`, `Ignorado`) de `flex-wrap` para `grid grid-cols-2 gap-2 sm:grid-cols-4`, evitando botão órfão em segunda linha no celular.
 - **Cards mais limpos na listagem de Feedbacks (`src/components/FeedbacksSuperadminClient.tsx`):** movida a **Nota interna (só superadmin)** para dentro de **Ver relato completo e detalhes** (somente leitura quando já `Resolvido` e editável enquanto pendente) e removido o botão **Copiar** dos cards concluídos, mantendo fora apenas o essencial nos cards em aberto (`Novo`, `Em análise`, `Resolvido` e **Copiar**).
+- **Correção de erro `cadastro_nao_esta_pendente` em aprovações concorrentes e recadastro após recusa:**
+  - `app/api/grupos/[grupoId]/pendentes/[membroId]/aprovar/route.ts` e `recusar/route.ts`: substituído o código cru `"cadastro_nao_esta_pendente"` por mensagem amigável informando se o cadastro já foi aprovado ou recusado anteriormente (mantendo `codigo: "cadastro_nao_esta_pendente"`).
+  - `src/components/BotaoReportarErro.tsx`, `src/components/PendentesNotificacaoProvider.tsx` e `src/components/PendentesClient.tsx`: ao receber `409`/`404` (`cadastro_nao_esta_pendente`), remove automaticamente o card já processado, sincroniza a lista com o servidor e fecha o modal quando não houver mais pendentes; adicionado o botão **`Reportar`** (com print automático e abertura do modal de Feedback) também aos alertas de erro inline de pendentes.
+  - `app/api/auth/cadastro/route.ts`: quando um usuário teve todos os seus vínculos anteriores recusados (nunca aprovado nem inativo em nenhum grupo), permite concluir novo cadastro por link de convite redefinindo senha/dados sem travar em `telefone_ja_cadastrado`.
 - **Validação pós-edição:** `npx eslint` nos arquivos alterados, `npx tsc --noEmit` e `npm run build` aprovados (0 erros).
 
 ---
@@ -246,7 +252,7 @@
   - `src/schemas/erros-sistema.ts` e `tests/unit/erros-sistema.test.ts`: validação Zod, mascaramento de tokens/JWTs/chaves e normalização de rotas/mensagens com UUIDs (`90/90` testes aprovados).
   - `src/server/radar-erros.ts`, `src/server/auth/sessao.ts`, `src/server/guards.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts`, `app/api/jogos/[jogoId]/lista/route.ts` e `src/server/tick.ts`: captura automática em `after()` de respostas `>= 500` em `jsonErro` (com cabeçalho `x-radar-erro-registrado` para evitar duplicidade) e limpeza automática de erros `resolvido`/`ignorado` com mais de 90 dias em `executarTickTodosGrupos`.
   - `app/api/radar-erros/route.ts`, `src/components/RadarErrosClient.tsx`, `app/error.tsx`, `app/global-error.tsx` e `app/layout.tsx`: endpoint público com rate limit por IP, interceptação global de erros JS/promises não tratadas e `fetch` 5xx não registrados no servidor, e Error Boundaries de página/global com envio automático.
-  - `app/api/superadmin/erros/route.ts`, `app/api/superadmin/erros/[erroId]/route.ts`, `src/components/RadarErrosTab.tsx`, `src/components/FeedbacksSuperadminClient.tsx` e `app/superadmin/page.tsx`: aba **Radar de erros** dentro de `/superadmin/feedbacks` com tabela em linhas (desktop) e cards (mobile), filtros por status/origem, detalhes técnicos expansíveis, nota interna, troca de status com auditoria e botão **Copiar** formatado para análise.
+  - `app/api/superadmin/erros/route.ts`, `app/api/superadmin/erros/[erroId]/route.ts`, `src/components/RadarErrosTab.tsx`, `src/components/FeedbacksSuperadminClient.tsx` e `app/superadmin/page.tsx`: aba **Radar de erros** dentro de `/superadmin/feedbacks` exibindo apenas erros ativos (casos `resolvido` saem automaticamente da tela via `ativos=1`) com tabela em linhas (desktop) e cards (mobile), filtros por status/origem, detalhes técnicos expansíveis, nota interna, troca de status com auditoria e botão **Copiar** formatado para análise.
   - **Botão "Reportar" com print automático nos Toasts de erro (`src/components/Toast.tsx`, `src/lib/capturar-print-tela.ts`, `src/lib/feedback-evento.ts`, `src/components/FeedbackCard.tsx`, `src/components/AppNav.tsx`):** todo `Toast` vermelho (`tipo="erro"`) exibe o atalho **Reportar** para qualquer usuário autenticado; ao tocar, captura automaticamente a tela em JPEG (<= 2 MB via `modern-screenshot`, com fallback seguro caso o navegador bloqueie) mantendo o erro visível e abre o `FeedbackModal` já com tipo `Erro`, mensagem do erro preenchida e prévia do print anexado para revisar/completar antes de enviar.
 - **CSP em desenvolvimento para React (`next.config.ts`):** incluído `'unsafe-eval'` em `script-src` apenas quando `NODE_ENV === "development"` (mantendo produção sem `'unsafe-eval'`) para eliminar o `Console Error` de reconstrução de callstacks do React no Next.js 16 em modo dev.
 - **Fluxo de convite, retorno pós-login e entrada direta do Superadmin na lista (`proxy.ts`, `src/lib/redirect-seguro.ts`, `app/(publico)/login/page.tsx`, `app/api/convites/[codigoConvite]/route.ts`, `app/api/convites/[codigoConvite]/entrar/route.ts`, `src/components/CadastroForm.tsx`, `app/api/grupos/[grupoId]/jogo-atual/route.ts`, `app/api/jogos/[jogoId]/inscricoes/route.ts`, `src/components/GruposProvider.tsx`, `src/components/ListaJogoClient.tsx`, `tests/unit/redirect-seguro.test.ts`):**
@@ -322,3 +328,5 @@
 - **Novo visual da tela de login (`app/(publico)/login/page.tsx`):**
   - Tela única no tema escuro oficial do Peneira FC (`from-[#021849] via-[#06204f] to-[#0a2a6b]`), mantendo o logo original (`/logo-peneira.png`) e adicionando frase boleiragem aleatória a cada visita.
   - Botão principal **"Continuar com Celular"** abrindo modal/bottom-sheet com o fluxo completo de WhatsApp + senha (`/api/auth/login`), além dos botões **"Continuar com Apple"** (com `bg-[#ffffff]` para preservar o contraste no modo escuro) e **"Continuar com Google"** (com aviso de ativação em breve enquanto OAuth não é configurado), selo **"Último usado"** persistido em `localStorage` (`peneira_ultimo_login`) e rodapé legal com link para `/termos`. Validado com `npx tsc --noEmit` e `npx eslint app/(publico)/login/page.tsx`.
+- **Filtro obrigatório de partidas realizadas no Ranking (`src/domain/ranking.ts`, `app/api/grupos/[grupoId]/ranking/route.ts`, `app/api/grupos/[grupoId]/ranking/imagem/route.tsx`, `tests/unit/ranking.test.ts`):**
+  - Jogadores e rodadas com `partidas = 0` (ex.: lista aberta ou rodada sem partidas encerradas) não são mais contabilizados nem exibidos com `0` no pódio/classificação; só entram no ranking jogadores que tenham pelo menos 1 partida realizada (`partidas > 0`). Validado com `npx tsc --noEmit`, `npm test` (96/96 em 20 suítes) e `npx eslint`.

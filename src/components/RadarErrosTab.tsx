@@ -161,7 +161,11 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
     async function buscarErros() {
       try {
         const params = new URLSearchParams();
-        if (filtroStatus) params.set("status", filtroStatus);
+        if (filtroStatus) {
+          params.set("status", filtroStatus);
+        } else {
+          params.set("ativos", "1");
+        }
         if (filtroOrigem) params.set("origem", filtroOrigem);
         const query = params.toString();
 
@@ -259,10 +263,13 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
             }
           : e,
       );
-      const listaFinal =
-        filtroStatus && mudouStatus && atualizado.status !== filtroStatus
-          ? listaMapeada.filter((e) => e.id !== erroId)
-          : listaMapeada;
+      const deveSairDaLista =
+        atualizado.status === "resolvido" ||
+        (filtroStatus && mudouStatus && atualizado.status !== filtroStatus);
+
+      const listaFinal = deveSairDaLista
+        ? listaMapeada.filter((e) => e.id !== erroId)
+        : listaMapeada;
 
       setErros(listaFinal);
 
@@ -487,10 +494,9 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
               }}
               className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm font-medium text-[#1a1a2e]"
             >
-              <option value="">Todos os status</option>
+              <option value="">Todos os ativos</option>
               <option value="novo">Novo</option>
               <option value="em_analise">Em análise</option>
-              <option value="resolvido">Resolvido</option>
               <option value="ignorado">Ignorado</option>
             </select>
           </div>

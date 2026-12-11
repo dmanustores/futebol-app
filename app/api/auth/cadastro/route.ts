@@ -80,11 +80,45 @@ export async function POST(request: Request) {
 
     const senhaConfere = await verificarSenha(senha, usuarioExistente.senha_hash);
     if (!senhaConfere) {
-      return jsonErro(
-        "Este telefone já possui conta. Informe sua senha atual para pedir entrada neste grupo.",
-        401,
-        "telefone_ja_cadastrado",
-      );
+      // Se a conta nunca foi aprovada em nenhum grupo (apenas vínculos recusados ou nenhum vínculo)
+      // e não é superadmin, permite redefinir a senha e atualizar os dados para um novo pedido.
+      let podeReaproveitarContaRecusada = false;
+      if (!usuarioExistente.is_superadmin) {
+        const { data: vinculosExistentes } = await db
+          .from("membros")
+          .select("status")
+          .eq("usuario_id", usuarioExistente.id);
+
+        const listaVinculos = vinculosExistentes ?? [];
+        podeReaproveitarContaRecusada = listaVinculos.every(
+          (v) => v.status === "recusado",
+        );
+      }
+
+      if (!podeReaproveitarContaRecusada) {
+        return jsonErro(
+          "Este telefone já possui conta. Informe sua senha atual para pedir entrada neste grupo.",
+          401,
+          "telefone_ja_cadastrado",
+        );
+      }
+
+      const novaSenhaHash = await hashSenha(senha);
+      const { error: erroAtualizarConta } = await db
+        .from("usuarios")
+        .update({
+          nome,
+          ...(email ? { email } : {}),
+          senha_hash: novaSenhaHash,
+          senha_temporaria: false,
+          senha_temporaria_expira_em: null,
+        })
+        .eq("id", usuarioExistente.id);
+
+      if (erroAtualizarConta) {
+        return jsonErro("Não foi possível concluir o cadastro.", 500, "falha_banco");
+      }
+      usuarioExistente.nome = nome;
     }
 
     const { data: membroExistente } = await db

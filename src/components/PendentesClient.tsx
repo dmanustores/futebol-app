@@ -4,6 +4,7 @@ import { useMemo, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { AppLoader } from "@/src/components/AppLoader";
+import { BotaoReportarErro } from "@/src/components/BotaoReportarErro";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { PageContainer } from "@/src/components/PageContainer";
@@ -104,6 +105,24 @@ export function PendentesClient() {
       );
       const data = await res.json();
       if (!res.ok) {
+        const jaProcessado =
+          res.status === 409 ||
+          res.status === 404 ||
+          data.codigo === "cadastro_nao_esta_pendente" ||
+          data.erro === "cadastro_nao_esta_pendente";
+
+        if (jaProcessado) {
+          setPendentes((prev) => prev.filter((p) => p.id !== membroId));
+          removerLocal(membroId);
+          void recarregar();
+          setMensagem(
+            data.erro && data.erro !== "cadastro_nao_esta_pendente"
+              ? data.erro
+              : "Este cadastro já foi processado anteriormente.",
+          );
+          return;
+        }
+
         setErro(data.erro || "Não foi possível processar a ação.");
         return;
       }
@@ -212,8 +231,12 @@ export function PendentesClient() {
         </div>
       )}
       {erro && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
-          {erro}
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700"
+        >
+          <span className="min-w-0 flex-1 break-words">{erro}</span>
+          <BotaoReportarErro mensagemErro={erro} />
         </div>
       )}
 

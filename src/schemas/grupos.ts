@@ -96,7 +96,7 @@ export const WHATSAPP_MENSAGENS_PADRAO: WhatsappMensagensConfig = {
   aquecimento_vespera:
     "⚽ Amanhã às {hora_abertura} abre a lista de {grupo}! Fiquem atentos para garantir a vaga.",
   pre_abertura_hoje:
-    "⏰ Hoje às {hora_abertura} abre a lista de {grupo}! Fique pronto para confirmar sua vaga.",
+    "⏳ {contagem_regressiva} para abrir a lista de {grupo} (às {hora_abertura})! Fique pronto para confirmar sua vaga.",
   lista_aberta:
     "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
   lembrete_vagas:

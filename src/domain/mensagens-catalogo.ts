@@ -116,9 +116,9 @@ export const BOT_MENSAGENS_BOLEIRAS: Record<EventoBotWhatsapp, readonly string[]
       "👟 Aviso pro bando de enrolado: amanhã às {hora_abertura} libera a lista de {grupo}. Quem piscar vai pra suplência!",
     ],
     pre_abertura_hoje: [
-      "⏰ É hoje! Às {hora_abertura} libera a lista. Fica esperto no app porque piscou, virou suplente!",
-      "🚨 Contagem regressiva: hoje às {hora_abertura} abre a lista de {grupo}. Deixa o dedo no gatilho que os fominhas não perdoam!",
-      "⚡ Dia de abertura da lista! Às {hora_abertura} tá liberado — quem chegar atrasado vai só torcer!",
+      "⏳ {contagem_regressiva} para abrir a lista de {grupo} (às {hora_abertura})! Deixa o dedo no gatilho!",
+      "🚨 {contagem_regressiva} pra liberar a lista de {grupo} (às {hora_abertura}) — quem piscar vai pra suplência!",
+      "⚡ {contagem_regressiva} para abrir a lista ({hora_abertura})! Quem chegar atrasado vai só torcer!",
     ],
     lista_completa_dia_jogo: [
       "🏟️ Casa cheia pra hoje ({titulares}/{max_titulares})! Mas não desanima na suplência: se algum enrolado esquecer o Pix até as {hora_prazo}, a vaga cai no teu colo.",
@@ -254,12 +254,12 @@ export const MENSAGENS_PLANO_SEMANAL: Record<
   },
   pre_abertura_hoje: {
     padrao: [
-      "⏰ Hoje às {hora_abertura} abre a lista de {grupo}! Fique pronto para confirmar sua vaga.",
+      "⏳ {contagem_regressiva} para abrir a lista de {grupo} (às {hora_abertura})! Fique pronto para confirmar sua vaga.",
     ],
     boleiro: [
-      "⏰ É hoje! Às {hora_abertura} libera a lista. Fica esperto no app porque piscou, virou suplente!",
-      "🚨 Contagem regressiva: hoje às {hora_abertura} abre a lista de {grupo}. Deixa o dedo no gatilho que os fominhas não perdoam!",
-      "⚡ Dia de abertura da lista! Às {hora_abertura} tá liberado — quem chegar atrasado vai só torcer!",
+      "⏳ {contagem_regressiva} para abrir a lista de {grupo} (às {hora_abertura})! Deixa o dedo no gatilho!",
+      "🚨 {contagem_regressiva} pra liberar a lista de {grupo} (às {hora_abertura}) — quem piscar vai pra suplência!",
+      "⚡ {contagem_regressiva} para abrir a lista ({hora_abertura})! Quem chegar atrasado vai só torcer!",
     ],
   },
   lista_completa_dia_jogo: {

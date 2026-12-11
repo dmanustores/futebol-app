@@ -56,8 +56,9 @@ export const ITENS_FRASES_BOT: ReadonlyArray<{
   {
     chave: "pre_abertura_hoje",
     titulo: "Pré-abertura no dia da lista",
-    quando: "Dispara no dia em que a lista abre, antes do horário programado.",
-    dica: "Variáveis: {hora_abertura}, {grupo}",
+    quando:
+      "Dispara 2h e 1h antes do horário programado para abrir a lista.",
+    dica: "Variáveis: {contagem_regressiva}, {hora_abertura}, {grupo}",
     temToggle: true,
   },
   {

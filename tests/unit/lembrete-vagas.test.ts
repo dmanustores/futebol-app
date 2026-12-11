@@ -261,7 +261,7 @@ describe("Aviso matinal de lista completa no dia do jogo", () => {
 describe("Aquecimento na véspera e pré-abertura da lista", () => {
   const ABERTURA_SEXTA_11H = new Date("2026-12-04T11:00:00-03:00");
 
-  it("dispara aquecimento na quinta-feira e pré-abertura na sexta antes das 11h", () => {
+  it("dispara aquecimento na quinta-feira e pré-abertura 2h e 1h antes na sexta", () => {
     const quinta = avaliarAquecimentoOuPreAbertura({
       agora: new Date("2026-12-03T10:00:00-03:00"),
       fuso: FUSO,
@@ -272,7 +272,20 @@ describe("Aquecimento na véspera e pré-abertura da lista", () => {
     });
     assert.equal(quinta.tipo, "aquecimento_vespera");
 
-    const sextaManha = avaliarAquecimentoOuPreAbertura({
+    // Às 08:00 (3h antes de 11h) ainda aguarda o marco de 2h
+    const sexta8h = avaliarAquecimentoOuPreAbertura({
+      agora: new Date("2026-12-04T08:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "agendado",
+      dataHoraAbertura: ABERTURA_SEXTA_11H,
+      ultimoAquecimentoEm: new Date("2026-12-03T10:00:00-03:00"),
+      ultimoPreAberturaEm: null,
+    });
+    assert.equal(sexta8h.tipo, null);
+    assert.equal(sexta8h.motivo, "aguardando_marco_2h");
+
+    // Às 09:00 (2h antes) dispara marco de 2h
+    const sexta9h = avaliarAquecimentoOuPreAbertura({
       agora: new Date("2026-12-04T09:00:00-03:00"),
       fuso: FUSO,
       statusJogo: "agendado",
@@ -280,20 +293,45 @@ describe("Aquecimento na véspera e pré-abertura da lista", () => {
       ultimoAquecimentoEm: new Date("2026-12-03T10:00:00-03:00"),
       ultimoPreAberturaEm: null,
     });
-    assert.equal(sextaManha.tipo, "pre_abertura_hoje");
-  });
+    assert.equal(sexta9h.tipo, "pre_abertura_hoje");
+    assert.equal(sexta9h.marcoPreAbertura, "2h");
 
-  it("não repete no mesmo dia e bloqueia após a hora de abertura", () => {
-    const repetido = avaliarAquecimentoOuPreAbertura({
+    // Às 09:30 não repete o marco de 2h
+    const sexta9h30 = avaliarAquecimentoOuPreAbertura({
+      agora: new Date("2026-12-04T09:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "agendado",
+      dataHoraAbertura: ABERTURA_SEXTA_11H,
+      ultimoAquecimentoEm: null,
+      ultimoPreAberturaEm: new Date("2026-12-04T09:00:00-03:00"),
+    });
+    assert.equal(sexta9h30.tipo, null);
+    assert.equal(sexta9h30.motivo, "pre_abertura_2h_ja_enviada");
+
+    // Às 10:00 (1h antes) dispara marco de 1h mesmo já tendo enviado às 09:00
+    const sexta10h = avaliarAquecimentoOuPreAbertura({
       agora: new Date("2026-12-04T10:00:00-03:00"),
       fuso: FUSO,
       statusJogo: "agendado",
       dataHoraAbertura: ABERTURA_SEXTA_11H,
       ultimoAquecimentoEm: null,
-      ultimoPreAberturaEm: new Date("2026-12-04T08:30:00-03:00"),
+      ultimoPreAberturaEm: new Date("2026-12-04T09:00:00-03:00"),
     });
-    assert.equal(repetido.tipo, null);
-    assert.equal(repetido.motivo, "pre_abertura_ja_enviada_hoje");
+    assert.equal(sexta10h.tipo, "pre_abertura_hoje");
+    assert.equal(sexta10h.marcoPreAbertura, "1h");
+  });
+
+  it("não repete o marco de 1h e bloqueia após a hora de abertura", () => {
+    const repetido1h = avaliarAquecimentoOuPreAbertura({
+      agora: new Date("2026-12-04T10:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "agendado",
+      dataHoraAbertura: ABERTURA_SEXTA_11H,
+      ultimoAquecimentoEm: null,
+      ultimoPreAberturaEm: new Date("2026-12-04T10:05:00-03:00"),
+    });
+    assert.equal(repetido1h.tipo, null);
+    assert.equal(repetido1h.motivo, "pre_abertura_1h_ja_enviada");
 
     const aposAbertura = avaliarAquecimentoOuPreAbertura({
       agora: new Date("2026-12-04T11:05:00-03:00"),

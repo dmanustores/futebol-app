@@ -410,20 +410,25 @@ export async function executarTickGrupo(
     if (avaliacaoPre.tipo) {
       const horaAbertura =
         extrairConfigCronograma(grupo.config).hora_abertura;
+      const contagemRegressiva =
+        avaliacaoPre.marcoPreAbertura === "1h"
+          ? "Falta 1 hora"
+          : "Faltam 2 horas";
       await criarAvisoENotificar({
         grupoId,
         tipo: avaliacaoPre.tipo,
         tituloPush:
           avaliacaoPre.tipo === "aquecimento_vespera"
             ? `Amanhã abre a lista (${horaAbertura})!`
-            : `Hoje abre a lista às ${horaAbertura}!`,
+            : `${contagemRegressiva} para abrir a lista (${horaAbertura})!`,
         texto:
           avaliacaoPre.tipo === "aquecimento_vespera"
             ? `Amanhã às ${horaAbertura} abre a lista!`
-            : `Hoje às ${horaAbertura} abre a lista!`,
+            : `⏳ ${contagemRegressiva} para abrir a lista (às ${horaAbertura})!`,
         urlPush: `/lista?grupoId=${grupoId}`,
         variaveisTemplate: {
           hora_abertura: horaAbertura,
+          contagem_regressiva: contagemRegressiva,
         },
       });
     }

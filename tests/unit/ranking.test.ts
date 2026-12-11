@@ -231,4 +231,33 @@ describe("Ranking v2 (domínio puro)", () => {
     assert.match(texto, /1º \*Bruno\* — 6 gols/);
     assert.match(texto, /3º \*Caio\* — 1 gol/);
   });
+
+  it("ignora jogadores e rodadas sem partidas realizadas (partidas = 0)", () => {
+    const agregados = agruparEstatisticasPorMembro([
+      {
+        membroId: "z1",
+        apelido: "SemPartida",
+        posicaoCadastro: "linha",
+        numeroCamisa: null,
+        dataJogo: "2026-12-10",
+        papel: "linha",
+        partidas: 0,
+        vitorias: 0,
+        empates: 0,
+        derrotas: 0,
+        gols: 0,
+        assistencias: 0,
+        golsSofridos: 0,
+      },
+    ]);
+
+    assert.equal(agregados.length, 0);
+
+    const res = calcularRankingAba({
+      jogadores: agregados,
+      aba: "gols",
+      totalRodadasGrupo: 0,
+    });
+    assert.equal(res.elegiveis.length, 0);
+  });
 });

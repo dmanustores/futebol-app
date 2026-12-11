@@ -297,6 +297,8 @@ export type TipoAvisoPreAbertura =
   | "aquecimento_vespera"
   | "pre_abertura_hoje";
 
+export type MarcoPreAbertura = "2h" | "1h";
+
 export interface EntradaAvaliacaoPreAbertura {
   agora: Date;
   fuso: string;
@@ -308,6 +310,7 @@ export interface EntradaAvaliacaoPreAbertura {
 
 export interface ResultadoAvaliacaoPreAbertura {
   tipo: TipoAvisoPreAbertura | null;
+  marcoPreAbertura?: MarcoPreAbertura;
   motivo?: string;
 }
 
@@ -342,15 +345,35 @@ export function avaliarAquecimentoOuPreAbertura(
 
   const infoAbertura = obterChavePeriodoLocal(dataHoraAbertura, fuso);
 
-  // Dia da abertura, antes da hora configurada -> pré-animação
+  // Dia da abertura, antes da hora configurada -> marcos de 2h e 1h antes
   if (infoAgora.dataLocal === infoAbertura.dataLocal) {
-    if (ultimoPreAberturaEm) {
-      const infoUltimo = obterChavePeriodoLocal(ultimoPreAberturaEm, fuso);
-      if (infoUltimo.dataLocal === infoAgora.dataLocal) {
-        return { tipo: null, motivo: "pre_abertura_ja_enviada_hoje" };
-      }
+    const umaHoraMs = 60 * 60 * 1000;
+    const duasHorasMs = 2 * umaHoraMs;
+    const msRestantes = dataHoraAbertura.getTime() - agora.getTime();
+
+    if (msRestantes > duasHorasMs) {
+      return { tipo: null, motivo: "aguardando_marco_2h" };
     }
-    return { tipo: "pre_abertura_hoje" };
+
+    if (msRestantes <= umaHoraMs) {
+      if (
+        ultimoPreAberturaEm &&
+        ultimoPreAberturaEm.getTime() < dataHoraAbertura.getTime() &&
+        dataHoraAbertura.getTime() - ultimoPreAberturaEm.getTime() <= umaHoraMs
+      ) {
+        return { tipo: null, motivo: "pre_abertura_1h_ja_enviada" };
+      }
+      return { tipo: "pre_abertura_hoje", marcoPreAbertura: "1h" };
+    }
+
+    if (
+      ultimoPreAberturaEm &&
+      ultimoPreAberturaEm.getTime() < dataHoraAbertura.getTime() &&
+      dataHoraAbertura.getTime() - ultimoPreAberturaEm.getTime() <= duasHorasMs
+    ) {
+      return { tipo: null, motivo: "pre_abertura_2h_ja_enviada" };
+    }
+    return { tipo: "pre_abertura_hoje", marcoPreAbertura: "2h" };
   }
 
   // Véspera da abertura (1 dia antes) -> aquecimento

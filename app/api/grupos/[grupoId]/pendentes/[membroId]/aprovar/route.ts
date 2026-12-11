@@ -21,7 +21,13 @@ export async function POST(
   if (erroBusca) return jsonErro("falha_banco", 500);
   if (!membro) return jsonErro("membro_nao_encontrado", 404);
   if (membro.status !== "pendente") {
-    return jsonErro("cadastro_nao_esta_pendente", 409);
+    const mensagem =
+      membro.status === "ativo"
+        ? "Este cadastro já foi aprovado anteriormente."
+        : membro.status === "recusado"
+          ? "Este cadastro já foi recusado anteriormente."
+          : "Este cadastro não está mais pendente.";
+    return jsonErro(mensagem, 409, "cadastro_nao_esta_pendente");
   }
 
   const { error: erroUpdate } = await db

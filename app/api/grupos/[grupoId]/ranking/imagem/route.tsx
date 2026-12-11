@@ -115,6 +115,8 @@ export async function GET(
     for (const r of linhas) {
       const m = membrosMap.get(r.membro_id as string);
       if (!m || !m.mostrarNoRanking) continue;
+      const partidas = Number(r.partidas) || 0;
+      if (partidas <= 0) continue;
       datas.add(r.data_jogo as string);
       registros.push({
         membroId: r.membro_id as string,
@@ -123,7 +125,7 @@ export async function GET(
         numeroCamisa: m.numeroCamisa,
         dataJogo: r.data_jogo as string,
         papel: r.papel === "goleiro" ? "goleiro" : "linha",
-        partidas: Number(r.partidas) || 0,
+        partidas,
         vitorias: Number(r.vitorias) || 0,
         empates: Number(r.empates) || 0,
         derrotas: Number(r.derrotas) || 0,

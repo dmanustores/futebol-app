@@ -196,6 +196,7 @@ export function agruparEstatisticasPorMembro(
   >();
 
   for (const r of registros) {
+    if (r.partidas <= 0) continue;
     const atual = mapa.get(r.membroId) ?? {
       membroId: r.membroId,
       apelido: r.apelido,
@@ -364,13 +365,11 @@ export function calcularRankingAba(params: {
     params.percentualMinimoTaxa ?? 0.3,
   );
 
-  // Filtra participantes válidos para a aba
+  // Filtra participantes válidos para a aba (somente com partidas realizadas)
   const candidatos =
     params.aba === "goleiros"
       ? params.jogadores.filter((j) => j.partidasGoleiro > 0)
-      : params.aba === "aproveitamento"
-        ? params.jogadores.filter((j) => j.partidas > 0)
-        : params.jogadores.filter((j) => j.rodadas > 0);
+      : params.jogadores.filter((j) => j.partidas > 0);
 
   const elegiveisRaw: JogadorRankingAgregado[] = [];
   const abaixoRaw: JogadorRankingAgregado[] = [];
