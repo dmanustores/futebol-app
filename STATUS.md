@@ -188,6 +188,7 @@
   - `src/components/PerfilGrupoDadosClient.tsx`, `app/(app)/perfil/page.tsx`, `src/components/SuaTemporadaInicioClient.tsx` e `app/(app)/inicio/page.tsx`: **Carta do Jogador**, **Crédito de partida**, **Meu histórico** (em `/perfil`) e **Sua temporada** (em `/inicio`) agora acompanham instantaneamente o grupo selecionado no topo (`?grupoId=` / `useGrupoSalvo`).
 - **Correção de edição em campos numéricos de configuração (`src/components/GrupoDadosFields.tsx`):** criado `CampoNumeroEditavel` para **Tempo de partida (min)** e **Vagas na fila de suplentes**, permitindo apagar todo o número sem restaurar o valor padrão (`10`/`5`) no meio da digitação (aplicando fallback e limites apenas ao sair do campo).
 - **Seletor de grupo no topo mobile (`src/components/GrupoSeletorTopo.tsx`):** renderizado o bottom sheet de seleção de grupo via `createPortal(..., document.body)` para escapar do contexto de empilhamento (`z-30`) do `<header>` em `AppNav.tsx`, evitando que a barra inferior (`z-40`) cubra os demais grupos da lista; adicionada rolagem interna (`max-h-[65vh] overflow-y-auto`) e suporte ao tema escuro. Validado com `npx tsc --noEmit` e `npx eslint src/components/GrupoSeletorTopo.tsx`.
+- **Mural de avisos sincronizado com o grupo ativo e alinhamento interno (`src/components/MuralAvisosClient.tsx`):** removido o `<select>` independente de grupo do cabeçalho do Mural, sincronizado o carregamento de avisos exclusivamente com o grupo selecionado no seletor global do topo (`?grupoId=` / `useGrupoSalvo`) e encapsulada a lista de avisos + selo do grupo ativo em um card interno alinhado ao bloco de **Novidades do sistema** (`rounded-xl border p-3.5`). Validado com `npx tsc --noEmit` e `npx eslint src/components/MuralAvisosClient.tsx`.
 - **Correção de entrada por link de convite, AutoFill iOS e sessão já autenticada:**
   - `src/lib/telefone.ts` (`mascararTelefoneDigitacao`): remoção automática do DDI `55` quando o AutoFill do iPhone preenche `+55 (DDD) ...` (12 ou 13 dígitos), evitando truncar os últimos dígitos do telefone no login/cadastro.
   - `app/(publico)/login/page.tsx`: redireciona automaticamente para `next` (ou `/inicio`) caso o usuário já esteja autenticado no navegador ao abrir `/login`.
@@ -196,7 +197,13 @@
 - **Seletor de grupo no Superadmin e correção do sheet mobile:**
   - `app/superadmin/layout.tsx`: passou a carregar `listarGruposDoUsuario` e fornecer `grupos` + `GruposProvider` para `AppNav`, mantendo o seletor de grupo ativo também nas telas de `/superadmin/*`.
   - `src/components/GrupoSeletorTopo.tsx`: elevado o `z-index` do modal mobile (`z-[70]`) e ajustado o espaçamento inferior para não ficar encoberto pela barra de navegação inferior ao listar múltiplos grupos.
-- **Validação pós-edição:** `npx tsc --noEmit`, `npm test` (`93/93` testes em 19 suítes) e `npx eslint` nos arquivos alterados aprovados (0 erros).
+- **Aproveitamento responsivo em telas Desktop e Widescreen (`xl:` / `2xl:` / `>=1800px`):**
+  - `src/components/PageContainer.tsx`: ampliados os limites progressivos das variantes `padrao` (`2xl:max-w-[1440px] min-[1800px]:max-w-[1640px]`), `largo` (`2xl:max-w-[1560px] min-[1800px]:max-w-[1760px]`) e `estreito` (`max-w-3xl xl:max-w-4xl`), eliminando as faixas vazias nas laterais em monitores Full HD e ultrawide sem alterar o layout mobile.
+  - `app/(app)/inicio/page.tsx`: antecipado o grid de 2 colunas para `xl:grid-cols-12` (`1280px+`).
+  - `src/components/ListaJogoClient.tsx`: **Titulares** (`xl:col-span-7`) e **Fila de suplentes** (`xl:col-span-5`) organizados lado a lado em `xl:grid-cols-12`.
+  - `src/components/MinhaInscricaoClient.tsx`: migrado de `variante="estreito"` para `variante="padrao"` com layout em 2 colunas (`lg:grid-cols-12`, resumo da rodada à esquerda e inscrição/Pix à direita).
+  - `app/(app)/gestao/page.tsx`, `src/components/ConfiguracoesGrupoClient.tsx` e `src/components/WhatsappBotConfigCard.tsx`: grade ampliada para `xl:grid-cols-4` nos hubs de Gestão e Configurações do Grupo, e `xl:grid-cols-2` nos cards de **Eventos automáticos do bot**.
+- **Validação pós-edição:** `npx eslint` nos arquivos alterados, `npx tsc --noEmit` e `npm run build` aprovados (0 erros).
 
 ---
 
