@@ -218,6 +218,34 @@ export function FinanceiroGestaoClient() {
     setAcaoMotivoPendente({ tipo: "estornar", pagamento: p });
   }
 
+  async function aprovarAlerta(p: PagamentoItem) {
+    setAcaoId(p.id);
+    try {
+      const res = await fetch(`/api/pagamentos/${p.id}/aprovar-alerta`, {
+        method: "POST",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || "Não foi possível aprovar a conferência.");
+        return;
+      }
+      setToastTipo("sucesso");
+      setToastMsg("Conferência do comprovante aprovada.");
+      setComprovanteAberto((atual) =>
+        atual?.id === p.id
+          ? { ...atual, alerta_adm: null, pix_conjunto_ressalva: false }
+          : atual,
+      );
+      await carregar(grupoId);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setAcaoId(null);
+    }
+  }
+
   async function executarAcaoComMotivo(motivoInformado?: string) {
     if (!acaoMotivoPendente) return;
     const motivo = (motivoInformado ?? "").trim();
@@ -653,6 +681,20 @@ export function FinanceiroGestaoClient() {
                         </span>
                       )}
 
+                      {dados.permissoes.podeGerenciarAdm &&
+                        !p.contestado &&
+                        !p.estornado &&
+                        (p.alerta_adm || p.pix_conjunto_ressalva) && (
+                          <button
+                            type="button"
+                            disabled={acaoId === p.id}
+                            onClick={() => aprovarAlerta(p)}
+                            className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            {acaoId === p.id ? "Aprovando..." : "Aprovar"}
+                          </button>
+                        )}
+
                       {dados.permissoes.podeGerenciarAdm && !p.contestado && !p.estornado && (
                         <button
                           type="button"
@@ -763,7 +805,7 @@ export function FinanceiroGestaoClient() {
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-[#e2e8f0] px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e8f0] px-4 py-2.5">
               <a
                 href={comprovanteAberto.comprovante_url}
                 target="_blank"
@@ -772,13 +814,31 @@ export function FinanceiroGestaoClient() {
               >
                 Abrir original ↗
               </a>
-              <button
-                type="button"
-                onClick={() => setComprovanteAberto(null)}
-                className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0a2a6b]"
-              >
-                Fechar
-              </button>
+              <div className="flex items-center gap-2">
+                {dados?.permissoes.podeGerenciarAdm &&
+                  !comprovanteAberto.contestado &&
+                  !comprovanteAberto.estornado &&
+                  (comprovanteAberto.alerta_adm ||
+                    comprovanteAberto.pix_conjunto_ressalva) && (
+                    <button
+                      type="button"
+                      disabled={acaoId === comprovanteAberto.id}
+                      onClick={() => aprovarAlerta(comprovanteAberto)}
+                      className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
+                    >
+                      {acaoId === comprovanteAberto.id
+                        ? "Aprovando..."
+                        : "Aprovar"}
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  onClick={() => setComprovanteAberto(null)}
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0a2a6b]"
+                >
+                  Fechar
+                </button>
+              </div>
             </div>
           </div>
         </div>

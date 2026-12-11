@@ -230,6 +230,9 @@
 - **Validação de nome real e proteção contra AutoFill de telefone no campo Nome:**
   - `src/schemas/auth.ts` (`nomeCompletoSchema`) e `src/schemas/membros.ts`: bloqueio de números/telefone no campo **Nome completo** (exigindo mínimo de 2 letras e proibindo dígitos `0–9`) tanto no cadastro quanto na edição de dados pelo ADM/Superadmin.
   - `src/components/CadastroForm.tsx`: adicionados `name`/`autoComplete` corretos (`name`, `nickname`, `tel`) e placeholders explícitos para impedir o AutoFill do celular de preencher o telefone no campo de nome, além de validação imediata no formulário.
+- **Botão "Aprovar" para alertas de conferência de comprovante Pix (`app/api/pagamentos/[pagamentoId]/aprovar-alerta/route.ts`, `src/components/FinanceiroGestaoClient.tsx`):**
+  - Adicionado endpoint `POST /api/pagamentos/[pagamentoId]/aprovar-alerta` (ADM/Superadmin) para confirmar a conferência de comprovantes com pagador divergente (`alerta_adm`, ex.: conta PJ/terceiro) ou ressalva de Pix conjunto (`pix_conjunto_ressalva`), limpando o aviso pendente e registrando log `pagamento_alerta_aprovado`.
+  - Exibido botão **Aprovar** na linha do pagamento e no rodapé do modal de visualização do comprovante em `/gestao/financeiro`.
 - **Validação pós-edição:** `npm test`, `npx tsc --noEmit` e `npx eslint` nos arquivos alterados aprovados (0 erros).
 
 ---
