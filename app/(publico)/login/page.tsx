@@ -1,7 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
+import { Smartphone, X } from "lucide-react";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
 import { sanitizarDestinoPosLogin } from "@/src/lib/redirect-seguro";
@@ -10,9 +12,76 @@ import {
   normalizarTelefone,
 } from "@/src/lib/telefone";
 
+type MetodoLogin = "celular" | "apple" | "google";
+
+const STORAGE_ULTIMO_LOGIN = "peneira_ultimo_login";
+
+const FRASES_BOLEIRAS = [
+  "Chuteira amarrada e Pix em dia. Só falta você.",
+  "Bora pro jogo, a resenha não se joga sozinha.",
+  "Quem não confirma na lista vê o gol pelo grupo.",
+  "Hoje é dia de caneta, golaço e resenha.",
+  "Sem migué: entra aí e garante sua vaga.",
+  "A lista já tá rodando — bora pro campo!",
+];
+
+let fraseClienteCache: string | null = null;
+
+function subscribeNoop() {
+  return () => {};
+}
+
+function getFraseCliente(): string {
+  if (!fraseClienteCache) {
+    fraseClienteCache =
+      FRASES_BOLEIRAS[Math.floor(Math.random() * FRASES_BOLEIRAS.length)];
+  }
+  return fraseClienteCache;
+}
+
+function getFraseServidor(): string {
+  return FRASES_BOLEIRAS[0];
+}
+
+function subscribeStorage(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
+function getUltimoLoginCliente(): MetodoLogin | null {
+  try {
+    const salvo = window.localStorage.getItem(STORAGE_ULTIMO_LOGIN);
+    if (salvo === "celular" || salvo === "apple" || salvo === "google") {
+      return salvo;
+    }
+  } catch {
+    // ignora indisponibilidade de storage
+  }
+  return null;
+}
+
+function getUltimoLoginServidor(): MetodoLogin | null {
+  return null;
+}
+
 function LoginForm() {
   const searchParams = useSearchParams();
   const nextDestino = sanitizarDestinoPosLogin(searchParams.get("next"));
+  const telefoneInputRef = useRef<HTMLInputElement>(null);
+
+  const [modalCelularAberto, setModalCelularAberto] = useState(false);
+  const [avisoProvedor, setAvisoProvedor] = useState<string | null>(null);
+  const ultimoLogin = useSyncExternalStore(
+    subscribeStorage,
+    getUltimoLoginCliente,
+    getUltimoLoginServidor,
+  );
+  const fraseBoleira = useSyncExternalStore(
+    subscribeNoop,
+    getFraseCliente,
+    getFraseServidor,
+  );
+
   const [telefone, setTelefone] = useState("");
   const [senha, setSenha] = useState("");
   const [erroTelefone, setErroTelefone] = useState<string | null>(null);
@@ -42,6 +111,26 @@ function LoginForm() {
       ativo = false;
     };
   }, [nextDestino]);
+
+  useEffect(() => {
+    if (!modalCelularAberto) return;
+    const timer = window.setTimeout(() => {
+      telefoneInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [modalCelularAberto]);
+
+  function abrirModalCelular() {
+    setAvisoProvedor(null);
+    setErro(null);
+    setModalCelularAberto(true);
+  }
+
+  function handleProvedorEmBreve(nome: "Apple" | "Google") {
+    setAvisoProvedor(
+      `Login com ${nome} será ativado em breve. Por enquanto, entre com seu Celular.`,
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,6 +163,12 @@ function LoginForm() {
         return;
       }
 
+      try {
+        window.localStorage.setItem(STORAGE_ULTIMO_LOGIN, "celular");
+      } catch {
+        // ignora indisponibilidade de storage
+      }
+
       if (data.usuario?.senha_temporaria) {
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign("/trocar-senha");
@@ -88,123 +183,239 @@ function LoginForm() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-4 py-10">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center">
-          {!erroLogo && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src="/logo-peneira.png"
-              alt="Peneira FC"
-              onError={() => setErroLogo(true)}
-              className="mx-auto mb-3 h-28 w-28 object-contain drop-shadow-[0_10px_24px_rgba(0,102,230,0.45)]"
-            />
-          )}
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
-            Seu grupo. Seu futebol.
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
-            Peneira FC
-          </h1>
-          <p className="mt-1.5 px-2 text-sm text-[#c5d5e9]">
-            Entre com seu WhatsApp para confirmar presença e acompanhar os times
-          </p>
-        </div>
+    <main className="flex min-h-[100dvh] flex-1 flex-col items-center justify-between bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 pt-10 pb-8 text-white">
+      {/* Metade superior: Logo oficial + Nome + Frase boleiragem aleatória */}
+      <div className="flex w-full max-w-md flex-1 flex-col items-center justify-center text-center">
+        {!erroLogo && (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src="/logo-peneira.png"
+            alt="Peneira FC"
+            onError={() => setErroLogo(true)}
+            className="mx-auto h-32 w-32 object-contain drop-shadow-[0_10px_24px_rgba(0,102,230,0.45)]"
+          />
+        )}
+        <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
+          Seu grupo. Seu futebol.
+        </p>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">
+          Peneira FC
+        </h1>
+        <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#c5d5e9]">
+          {fraseBoleira}
+        </p>
+      </div>
 
+      {/* Metade inferior: Ações principais + Instalar PWA + Termos */}
+      <div className="w-full max-w-md space-y-4">
         <InstalarAppBanner modo="login" />
 
-        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xl sm:p-7">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="telefone"
-                className="block text-sm font-semibold text-[#1a1a2e]"
-              >
-                Telefone (WhatsApp com DDD)
-              </label>
-              <input
-                id="telefone"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel"
-                required
-                placeholder="(11) 99999-8888"
-                aria-invalid={Boolean(erroTelefone)}
-                aria-describedby={erroTelefone ? "login-erro-telefone" : undefined}
-                value={telefone}
-                onChange={(e) => {
-                  setTelefone(mascararTelefoneDigitacao(e.target.value));
-                  if (erroTelefone) setErroTelefone(null);
-                }}
-                className={`mt-1.5 block w-full rounded-xl border bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] placeholder:text-[#5a6270] outline-none transition focus:bg-white focus:ring-2 ${
-                  erroTelefone
-                    ? "border-red-400 focus:border-red-500 focus:ring-red-200"
-                    : "border-[#cbd5e1] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
-                }`}
-              />
-              {erroTelefone && (
-                <p id="login-erro-telefone" className="mt-1.5 text-xs font-medium text-red-700">
-                  {erroTelefone}
-                </p>
-              )}
-            </div>
+        {avisoProvedor && (
+          <div
+            role="status"
+            className="rounded-xl border border-[#38c6ff]/30 bg-[#062b6e]/80 px-4 py-3 text-center text-xs font-medium text-[#e0f2fe]"
+          >
+            {avisoProvedor}
+          </div>
+        )}
 
-            <div>
-              <label
-                htmlFor="senha"
-                className="block text-sm font-semibold text-[#1a1a2e]"
-              >
-                Senha
-              </label>
-              <PasswordInput
-                id="senha"
-                autoComplete="current-password"
-                required
-                aria-invalid={Boolean(erroSenha)}
-                aria-describedby={erroSenha ? "login-erro-senha" : undefined}
-                value={senha}
-                onChange={(e) => {
-                  setSenha(e.target.value);
-                  if (erroSenha) setErroSenha(null);
-                }}
-                className="py-3"
-              />
-              {erroSenha && (
-                <p id="login-erro-senha" className="mt-1.5 text-xs font-medium text-red-700">
-                  {erroSenha}
-                </p>
-              )}
-            </div>
-
-            {erro && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
-                {erro}
-              </div>
-            )}
-
+        <div className="space-y-3">
+          {/* Continuar com Celular */}
+          <div className="relative">
             <button
-              type="submit"
-              disabled={carregando}
-              className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+              type="button"
+              onClick={abrirModalCelular}
+              className="flex h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-[#0066e6] px-4 text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(0,102,230,0.35)] transition hover:bg-[#0052bd] active:scale-[0.99]"
             >
-              {carregando ? "Entrando..." : "Acesso às Partidas"}
+              <Smartphone className="h-5 w-5" aria-hidden="true" />
+              <span>Continuar com Celular</span>
             </button>
-          </form>
+            {ultimoLogin === "celular" && (
+              <span className="absolute -top-2.5 right-3 rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-[#032217] shadow-sm">
+                Último usado
+              </span>
+            )}
+          </div>
 
-          <div className="mt-6 rounded-xl bg-[#f4f7fc] p-3.5 text-center text-xs leading-relaxed text-[#5a6270]">
-            <p>
-              Ainda não tem conta? Peça o{" "}
-              <strong className="text-[#1a1a2e]">link de convite</strong> ao ADM
-              do seu grupo.
-            </p>
-            <p className="mt-1">
-              Esqueceu a senha? Solicite uma{" "}
-              <strong className="text-[#1a1a2e]">senha temporária</strong> ao
-              ADM.
-            </p>
+          <div className="flex items-center gap-3 py-0.5">
+            <div className="h-px flex-1 bg-white/15" />
+            <span className="text-xs text-[#c5d5e9]">ou</span>
+            <div className="h-px flex-1 bg-white/15" />
+          </div>
+
+          {/* Continuar com Apple */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => handleProvedorEmBreve("Apple")}
+              className="flex h-[52px] w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 text-[15px] font-semibold text-[#0B0B0D] shadow-sm transition hover:bg-slate-100 active:scale-[0.99]"
+            >
+              <svg className="-mt-0.5 h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+              </svg>
+              <span>Continuar com Apple</span>
+            </button>
+            {ultimoLogin === "apple" && (
+              <span className="absolute -top-2.5 right-3 rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-[#032217] shadow-sm">
+                Último usado
+              </span>
+            )}
+          </div>
+
+          {/* Continuar com Google */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => handleProvedorEmBreve("Google")}
+              className="flex h-[52px] w-full items-center justify-center gap-3 rounded-2xl border border-white/20 bg-[#0d2861] px-4 text-[15px] font-semibold text-white transition hover:bg-[#123378] active:scale-[0.99]"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
+                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
+              </svg>
+              <span>Continuar com Google</span>
+            </button>
+            {ultimoLogin === "google" && (
+              <span className="absolute -top-2.5 right-3 rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-[#032217] shadow-sm">
+                Último usado
+              </span>
+            )}
           </div>
         </div>
+
+        {/* Rodapé legal */}
+        <p className="pt-2 text-center text-xs leading-relaxed text-[#9fb3d1]">
+          Ao continuar, você concorda com os{" "}
+          <Link href="/termos" className="text-[#c5d5e9] underline hover:text-white">
+            Termos de Uso e Política de Privacidade
+          </Link>
+          .
+        </p>
       </div>
+
+      {/* Modal / Bottom Sheet para entrar com Celular + Senha */}
+      {modalCelularAberto && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-login-celular"
+        >
+          <div className="w-full max-w-md rounded-t-3xl bg-white p-6 text-[#1a1a2e] shadow-2xl sm:rounded-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#0066e6]">
+                  Acesso via WhatsApp
+                </p>
+                <h2 id="titulo-login-celular" className="text-lg font-bold text-[#1a1a2e]">
+                  Entrar com seu celular
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalCelularAberto(false)}
+                aria-label="Fechar"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="telefone"
+                  className="block text-sm font-semibold text-[#1a1a2e]"
+                >
+                  Telefone (WhatsApp com DDD)
+                </label>
+                <input
+                  ref={telefoneInputRef}
+                  id="telefone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  required
+                  placeholder="(11) 99999-8888"
+                  aria-invalid={Boolean(erroTelefone)}
+                  aria-describedby={erroTelefone ? "login-erro-telefone" : undefined}
+                  value={telefone}
+                  onChange={(e) => {
+                    setTelefone(mascararTelefoneDigitacao(e.target.value));
+                    if (erroTelefone) setErroTelefone(null);
+                  }}
+                  className={`mt-1.5 block w-full rounded-xl border bg-[#f8fafc] px-3.5 py-3 text-sm text-[#1a1a2e] placeholder:text-[#5a6270] outline-none transition focus:bg-white focus:ring-2 ${
+                    erroTelefone
+                      ? "border-red-400 focus:border-red-500 focus:ring-red-200"
+                      : "border-[#cbd5e1] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+                  }`}
+                />
+                {erroTelefone && (
+                  <p id="login-erro-telefone" className="mt-1.5 text-xs font-medium text-red-700">
+                    {erroTelefone}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="senha"
+                  className="block text-sm font-semibold text-[#1a1a2e]"
+                >
+                  Senha
+                </label>
+                <PasswordInput
+                  id="senha"
+                  autoComplete="current-password"
+                  required
+                  aria-invalid={Boolean(erroSenha)}
+                  aria-describedby={erroSenha ? "login-erro-senha" : undefined}
+                  value={senha}
+                  onChange={(e) => {
+                    setSenha(e.target.value);
+                    if (erroSenha) setErroSenha(null);
+                  }}
+                  className="py-3"
+                />
+                {erroSenha && (
+                  <p id="login-erro-senha" className="mt-1.5 text-xs font-medium text-red-700">
+                    {erroSenha}
+                  </p>
+                )}
+              </div>
+
+              {erro && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
+                  {erro}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={carregando}
+                className="flex h-12 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+              >
+                {carregando ? "Entrando..." : "Entrar"}
+              </button>
+            </form>
+
+            <div className="mt-5 rounded-xl bg-[#f4f7fc] p-3.5 text-center text-xs leading-relaxed text-[#5a6270]">
+              <p>
+                Ainda não tem conta? Peça o{" "}
+                <strong className="text-[#1a1a2e]">link de convite</strong> ao ADM
+                do seu grupo.
+              </p>
+              <p className="mt-1">
+                Esqueceu a senha? Solicite uma{" "}
+                <strong className="text-[#1a1a2e]">senha temporária</strong> ao
+                ADM.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
