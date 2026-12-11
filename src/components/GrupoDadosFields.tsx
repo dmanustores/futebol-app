@@ -457,20 +457,19 @@ export function GrupoDadosFields({
             className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           >
             {[
-              { linha: 3, modalidade: "Futsal reduzido 4×4" },
-              { linha: 4, modalidade: "Futsal 5×5" },
-              { linha: 5, modalidade: "Society 6×6" },
-              { linha: 6, modalidade: "Society 7×7" },
-              { linha: 7, modalidade: "Society 8×8" },
-              { linha: 8, modalidade: "Society 9×9" },
-              { linha: 9, modalidade: "Campo 10×10" },
-              { linha: 10, modalidade: "Campo oficial 11×11" },
+              { linha: 3, modalidade: "futsal 4×4" },
+              { linha: 4, modalidade: "futsal 5×5" },
+              { linha: 5, modalidade: "society 6×6" },
+              { linha: 6, modalidade: "society 7×7" },
+              { linha: 7, modalidade: "society 8×8" },
+              { linha: 8, modalidade: "society 9×9" },
+              { linha: 9, modalidade: "campo 10×10" },
+              { linha: 10, modalidade: "futebol de campo oficial" },
             ].map(({ linha, modalidade }) => {
               const porTime = linha + 1;
-              const titulares = porTime * qtdTimes;
               return (
                 <option key={linha} value={linha}>
-                  {modalidade} · 1 gol + {linha} linha ({porTime}/time · {titulares} tit.)
+                  1 gol + {linha} linha ({porTime} por time): {modalidade}
                 </option>
               );
             })}
