@@ -666,6 +666,58 @@ export function FeedbacksSuperadminClient() {
                       {item.user_agent || "Não informado"}
                     </p>
                     </div>
+
+                    {item.status === "resolvido" ? (
+                      item.nota_interna && (
+                        <div className="border-t border-[#e2e8f0] pt-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#5a6270]">
+                            Nota interna (só superadmin)
+                          </p>
+                          <p className="mt-0.5 whitespace-pre-wrap text-xs text-[#1a1a2e]">
+                            {item.nota_interna}
+                          </p>
+                        </div>
+                      )
+                    ) : (
+                      <div className="flex flex-col gap-2 border-t border-[#e2e8f0] pt-2 sm:flex-row sm:items-end">
+                        <div className="flex-1">
+                          <label
+                            htmlFor={`nota-${item.id}`}
+                            className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
+                          >
+                            Nota interna (só superadmin)
+                          </label>
+                          <input
+                            id={`nota-${item.id}`}
+                            type="text"
+                            maxLength={1000}
+                            value={notaAtual}
+                            onChange={(e) =>
+                              setNotasEditadas((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Ex.: Reproduzido no iPhone, corrigido no commit..."
+                            className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm text-[#1a1a2e]"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={Boolean(salvandoIds[item.id]) || !notaAlterada}
+                          onClick={() =>
+                            atualizarFeedback(
+                              item.id,
+                              { nota_interna: notaAtual.trim() || null },
+                              "Nota interna salva.",
+                            )
+                          }
+                          className={`${BUTTON_BASE} ${BUTTON_VARIANTS.primary} shrink-0 text-xs`}
+                        >
+                          Salvar nota
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </details>
 
@@ -706,79 +758,41 @@ export function FeedbacksSuperadminClient() {
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => copiarParaAntigravity(item)}
-                    aria-label={
-                      copiado
-                        ? "Contexto copiado"
-                        : "Copiar contexto para o Antigravity"
-                    }
-                    title={
-                      copiado
-                        ? "Copiado!"
-                        : "Copiar contexto para o Antigravity"
-                    }
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition active:scale-[0.98] ${
-                      copiado
-                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                        : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f1f5f9] dark:border-[#274884] dark:bg-[#0d1e3d] dark:text-[#f1f5f9] dark:hover:bg-[#18366b]"
-                    }`}
-                  >
-                    {copiado ? (
-                      <Check
-                        size={ICON_SIZE.md}
-                        strokeWidth={ICON_STROKE}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Copy
-                        size={ICON_SIZE.md}
-                        strokeWidth={ICON_STROKE}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                </div>
-
-                {/* Nota interna editável */}
-                <div className="flex flex-col gap-2 border-t border-[#f1f5f9] pt-3 sm:flex-row sm:items-end">
-                  <div className="flex-1">
-                    <label
-                      htmlFor={`nota-${item.id}`}
-                      className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
-                    >
-                      Nota interna (só superadmin)
-                    </label>
-                    <input
-                      id={`nota-${item.id}`}
-                      type="text"
-                      maxLength={1000}
-                      value={notaAtual}
-                      onChange={(e) =>
-                        setNotasEditadas((prev) => ({
-                          ...prev,
-                          [item.id]: e.target.value,
-                        }))
+                  {item.status !== "resolvido" && (
+                    <button
+                      type="button"
+                      onClick={() => copiarParaAntigravity(item)}
+                      aria-label={
+                        copiado
+                          ? "Contexto copiado"
+                          : "Copiar contexto para o Antigravity"
                       }
-                      placeholder="Ex.: Reproduzido no iPhone, corrigido no commit..."
-                      className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={Boolean(salvandoIds[item.id]) || !notaAlterada}
-                    onClick={() =>
-                      atualizarFeedback(
-                        item.id,
-                        { nota_interna: notaAtual.trim() || null },
-                        "Nota interna salva.",
-                      )
-                    }
-                    className={`${BUTTON_BASE} ${BUTTON_VARIANTS.primary} shrink-0 text-xs`}
-                  >
-                    Salvar nota
-                  </button>
+                      title={
+                        copiado
+                          ? "Copiado!"
+                          : "Copiar contexto para o Antigravity"
+                      }
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition active:scale-[0.98] ${
+                        copiado
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                          : "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f1f5f9] dark:border-[#274884] dark:bg-[#0d1e3d] dark:text-[#f1f5f9] dark:hover:bg-[#18366b]"
+                      }`}
+                    >
+                      {copiado ? (
+                        <Check
+                          size={ICON_SIZE.md}
+                          strokeWidth={ICON_STROKE}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Copy
+                          size={ICON_SIZE.md}
+                          strokeWidth={ICON_STROKE}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  )}
                 </div>
               </article>
             );

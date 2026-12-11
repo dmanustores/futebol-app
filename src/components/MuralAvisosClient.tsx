@@ -193,35 +193,39 @@ function MuralAvisosConteudo({
           </p>
         ) : (
           <ul className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a6e]">
-            {avisos.slice(0, 10).map((a) => (
-              <li
-                key={a.id}
-                className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="whitespace-pre-line text-sm text-[#1a1a2e] dark:text-[#f1f5f9]">
+            {avisos.slice(0, 10).map((a, idx, listaExibida) => (
+              <li key={a.id} className="py-3 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-[#1a1a2e] dark:text-[#f1f5f9]">
                     {renderizarTextoAviso(a.texto)}
                   </p>
-                  <p className="mt-1 text-xs capitalize text-[#5a6270] dark:text-[#9fb3d1]">
+                  <a
+                    href={montarWhatsappNoCliente(a)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Compartilhar no WhatsApp"
+                    aria-label="Compartilhar aviso no WhatsApp"
+                    className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
+                  >
+                    <WhatsappIcon className="h-7 w-7" />
+                  </a>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <p className="text-xs capitalize text-[#5a6270] dark:text-[#9fb3d1]">
                     {formatarDataHoraFuso(a.criado_em)}
                   </p>
+                  {grupoAtivo && idx === listaExibida.length - 1 && (
+                    <span className="shrink-0 rounded-full border border-[#bfdbfe] bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0d2147] dark:text-[#7cc4ff]">
+                      {grupoAtivo.nome}
+                    </span>
+                  )}
                 </div>
-                <a
-                  href={montarWhatsappNoCliente(a)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Compartilhar no WhatsApp"
-                  aria-label="Compartilhar aviso no WhatsApp"
-                  className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
-                >
-                  <WhatsappIcon className="h-7 w-7" />
-                </a>
               </li>
             ))}
           </ul>
         )}
 
-        {grupoAtivo && (
+        {(carregando || avisos.length === 0) && grupoAtivo && (
           <div className="mt-3 flex justify-end">
             <span className="rounded-full border border-[#bfdbfe] bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0d2147] dark:text-[#7cc4ff]">
               {grupoAtivo.nome}

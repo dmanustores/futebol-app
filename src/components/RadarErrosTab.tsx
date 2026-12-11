@@ -396,7 +396,7 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
           {OPCOES_STATUS.map((op) => {
             const ativo = item.status === op.valor;
             return (
