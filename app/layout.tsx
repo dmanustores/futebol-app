@@ -19,6 +19,7 @@ export const viewport: Viewport = {
   themeColor: "#021849",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -49,12 +50,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col bg-[#f4f7fc] text-[#1a1a2e] transition-colors duration-200 dark:bg-[#040b18] dark:text-[#f1f5f9]">
+      <body className="min-h-screen flex flex-col bg-[#f4f7fc] text-[#1a1a2e] transition-colors duration-200 dark:bg-[#040b18] dark:text-[#f1f5f9]">
         <RadarErrosClient />
         {children}
       </body>
