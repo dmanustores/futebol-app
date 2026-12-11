@@ -2509,12 +2509,12 @@ export function ListaJogoClient() {
           {["aberto", "fechado", "sorteado"].includes(jogo.status) &&
             (podeRemoverAdm ? (
               <section className="rounded-2xl border border-red-200 bg-white p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                <div className="flex flex-col gap-3">
+                  <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-red-700">
                       Emergências
                     </p>
-                    <p className="mt-1 text-xs text-[#5a6270]">
+                    <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
                       Use apenas em caso de imprevisto (chuva, falta de
                       jogadores, falta de energia, feriado). Ao cancelar,
                       membros com Pix pago recebem crédito automático se ativo
@@ -2522,19 +2522,23 @@ export function ListaJogoClient() {
                     </p>
                   </div>
                   {dadosJogo?.permissoes.podeCancelarJogo ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfirmacaoPendente({ tipo: "cancelar_jogo" })
-                      }
-                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100"
-                    >
-                      Cancelar partida
-                    </button>
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfirmacaoPendente({ tipo: "cancelar_jogo" })
+                        }
+                        className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 dark:border-red-400/40 dark:bg-red-500/20 dark:text-red-200 dark:hover:bg-red-500/30 sm:w-auto"
+                      >
+                        Cancelar partida
+                      </button>
+                    </div>
                   ) : (
-                    <span className="inline-flex min-h-9 shrink-0 items-center rounded-xl border border-red-200 bg-red-50/60 px-3 py-1.5 text-[11px] font-semibold text-red-700/80">
-                      Disponível no dia do jogo
-                    </span>
+                    <div>
+                      <span className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 dark:border-red-400/35 dark:bg-red-500/15 dark:text-red-200 sm:w-auto">
+                        Cancelar partida (disponível no dia do jogo)
+                      </span>
+                    </div>
                   )}
                 </div>
               </section>
