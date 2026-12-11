@@ -1639,17 +1639,35 @@ export function ListaJogoClient() {
               <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Em espera
               </p>
-              <p className="mt-1.5 text-base font-extrabold text-[#1a1a2e]">
-                {suplentes.length}
-                <span className="text-xs font-semibold text-[#5a6270]">
-                  /{vagasSuplentes}
-                </span>
-              </p>
-              <p className="mt-0.5 text-xs text-[#5a6270]">
-                {vagasTitularesLivres > 0
-                  ? `${vagasTitularesLivres} vaga(s) titular(es)`
-                  : "Fila automática ativa"}
-              </p>
+              {vagasSuplentes === 0 ? (
+                <>
+                  <p className="mt-1.5 text-base font-extrabold text-[#5a6270]">
+                    Fechada
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5a6270]">
+                    {!(dadosJogo?.convidadosInfo?.ativo ?? true)
+                      ? "Sem suplentes · Sem convidados"
+                      : "Sem fila de suplentes"}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1.5 text-base font-extrabold text-[#1a1a2e]">
+                    {suplentes.length}
+                    <span className="text-xs font-semibold text-[#5a6270]">
+                      /{vagasSuplentes}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5a6270]">
+                    {vagasTitularesLivres > 0
+                      ? `${vagasTitularesLivres} vaga(s) titular(es)`
+                      : "Fila automática ativa"}
+                    {!(dadosJogo?.convidadosInfo?.ativo ?? true)
+                      ? " · Sem convidados"
+                      : ""}
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5">
