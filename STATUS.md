@@ -221,7 +221,10 @@
   - `supabase/migrations/0029_membros_pendente_adiado.sql` (**aplicada no Supabase**): adicionada coluna `adiado_em` (`timestamptz`) e índice parcial para pendentes ativos (`status = 'pendente' and adiado_em is null`).
   - `app/api/grupos/[grupoId]/pendentes/[membroId]/adiar/route.ts`, `aprovar/route.ts`, `recusar/route.ts`, `app/api/grupos/[grupoId]/pendentes/route.ts`, `app/api/auth/cadastro/route.ts` e `src/server/pendentes.ts`: pendentes marcados com `adiado_em` saem do modal/banner/sino insistente (sem recusar o jogador), mantendo `status = 'pendente'`.
   - `src/components/PendentesNotificacaoProvider.tsx` e `src/components/PendentesClient.tsx`: botão **Depois** em cada pendente do modal e da tela `/gestao/pendentes`, além da seção dedicada **Para aprovar depois** em `/gestao/pendentes` com ações diretas de **Aprovar** e **Recusar**.
-- **Validação pós-edição:** `npx eslint` nos arquivos alterados, `npx tsc --noEmit` e `npm run build` aprovados (0 erros).
+- **Rastreamento de falhas de pagamento Pix no Radar de Erros (`supabase/migrations/0030_erros_sistema_origem_pagamento_pix.sql`, `src/schemas/erros-sistema.ts`, `src/server/radar-erros.ts`, `src/components/RadarErrosTab.tsx`, `app/api/inscricoes/[inscricaoId]/comprovante/*`):**
+  - Criada e aplicada no Supabase a origem `pagamento_pix` em `erros_sistema` com badge e filtro **Pagamento Pix** no Radar de Erros (`/superadmin/feedbacks`).
+  - Adicionado `agendarRegistroFalhaPagamentoPix` (assíncrono via `after()`) nos endpoints `/comprovante/analisar`, `/comprovante/url-upload` e `/comprovante`, registrando automaticamente rejeições `4xx`/`503` (formato inválido, arquivo corrompido, E2EID inválido/duplicado, data fora da janela, valor divergente, recusa da IA ou falha de validação) com jogador, grupo, provedor, valor esperado/lido e motivo técnico.
+- **Validação pós-edição:** `npm test`, `npx tsc --noEmit` e `npx eslint` nos arquivos alterados aprovados (0 erros).
 
 ---
 

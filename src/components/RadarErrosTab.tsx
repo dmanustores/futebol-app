@@ -57,6 +57,7 @@ const LABEL_ORIGEM: Record<OrigemErroSistema, string> = {
   client_js: "JS Navegador",
   client_fetch: "Fetch 5xx",
   feedback_usuario: "Relato do jogador",
+  pagamento_pix: "Pagamento Pix",
 };
 
 const CLASSE_ORIGEM: Record<OrigemErroSistema, string> = {
@@ -65,6 +66,7 @@ const CLASSE_ORIGEM: Record<OrigemErroSistema, string> = {
   client_js: "border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6]",
   client_fetch: "border-red-200 bg-red-50 text-red-700",
   feedback_usuario: "border-amber-200 bg-amber-50 text-amber-800",
+  pagamento_pix: "border-violet-200 bg-violet-50 text-violet-800",
 };
 
 const LABEL_STATUS: Record<StatusErroSistema, string> = {
@@ -499,6 +501,7 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
               <option value="client_js">JS Navegador</option>
               <option value="client_fetch">Fetch 5xx</option>
               <option value="feedback_usuario">Relato do jogador</option>
+              <option value="pagamento_pix">Pagamento Pix</option>
             </select>
           </div>
 

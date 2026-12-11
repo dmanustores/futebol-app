@@ -11,6 +11,7 @@ import {
   verificarRateLimitMemoria,
 } from "@/src/server/auth/ip-rate-limit";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
+import { agendarRegistroFalhaPagamentoPix } from "@/src/server/radar-erros";
 import {
   analisarComprovanteAutomatico,
   avaliarAnaliseComprovante,
@@ -31,6 +32,34 @@ export async function POST(
   const auth = await exigirSessao();
   if (!auth.ok) return auth.resposta;
 
+  const { inscricaoId } = await context.params;
+  const rota = `/api/inscricoes/${inscricaoId}/comprovante/analisar`;
+
+  const responderErroPix = (
+    mensagem: string,
+    statusHttp: number,
+    codigo: string,
+    extra?: {
+      grupoId?: string | null;
+      jogador?: string | null;
+      detalhes?: Record<string, string | number | boolean | null | undefined>;
+    },
+  ) => {
+    agendarRegistroFalhaPagamentoPix({
+      etapa: "analisar",
+      statusHttp,
+      codigo,
+      mensagem,
+      rota,
+      usuarioId: auth.dados.id,
+      grupoId: extra?.grupoId ?? null,
+      inscricaoId,
+      jogador: extra?.jogador ?? auth.dados.nome,
+      detalhes: extra?.detalhes,
+    });
+    return jsonErro(mensagem, statusHttp, codigo);
+  };
+
   const ip = extrairIpRequisicao(request);
   const rl = verificarRateLimitMemoria({
     chave: `analisar-pix:${auth.dados.id}:${ip}`,
@@ -38,25 +67,31 @@ export async function POST(
     janelaMs: 10 * 60 * 1000,
   });
   if (!rl.permitido) {
-    return jsonErro(
+    return responderErroPix(
       "Muitas análises de comprovante seguidas. Aguarde alguns minutos.",
       429,
       "muitas_tentativas",
     );
   }
 
-  const { inscricaoId } = await context.params;
-
   let formData: FormData;
   try {
     formData = await request.formData();
   } catch {
-    return jsonErro("Envie o arquivo do comprovante via formulário.", 400);
+    return responderErroPix(
+      "Envie o arquivo do comprovante via formulário.",
+      400,
+      "form_invalido",
+    );
   }
 
   const arquivo = formData.get("arquivo");
   if (!(arquivo instanceof File)) {
-    return jsonErro("Arquivo do comprovante ausente.", 400);
+    return responderErroPix(
+      "Arquivo do comprovante ausente.",
+      400,
+      "arquivo_ausente",
+    );
   }
 
   const qtdRaw = formData.get("quantidade_vagas");
@@ -69,19 +104,46 @@ export async function POST(
 
   const contentType = arquivo.type as (typeof TIPOS_COMPROVANTE_ACEITOS)[number];
   if (!TIPOS_COMPROVANTE_ACEITOS.includes(contentType)) {
-    return jsonErro("Formato não aceito. Envie JPG, PNG ou PDF.", 400);
+    return responderErroPix(
+      "Formato não aceito. Envie JPG, PNG ou PDF.",
+      400,
+      "formato_invalido",
+      {
+        detalhes: {
+          "Tipo recebido": arquivo.type || "(vazio)",
+          "Nome arquivo": arquivo.name,
+          "Tamanho bytes": arquivo.size,
+        },
+      },
+    );
   }
 
   if (arquivo.size <= 0 || arquivo.size > MAX_BYTES_COMPROVANTE) {
-    return jsonErro("O arquivo deve ter no máximo 2 MB.", 400);
+    return responderErroPix(
+      "O arquivo deve ter no máximo 2 MB.",
+      400,
+      "arquivo_muito_grande",
+      {
+        detalhes: {
+          "Tipo recebido": contentType,
+          "Tamanho bytes": arquivo.size,
+        },
+      },
+    );
   }
 
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   if (!validarAssinaturaArquivoComprovante(bytes, contentType)) {
-    return jsonErro(
+    return responderErroPix(
       "O arquivo está corrompido ou não corresponde a um JPG, PNG ou PDF válido.",
       422,
       "arquivo_invalido",
+      {
+        detalhes: {
+          "Tipo declarado": contentType,
+          "Tamanho bytes": arquivo.size,
+        },
+      },
     );
   }
 
@@ -124,10 +186,15 @@ export async function POST(
   }
 
   if (insc.forma_pagamento !== "pix") {
-    return jsonErro(
+    return responderErroPix(
       "Sua inscrição não está marcada como Pix.",
       409,
       "forma_nao_pix",
+      {
+        grupoId: membro.grupo_id,
+        jogador: apelidoJogador ?? nomeJogador,
+        detalhes: { "Forma atual": insc.forma_pagamento },
+      },
     );
   }
 
@@ -150,10 +217,28 @@ export async function POST(
     });
 
     if (!avaliacao.valido) {
-      return jsonErro(
+      return responderErroPix(
         avaliacao.erro ?? PIX_MENSAGENS.naoEhComprovanteFallback(tom),
         422,
         "comprovante_invalido",
+        {
+          grupoId: membro.grupo_id,
+          jogador: apelidoJogador ?? nomeJogador,
+          detalhes: {
+            Provedor: analise.provedor,
+            "Tipo arquivo": contentType,
+            "Tamanho bytes": arquivo.size,
+            "Valor esperado": valorEsperado,
+            "Valor lido": analise.valor,
+            "É Pix": analise.eh_comprovante_pix,
+            "Status lido": analise.status,
+            "E2EID lido": analise.codigo_transacao,
+            "Destinatário lido": analise.destinatario_nome,
+            "Pagador lido": analise.pagador_nome,
+            "Chave lida": analise.destinatario_chave,
+            "Motivo análise": analise.motivo_rejeicao,
+          },
+        },
       );
     }
 
@@ -190,12 +275,18 @@ export async function POST(
       },
     });
   } catch (err) {
-    return jsonErro(
+    const msg =
       err instanceof Error
         ? err.message
-        : "Não foi possível analisar o comprovante.",
-      503,
-      "falha_validacao",
-    );
+        : "Não foi possível analisar o comprovante.";
+    return responderErroPix(msg, 503, "falha_validacao", {
+      grupoId: membro.grupo_id,
+      jogador: apelidoJogador ?? nomeJogador,
+      detalhes: {
+        "Tipo arquivo": contentType,
+        "Tamanho bytes": arquivo.size,
+        "Valor esperado": valorEsperado,
+      },
+    });
   }
 }

@@ -259,3 +259,63 @@ export function agendarRegistroErroApi(params: {
     void tarefa();
   }
 }
+
+/**
+ * Registra no Radar de Erros falhas de validação/envio de comprovante Pix (4xx/503)
+ * após o envio da resposta (`after()`), permitindo ao Superadmin diagnosticar
+ * por que um jogador não conseguiu concluir o pagamento.
+ */
+export function agendarRegistroFalhaPagamentoPix(params: {
+  etapa: "analisar" | "url-upload" | "registrar";
+  statusHttp: number;
+  codigo: string;
+  mensagem: string;
+  rota: string;
+  usuarioId?: string | null;
+  grupoId?: string | null;
+  inscricaoId?: string | null;
+  jogador?: string | null;
+  detalhes?: Record<string, string | number | boolean | null | undefined>;
+}): void {
+  const tarefa = async () => {
+    let userAgent: string | null = null;
+    try {
+      const hdrs = await headers();
+      userAgent = hdrs.get("user-agent")?.trim().slice(0, 300) ?? null;
+    } catch {
+      // headers indisponível fora de requisição HTTP
+    }
+
+    const linhasDetalhe: string[] = [
+      `Etapa: ${params.etapa} (HTTP ${params.statusHttp})`,
+      params.jogador ? `Jogador: ${params.jogador}` : "",
+      params.inscricaoId ? `Inscrição: ${params.inscricaoId}` : "",
+    ].filter(Boolean);
+
+    if (params.detalhes) {
+      for (const [chave, valor] of Object.entries(params.detalhes)) {
+        if (valor === undefined || valor === null || valor === "") continue;
+        linhasDetalhe.push(`${chave}: ${String(valor)}`);
+      }
+    }
+
+    await registrarErroSistema({
+      origem: "pagamento_pix",
+      nivel: "erro",
+      codigo: params.codigo,
+      mensagem: params.mensagem,
+      detalheTecnico: linhasDetalhe.join("\n"),
+      rota: params.rota,
+      metodoHttp: "POST",
+      ultimoUsuarioId: params.usuarioId ?? null,
+      ultimoGrupoId: params.grupoId ?? null,
+      userAgent,
+    });
+  };
+
+  try {
+    after(tarefa);
+  } catch {
+    void tarefa();
+  }
+}

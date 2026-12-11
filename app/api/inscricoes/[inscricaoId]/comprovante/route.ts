@@ -15,6 +15,7 @@ import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { agendarRegistroFalhaPagamentoPix } from "@/src/server/radar-erros";
 import {
   baixarComprovanteStorage,
   removerComprovanteStorage,
@@ -53,11 +54,36 @@ export async function POST(
   ]);
 
   if (!auth.ok) return auth.resposta;
-  if (!bodyRes) return jsonErro("json_invalido", 400);
+  const rota = `/api/inscricoes/${inscricaoId}/comprovante`;
+  let grupoIdRadar: string | null = null;
+  let jogadorRadar: string | null = auth.dados.nome;
+
+  const responderErroPix = (
+    mensagem: string,
+    statusHttp: number,
+    codigo: string,
+    detalhes?: Record<string, string | number | boolean | null | undefined>,
+  ) => {
+    agendarRegistroFalhaPagamentoPix({
+      etapa: "registrar",
+      statusHttp,
+      codigo,
+      mensagem,
+      rota,
+      usuarioId: auth.dados.id,
+      grupoId: grupoIdRadar,
+      inscricaoId,
+      jogador: jogadorRadar,
+      detalhes,
+    });
+    return jsonErro(mensagem, statusHttp, codigo);
+  };
+
+  if (!bodyRes) return responderErroPix("json_invalido", 400, "json_invalido");
 
   const parsed = registrarComprovanteSchema.safeParse(bodyRes);
   if (!parsed.success) {
-    return jsonErro(
+    return responderErroPix(
       parsed.error.issues[0]?.message ?? "dados_invalidos",
       400,
       "validacao",
@@ -66,7 +92,9 @@ export async function POST(
 
   const validacaoE2e = validarCodigoPixE2E(parsed.data.codigo_transacao);
   if (!validacaoE2e.valido) {
-    return jsonErro(validacaoE2e.erro, 400, "codigo_pix_invalido");
+    return responderErroPix(validacaoE2e.erro, 400, "codigo_pix_invalido", {
+      "Código informado": parsed.data.codigo_transacao.slice(0, 60),
+    });
   }
 
   if (inscRes.error) return jsonErro("falha_banco", 500);
@@ -97,16 +125,19 @@ export async function POST(
 
   const configGrupo = extrairConfigGrupo(grupoRel?.config);
   const tom = tomDoPlano(configGrupo.plano ?? "pro");
+  grupoIdRadar = membro?.grupo_id ?? null;
+  jogadorRadar = apelidoJogador ?? nomeJogador ?? auth.dados.nome;
 
   if (!membro || membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
   }
 
   if (insc.forma_pagamento !== "pix") {
-    return jsonErro(
+    return responderErroPix(
       PIX_MENSAGENS.naoMarcadoComoPix(tom),
       409,
       "forma_nao_pix",
+      { "Forma atual": insc.forma_pagamento },
     );
   }
 
@@ -114,7 +145,7 @@ export async function POST(
     await removerComprovanteStorage(parsed.data.comprovante_path).catch(
       () => undefined,
     );
-    return jsonErro(
+    return responderErroPix(
       "Esta inscrição já possui um pagamento confirmado.",
       409,
       "ja_pago",
@@ -253,10 +284,15 @@ export async function POST(
     await removerComprovanteStorage(parsed.data.comprovante_path).catch(
       () => undefined,
     );
-    return jsonErro(
+    return responderErroPix(
       validacaoTempo.erro ?? PIX_MENSAGENS.dataHoraInvalida(tom),
       422,
       "data_pix_invalida",
+      {
+        "Data informada": parsed.data.data_hora_pix,
+        "Data jogo": jogo.data_hora,
+        "Código E2E": validacaoE2e.codigo,
+      },
     );
   }
 
@@ -283,10 +319,11 @@ export async function POST(
     await removerComprovanteStorage(parsed.data.comprovante_path).catch(
       () => undefined,
     );
-    return jsonErro(
+    return responderErroPix(
       PIX_MENSAGENS.codigoDuplicado(tom),
       409,
       "codigo_pix_duplicado",
+      { "Código E2E": validacaoE2e.codigo },
     );
   }
 
@@ -295,10 +332,11 @@ export async function POST(
     parsed.data.comprovante_path,
   );
   if (!bytesArquivo || bytesArquivo.length === 0) {
-    return jsonErro(
+    return responderErroPix(
       PIX_MENSAGENS.arquivoAusenteServidor(tom),
       400,
       "arquivo_ausente",
+      { "Path": parsed.data.comprovante_path },
     );
   }
 
@@ -309,10 +347,14 @@ export async function POST(
     await removerComprovanteStorage(parsed.data.comprovante_path).catch(
       () => undefined,
     );
-    return jsonErro(
+    return responderErroPix(
       PIX_MENSAGENS.arquivoCorrompido(tom),
       422,
       "arquivo_invalido",
+      {
+        "Tipo arquivo": contentType,
+        "Tamanho bytes": bytesArquivo.length,
+      },
     );
   }
 
@@ -345,10 +387,14 @@ export async function POST(
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(
         () => undefined,
       );
-      return jsonErro(
+      return responderErroPix(
         PIX_MENSAGENS.codigoNaoConfere(tom),
         422,
         "comprovante_rejeitado",
+        {
+          "E2E informado": validacaoE2e.codigo,
+          "E2E token": tokenVerificado.codigo_transacao,
+        },
       );
     }
     if (
@@ -358,7 +404,7 @@ export async function POST(
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(
         () => undefined,
       );
-      return jsonErro(
+      return responderErroPix(
         PIX_MENSAGENS.valorMenor(
           tom,
           tokenVerificado.valor_comprovante.toFixed(2).replace(".", ","),
@@ -366,6 +412,11 @@ export async function POST(
         ),
         422,
         "comprovante_rejeitado",
+        {
+          "Valor esperado": valorTotalEsperado,
+          "Valor lido": tokenVerificado.valor_comprovante,
+          "Quantidade vagas": quantidadeVagas,
+        },
       );
     }
     pagadorComprovante = tokenVerificado.pagador_nome ?? null;
@@ -399,10 +450,20 @@ export async function POST(
         await removerComprovanteStorage(parsed.data.comprovante_path).catch(
           () => undefined,
         );
-        return jsonErro(
+        return responderErroPix(
           avaliacao.erro ?? PIX_MENSAGENS.naoEhComprovanteFallback(tom),
           422,
           "comprovante_rejeitado",
+          {
+            Provedor: analise.provedor,
+            "Valor esperado": valorTotalEsperado,
+            "Valor lido": analise.valor,
+            "É Pix": analise.eh_comprovante_pix,
+            "Status lido": analise.status,
+            "E2EID lido": analise.codigo_transacao,
+            "Destinatário lido": analise.destinatario_nome,
+            "Motivo análise": analise.motivo_rejeicao,
+          },
         );
       }
       pagadorComprovante = analise.pagador_nome ?? null;
@@ -417,12 +478,16 @@ export async function POST(
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(
         () => undefined,
       );
-      return jsonErro(
+      return responderErroPix(
         err instanceof Error
           ? err.message
           : "Não foi possível validar o comprovante no momento. Tente novamente.",
         503,
         "falha_validacao",
+        {
+          "Tipo arquivo": contentType,
+          "Valor esperado": valorTotalEsperado,
+        },
       );
     }
   }

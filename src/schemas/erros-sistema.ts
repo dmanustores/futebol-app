@@ -7,6 +7,7 @@ export const ORIGENS_ERRO_SISTEMA = [
   "client_js",
   "client_fetch",
   "feedback_usuario",
+  "pagamento_pix",
 ] as const;
 export type OrigemErroSistema = (typeof ORIGENS_ERRO_SISTEMA)[number];
 
