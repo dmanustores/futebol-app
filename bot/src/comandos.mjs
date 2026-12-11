@@ -96,10 +96,15 @@ const MAX_RESPOSTAS_POR_JANELA = 6; // máx. 6 respostas a cada 5 min por grupo
 const LINHA_POR_TIME_PADRAO = 4;
 
 function calcularMaxTitulares(cfg) {
-  const raw = Number(cfg?.jogadores_linha_por_time);
+  const rawTimes = Number(cfg?.quantidade_times);
+  const times =
+    Number.isInteger(rawTimes) && rawTimes >= 2 && rawTimes <= 4 ? rawTimes : 3;
+  const rawLinha = Number(cfg?.jogadores_linha_por_time);
   const linha =
-    Number.isInteger(raw) && raw >= 3 && raw <= 10 ? raw : LINHA_POR_TIME_PADRAO;
-  return 3 * (linha + 1);
+    Number.isInteger(rawLinha) && rawLinha >= 3 && rawLinha <= 10
+      ? rawLinha
+      : LINHA_POR_TIME_PADRAO;
+  return times * (linha + 1);
 }
 
 function obterNomeInscricao(item) {
@@ -373,7 +378,7 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
     `📅 ${formatarDataHora(jogo.data_hora, grupo.fuso || "America/Sao_Paulo")}`,
   ];
 
-  for (const letra of ["A", "B", "C"]) {
+  for (const letra of ["A", "B", "C", "D"]) {
     const jogadores = lista
       .filter((a) => a.time === letra)
       .sort((a, b) =>

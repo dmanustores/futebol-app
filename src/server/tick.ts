@@ -11,7 +11,10 @@ import {
   avaliarAvisoListaCompletaDiaJogo,
   avaliarLembreteVagasAbertas,
 } from "@/src/domain/lembrete-vagas";
-import { extrairConfigGrupo } from "@/src/schemas/grupos";
+import {
+  calcularLimitesListaGrupo,
+  extrairConfigGrupo,
+} from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { consolidarEstatisticasJogo } from "@/src/server/estatisticas";
 import { registrarLog } from "@/src/server/logs";
@@ -439,10 +442,11 @@ export async function executarTickGrupo(
     const cfgGrupo = extrairConfigGrupo(grupo.config);
     const eventoLembreteAtivo =
       cfgGrupo.whatsapp_eventos?.lembrete_vagas !== false;
+    const eventoListaCompletaAtivo =
+      cfgGrupo.whatsapp_eventos?.lista_completa_dia_jogo !== false;
 
-    if (eventoLembreteAtivo) {
-      const linhaPorTime = cfgGrupo.jogadores_linha_por_time ?? 4;
-      const maxTitulares = linhaPorTime * 3 + 3;
+    if (eventoLembreteAtivo || eventoListaCompletaAtivo) {
+      const maxTitulares = calcularLimitesListaGrupo(cfgGrupo).vagasTitulares;
 
       const [inscRes, ultimoLembreteRes, ultimoListaCompletaRes] =
         await Promise.all([
@@ -499,6 +503,7 @@ export async function executarTickGrupo(
         : null;
 
       if (
+        eventoLembreteAtivo &&
         titularesAtivos.length < maxTitulares &&
         cfgGrupo.whatsapp_bot_ativo &&
         cfgGrupo.whatsapp_grupo_jid
@@ -531,7 +536,10 @@ export async function executarTickGrupo(
             },
           });
         }
-      } else if (titularesAtivos.length >= maxTitulares) {
+      } else if (
+        eventoListaCompletaAtivo &&
+        titularesAtivos.length >= maxTitulares
+      ) {
         const avaliacaoCompleta = avaliarAvisoListaCompletaDiaJogo({
           agora,
           fuso,
