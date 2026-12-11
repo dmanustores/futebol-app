@@ -262,6 +262,7 @@ export default function SuperadminGruposPage() {
       local_url: g.config?.local_url ?? "",
       local_lat: g.config?.local_lat ?? null,
       local_lng: g.config?.local_lng ?? null,
+      quantidade_times: g.config?.quantidade_times ?? 3,
       jogadores_linha_por_time: g.config?.jogadores_linha_por_time ?? 4,
       vagas_suplentes: g.config?.vagas_suplentes ?? 5,
       tempo_partida_minutos: g.config?.tempo_partida_minutos ?? 10,

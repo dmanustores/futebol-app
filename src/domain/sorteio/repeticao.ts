@@ -1,4 +1,4 @@
-import { TIMES, type AlocacaoSorteio, type TimeLetra } from "./tipos.ts";
+import { TODOS_TIMES, type AlocacaoSorteio, type TimeLetra } from "./tipos.ts";
 
 export interface ParReferencia {
   membroId: string;
@@ -25,7 +25,7 @@ function chavePar(a: string, b: string): string {
 
 function extrairParesPorTime(lista: ParReferencia[]): Set<string> {
   const pares = new Set<string>();
-  for (const t of TIMES) {
+  for (const t of TODOS_TIMES) {
     const membros = lista.filter((x) => x.time === t).map((x) => x.membroId);
     for (let i = 0; i < membros.length; i++) {
       for (let j = i + 1; j < membros.length; j++) {

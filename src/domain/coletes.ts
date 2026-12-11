@@ -27,6 +27,7 @@ export const COR_HEX_FALLBACK_TIME: Record<TimeLetra, string> = {
   A: "#94a3b8",
   B: "#94a3b8",
   C: "#94a3b8",
+  D: "#94a3b8",
 };
 
 const REGEX_HEX = /^#[0-9a-fA-F]{6}$/;
@@ -79,7 +80,7 @@ export function extrairNomesTimesJogo(raw: unknown): NomesTimesJogo {
   const obj = raw as Record<string, unknown>;
   const resultado: NomesTimesJogo = {};
 
-  for (const letra of ["A", "B", "C"] as const) {
+  for (const letra of ["A", "B", "C", "D"] as const) {
     const item = obj[letra];
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const reg = item as Record<string, unknown>;

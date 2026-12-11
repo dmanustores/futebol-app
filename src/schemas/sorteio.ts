@@ -7,7 +7,7 @@ export const criarRascunhoSorteioSchema = z.object({
 
 export const moverAlocacaoSchema = z.object({
   inscricaoId: z.string().uuid("Inscrição inválida."),
-  time: z.enum(["A", "B", "C"]).nullable(),
+  time: z.enum(["A", "B", "C", "D"]).nullable(),
   papel: z.enum(["goleiro", "linha"]).optional(),
 });
 
@@ -29,7 +29,7 @@ export const alocacaoPatchSchema = z.union([
 export const definirGoleirosSchema = z.object({
   goleirosInscricaoIds: z
     .array(z.string().uuid("Inscrição inválida."))
-    .max(3, "No máximo 3 goleiros podem ser definidos."),
+    .max(4, "No máximo 4 goleiros podem ser definidos."),
 });
 
 export const confirmarSorteioSchema = z.object({

@@ -154,6 +154,17 @@ export async function POST(
 
   if (atingiuLimiteGols) {
     const cfg = extrairConfigPartidas(grupo?.config);
+    const cfgObj =
+      grupo?.config && typeof grupo.config === "object" && !Array.isArray(grupo.config)
+        ? (grupo.config as Record<string, unknown>)
+        : {};
+    const quantidadeTimes =
+      typeof cfgObj.quantidade_times === "number" &&
+      Number.isInteger(cfgObj.quantidade_times) &&
+      cfgObj.quantidade_times >= 2 &&
+      cfgObj.quantidade_times <= 4
+        ? cfgObj.quantidade_times
+        : 3;
     decisaoEncerramento = decidirProximaPartida({
       timeCasa: partida.time_casa as TimeLetra,
       timeVisitante: partida.time_visitante as TimeLetra,
@@ -161,6 +172,7 @@ export async function POST(
       golsVisitante: novosGolsVis,
       timeDefensor: (partida.time_defensor as TimeLetra | null) ?? null,
       regraEmpate: cfg.regra_empate,
+      quantidadeTimes,
     });
   }
 

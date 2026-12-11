@@ -51,6 +51,7 @@ interface JogoAtualResponse {
     prazo_pagamento_padrao: string;
     titulares: number;
     suplentes: number;
+    quantidade_times?: number;
     vagas_titulares?: number;
     vagas_suplentes?: number;
     vagas_totais?: number;
@@ -172,6 +173,7 @@ export function ListaJogoClient() {
     | { tipo: "reabrir_lista" }
     | { tipo: "cancelar_jogo" }
     | { tipo: "reabrir_jogo" }
+    | { tipo: "zerar_sorteio"; mensagem: string }
     | null
   >(null);
   const [cancelandoJogo, setCancelandoJogo] = useState(false);
@@ -192,6 +194,8 @@ export function ListaJogoClient() {
   >(null);
   const [regraPromoverSuplenteAntesPrazo, setRegraPromoverSuplenteAntesPrazo] =
     useState(false);
+  const [regraQuantidadeTimes, setRegraQuantidadeTimes] = useState(3);
+  const [regraVagasSuplentes, setRegraVagasSuplentes] = useState(5);
   const [salvandoRegraConvidados, setSalvandoRegraConvidados] = useState(false);
   const [mostrarFormInscreverMembro, setMostrarFormInscreverMembro] =
     useState(false);
@@ -808,7 +812,7 @@ export function ListaJogoClient() {
     }
   }
 
-  async function salvarRegraConvidadosRapido() {
+  async function salvarRegraConvidadosRapido(confirmarZerarSorteio = false) {
     if (!grupoId) return;
     setSalvandoRegraConvidados(true);
     try {
@@ -819,17 +823,30 @@ export function ListaJogoClient() {
           convidados_ativo: regraConvidadosAtivo,
           convidados_limite_por_membro: regraConvidadosLimite,
           promover_suplente_antes_prazo: regraPromoverSuplenteAntesPrazo,
+          quantidade_times: regraQuantidadeTimes,
+          vagas_suplentes: regraVagasSuplentes,
+          confirmar_zerar_sorteio: confirmarZerarSorteio,
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(data.erro || "Não foi possível atualizar a regra.");
+      if (res.status === 409 && data.codigo === "requer_confirmacao_zerar_sorteio") {
+        setConfirmacaoPendente({
+          tipo: "zerar_sorteio",
+          mensagem:
+            data.error ||
+            "Este jogo já possui sorteios gerados. Alterar os times vai zerar os sorteios atuais.",
+        });
         return;
       }
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(data.error || data.erro || "Não foi possível atualizar a regra.");
+        return;
+      }
+      setConfirmacaoPendente(null);
       setMostrarRegraConvidados(false);
       setToastTipo("sucesso");
-      setToastMsg("Regra de convidados atualizada!");
+      setToastMsg("Configurações da lista atualizadas!");
       await carregarTudo(grupoId);
     } catch {
       setToastTipo("erro");
@@ -1034,7 +1051,9 @@ export function ListaJogoClient() {
                     ? "Reabrir partida cancelada?"
                     : confirmacaoPendente?.tipo === "cancelar_jogo"
                       ? "Cancelar partida do dia?"
-                      : confirmacaoPendente?.tipo === "remover_adm"
+                      : confirmacaoPendente?.tipo === "zerar_sorteio"
+                        ? "Zerar sorteios do jogo atual?"
+                        : confirmacaoPendente?.tipo === "remover_adm"
                         ? confirmacaoPendente.item.status_pagamento === "pago" &&
                           !confirmacaoPendente.item.pago_com_credito
                           ? `Estornar Pix e remover ${confirmacaoPendente.item.apelido}?`
@@ -1058,7 +1077,9 @@ export function ListaJogoClient() {
                     ? "A partida voltará ao status anterior com todos os inscritos, revogando créditos disponíveis gerados por este cancelamento e desfazendo estornos automáticos."
                     : confirmacaoPendente?.tipo === "cancelar_jogo"
                       ? "Ao cancelar a partida, membros com Pix pago receberão crédito automático (se ativo no grupo) para abater na próxima partida. Convidados pagos terão estorno registrado."
-                      : confirmacaoPendente?.tipo === "remover_adm"
+                      : confirmacaoPendente?.tipo === "zerar_sorteio"
+                        ? confirmacaoPendente.mensagem
+                        : confirmacaoPendente?.tipo === "remover_adm"
                         ? confirmacaoPendente.item.pago_com_credito
                           ? "Este jogador pagou usando crédito. Ao remover, o crédito volta automaticamente para o saldo dele."
                           : confirmacaoPendente.item.status_pagamento === "pago"
@@ -1079,7 +1100,9 @@ export function ListaJogoClient() {
                     ? "Sim, reabrir partida"
                     : confirmacaoPendente?.tipo === "cancelar_jogo"
                       ? "Confirmar cancelamento"
-                      : confirmacaoPendente?.tipo === "remover_adm"
+                      : confirmacaoPendente?.tipo === "zerar_sorteio"
+                        ? "Sim, zerar sorteios e salvar"
+                        : confirmacaoPendente?.tipo === "remover_adm"
                         ? confirmacaoPendente.item.status_pagamento === "pago" &&
                           !confirmacaoPendente.item.pago_com_credito
                           ? "Confirmar estorno e remover"
@@ -1135,6 +1158,9 @@ export function ListaJogoClient() {
           }
           if (confirmacaoPendente.tipo === "cancelar_minha") {
             return executarCancelarMinha();
+          }
+          if (confirmacaoPendente.tipo === "zerar_sorteio") {
+            return salvarRegraConvidadosRapido(true);
           }
           return executarRemoverInscricaoAdm(confirmacaoPendente.item);
         }}
@@ -2047,6 +2073,8 @@ export function ListaJogoClient() {
                       setRegraPromoverSuplenteAntesPrazo(
                         Boolean(dadosJogo.grupo.promover_suplente_antes_prazo),
                       );
+                      setRegraQuantidadeTimes(jogo.quantidade_times ?? 3);
+                      setRegraVagasSuplentes(vagasSuplentes);
                       setMostrarRegraConvidados((v) => !v);
                     }}
                     className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
@@ -2101,6 +2129,47 @@ export function ListaJogoClient() {
               dadosJogo?.permissoes.podeConfigurarConvidados && (
                 <div className="mb-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2 text-xs">
                   <div className="divide-y divide-[#e2e8f0]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <span className="font-semibold text-[#1a1a2e]">
+                        Quantidade de times
+                      </span>
+                      <select
+                        aria-label="Quantidade de times"
+                        value={String(regraQuantidadeTimes)}
+                        onChange={(e) =>
+                          setRegraQuantidadeTimes(Number(e.target.value) || 3)
+                        }
+                        className="rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      >
+                        <option value="2">2 times (A, B)</option>
+                        <option value="3">3 times (A, B, C)</option>
+                        <option value="4">4 times (A, B, C, D)</option>
+                      </select>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <span className="font-semibold text-[#1a1a2e]">
+                        Vagas de suplentes
+                      </span>
+                      <select
+                        aria-label="Vagas de suplentes"
+                        value={String(regraVagasSuplentes)}
+                        onChange={(e) =>
+                          setRegraVagasSuplentes(Number(e.target.value))
+                        }
+                        className="rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      >
+                        <option value="0">0 (Fechar suplentes)</option>
+                        {Array.from({ length: 15 }, (_, idx) => idx + 1).map(
+                          (n) => (
+                            <option key={n} value={String(n)}>
+                              {n} vaga{n > 1 ? "s" : ""}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </div>
+
                     <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
                       <span className="font-semibold text-[#1a1a2e]">
                         Promover suplentes antes das 16h
@@ -2164,7 +2233,7 @@ export function ListaJogoClient() {
                     <button
                       type="button"
                       disabled={salvandoRegraConvidados}
-                      onClick={salvarRegraConvidadosRapido}
+                      onClick={() => void salvarRegraConvidadosRapido(false)}
                       className="rounded-lg bg-[#0066e6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
                     >
                       {salvandoRegraConvidados ? "Salvando..." : "Salvar"}

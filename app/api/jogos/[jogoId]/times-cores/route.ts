@@ -69,7 +69,7 @@ export async function PATCH(
   const novoMapa: NomesTimesJogo = {};
   const nomesUsados = new Set<string>();
 
-  for (const letra of ["A", "B", "C"] as const) {
+  for (const letra of ["A", "B", "C", "D"] as const) {
     const item = parsed.data[letra];
     if (item && item.nome.trim()) {
       const norm = normalizarNomeColete(item.nome);

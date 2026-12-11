@@ -216,6 +216,7 @@ export async function GET(
         prazo_pagamento_padrao: rodada.dataHoraPrazoPagamento.toISOString(),
         titulares: titularesLista.length,
         suplentes: suplentesLista.length,
+        quantidade_times: limites.quantidadeTimes,
         vagas_titulares: limites.vagasTitulares,
         vagas_suplentes: limites.vagasSuplentes,
         vagas_totais: limites.vagasTotais,
@@ -267,14 +268,38 @@ export async function GET(
   const { data: inscricoesAtivas } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, tipo, ordem, posicao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia",
+      "id, membro_id, tipo, ordem, posicao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, eh_convidado, convidado_nome, convidado_por_membro_id, membro:membros!inscricoes_membro_id_fkey(apelido), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
     )
     .eq("jogo_id", jogo.id)
-    .eq("situacao", "ativa");
+    .eq("situacao", "ativa")
+    .order("ordem", { ascending: true });
 
   const lista = inscricoesAtivas ?? [];
-  const titulares = lista.filter((i) => i.tipo === "titular").length;
+  const titularesRows = lista.filter((i) => i.tipo === "titular");
+  const titulares = titularesRows.length;
   const suplentes = lista.filter((i) => i.tipo === "suplente").length;
+
+  const titularesResumo = titularesRows.map((i) => {
+    const m = Array.isArray(i.membro) ? i.membro[0] : i.membro;
+    const convPor = Array.isArray(i.convidado_por)
+      ? i.convidado_por[0]
+      : i.convidado_por;
+    return {
+      id: i.id,
+      apelido: i.eh_convidado
+        ? (i.convidado_nome ?? "Convidado")
+        : (m?.apelido ?? "Jogador"),
+      forma_pagamento: i.forma_pagamento as "pix" | "dinheiro" | "cartao",
+      status_pagamento: i.status_pagamento as
+        | "pendente"
+        | "pago"
+        | "local"
+        | "contestado",
+      eh_convidado: Boolean(i.eh_convidado),
+      convidado_por_membro_id: i.convidado_por_membro_id ?? null,
+      convidado_por_apelido: convPor?.apelido ?? null,
+    };
+  });
 
   const minhaInscricao = membro
     ? (lista.find((i) => i.membro_id === membro.id) ?? null)
@@ -341,6 +366,7 @@ export async function GET(
       prazo_pagamento_padrao: rodada.dataHoraPrazoPagamento.toISOString(),
       titulares,
       suplentes,
+      quantidade_times: limites.quantidadeTimes,
       vagas_titulares: limites.vagasTitulares,
       vagas_suplentes: limites.vagasSuplentes,
       vagas_totais: limites.vagasTotais,
@@ -365,6 +391,9 @@ export async function GET(
       podeInscrever: Boolean(membro && membro.status === "ativo"),
       podeCancelar,
       podeTrocarForma,
+    },
+    lista: {
+      titulares: titularesResumo,
     },
   });
 }

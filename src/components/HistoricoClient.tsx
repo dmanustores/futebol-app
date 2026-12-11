@@ -91,7 +91,7 @@ interface HistoricoClientProps {
   grupoIdExterno?: string;
 }
 
-const TIMES: TimeLetra[] = ["A", "B", "C"];
+const TIMES: TimeLetra[] = ["A", "B", "C", "D"];
 
 const ESTILO_TIME: Record<
   TimeLetra,
@@ -111,6 +111,11 @@ const ESTILO_TIME: Record<
     header: "bg-amber-600 text-white",
     badge: "bg-white/20 text-white",
     label: "Time C",
+  },
+  D: {
+    header: "bg-emerald-700 text-white",
+    badge: "bg-white/20 text-white",
+    label: "Time D",
   },
 };
 
@@ -492,7 +497,7 @@ export function HistoricoClient({
                   </div>
                 ) : (
                   <div className="grid gap-4 md:grid-cols-3">
-                    {TIMES.map((time) => {
+                    {TIMES.filter((t) => t !== "D" || detalhe.alocacoes.some((a) => a.time === "D")).map((time) => {
                       const estilo = ESTILO_TIME[time];
                       const custom = nomesTimes?.[time];
                       const corHeader = custom

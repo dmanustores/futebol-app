@@ -9,6 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
@@ -179,6 +180,7 @@ export function ConfiguracoesGrupoClient() {
             g.config?.limite_gols === undefined ? 2 : g.config.limite_gols,
           regra_empate: g.config?.regra_empate ?? "sai_quem_estava_ganhando",
           ordem_inicio_partidas: g.config?.ordem_inicio_partidas ?? "sequencial",
+          quantidade_times: g.config?.quantidade_times ?? 3,
           jogadores_linha_por_time: g.config?.jogadores_linha_por_time ?? 4,
           vagas_suplentes: g.config?.vagas_suplentes ?? 5,
         });
@@ -243,7 +245,9 @@ export function ConfiguracoesGrupoClient() {
     };
   }, [grupoId]);
 
-  async function salvarConfigGrupo() {
+  const [confirmarZerarSorteioMsg, setConfirmarZerarSorteioMsg] = useState<string | null>(null);
+
+  async function salvarConfigGrupo(confirmarZerarSorteio = false) {
     if (!grupoId || !podeEditar) return;
 
     setErro(null);
@@ -274,6 +278,7 @@ export function ConfiguracoesGrupoClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          confirmar_zerar_sorteio: confirmarZerarSorteio,
           convidados_ativo: convidadosAtivo,
           convidados_limite_por_membro: convidadosLimite,
           promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,
@@ -289,10 +294,18 @@ export function ConfiguracoesGrupoClient() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setErro(data.erro || "Não foi possível salvar os dados do grupo.");
+      if (res.status === 409 && data.codigo === "requer_confirmacao_zerar_sorteio") {
+        setConfirmarZerarSorteioMsg(
+          data.error ||
+            "Este jogo já possui sorteios gerados. Alterar os times vai zerar os sorteios atuais.",
+        );
         return;
       }
+      if (!res.ok) {
+        setErro(data.error || data.erro || "Não foi possível salvar os dados do grupo.");
+        return;
+      }
+      setConfirmarZerarSorteioMsg(null);
 
       setWhatsappVariantes(
         data.grupo?.config?.whatsapp_mensagens_variantes ??
@@ -766,6 +779,18 @@ export function ConfiguracoesGrupoClient() {
           </>
         );
       })()}
+      <ConfirmDialog
+        aberto={confirmarZerarSorteioMsg !== null}
+        titulo="Zerar sorteios do jogo atual?"
+        descricao={confirmarZerarSorteioMsg ?? ""}
+        labelConfirmar="Sim, zerar sorteios e salvar"
+        variante="destrutivo"
+        processando={salvando}
+        onCancelar={() => setConfirmarZerarSorteioMsg(null)}
+        onConfirmar={() => {
+          void salvarConfigGrupo(true);
+        }}
+      />
     </div>
   );
 }

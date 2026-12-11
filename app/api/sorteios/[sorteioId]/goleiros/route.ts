@@ -1,4 +1,4 @@
-import { TIMES } from "@/src/domain/sorteio/tipos";
+import { TODOS_TIMES } from "@/src/domain/sorteio/tipos";
 import { definirGoleirosSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
@@ -63,13 +63,13 @@ export async function POST(
     .eq("sorteio_id", sorteioId)
     .eq("papel", "goleiro");
 
-  // Aloca os goleiros escolhidos em A, B, C
+  // Aloca os goleiros escolhidos em A, B, C, D
   for (let i = 0; i < ids.length; i++) {
     await db.from("sorteio_alocacoes").upsert(
       {
         sorteio_id: sorteioId,
         inscricao_id: ids[i],
-        time: TIMES[i],
+        time: TODOS_TIMES[i],
         papel: "goleiro",
       },
       { onConflict: "sorteio_id,inscricao_id" },

@@ -94,6 +94,7 @@ interface EventoItem {
 interface PartidasResponse {
   grupo: { nome: string; fuso: string };
   configPartidas: ConfigPartidas;
+  quantidadeTimes?: number;
   coletesCores: CorColete[];
   nomesTimes: NomesTimesJogo;
   partidasDiaEncerradas?: boolean;
@@ -125,7 +126,11 @@ interface PartidasResponse {
   whatsappResumoUrl: string;
 }
 
-const LETRAS_TIMES: TimeLetra[] = ["A", "B", "C"];
+function obterLetrasTimes(quantidadeTimes = 3): TimeLetra[] {
+  if (quantidadeTimes <= 2) return ["A", "B"];
+  if (quantidadeTimes >= 4) return ["A", "B", "C", "D"];
+  return ["A", "B", "C"];
+}
 
 function formatarMinSeg(totalSegundos: number): string {
   const s = Math.max(0, Math.floor(totalSegundos));
@@ -558,7 +563,7 @@ export function PartidasClient() {
     }
     const faltamCores =
       coresAtivas.length >= 3 &&
-      LETRAS_TIMES.some((l) => !dados.nomesTimes?.[l]?.nome);
+      obterLetrasTimes(dados.quantidadeTimes).some((l) => !dados.nomesTimes?.[l]?.nome);
     if (faltamCores) {
       setColetesAberto(true);
       setToastTipo("erro");
@@ -1681,7 +1686,7 @@ export function PartidasClient() {
                 {/* Banner pequeno orientando escolher as cores antes de iniciar */}
                 {dados.partidas.length === 0 &&
                   coresAtivas.length >= 3 &&
-                  LETRAS_TIMES.some((l) => !nomesTimes?.[l]?.nome) &&
+                  obterLetrasTimes(dados?.quantidadeTimes).some((l) => !nomesTimes?.[l]?.nome) &&
                   !coletesAberto && (
                     <button
                       type="button"
@@ -1749,10 +1754,10 @@ export function PartidasClient() {
                       </Link>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                      {LETRAS_TIMES.map((letra) => {
+                    <div className={`grid grid-cols-1 gap-2.5 ${obterLetrasTimes(dados?.quantidadeTimes).length === 2 ? "sm:grid-cols-2" : obterLetrasTimes(dados?.quantidadeTimes).length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+                      {obterLetrasTimes(dados?.quantidadeTimes).map((letra) => {
                         const valorAtual = encontrarIdColeteDoTime(letra);
-                        const idsOutros = LETRAS_TIMES.filter(
+                        const idsOutros = obterLetrasTimes(dados?.quantidadeTimes).filter(
                           (l) => l !== letra,
                         )
                           .map((l) => encontrarIdColeteDoTime(l))
@@ -1811,7 +1816,7 @@ export function PartidasClient() {
                       }
                       className="h-11 min-w-0 w-full rounded-xl border border-[#cbd5e1] bg-white px-2 text-xs font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:px-3 sm:text-sm"
                     >
-                      {LETRAS_TIMES.map((letra) => (
+                      {obterLetrasTimes(dados?.quantidadeTimes).map((letra) => (
                         <option key={letra} value={letra}>
                           Time {letra}
                         </option>
@@ -1830,7 +1835,7 @@ export function PartidasClient() {
                       }
                       className="h-11 min-w-0 w-full rounded-xl border border-[#cbd5e1] bg-white px-2 text-xs font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:px-3 sm:text-sm"
                     >
-                      {LETRAS_TIMES.map((letra) => (
+                      {obterLetrasTimes(dados?.quantidadeTimes).map((letra) => (
                         <option key={letra} value={letra}>
                           Time {letra}
                         </option>

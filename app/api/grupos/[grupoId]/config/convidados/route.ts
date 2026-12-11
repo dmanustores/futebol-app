@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import {
   atualizarRegraConvidadosSchema,
   extrairConfigGrupo,
@@ -5,6 +6,7 @@ import {
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { verificarERecalcularListaGrupo } from "@/src/server/recalcular-lista";
 
 /**
  * PATCH /api/grupos/[grupoId]/config/convidados
@@ -64,7 +66,40 @@ export async function PATCH(
             parsed.data.promover_suplente_antes_prazo,
         }
       : {}),
+    ...(parsed.data.quantidade_times !== undefined
+      ? { quantidade_times: parsed.data.quantidade_times }
+      : {}),
+    ...(parsed.data.vagas_suplentes !== undefined
+      ? { vagas_suplentes: parsed.data.vagas_suplentes }
+      : {}),
   };
+
+  const alterouEstruturaTimes =
+    parsed.data.quantidade_times !== undefined &&
+    (configAntes.quantidade_times ?? 3) !== parsed.data.quantidade_times;
+  const alterouSuplentes =
+    parsed.data.vagas_suplentes !== undefined &&
+    (configAntes.vagas_suplentes ?? 5) !== parsed.data.vagas_suplentes;
+
+  if (alterouEstruturaTimes || alterouSuplentes) {
+    const recalculo = await verificarERecalcularListaGrupo({
+      grupoId,
+      novaConfig: novaConfigBruta,
+      alterouEstruturaTimes,
+      confirmarZerarSorteio: Boolean(parsed.data.confirmar_zerar_sorteio),
+    });
+
+    if (!recalculo.ok) {
+      return NextResponse.json(
+        {
+          error: recalculo.erro,
+          codigo: recalculo.codigo,
+          qtdSorteios: recalculo.qtdSorteios,
+        },
+        { status: recalculo.status },
+      );
+    }
+  }
 
   const { data: atualizado, error: erroUpdate } = await db
     .from("grupos")

@@ -5,7 +5,7 @@ import {
 import { calcularIndiceRepeticao, type ParReferencia } from "./repeticao.ts";
 import {
   CONFIG_SORTEIO_PADRAO,
-  TIMES,
+  obterTimesAtivos,
   type AlocacaoSorteio,
   type ConfigSorteio,
   type JogadorSorteio,
@@ -41,13 +41,14 @@ function embaralhar<T>(lista: T[]): T[] {
 function gerarOrdemSnakePorCapacidade(
   totalLinha: number,
   slotsLinhaPorTime: Record<TimeLetra, number>,
+  timesAtivos: readonly TimeLetra[],
 ): TimeLetra[] {
   const restante: Record<TimeLetra, number> = { ...slotsLinhaPorTime };
   const ordem: TimeLetra[] = [];
   let rodada = 0;
   while (ordem.length < totalLinha) {
     const seq: readonly TimeLetra[] =
-      rodada % 2 === 0 ? TIMES : [...TIMES].reverse();
+      rodada % 2 === 0 ? timesAtivos : [...timesAtivos].reverse();
     let adicionou = false;
     for (const t of seq) {
       if (ordem.length >= totalLinha) break;
@@ -70,6 +71,7 @@ function gerarOrdemSnakePorCapacidade(
 function gerarBaseCompensada(
   linhaOrdenadaDesc: JogadorSorteio[],
   slotsLinhaPorTime: Record<TimeLetra, number>,
+  timesAtivos: readonly TimeLetra[],
 ): AlocacaoSorteio[] {
   const n = linhaOrdenadaDesc.length;
   const duplas: Array<[JogadorSorteio, JogadorSorteio | null]> = [];
@@ -106,7 +108,7 @@ function gerarBaseCompensada(
   let idx = 0;
   while (idx < duplas.length) {
     const seq: readonly TimeLetra[] =
-      rodada % 2 === 0 ? TIMES : [...TIMES].reverse();
+      rodada % 2 === 0 ? timesAtivos : [...timesAtivos].reverse();
     let alocouNaRodada = false;
     for (const time of seq) {
       if (idx >= duplas.length) break;
@@ -133,7 +135,7 @@ function gerarBaseCompensada(
   }
 
   for (const jogador of sobras) {
-    const destino = TIMES.find((t) => restante[t] > 0);
+    const destino = timesAtivos.find((t) => restante[t] > 0);
     if (destino) {
       adicionar(jogador, destino);
     }
@@ -155,14 +157,15 @@ export function gerarSorteioAutomatico(
   anterior: ParReferencia[] = [],
   config: ConfigSorteio = CONFIG_SORTEIO_PADRAO,
 ): ResultadoGeracaoAutomatica | ErroGeracaoAutomatica {
+  const timesAtivos = obterTimesAtivos(config.quantidadeTimes);
   const jogadoresPorTime = config.jogadoresLinhaPorTime + 1;
-  const totalTitularesEsperado = TIMES.length * jogadoresPorTime;
+  const totalTitularesEsperado = timesAtivos.length * jogadoresPorTime;
 
   if (titulares.length !== totalTitularesEsperado) {
     return {
       ok: false,
       codigo: "titulares_insuficientes",
-      erro: `O sorteio automático exige exatamente ${totalTitularesEsperado} titulares ativos (${TIMES.length} times de ${jogadoresPorTime} jogadores; atual: ${titulares.length}).`,
+      erro: `O sorteio automático exige exatamente ${totalTitularesEsperado} titulares ativos (${timesAtivos.length} times de ${jogadoresPorTime} jogadores; atual: ${titulares.length}).`,
     };
   }
 
@@ -180,11 +183,11 @@ export function gerarSorteioAutomatico(
     };
   }
 
-  // 1. Goleiros em ordem aleatória para os times (até 3; se houver menos, times restantes ficam com 0 goleiros fixos; se houver mais, excedentes jogam na linha)
+  // 1. Goleiros em ordem aleatória para os times
   const goleirosEmbaralhados = embaralhar(goleirosTitulares);
-  const timesEmbaralhados = embaralhar([...TIMES]);
-  const goleirosAlocados = goleirosEmbaralhados.slice(0, TIMES.length);
-  const goleirosExcedentes = goleirosEmbaralhados.slice(TIMES.length);
+  const timesEmbaralhados = embaralhar([...timesAtivos]);
+  const goleirosAlocados = goleirosEmbaralhados.slice(0, timesAtivos.length);
+  const goleirosExcedentes = goleirosEmbaralhados.slice(timesAtivos.length);
 
   const alocacoesGoleiros: AlocacaoSorteio[] = goleirosAlocados.map((g, idx) => ({
     inscricaoId: g.inscricaoId,
@@ -197,9 +200,10 @@ export function gerarSorteioAutomatico(
   }));
 
   const slotsLinhaPorTime: Record<TimeLetra, number> = {
-    A: jogadoresPorTime,
-    B: jogadoresPorTime,
-    C: jogadoresPorTime,
+    A: timesAtivos.includes("A") ? jogadoresPorTime : 0,
+    B: timesAtivos.includes("B") ? jogadoresPorTime : 0,
+    C: timesAtivos.includes("C") ? jogadoresPorTime : 0,
+    D: timesAtivos.includes("D") ? jogadoresPorTime : 0,
   };
   for (const g of alocacoesGoleiros) {
     slotsLinhaPorTime[g.time] -= 1;
@@ -211,6 +215,7 @@ export function gerarSorteioAutomatico(
   const ordemSnake = gerarOrdemSnakePorCapacidade(
     linhaCompleta.length,
     slotsLinhaPorTime,
+    timesAtivos,
   );
   const linhaOrdenada = embaralhar(linhaCompleta).sort(
     (a, b) => (b.estrelas ?? 3) - (a.estrelas ?? 3),
@@ -224,7 +229,11 @@ export function gerarSorteioAutomatico(
     estrelas: j.estrelas,
     ehConvidado: j.ehConvidado,
   }));
-  const baseCompensada = gerarBaseCompensada(linhaOrdenada, slotsLinhaPorTime);
+  const baseCompensada = gerarBaseCompensada(
+    linhaOrdenada,
+    slotsLinhaPorTime,
+    timesAtivos,
+  );
 
   interface CandidatoAvaliado {
     alocacoes: AlocacaoSorteio[];
@@ -239,10 +248,13 @@ export function gerarSorteioAutomatico(
 
   const avaliar = (linhaAloc: AlocacaoSorteio[]): CandidatoAvaliado | null => {
     const completa = [...alocacoesGoleiros, ...linhaAloc];
-    const validacao = validarRegrasDuras(completa, { jogadoresPorTime });
+    const validacao = validarRegrasDuras(completa, {
+      jogadoresPorTime,
+      quantidadeTimes: timesAtivos.length,
+    });
     if (!validacao.valido) return null;
 
-    const assinatura = TIMES.map((t) =>
+    const assinatura = timesAtivos.map((t) =>
       linhaAloc
         .filter((a) => a.time === t)
         .map((a) => a.inscricaoId)
@@ -254,7 +266,7 @@ export function gerarSorteioAutomatico(
 
     const rep = calcularIndiceRepeticao(completa, anterior);
     const pen = calcularPenalidades(completa, rep.indicePercentual, config);
-    const scoreFino = calcularScoreEquilibrioFino(completa);
+    const scoreFino = calcularScoreEquilibrioFino(completa, timesAtivos.length);
     const cand: CandidatoAvaliado = {
       alocacoes: completa,
       penalidade: pen.total,

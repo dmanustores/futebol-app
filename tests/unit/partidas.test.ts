@@ -224,4 +224,46 @@ describe("Regras de partidas ao vivo, empate e comando de voz", () => {
     assert.deepEqual(alea1, alea2);
     assert.notEqual(alea1.time_casa, alea1.time_visitante);
   });
+
+  it("rotaciona corretamente confrontos para 2 times (A x B) e 4 times (A, B, C, D)", () => {
+    const dec2Times = decidirProximaPartida({
+      timeCasa: "A",
+      timeVisitante: "B",
+      golsCasa: 2,
+      golsVisitante: 0,
+      timeDefensor: null,
+      regraEmpate: "sai_quem_estava_ganhando",
+      quantidadeTimes: 2,
+    });
+    assert.equal(dec2Times.proximoCasa, "A");
+    assert.equal(dec2Times.proximoVisitante, "B");
+
+    const dec4TimesJogo1 = decidirProximaPartida({
+      timeCasa: "A",
+      timeVisitante: "B",
+      golsCasa: 2,
+      golsVisitante: 1,
+      timeDefensor: null,
+      regraEmpate: "sai_quem_estava_ganhando",
+      quantidadeTimes: 4,
+      ultimoQueSaiu: null,
+    });
+    assert.equal(dec4TimesJogo1.proximoCasa, "A");
+    assert.equal(dec4TimesJogo1.proximoVisitante, "C");
+    assert.equal(dec4TimesJogo1.quemSai, "B");
+
+    // Na partida 2 (A x C), B acabou de sair -> deve entrar D
+    const dec4TimesJogo2 = decidirProximaPartida({
+      timeCasa: "A",
+      timeVisitante: "C",
+      golsCasa: 2,
+      golsVisitante: 0,
+      timeDefensor: "A",
+      regraEmpate: "sai_quem_estava_ganhando",
+      quantidadeTimes: 4,
+      ultimoQueSaiu: "B",
+    });
+    assert.equal(dec4TimesJogo2.proximoCasa, "A");
+    assert.equal(dec4TimesJogo2.proximoVisitante, "D");
+  });
 });

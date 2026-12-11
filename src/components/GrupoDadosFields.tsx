@@ -33,6 +33,7 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   local_url: "",
   local_lat: null,
   local_lng: null,
+  quantidade_times: 3,
   jogadores_linha_por_time: 4,
   vagas_suplentes: 5,
 };
@@ -398,14 +399,50 @@ export function GrupoDadosFields({
           </>
         )}
 
-        {mostrarLista && (
+        {mostrarLista && (() => {
+          const qtdTimes = valores.quantidade_times ?? 3;
+          const letrasLabel =
+            qtdTimes === 2
+              ? "A e B"
+              : qtdTimes === 4
+                ? "A, B, C e D"
+                : "A, B e C";
+          const porTimeAtual = (valores.jogadores_linha_por_time ?? 4) + 1;
+          const titularesAtual = porTimeAtual * qtdTimes;
+          const suplentesAtual = valores.vagas_suplentes ?? 5;
+          return (
           <>
+        <div className="flex flex-col justify-end sm:col-span-2">
+          <label
+            htmlFor={`${idPrefixo}-quantidade-times`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Quantidade de times
+          </label>
+          <select
+            id={`${idPrefixo}-quantidade-times`}
+            disabled={disabled}
+            value={qtdTimes}
+            onChange={(e) =>
+              atualizar(
+                "quantidade_times",
+                Math.max(2, Math.min(4, Number(e.target.value) || 3)),
+              )
+            }
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+          >
+            <option value={2}>2 times (A e B)</option>
+            <option value={3}>3 times (A, B e C — padrão)</option>
+            <option value={4}>4 times (A, B, C e D)</option>
+          </select>
+        </div>
+
         <div className="flex flex-col justify-end">
           <label
             htmlFor={`${idPrefixo}-jogadores-linha`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
           >
-            Formação por time (3 times: A, B e C)
+            Formação por time ({qtdTimes} times: {letrasLabel})
           </label>
           <select
             id={`${idPrefixo}-jogadores-linha`}
@@ -421,10 +458,10 @@ export function GrupoDadosFields({
           >
             {[3, 4, 5, 6, 7, 8, 9, 10].map((linha) => {
               const porTime = linha + 1;
-              const titulares = porTime * 3;
+              const titulares = porTime * qtdTimes;
               return (
                 <option key={linha} value={linha}>
-                  1 gol + {linha} linha ({porTime}/time · {titulares} tit.)
+                  1 gol + {linha} linha ({porTime}/time · {qtdTimes} times · {titulares} tit.)
                 </option>
               );
             })}
@@ -436,11 +473,11 @@ export function GrupoDadosFields({
             htmlFor={`${idPrefixo}-vagas-suplentes`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
           >
-            Vagas na fila de suplentes
+            Vagas na fila de suplentes (0 = fechada)
           </label>
           <CampoNumeroEditavel
             id={`${idPrefixo}-vagas-suplentes`}
-            valor={valores.vagas_suplentes ?? 5}
+            valor={suplentesAtual}
             padrao={5}
             min={0}
             max={15}
@@ -450,11 +487,11 @@ export function GrupoDadosFields({
           <p className="mt-1 text-xs text-[#5a6270]">
             Total da lista:{" "}
             <strong>
-              {((valores.jogadores_linha_por_time ?? 4) + 1) * 3} titulares +{" "}
-              {valores.vagas_suplentes ?? 5} suplentes ={" "}
-              {((valores.jogadores_linha_por_time ?? 4) + 1) * 3 +
-                (valores.vagas_suplentes ?? 5)}{" "}
-              vagas
+              {qtdTimes} times ({titularesAtual} titulares) +{" "}
+              {suplentesAtual === 0
+                ? "fila de suplentes fechada"
+                : `${suplentesAtual} suplentes`}{" "}
+              = {titularesAtual + suplentesAtual} vagas
             </strong>
           </p>
         </div>
@@ -521,7 +558,8 @@ export function GrupoDadosFields({
           </p>
         </div>
           </>
-        )}
+          );
+        })()}
 
         {mostrarPartida && (
           <>

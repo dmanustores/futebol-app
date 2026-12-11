@@ -1,7 +1,15 @@
-export type TimeLetra = "A" | "B" | "C";
+export type TimeLetra = "A" | "B" | "C" | "D";
+export type QuantidadeTimes = 2 | 3 | 4;
 export type PapelAlocacao = "goleiro" | "linha";
 
+export const TODOS_TIMES: readonly TimeLetra[] = ["A", "B", "C", "D"] as const;
 export const TIMES: readonly TimeLetra[] = ["A", "B", "C"] as const;
+
+export function obterTimesAtivos(quantidadeTimes = 3): readonly TimeLetra[] {
+  if (quantidadeTimes <= 2) return ["A", "B"] as const;
+  if (quantidadeTimes >= 4) return ["A", "B", "C", "D"] as const;
+  return ["A", "B", "C"] as const;
+}
 
 export interface JogadorSorteio {
   inscricaoId: string;
@@ -23,6 +31,7 @@ export interface AlocacaoSorteio {
 }
 
 export interface ConfigSorteio {
+  quantidadeTimes: number; // 2, 3 (padrão) ou 4
   jogadoresLinhaPorTime: number; // padrão 4 (1 goleiro + 4 na linha = 5 por time -> 15 titulares)
   toleranciaEstrelas: number; // padrão 2
   limiteRepeticao: number; // padrão 60 (%)
@@ -36,6 +45,7 @@ export interface ConfigSorteio {
 }
 
 export const CONFIG_SORTEIO_PADRAO: ConfigSorteio = {
+  quantidadeTimes: 3,
   jogadoresLinhaPorTime: 4,
   toleranciaEstrelas: 2,
   limiteRepeticao: 60,
@@ -53,6 +63,14 @@ export function extrairConfigSorteio(raw: unknown): ConfigSorteio {
     raw && typeof raw === "object" && !Array.isArray(raw)
       ? (raw as Record<string, unknown>)
       : {};
+
+  const quantidadeTimes =
+    typeof obj.quantidade_times === "number" &&
+    Number.isInteger(obj.quantidade_times) &&
+    obj.quantidade_times >= 2 &&
+    obj.quantidade_times <= 4
+      ? obj.quantidade_times
+      : CONFIG_SORTEIO_PADRAO.quantidadeTimes;
 
   const jogadoresLinhaPorTime =
     typeof obj.jogadores_linha_por_time === "number" &&
@@ -77,6 +95,7 @@ export function extrairConfigSorteio(raw: unknown): ConfigSorteio {
       : CONFIG_SORTEIO_PADRAO.limiteRepeticao;
 
   return {
+    quantidadeTimes,
     jogadoresLinhaPorTime,
     toleranciaEstrelas: tolerancia,
     limiteRepeticao: limiteRep,

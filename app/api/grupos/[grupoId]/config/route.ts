@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { extrairCoresColetes } from "@/src/domain/coletes";
 import {
   planoPermiteBotWhatsapp,
@@ -12,6 +12,7 @@ import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { verificarERecalcularListaGrupo } from "@/src/server/recalcular-lista";
 import { botWhatsappEstaConfigurado } from "@/src/server/whatsapp-bot";
 
 function extrairCoordsDeUrl(urlStr: string): { lat: number; lng: number } | null {
@@ -190,8 +191,10 @@ export async function PATCH(
     limite_gols,
     regra_empate,
     ordem_inicio_partidas,
+    quantidade_times,
     jogadores_linha_por_time,
     vagas_suplentes,
+    confirmar_zerar_sorteio,
     promover_suplente_antes_prazo,
     credito_cancelamento_ativo,
     convidados_ativo,
@@ -245,6 +248,7 @@ export async function PATCH(
     limite_gols,
     regra_empate,
     ordem_inicio_partidas,
+    quantidade_times,
     jogadores_linha_por_time,
     vagas_suplentes,
     promover_suplente_antes_prazo,
@@ -266,6 +270,32 @@ export async function PATCH(
       ? { whatsapp_lembrete_config }
       : {}),
   };
+
+  const alterouEstruturaTimes =
+    (configAntes.quantidade_times ?? 3) !== quantidade_times ||
+    (configAntes.jogadores_linha_por_time ?? 4) !== jogadores_linha_por_time;
+  const alterouSuplentes =
+    (configAntes.vagas_suplentes ?? 5) !== vagas_suplentes;
+
+  if (alterouEstruturaTimes || alterouSuplentes) {
+    const recalculo = await verificarERecalcularListaGrupo({
+      grupoId,
+      novaConfig: novaConfigBruta,
+      alterouEstruturaTimes,
+      confirmarZerarSorteio: Boolean(confirmar_zerar_sorteio),
+    });
+
+    if (!recalculo.ok) {
+      return NextResponse.json(
+        {
+          error: recalculo.erro,
+          codigo: recalculo.codigo,
+          qtdSorteios: recalculo.qtdSorteios,
+        },
+        { status: recalculo.status },
+      );
+    }
+  }
 
   const { data: atualizado, error: erroUpdate } = await db
     .from("grupos")

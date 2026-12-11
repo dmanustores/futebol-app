@@ -86,6 +86,10 @@ export async function POST(
           golsVisitante: Number(p.gols_visitante) || 0,
           timeDefensor: (p.time_defensor as TimeLetra | null) ?? null,
           regraEmpate: cfg.regra_empate,
+          quantidadeTimes:
+            typeof (grupo?.config as Record<string, unknown> | undefined)?.quantidade_times === "number"
+              ? ((grupo?.config as Record<string, unknown>).quantidade_times as number)
+              : 3,
         });
 
         return db

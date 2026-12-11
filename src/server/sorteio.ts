@@ -10,7 +10,7 @@ import {
 import {
   calcularCotaSorteiosAutomaticos,
   extrairConfigSorteio,
-  TIMES,
+  TODOS_TIMES,
   type AlocacaoSorteio,
   type JogadorSorteio,
   type TimeLetra,
@@ -220,6 +220,7 @@ export function avaliarSorteioEmMemoria(params: {
   const validacaoDura = validarRegrasDuras(alocacoes, {
     permitirIncompleto: Boolean(sorteio.permitir_incompleto),
     jogadoresPorTime,
+    quantidadeTimes: configSorteio.quantidadeTimes,
   });
   const penalidades = calcularPenalidades(
     alocacoes,
@@ -240,6 +241,8 @@ export function avaliarSorteioEmMemoria(params: {
       confirmado_em: sorteio.confirmado_em,
       indice_repeticao: repAnterior.indicePercentual,
       penalidade_total: penalidades.total,
+      quantidade_times: configSorteio.quantidadeTimes,
+      jogadores_por_time: jogadoresPorTime,
     },
     titulares,
     alocacoes: alocacoes.map((a) => ({
@@ -396,9 +399,10 @@ export function montarResumoTimesParaLog(
     A: { somaEstrelas: 0, jogadores: [] },
     B: { somaEstrelas: 0, jogadores: [] },
     C: { somaEstrelas: 0, jogadores: [] },
+    D: { somaEstrelas: 0, jogadores: [] },
   };
 
-  for (const letra of TIMES) {
+  for (const letra of TODOS_TIMES) {
     const lista = alocacoes
       .filter((a) => a.time === letra)
       .sort((a, b) =>

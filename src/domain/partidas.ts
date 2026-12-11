@@ -1,4 +1,4 @@
-export type TimeLetra = "A" | "B" | "C";
+export type TimeLetra = "A" | "B" | "C" | "D";
 
 export type RegraEmpate =
   | "sai_quem_estava_ganhando"
@@ -73,15 +73,26 @@ export function extrairConfigPartidas(raw: unknown): ConfigPartidas {
 export function sugerirConfrontoInicial(
   ordem: OrdemInicioPartidas,
   semente: string,
+  quantidadeTimes = 3,
 ): { time_casa: TimeLetra; time_visitante: TimeLetra } {
-  if (ordem !== "aleatorio") {
+  if (ordem !== "aleatorio" || quantidadeTimes <= 2) {
     return { time_casa: "A", time_visitante: "B" };
   }
-  const pares: Array<[TimeLetra, TimeLetra]> = [
-    ["A", "B"],
-    ["A", "C"],
-    ["B", "C"],
-  ];
+  const pares: Array<[TimeLetra, TimeLetra]> =
+    quantidadeTimes >= 4
+      ? [
+          ["A", "B"],
+          ["A", "C"],
+          ["A", "D"],
+          ["B", "C"],
+          ["B", "D"],
+          ["C", "D"],
+        ]
+      : [
+          ["A", "B"],
+          ["A", "C"],
+          ["B", "C"],
+        ];
   let hash = 0;
   for (let i = 0; i < semente.length; i += 1) {
     hash = (hash * 31 + semente.charCodeAt(i)) >>> 0;
@@ -93,6 +104,28 @@ export function sugerirConfrontoInicial(
 export function obterTerceiroTime(a: TimeLetra, b: TimeLetra): TimeLetra {
   const todos: TimeLetra[] = ["A", "B", "C"];
   return todos.find((t) => t !== a && t !== b) ?? "C";
+}
+
+export function obterProximoDesafiante(
+  a: TimeLetra,
+  b: TimeLetra,
+  quantidadeTimes = 3,
+  ultimoQueSaiu?: TimeLetra | null,
+  quemSaiuAgora?: TimeLetra,
+): TimeLetra {
+  if (quantidadeTimes <= 2) {
+    return quemSaiuAgora ?? (a === "A" ? "B" : "A");
+  }
+  if (quantidadeTimes === 3) {
+    return obterTerceiroTime(a, b);
+  }
+  const fora: TimeLetra[] = (["A", "B", "C", "D"] as TimeLetra[]).filter(
+    (t) => t !== a && t !== b,
+  );
+  if (ultimoQueSaiu && fora.includes(ultimoQueSaiu)) {
+    return fora.find((t) => t !== ultimoQueSaiu) ?? fora[0];
+  }
+  return fora[0];
 }
 
 export interface ResultadoEncerramentoPartida {
@@ -118,6 +151,8 @@ export function decidirProximaPartida(params: {
   timeDefensor: TimeLetra | null;
   regraEmpate: RegraEmpate;
   quemSaiManual?: TimeLetra | null;
+  quantidadeTimes?: number;
+  ultimoQueSaiu?: TimeLetra | null;
 }): ResultadoEncerramentoPartida {
   const {
     timeCasa,
@@ -127,28 +162,42 @@ export function decidirProximaPartida(params: {
     timeDefensor,
     regraEmpate,
     quemSaiManual,
+    quantidadeTimes = 3,
+    ultimoQueSaiu = null,
   } = params;
 
-  const terceiro = obterTerceiroTime(timeCasa, timeVisitante);
-
   if (golsCasa > golsVisitante) {
+    const proximoVisitante = obterProximoDesafiante(
+      timeCasa,
+      timeVisitante,
+      quantidadeTimes,
+      ultimoQueSaiu,
+      timeVisitante,
+    );
     return {
       vencedor: timeCasa,
       quemFica: timeCasa,
       quemSai: timeVisitante,
       proximoCasa: timeCasa,
-      proximoVisitante: terceiro,
+      proximoVisitante,
       proximoDefensor: timeCasa,
     };
   }
 
   if (golsVisitante > golsCasa) {
+    const proximoVisitante = obterProximoDesafiante(
+      timeCasa,
+      timeVisitante,
+      quantidadeTimes,
+      ultimoQueSaiu,
+      timeCasa,
+    );
     return {
       vencedor: timeVisitante,
       quemFica: timeVisitante,
       quemSai: timeCasa,
       proximoCasa: timeVisitante,
-      proximoVisitante: terceiro,
+      proximoVisitante,
       proximoDefensor: timeVisitante,
     };
   }
@@ -180,13 +229,20 @@ export function decidirProximaPartida(params: {
   }
 
   const quemFica = quemSai === timeCasa ? timeVisitante : timeCasa;
+  const proximoVisitante = obterProximoDesafiante(
+    timeCasa,
+    timeVisitante,
+    quantidadeTimes,
+    ultimoQueSaiu,
+    quemSai,
+  );
 
   return {
     vencedor: "empate",
     quemFica,
     quemSai,
     proximoCasa: quemFica,
-    proximoVisitante: terceiro,
+    proximoVisitante,
     proximoDefensor: quemFica,
   };
 }
@@ -218,11 +274,19 @@ export function calcularClassificacaoDia(
     gols_visitante: number;
     vencedor: TimeLetra | "empate" | null;
   }>,
+  quantidadeTimes = 3,
 ): LinhaClassificacao[] {
+  const ativos: TimeLetra[] =
+    quantidadeTimes <= 2
+      ? ["A", "B"]
+      : quantidadeTimes >= 4
+        ? ["A", "B", "C", "D"]
+        : ["A", "B", "C"];
   const mapa: Record<TimeLetra, LinhaClassificacao> = {
     A: { time: "A", jogos: 0, vitorias: 0, empates: 0, derrotas: 0, golsPro: 0, golsContra: 0, saldo: 0 },
     B: { time: "B", jogos: 0, vitorias: 0, empates: 0, derrotas: 0, golsPro: 0, golsContra: 0, saldo: 0 },
     C: { time: "C", jogos: 0, vitorias: 0, empates: 0, derrotas: 0, golsPro: 0, golsContra: 0, saldo: 0 },
+    D: { time: "D", jogos: 0, vitorias: 0, empates: 0, derrotas: 0, golsPro: 0, golsContra: 0, saldo: 0 },
   };
 
   for (const p of partidasEncerradas) {
@@ -248,9 +312,9 @@ export function calcularClassificacaoDia(
     }
   }
 
-  const lista = Object.values(mapa).map((l) => ({
-    ...l,
-    saldo: l.golsPro - l.golsContra,
+  const lista = ativos.map((t) => ({
+    ...mapa[t],
+    saldo: mapa[t].golsPro - mapa[t].golsContra,
   }));
 
   return lista.sort((a, b) => {

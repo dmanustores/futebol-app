@@ -23,6 +23,7 @@ import { Toast } from "@/src/components/Toast";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { obterTimesAtivos, type TimeLetra } from "@/src/domain/sorteio/tipos";
 
 interface GrupoItem {
   id: string;
@@ -33,7 +34,7 @@ interface AlocacaoPublica {
   inscricaoId: string;
   membroId: string;
   apelido: string;
-  time: "A" | "B" | "C";
+  time: TimeLetra;
   papel: "goleiro" | "linha";
 }
 
@@ -58,6 +59,7 @@ interface TimesData {
   grupoNome: string;
   fuso: string;
   jogoDataHora: string;
+  quantidadeTimes?: number;
   podeGestao: boolean;
   partidaIniciada?: boolean;
   sorteioAutomaticoLiberado?: boolean;
@@ -168,6 +170,7 @@ export function TimesClient() {
           grupoNome: jsonSort.grupo?.nome ?? "",
           fuso: jsonSort.grupo?.fuso || "America/Sao_Paulo",
           jogoDataHora: jsonSort.jogo?.data_hora ?? "",
+          quantidadeTimes: jsonSort.limites?.quantidadeTimes ?? 3,
           podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
           partidaIniciada: Boolean(jsonSort.partidaIniciada),
           sorteioAutomaticoLiberado: jsonSort.sorteioAutomaticoLiberado,
@@ -425,11 +428,14 @@ export function TimesClient() {
     carregar,
   ]);
 
-  const times: Array<"A" | "B" | "C"> = ["A", "B", "C"];
+  const times = obterTimesAtivos(
+    dados?.quantidadeTimes ??
+      (dados?.alocacoes.some((a) => a.time === "D") ? 4 : 3),
+  );
   const [copiado, setCopiado] = useState(false);
 
   const ESTILO_TIME: Record<
-    "A" | "B" | "C",
+    TimeLetra,
     { header: string; badge: string; label: string }
   > = {
     A: {
@@ -446,6 +452,11 @@ export function TimesClient() {
       header: "bg-amber-600 text-white",
       badge: "bg-white/20 text-white",
       label: "Time C",
+    },
+    D: {
+      header: "bg-emerald-700 text-white",
+      badge: "bg-white/20 text-white",
+      label: "Time D",
     },
   };
 
@@ -615,8 +626,8 @@ export function TimesClient() {
             {partidaIniciada
               ? "Já há partida iniciada nesta rodada. O sorteio está bloqueado apenas para visualização."
               : dados?.podeGestao
-                ? "Realize e confirme o sorteio em Gestão → Sorteio para publicar os 3 times da rodada."
-                : "Assim que o ADM ou FISCAL confirmar o sorteio da rodada, os 3 times aparecerão aqui."}
+                ? `Realize e confirme o sorteio em Gestão → Sorteio para publicar os ${times.length} times da rodada.`
+                : `Assim que o ADM ou FISCAL confirmar o sorteio da rodada, os ${times.length} times aparecerão aqui.`}
           </p>
           {dados?.podeGestao && !partidaIniciada && (
             <div className="pt-1">

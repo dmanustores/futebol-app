@@ -1,6 +1,6 @@
 import {
   CONFIG_SORTEIO_PADRAO,
-  TIMES,
+  obterTimesAtivos,
   type AlocacaoSorteio,
   type ConfigSorteio,
   type TimeLetra,
@@ -29,14 +29,16 @@ export function calcularPenalidades(
   indiceRepeticaoAnterior = 0,
   config: ConfigSorteio = CONFIG_SORTEIO_PADRAO,
 ): ResultadoPenalidades {
+  const timesAtivos = obterTimesAtivos(config.quantidadeTimes);
   const detalhes: DetalhePenalidade[] = [];
-  const somaPorTime: Record<TimeLetra, number> = { A: 0, B: 0, C: 0 };
-  const niveisPorTime: Record<TimeLetra, number[]> = { A: [], B: [], C: [] };
+  const somaPorTime: Record<TimeLetra, number> = { A: 0, B: 0, C: 0, D: 0 };
+  const niveisPorTime: Record<TimeLetra, number[]> = { A: [], B: [], C: [], D: [] };
 
   const contagemNivelPorTime: Record<TimeLetra, Record<number, number>> = {
     A: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
     B: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
     C: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    D: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
   };
 
   for (const a of alocacoes) {
@@ -48,7 +50,7 @@ export function calcularPenalidades(
     }
   }
 
-  for (const t of TIMES) {
+  for (const t of timesAtivos) {
     niveisPorTime[t].sort((x, y) => y - x);
     const qtd5 = contagemNivelPorTime[t][5];
     const qtd4 = contagemNivelPorTime[t][4];
@@ -72,7 +74,7 @@ export function calcularPenalidades(
 
   // E3: Nível de estrelas mal distribuído (um time com >= 2 de um nível enquanto outro tem 0)
   for (let nivel = 1; nivel <= 5; nivel++) {
-    const counts = TIMES.map((t) => contagemNivelPorTime[t][nivel]);
+    const counts = timesAtivos.map((t) => contagemNivelPorTime[t][nivel]);
     const temDoisOuMais = counts.some((c) => c >= 2);
     const temZero = counts.some((c) => c === 0);
     if (temDoisOuMais && temZero) {
@@ -85,7 +87,7 @@ export function calcularPenalidades(
   }
 
   // E4: Diferença entre a soma de estrelas do time mais forte e do mais fraco acima da tolerância
-  const somas = TIMES.map((t) => somaPorTime[t]);
+  const somas = timesAtivos.map((t) => somaPorTime[t]);
   const diferenca = Math.max(...somas) - Math.min(...somas);
   if (diferenca > config.toleranciaEstrelas) {
     const excesso = diferenca - config.toleranciaEstrelas;
@@ -116,12 +118,17 @@ export function calcularPenalidades(
  * 3. Quando um time reúne 5★ + 4★, compensa pareando com jogadores 1★/2★ em vez de montar 5,4,3,2.
  * 4. Reduz a variância entre as somas dos times.
  */
-export function calcularScoreEquilibrioFino(alocacoes: AlocacaoSorteio[]): number {
-  const somaPorTime: Record<TimeLetra, number> = { A: 0, B: 0, C: 0 };
+export function calcularScoreEquilibrioFino(
+  alocacoes: AlocacaoSorteio[],
+  quantidadeTimes = 3,
+): number {
+  const timesAtivos = obterTimesAtivos(quantidadeTimes);
+  const somaPorTime: Record<TimeLetra, number> = { A: 0, B: 0, C: 0, D: 0 };
   const contagem: Record<TimeLetra, Record<number, number>> = {
     A: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
     B: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
     C: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    D: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
   };
   let totalEstrelasLinha = 0;
   let totalUmEstrelaNoJogo = 0;
@@ -136,13 +143,13 @@ export function calcularScoreEquilibrioFino(alocacoes: AlocacaoSorteio[]): numbe
     }
   }
 
-  const somas = TIMES.map((t) => somaPorTime[t]);
+  const somas = timesAtivos.map((t) => somaPorTime[t]);
   const diferenca = Math.max(...somas) - Math.min(...somas);
-  const media = totalEstrelasLinha / TIMES.length;
+  const media = totalEstrelasLinha / timesAtivos.length;
   const variancia = somas.reduce((acc, s) => acc + (s - media) ** 2, 0);
 
   let penalidadeTopo = 0;
-  for (const t of TIMES) {
+  for (const t of timesAtivos) {
     const c = contagem[t];
     if (c[5] >= 1 && c[4] >= 1) {
       // Prefere separar 5★ e 4★ em times distintos quando possível

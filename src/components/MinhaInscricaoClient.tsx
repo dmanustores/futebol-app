@@ -810,9 +810,154 @@ export function MinhaInscricaoClient() {
                         </div>
                       )}
 
+                      <div>
+                        <input
+                          id="comprovante-pix-arquivo"
+                          type="file"
+                          accept="image/jpeg,image/png,application/pdf"
+                          disabled={analisandoArquivo || enviandoComprovante}
+                          onChange={(e) => {
+                            void aoSelecionarArquivo(
+                              e.target.files?.[0] ?? null,
+                            );
+                          }}
+                          className="sr-only"
+                        />
+
+                        {analisandoArquivo ? (
+                          <div className="flex items-center gap-3 rounded-xl border-2 border-[#0066e6] bg-[#e8f4ff] px-3.5 py-3 text-left dark:border-[#3b82f6] dark:bg-[#0d2142]">
+                            <span
+                              aria-hidden="true"
+                              className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-[#0066e6]/30 border-t-[#0066e6]"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-extrabold text-[#021849] dark:text-white">
+                                Lendo comprovante Pix...
+                              </p>
+                              <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                                Preenchendo código E... e data automaticamente
+                              </p>
+                            </div>
+                          </div>
+                        ) : resumoAnalise && !erroArquivo ? (
+                          <div className="space-y-2.5 rounded-xl border-2 border-emerald-400 bg-emerald-50 p-3.5 text-xs text-emerald-900 dark:border-emerald-600/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
+                                  {PIX_MENSAGENS.comprovanteValidadoTitulo(
+                                    tomMensagens,
+                                  )}
+                                  {resumoAnalise.valor !== null
+                                    ? ` · R$ ${resumoAnalise.valor.toFixed(2).replace(".", ",")}`
+                                    : ""}
+                                </p>
+                                {resumoAnalise.destinatario_nome && (
+                                  <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300">
+                                    Destinatário:{" "}
+                                    <strong>
+                                      {resumoAnalise.destinatario_nome}
+                                    </strong>
+                                  </p>
+                                )}
+                              </div>
+                              <label
+                                htmlFor="comprovante-pix-arquivo"
+                                className="shrink-0 cursor-pointer rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-[#0b1930] dark:text-emerald-200"
+                              >
+                                Trocar
+                              </label>
+                            </div>
+
+                            {resumoAnalise.preencheuCodigo &&
+                              statusCodigoPix?.valido && (
+                                <div className="rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-[11px] text-[#1a1a2e] dark:border-emerald-800/60 dark:bg-[#0b1930]/80 dark:text-white">
+                                  <p className="font-semibold text-emerald-800 dark:text-emerald-300">
+                                    Dados preenchidos automaticamente:
+                                  </p>
+                                  <p className="mt-0.5 break-all font-mono text-[11px] text-[#1a1a2e] dark:text-white">
+                                    {codigoNormalizado}
+                                  </p>
+                                  {dataHoraPix && (
+                                    <p className="mt-0.5 text-[#5a6270] dark:text-[#94a3b8]">
+                                      Data/hora:{" "}
+                                      {formatarDataHoraFuso(
+                                        new Date(dataHoraPix).toISOString(),
+                                        fuso,
+                                      )}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+
+                            {!resumoAnalise.preencheuCodigo && (
+                              <p className="font-medium text-emerald-800 dark:text-emerald-200">
+                                Não foi possível ler o ID da transação na
+                                imagem. Cole o código (32 caracteres, começa com
+                                E) abaixo.
+                              </p>
+                            )}
+
+                            {resumoAnalise.aviso && (
+                              <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                                {resumoAnalise.aviso}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <label
+                            htmlFor="comprovante-pix-arquivo"
+                            className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed px-3.5 py-3 text-left transition ${
+                              erroArquivo
+                                ? "border-red-400 bg-red-50/70 hover:bg-red-50 dark:border-red-500/70 dark:bg-red-950/30"
+                                : "border-[#0066e6] bg-[#e8f4ff]/70 hover:bg-[#e8f4ff] dark:border-[#3b82f6] dark:bg-[#0d2142] dark:hover:bg-[#122b54]"
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base font-bold text-white shadow-sm ${
+                                erroArquivo ? "bg-red-600" : "bg-[#0066e6]"
+                              }`}
+                            >
+                              ↑
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-[#021849] dark:text-white">
+                                {erroArquivo
+                                  ? "Toque para enviar outro comprovante"
+                                  : "Toque para enviar o comprovante Pix"}
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-[#475569] dark:text-[#94a3b8]">
+                                JPG, PNG ou PDF até 2 MB · leitura automática
+                              </p>
+                              {arquivo && !erroArquivo && (
+                                <span className="mt-1 inline-block max-w-full truncate rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#1a1a2e] shadow-xs dark:bg-[#162a4a] dark:text-white">
+                                  {arquivo.name}
+                                </span>
+                              )}
+                            </div>
+                          </label>
+                        )}
+
+                        {erroArquivo && (
+                          <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                            {erroArquivo}
+                          </p>
+                        )}
+                      </div>
+
                       {titularesPendentesElegiveis.length > 0 && (
-                        <div className="space-y-2.5 rounded-xl border border-[#e2e8f0] bg-white p-3">
-                          <label className="flex cursor-pointer items-start gap-2.5 text-xs font-semibold text-[#1a1a2e]">
+                        <div
+                          className={`space-y-2.5 rounded-xl border p-3 transition ${
+                            !pagarParaOutros &&
+                            resumoAnalise?.valor !== null &&
+                            resumoAnalise?.valor !== undefined &&
+                            jogo &&
+                            resumoAnalise.valor >= jogo.valor * 2 - 0.01
+                              ? "border-amber-400 bg-amber-50/70 dark:border-amber-500/70 dark:bg-amber-950/30"
+                              : "border-[#e2e8f0] bg-white dark:border-[#1e3458] dark:bg-[#0d1c36]"
+                          }`}
+                        >
+                          <label className="flex cursor-pointer items-start gap-2.5 text-xs font-bold text-[#1a1a2e] dark:text-white">
                             <input
                               type="checkbox"
                               checked={pagarParaOutros}
@@ -825,19 +970,24 @@ export function MinhaInscricaoClient() {
                                   setBuscaPixConjunto("");
                                 }
                               }}
-                              className="mt-0.5 h-4 w-4 rounded border-[#cbd5e1] text-[#0066e6] focus:ring-[#0066e6]"
+                              className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#cbd5e1] text-[#0066e6] focus:ring-[#0066e6]"
                             />
                             <span>
-                              Este Pix também paga outra(s) vaga(s) da lista
-                              <span className="mt-0.5 block font-normal text-[#5a6270]">
-                                Válido para titulares e seus convidados com Pix
-                                pendente (suplentes pagam após entrar na lista).
+                              Pagamento em conjunto (2+ jogadores)
+                              <span className="mt-0.5 block text-[11px] font-normal text-[#5a6270] dark:text-[#94a3b8]">
+                                {!pagarParaOutros &&
+                                resumoAnalise?.valor !== null &&
+                                resumoAnalise?.valor !== undefined &&
+                                jogo &&
+                                resumoAnalise.valor >= jogo.valor * 2 - 0.01
+                                  ? `O comprovante é de R$ ${resumoAnalise.valor.toFixed(2).replace(".", ",")}. Marque aqui para selecionar o(s) outro(s) jogador(es).`
+                                  : "Marque se este Pix também paga outro(s) titular(es) ou convidado(s)."}
                               </span>
                             </span>
                           </label>
 
                           {pagarParaOutros && (
-                            <div className="space-y-2.5 border-t border-[#e2e8f0] pt-2.5">
+                            <div className="space-y-2.5 border-t border-[#e2e8f0] pt-2.5 dark:border-[#1e3458]">
                               {meusConvidadosPendentes.length > 0 && (
                                 <div className="space-y-1.5">
                                   <p className="text-[11px] font-bold uppercase tracking-wide text-[#0066e6]">
@@ -965,141 +1115,6 @@ export function MinhaInscricaoClient() {
                           )}
                         </div>
                       )}
-
-                      <div>
-                        <input
-                          id="comprovante-pix-arquivo"
-                          type="file"
-                          accept="image/jpeg,image/png,application/pdf"
-                          disabled={analisandoArquivo || enviandoComprovante}
-                          onChange={(e) => {
-                            void aoSelecionarArquivo(
-                              e.target.files?.[0] ?? null,
-                            );
-                          }}
-                          className="sr-only"
-                        />
-
-                        {analisandoArquivo ? (
-                          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-[#0066e6] bg-[#e8f4ff] px-4 py-6 text-center">
-                            <span
-                              aria-hidden="true"
-                              className="h-7 w-7 animate-spin rounded-full border-3 border-[#0066e6]/30 border-t-[#0066e6]"
-                            />
-                            <p className="text-sm font-extrabold text-[#021849]">
-                              Lendo comprovante Pix...
-                            </p>
-                            <p className="text-xs text-[#5a6270]">
-                              Validando arquivo e preenchendo código E... e data
-                              automaticamente
-                            </p>
-                          </div>
-                        ) : resumoAnalise && !erroArquivo ? (
-                          <div className="space-y-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 text-xs text-emerald-900">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-sm font-extrabold text-emerald-900">
-                                  {PIX_MENSAGENS.comprovanteValidadoTitulo(
-                                    tomMensagens,
-                                  )}
-                                  {resumoAnalise.valor !== null
-                                    ? ` · R$ ${resumoAnalise.valor.toFixed(2).replace(".", ",")}`
-                                    : ""}
-                                </p>
-                                {resumoAnalise.destinatario_nome && (
-                                  <p className="mt-0.5 text-xs text-emerald-800">
-                                    Destinatário:{" "}
-                                    <strong>
-                                      {resumoAnalise.destinatario_nome}
-                                    </strong>
-                                  </p>
-                                )}
-                              </div>
-                              <label
-                                htmlFor="comprovante-pix-arquivo"
-                                className="shrink-0 cursor-pointer rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
-                              >
-                                Trocar
-                              </label>
-                            </div>
-
-                            {resumoAnalise.preencheuCodigo &&
-                              statusCodigoPix?.valido && (
-                                <div className="rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-[11px] text-[#1a1a2e]">
-                                  <p className="font-semibold text-emerald-800">
-                                    Dados preenchidos automaticamente:
-                                  </p>
-                                  <p className="mt-0.5 break-all font-mono text-[11px] text-[#1a1a2e]">
-                                    {codigoNormalizado}
-                                  </p>
-                                  {dataHoraPix && (
-                                    <p className="mt-0.5 text-[#5a6270]">
-                                      Data/hora:{" "}
-                                      {formatarDataHoraFuso(
-                                        new Date(dataHoraPix).toISOString(),
-                                        fuso,
-                                      )}
-                                    </p>
-                                  )}
-                                </div>
-                              )}
-
-                            {!resumoAnalise.preencheuCodigo && (
-                              <p className="font-medium text-emerald-800">
-                                Não foi possível ler o ID da transação na
-                                imagem. Cole o código (32 caracteres, começa com
-                                E) abaixo.
-                              </p>
-                            )}
-
-                            {resumoAnalise.aviso && (
-                              <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800">
-                                {resumoAnalise.aviso}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <label
-                            htmlFor="comprovante-pix-arquivo"
-                            className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition ${
-                              erroArquivo
-                                ? "border-red-400 bg-red-50/70 hover:bg-red-50"
-                                : "border-[#0066e6] bg-[#e8f4ff]/70 hover:bg-[#e8f4ff]"
-                            }`}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={`flex h-11 w-11 items-center justify-center rounded-full text-lg font-bold text-white shadow-sm ${
-                                erroArquivo ? "bg-red-600" : "bg-[#0066e6]"
-                              }`}
-                            >
-                              ↑
-                            </span>
-                            <div>
-                              <p className="text-sm font-extrabold text-[#021849]">
-                                {erroArquivo
-                                  ? "Toque para enviar outro comprovante"
-                                  : "Toque para enviar o comprovante Pix"}
-                              </p>
-                              <p className="mt-1 text-xs text-[#5a6270]">
-                                Print (JPG/PNG) ou PDF até 2 MB · o código E...
-                                e a data são preenchidos automaticamente
-                              </p>
-                            </div>
-                            {arquivo && !erroArquivo && (
-                              <span className="max-w-full truncate rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#1a1a2e] shadow-xs">
-                                {arquivo.name}
-                              </span>
-                            )}
-                          </label>
-                        )}
-
-                        {erroArquivo && (
-                          <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-                            {erroArquivo}
-                          </p>
-                        )}
-                      </div>
 
                       <div className="flex justify-center">
                         <button

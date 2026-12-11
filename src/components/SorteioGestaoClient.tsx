@@ -28,6 +28,7 @@ import {
   obterNomeTime,
   type NomesTimesJogo,
 } from "@/src/domain/coletes";
+import { obterTimesAtivos, type TimeLetra } from "@/src/domain/sorteio/tipos";
 
 interface GrupoItem {
   id: string;
@@ -58,7 +59,7 @@ interface AlocacaoItem {
   inscricaoId: string;
   membroId: string;
   apelido: string;
-  time: "A" | "B" | "C";
+  time: TimeLetra;
   papel: "goleiro" | "linha";
   estrelas: number | null;
   ehConvidado?: boolean;
@@ -87,6 +88,7 @@ interface SorteioGestaoResponse {
   jogo: { id: string; data_hora: string; status: string };
   nomesTimes?: NomesTimesJogo;
   limites?: {
+    quantidadeTimes?: number;
     jogadoresLinhaPorTime: number;
     jogadoresPorTime: number;
     vagasTitulares: number;
@@ -131,7 +133,7 @@ interface SorteioGestaoResponse {
   penalidades: {
     total: number;
     detalhes: Array<{ codigo: string; descricao: string; pontos: number }>;
-    somaPorTime: Record<"A" | "B" | "C", number>;
+    somaPorTime: Record<TimeLetra, number>;
   } | null;
   repeticao: {
     anterior: { indicePercentual: number };
@@ -144,7 +146,7 @@ interface SorteioGestaoResponse {
   } | null;
 }
 
-const TIMES: Array<"A" | "B" | "C"> = ["A", "B", "C"];
+const _TIMES_PADRAO: TimeLetra[] = ["A", "B", "C"];
 
 export function SorteioGestaoClient() {
   const router = useRouter();
@@ -422,7 +424,7 @@ export function SorteioGestaoClient() {
 
   async function moverJogador(
     inscricaoId: string,
-    time: "A" | "B" | "C" | null,
+    time: TimeLetra | null,
     papel?: "goleiro" | "linha",
   ) {
     if (!dados?.sorteio?.id || dados.partidaIniciada) return;
@@ -565,6 +567,9 @@ export function SorteioGestaoClient() {
   const vagasTitulares = dados?.limites?.vagasTitulares ?? 15;
   const jogadoresPorTime = dados?.limites?.jogadoresPorTime ?? 5;
   const jogadoresLinhaPorTime = dados?.limites?.jogadoresLinhaPorTime ?? 4;
+  const timesAtivos = obterTimesAtivos(
+    dados?.limites?.quantidadeTimes ?? 3,
+  );
   const sorteioAutomaticoLiberado = dados?.sorteioAutomaticoLiberado ?? false;
   const sorteioAntecipadoLiberado = Boolean(dados?.sorteioAntecipadoLiberado);
   const motivoBloqueioHorario = dados?.motivoBloqueioHorario ?? null;
@@ -687,7 +692,7 @@ export function SorteioGestaoClient() {
             </div>
 
             <div className="space-y-3">
-              {TIMES.filter((t) => t !== jogadorParaTrocar.time).map((dest) => {
+              {timesAtivos.filter((t) => t !== jogadorParaTrocar.time).map((dest) => {
                 const jogadoresDest = dados.alocacoes
                   .filter((a) => a.time === dest)
                   .sort((a, b) =>
@@ -748,7 +753,7 @@ export function SorteioGestaoClient() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 border-t border-[#e2e8f0] pt-3">
-              {TIMES.filter((t) => t !== jogadorParaTrocar.time).map((dest) => (
+              {timesAtivos.filter((t) => t !== jogadorParaTrocar.time).map((dest) => (
                 <button
                   key={dest}
                   type="button"
@@ -785,7 +790,7 @@ export function SorteioGestaoClient() {
           Sorteio de times
         </h1>
         <p className="text-sm text-[#5a6270]">
-          {titulares.length}/{vagasTitulares} titulares · {qtdGoleiros} goleiro(s) · 3 times (1 gol + {jogadoresLinhaPorTime} linha)
+          {titulares.length}/{vagasTitulares} titulares · {qtdGoleiros} goleiro(s) · {timesAtivos.length} times (1 gol + {jogadoresLinhaPorTime} linha)
         </p>
       </div>
 
@@ -841,8 +846,8 @@ export function SorteioGestaoClient() {
               )}
 
               {/* 3 colunas: Time A, Time B, Time C */}
-              <div className="grid gap-4 md:grid-cols-3">
-                {TIMES.map((letra) => {
+              <div className={`grid gap-4 ${timesAtivos.length === 2 ? "md:grid-cols-2" : timesAtivos.length === 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>
+                {timesAtivos.map((letra) => {
                   const membrosTime = dados.alocacoes
                     .filter((a) => a.time === letra)
                     .sort((a, b) =>
@@ -980,7 +985,7 @@ export function SorteioGestaoClient() {
                           </span>
                         </div>
                         <div className="flex gap-1.5">
-                          {TIMES.map((letra) => (
+                          {timesAtivos.map((letra) => (
                             <button
                               key={letra}
                               type="button"
@@ -1568,8 +1573,8 @@ export function SorteioGestaoClient() {
               </section>
 
               {/* 3 colunas: Time A, Time B, Time C */}
-              <div className="grid gap-4 md:grid-cols-3">
-                {TIMES.map((letra) => {
+              <div className={`grid gap-4 ${timesAtivos.length === 2 ? "md:grid-cols-2" : timesAtivos.length === 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>
+                {timesAtivos.map((letra) => {
                   const membrosTime = dados.alocacoes
                     .filter((a) => a.time === letra)
                     .sort((a, b) =>
@@ -1721,7 +1726,7 @@ export function SorteioGestaoClient() {
                         </div>
 
                         <div className="flex gap-1.5">
-                          {TIMES.map((letra) => (
+                          {timesAtivos.map((letra) => (
                             <button
                               key={letra}
                               type="button"

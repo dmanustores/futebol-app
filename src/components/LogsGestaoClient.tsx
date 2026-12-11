@@ -37,10 +37,10 @@ interface ResumoTimeLogView {
 function formatarDetalhesLog(l: LogItem): string {
   if (!l.depois) return l.entidade;
   const times = l.depois.times as
-    | Partial<Record<"A" | "B" | "C", ResumoTimeLogView>>
+    | Partial<Record<"A" | "B" | "C" | "D", ResumoTimeLogView>>
     | undefined;
-  if (times && (times.A || times.B || times.C)) {
-    const partes = (["A", "B", "C"] as const)
+  if (times && (times.A || times.B || times.C || times.D)) {
+    const partes = (["A", "B", "C", "D"] as const)
       .map((letra) => {
         const t = times[letra];
         if (!t?.jogadores) return null;

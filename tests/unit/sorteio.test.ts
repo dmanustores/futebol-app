@@ -395,4 +395,43 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
     });
     assert.equal(mesmaPessoa.success, false);
   });
+
+  it("gera sorteio válido e equilibrado para 2 times (A, B) e 4 times (A, B, C, D)", () => {
+    const titulares2Times = criarTitulares(2, [5, 4, 4, 3, 3, 2, 2, 1]);
+    const res2 = gerarSorteioAutomatico(titulares2Times, [], {
+      ...CONFIG_SORTEIO_PADRAO,
+      quantidadeTimes: 2,
+    });
+    assert.equal(res2.ok, true);
+    if (res2.ok) {
+      const val2 = validarRegrasDuras(res2.alocacoes, {
+        jogadoresPorTime: 5,
+        quantidadeTimes: 2,
+      });
+      assert.equal(val2.valido, true);
+      assert.equal(res2.alocacoes.filter((a) => a.time === "A").length, 5);
+      assert.equal(res2.alocacoes.filter((a) => a.time === "B").length, 5);
+      assert.equal(res2.alocacoes.filter((a) => a.time === "C" || a.time === "D").length, 0);
+    }
+
+    const titulares4Times = criarTitulares(
+      4,
+      [5, 5, 4, 4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1],
+    );
+    const res4 = gerarSorteioAutomatico(titulares4Times, [], {
+      ...CONFIG_SORTEIO_PADRAO,
+      quantidadeTimes: 4,
+    });
+    assert.equal(res4.ok, true);
+    if (res4.ok) {
+      const val4 = validarRegrasDuras(res4.alocacoes, {
+        jogadoresPorTime: 5,
+        quantidadeTimes: 4,
+      });
+      assert.equal(val4.valido, true);
+      for (const t of ["A", "B", "C", "D"] as const) {
+        assert.equal(res4.alocacoes.filter((a) => a.time === t).length, 5);
+      }
+    }
+  });
 });

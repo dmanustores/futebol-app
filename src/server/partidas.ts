@@ -56,6 +56,7 @@ export async function encerrarPartidasExpiradasDoJogo(
   opcoes?: {
     partidasPreCarregadas?: PartidaExpiracaoRow[];
     nomesTimes?: NomesTimesJogo;
+    quantidadeTimes?: number;
   },
 ): Promise<ResumoEncerramentoAutomatico> {
   const db = getDb();
@@ -146,6 +147,18 @@ export async function encerrarPartidasExpiradasDoJogo(
       continue;
     }
 
+    const cfgObj =
+      grupoConfig && typeof grupoConfig === "object" && !Array.isArray(grupoConfig)
+        ? (grupoConfig as Record<string, unknown>)
+        : {};
+    const quantidadeTimes =
+      opcoes?.quantidadeTimes ??
+      (typeof cfgObj.quantidade_times === "number" &&
+      Number.isInteger(cfgObj.quantidade_times) &&
+      cfgObj.quantidade_times >= 2 &&
+      cfgObj.quantidade_times <= 4
+        ? cfgObj.quantidade_times
+        : 3);
     const decisao = decidirProximaPartida({
       timeCasa: p.time_casa as TimeLetra,
       timeVisitante: p.time_visitante as TimeLetra,
@@ -153,6 +166,7 @@ export async function encerrarPartidasExpiradasDoJogo(
       golsVisitante: golsVis,
       timeDefensor: (p.time_defensor as TimeLetra | null) ?? null,
       regraEmpate: cfg.regra_empate,
+      quantidadeTimes,
     });
 
     const segundosRestantesNaRetomada = Math.max(0, duracao - base);

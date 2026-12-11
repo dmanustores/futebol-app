@@ -204,10 +204,20 @@ export async function GET(
   const partidaAtiva =
     partidas.find((p) => p.status !== "encerrada") ?? null;
 
+  const quantidadeTimes =
+    configObj &&
+    typeof configObj.quantidade_times === "number" &&
+    Number.isInteger(configObj.quantidade_times) &&
+    configObj.quantidade_times >= 2 &&
+    configObj.quantidade_times <= 4
+      ? configObj.quantidade_times
+      : 3;
+
   // Sugestão para próxima partida
   const inicial = sugerirConfrontoInicial(
     configPartidas.ordem_inicio_partidas,
     jogoId,
+    quantidadeTimes,
   );
   let sugestaoProxima: {
     time_casa: TimeLetra;
@@ -221,6 +231,8 @@ export async function GET(
 
   if (encerradas.length > 0) {
     const ultima = encerradas[encerradas.length - 1];
+    const penultima =
+      encerradas.length > 1 ? encerradas[encerradas.length - 2] : null;
     const dec = decidirProximaPartida({
       timeCasa: ultima.time_casa as TimeLetra,
       timeVisitante: ultima.time_visitante as TimeLetra,
@@ -229,6 +241,8 @@ export async function GET(
       timeDefensor: (ultima.time_defensor as TimeLetra | null) ?? null,
       regraEmpate: configPartidas.regra_empate,
       quemSaiManual: (ultima.proximo_fora as TimeLetra | null) ?? null,
+      quantidadeTimes,
+      ultimoQueSaiu: (penultima?.proximo_fora as TimeLetra | null) ?? null,
     });
     sugestaoProxima = {
       time_casa: dec.proximoCasa,
@@ -245,6 +259,7 @@ export async function GET(
       gols_visitante: Number(p.gols_visitante),
       vencedor: (p.vencedor as TimeLetra | "empate" | null) ?? null,
     })),
+    quantidadeTimes,
   );
 
   const ranking = calcularRankingJogadores(eventos, jogadoresTimes);
@@ -273,6 +288,7 @@ export async function GET(
       plano: planoGrupo,
     },
     configPartidas,
+    quantidadeTimes,
     coletesCores,
     nomesTimes,
     partidasDiaEncerradas: Boolean(jogo.partidas_encerradas_em),
