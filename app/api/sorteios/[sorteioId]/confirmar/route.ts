@@ -127,7 +127,7 @@ export async function POST(
     blocosTimes.push(`📅 ${formatarDataHoraFuso(jogoRow.data_hora, fuso)}`);
   }
 
-  for (const letra of ["A", "B", "C"] as const) {
+  for (const letra of ["A", "B", "C", "D"] as const) {
     const jogs = avaliacao.alocacoes
       .filter((a) => a.time === letra)
       .sort((a, b) =>
@@ -138,7 +138,7 @@ export async function POST(
     blocosTimes.push("", `*Time ${letra}:*`);
     for (const j of jogs) {
       blocosTimes.push(
-        j.papel === "goleiro" ? `🧤 ${j.apelido} (Goleiro)` : `• ${j.apelido}`,
+        j.papel === "goleiro" ? `• ${j.apelido} 🧤 (Goleiro)` : `• ${j.apelido}`,
       );
     }
   }

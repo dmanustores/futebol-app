@@ -963,7 +963,7 @@ async function responderClima(supabase, grupo, cfg) {
   const fuso = grupo.fuso || "America/Sao_Paulo";
   const { dataLocal, horaLocal } = obterPartesIsoNoFuso(jogo.data_hora, fuso);
   const chaveAlvo = `${dataLocal}T${horaLocal}`;
-  const chaveCache = `${grupo.id}:${chaveAlvo}`;
+  const chaveCache = `${grupo.id}:${lat.toFixed(3)},${lng.toFixed(3)}:${chaveAlvo}`;
 
   let clima = null;
   const emCache = cacheClima.get(chaveCache);
