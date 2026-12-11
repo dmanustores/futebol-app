@@ -177,10 +177,7 @@ export function PartidasClient() {
   );
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
-    grupos,
-    grupoIdQuery,
-  );
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [jogoId, setJogoId] = useState<string | null>(null);
   const [dados, setDados] = useState<PartidasResponse | null>(null);
   const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
@@ -1090,23 +1087,6 @@ export function PartidasClient() {
             </div>
           )}
         </div>
-
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setCarregando(true);
-              setGrupoId(e.target.value);
-            }}
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:h-10 sm:w-auto"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        )}
       </div>
 
       {/* Abas Hoje / Histórico */}

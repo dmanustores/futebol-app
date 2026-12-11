@@ -143,10 +143,7 @@ export function RankingClient() {
 
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
-    grupos,
-    grupoIdQuery,
-  );
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [periodo, setPeriodo] = useState<PeriodoRanking>("temporada");
   const [aba, setAba] = useState<AbaRanking>("gols");
   const [dados, setDados] = useState<RankingV2Response | null>(null);
@@ -267,36 +264,15 @@ export function RankingClient() {
       <VoltarMaisTopo />
 
       {/* Cabeçalho */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e] dark:text-[#f1f5f9]">
-            Ranking dos jogadores
-          </h1>
-          <p className="text-xs text-[#5a6270] dark:text-[#9fb3d1]">
-            {dados
-              ? `${dados.grupo.nome} · ${periodo === "temporada" ? `Temporada ${dados.ano}` : periodoMeta.label}`
-              : "Estatísticas individuais do grupo"}
-          </p>
-        </div>
-
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setErro(null);
-              setCarregando(true);
-              setGrupoId(e.target.value);
-            }}
-            aria-label="Selecionar grupo"
-            className="min-h-11 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#f1f5f9]"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        )}
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e] dark:text-[#f1f5f9]">
+          Ranking dos jogadores
+        </h1>
+        <p className="text-xs text-[#5a6270] dark:text-[#9fb3d1]">
+          {dados
+            ? `${dados.grupo.nome} · ${periodo === "temporada" ? `Temporada ${dados.ano}` : periodoMeta.label}`
+            : "Estatísticas individuais do grupo"}
+        </p>
       </div>
 
       {/* Seletor de período */}

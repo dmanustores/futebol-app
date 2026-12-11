@@ -1,9 +1,12 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { obterComunicadosPendentesDeduplicado } from "@/src/lib/comunicados-cache";
 import { Sparkles } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { resolverGrupoId } from "@/src/components/GruposProvider";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
@@ -82,15 +85,21 @@ function renderizarTextoAviso(texto: string) {
   });
 }
 
-export function MuralAvisosClient({
+function MuralAvisosConteudo({
   grupos,
 }: {
   grupos: Array<{ id: string; nome: string }>;
 }) {
-  const [grupoId, setGrupoId] = useState(grupos[0]?.id ?? "");
+  const searchParams = useSearchParams();
+  const grupoSalvo = useGrupoSalvo();
+  const grupoIdQuery = searchParams.get("grupoId") ?? "";
+  const grupoId = resolverGrupoId(grupos, grupoIdQuery, grupoSalvo);
+  const grupoAtivo = grupos.find((g) => g.id === grupoId) ?? grupos[0] ?? null;
+
   const [avisos, setAvisos] = useState<AvisoItem[]>([]);
   const [novidades, setNovidades] = useState<NovidadeAtiva[]>([]);
-  const [carregando, setCarregando] = useState(Boolean(grupos[0]?.id));
+  const [grupoCarregadoId, setGrupoCarregadoId] = useState<string | null>(null);
+  const carregando = Boolean(grupoId) && grupoCarregadoId !== grupoId;
 
   useEffect(() => {
     let ativo = true;
@@ -118,7 +127,7 @@ export function MuralAvisosClient({
         setAvisos(data.avisos ?? []);
       })
       .finally(() => {
-        if (ativo) setCarregando(false);
+        if (ativo) setGrupoCarregadoId(grupoId);
       });
     return () => {
       ativo = false;
@@ -133,22 +142,6 @@ export function MuralAvisosClient({
         <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
           Mural de avisos
         </h2>
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setCarregando(true);
-              setGrupoId(e.target.value);
-            }}
-            className="min-h-11 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        )}
       </div>
 
       {novidades.length > 0 && (
@@ -226,6 +219,27 @@ export function MuralAvisosClient({
           ))}
         </ul>
       )}
+
+      {grupoAtivo && (
+        <div className="mt-3 flex justify-end">
+          <span className="rounded-full border border-[#bfdbfe] bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0d2147] dark:text-[#7cc4ff]">
+            {grupoAtivo.nome}
+          </span>
+        </div>
+      )}
     </section>
+  );
+}
+
+export function MuralAvisosClient({
+  grupos,
+}: {
+  grupos: Array<{ id: string; nome: string }>;
+}) {
+  if (grupos.length === 0) return null;
+  return (
+    <Suspense fallback={null}>
+      <MuralAvisosConteudo grupos={grupos} />
+    </Suspense>
   );
 }

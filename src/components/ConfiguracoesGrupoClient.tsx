@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
   LEMBRETE_VAGAS_CONFIG_PADRAO,
@@ -71,8 +72,7 @@ export function ConfiguracoesGrupoClient() {
   const grupos = gruposExtras ?? (gruposCtx as GrupoItem[]);
   const setGrupos = (updater: (prev: GrupoItem[]) => GrupoItem[]) =>
     setGruposExtras((prev) => updater(prev ?? (gruposCtx as GrupoItem[])));
-  const [grupoSelecionadoId, setGrupoId] = useState<string>(grupoParam ?? "");
-  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoParam);
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoParam);
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
   const [form, setForm] = useState<GrupoFormValores>(GRUPO_FORM_INICIAL);
   const [podeEditar, setPodeEditar] = useState(false);
@@ -392,31 +392,11 @@ export function ConfiguracoesGrupoClient() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            {tituloPagina}
-          </h1>
-          <p className="mt-1 text-sm text-[#5a6270]">{subtituloPagina}</p>
-        </div>
-
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setErro(null);
-              setMensagem(null);
-              setGrupoId(e.target.value);
-            }}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:w-auto"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        )}
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+          {tituloPagina}
+        </h1>
+        <p className="mt-1 text-sm text-[#5a6270]">{subtituloPagina}</p>
       </div>
 
       {/* Seções de Configurações do Grupo no padrão de cards do Painel de Gestão */}

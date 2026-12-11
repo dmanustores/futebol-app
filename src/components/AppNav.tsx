@@ -415,7 +415,6 @@ export function AppNav({
                   <span className="flex min-w-0 items-center gap-2.5">
                     <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-[#021849]">
                       <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                        <span className="absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full bg-red-400 opacity-75" />
                         <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
                       </span>
                       <Bell className="h-3.5 w-3.5" strokeWidth={ICON_STROKE} aria-hidden="true" />

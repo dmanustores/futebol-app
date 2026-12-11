@@ -134,10 +134,7 @@ export function MinhaInscricaoClient() {
 
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
-    grupos,
-    grupoIdQuery,
-  );
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [dados, setDados] = useState<JogoAtualResponse | null>(null);
   const [formaPagamento, setFormaPagamento] = useState<
     "pix" | "dinheiro" | "cartao"
@@ -599,31 +596,12 @@ export function MinhaInscricaoClient() {
         onConfirmar={executarCancelarInscricao}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Minha inscrição
-          </h1>
-          {dados?.grupo && (
-            <p className="text-sm text-[#5a6270]">{dados.grupo.nome}</p>
-          )}
-        </div>
-
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setCarregando(true);
-              setGrupoId(e.target.value);
-            }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+          Minha inscrição
+        </h1>
+        {dados?.grupo && (
+          <p className="text-sm text-[#5a6270]">{dados.grupo.nome}</p>
         )}
       </div>
 

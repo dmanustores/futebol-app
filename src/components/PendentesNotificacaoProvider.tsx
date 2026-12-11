@@ -168,7 +168,16 @@ export function PendentesNotificacaoProvider({
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.pendentes)) {
-        setPendentes(data.pendentes as PendenteResumo[]);
+        const novos = data.pendentes as PendenteResumo[];
+        setPendentes((atual) => {
+          if (
+            atual.length === novos.length &&
+            atual.every((item, i) => item.id === novos[i]?.id)
+          ) {
+            return atual;
+          }
+          return novos;
+        });
       }
     } catch {
       // Silencioso para não incomodar em oscilações momentâneas de rede
@@ -500,8 +509,7 @@ export function PendentesBannerInsistente() {
       <div className="flex min-w-0 items-center gap-3">
         <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
           <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
-            <span className="absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full bg-red-500 opacity-75" />
-            <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-red-600" />
+            <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-red-600 ring-2 ring-amber-500" />
           </span>
           <svg
             aria-hidden="true"

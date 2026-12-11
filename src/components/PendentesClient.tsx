@@ -4,7 +4,8 @@ import { useMemo, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { AppLoader } from "@/src/components/AppLoader";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
 import { PageContainer } from "@/src/components/PageContainer";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 
@@ -44,8 +45,7 @@ export function PendentesClient() {
   const grupos = gruposExtras ?? gruposIniciais;
   const setGrupos = (updater: (prev: GrupoItem[]) => GrupoItem[]) =>
     setGruposExtras((prev) => updater(prev ?? gruposIniciais));
-  const [grupoSelecionadoId, setGrupoId] = useState<string>("");
-  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [pendentes, setPendentes] = useState<PendenteItem[]>([]);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -167,35 +167,13 @@ export function PendentesClient() {
 
   return (
     <PageContainer variante="padrao" className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Cadastros pendentes
-          </h1>
-          <p className="text-sm text-[#5a6270]">
-            Aprove ou recuse solicitações de entrada no grupo.
-          </p>
-        </div>
-
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setCarregando(true);
-              setPendentes([]);
-              setMensagem(null);
-              setErro(null);
-              setGrupoId(e.target.value);
-            }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        )}
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+          Cadastros pendentes
+        </h1>
+        <p className="text-sm text-[#5a6270]">
+          Aprove ou recuse solicitações de entrada no grupo.
+        </p>
       </div>
 
       {grupoAtual?.codigo_convite && (

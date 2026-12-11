@@ -6,7 +6,8 @@ import { Check, Search, X } from "lucide-react";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
 
 interface GrupoItem {
@@ -41,8 +42,7 @@ export function MembrosGestaoClient() {
       (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
     [gruposCtx],
   );
-  const [grupoSelecionadoId, setGrupoId] = useState("");
-  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [membros, setMembros] = useState<MembroItem[]>([]);
   const [podeEditar, setPodeEditar] = useState(false);
   const [podeVerEstrelas, setPodeVerEstrelas] = useState(false);
@@ -416,34 +416,15 @@ export function MembrosGestaoClient() {
         onFechar={fecharToast}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Membros do grupo
-          </h1>
-          <p className="text-sm text-[#5a6270]">
-            {podeEditar
-              ? "Gerencie dados cadastrais, posição, estrelas, papéis (FISCAL/ADM) e senha temporária."
-              : "Visualização de membros e estrelas para montagem dos times."}
-          </p>
-        </div>
-
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setCarregando(true);
-              setGrupoId(e.target.value);
-            }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        )}
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+          Membros do grupo
+        </h1>
+        <p className="text-sm text-[#5a6270]">
+          {podeEditar
+            ? "Gerencie dados cadastrais, posição, estrelas, papéis (FISCAL/ADM) e senha temporária."
+            : "Visualização de membros e estrelas para montagem dos times."}
+        </p>
       </div>
 
       {senhaGerada && (

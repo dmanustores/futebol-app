@@ -158,10 +158,7 @@ export function HistoricoClient({
 
   const { grupos: gruposCtx, inicializado: gruposInicializados } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const [grupoIdLocal, setGrupoIdLocal] = useSelecaoGrupoSincronizada(
-    grupos,
-    grupoIdQuery,
-  );
+  const [grupoIdLocal] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const grupoId = grupoIdExterno ?? grupoIdLocal;
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
   const [jogoSelecionadoId, setJogoSelecionadoId] = useState<string | null>(
@@ -257,39 +254,20 @@ export function HistoricoClient({
   const conteudo = (
     <>
       {!embutido && (
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <Link
-              href={grupoId ? `/partidas?grupoId=${grupoId}` : "/partidas"}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5a6270] transition hover:text-[#021849]"
-            >
-              ← Voltar para partidas
-            </Link>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-              Histórico de partidas
-            </h1>
-            <p className="text-sm text-[#5a6270]">
-              {dados?.grupo.nome ? `${dados.grupo.nome} · ` : ""}
-              Últimos 90 dias (somente leitura)
-            </p>
-          </div>
-
-          {grupos.length > 1 && (
-            <select
-              value={grupoId}
-              onChange={(e) => {
-                setJogoSelecionadoId(null);
-                setGrupoIdLocal(e.target.value);
-              }}
-              className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-            >
-              {grupos.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.nome}
-                </option>
-              ))}
-            </select>
-          )}
+        <div>
+          <Link
+            href={grupoId ? `/partidas?grupoId=${grupoId}` : "/partidas"}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#5a6270] transition hover:text-[#021849]"
+          >
+            ← Voltar para partidas
+          </Link>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+            Histórico de partidas
+          </h1>
+          <p className="text-sm text-[#5a6270]">
+            {dados?.grupo.nome ? `${dados.grupo.nome} · ` : ""}
+            Últimos 90 dias (somente leitura)
+          </p>
         </div>
       )}
 

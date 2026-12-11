@@ -9,7 +9,8 @@ import { AppLoader } from "@/src/components/AppLoader";
 import { CaixaMensalClient } from "@/src/components/CaixaMensalClient";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
@@ -96,8 +97,7 @@ export function FinanceiroGestaoClient() {
       (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
     [gruposCtx],
   );
-  const [grupoSelecionadoId, setGrupoId] = useState("");
-  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [secaoAtiva, setSecaoAtiva] = useState<
     "caixa" | "jogo" | "creditos" | null
   >(() => {
@@ -331,32 +331,11 @@ export function FinanceiroGestaoClient() {
         onConfirmar={executarAcaoComMotivo}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            {tituloPagina}
-          </h1>
-          <p className="mt-1 text-sm text-[#5a6270]">{subtituloPagina}</p>
-        </div>
-
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setCarregando(true);
-              setDados(null);
-              setCreditosDados(null);
-              setGrupoId(e.target.value);
-            }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        )}
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+          {tituloPagina}
+        </h1>
+        <p className="mt-1 text-sm text-[#5a6270]">{subtituloPagina}</p>
       </div>
 
       {/* Seções do Financeiro no padrão de cards do Painel de Gestão */}

@@ -153,10 +153,7 @@ export function ListaJogoClient() {
 
   const { grupos: gruposCtx, recarregarGrupos } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
-  const [grupoId, setGrupoId] = useSelecaoGrupoSincronizada(
-    grupos,
-    grupoIdQuery,
-  );
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const ultimoGrupoRecarregadoRef = useRef<string | null>(null);
   const [dadosJogo, setDadosJogo] = useState<JogoAtualResponse | null>(null);
   const [titulares, setTitulares] = useState<LinhaInscricao[]>([]);
@@ -1164,23 +1161,6 @@ export function ListaJogoClient() {
           >
             Rodadas anteriores
           </Link>
-
-          {grupos.length > 1 && (
-            <select
-              value={grupoId}
-              onChange={(e) => {
-                setCarregando(true);
-                setGrupoId(e.target.value);
-              }}
-              className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-            >
-              {grupos.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.nome}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
       </div>
 

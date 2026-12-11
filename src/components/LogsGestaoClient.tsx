@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
-import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
+import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
+import { useGrupos } from "@/src/components/GruposProvider";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface GrupoItem {
@@ -74,8 +75,7 @@ export function LogsGestaoClient() {
       (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
     [gruposCtx],
   );
-  const [grupoSelecionadoId, setGrupoId] = useState("");
-  const grupoId = resolverGrupoId(grupos, grupoSelecionadoId, grupoIdQuery);
+  const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [acaoFiltro, setAcaoFiltro] = useState("");
   const [deFiltro, setDeFiltro] = useState("");
@@ -117,32 +117,13 @@ export function LogsGestaoClient() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Logs de auditoria
-          </h1>
-          <p className="text-sm text-[#5a6270]">
-            Registro imutável (somente inserção) de ações no grupo.
-          </p>
-        </div>
-
-        {grupos.length > 1 && (
-          <select
-            value={grupoId}
-            onChange={(e) => {
-              setCarregando(true);
-              setGrupoId(e.target.value);
-            }}
-            className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-          >
-            {grupos.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        )}
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
+          Logs de auditoria
+        </h1>
+        <p className="text-sm text-[#5a6270]">
+          Registro imutável (somente inserção) de ações no grupo.
+        </p>
       </div>
 
       <form

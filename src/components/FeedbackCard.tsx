@@ -305,7 +305,7 @@ export function FeedbackModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={tituloId}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#021849]/60 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#021849]/60 px-3 pt-[calc(3.5rem+env(safe-area-inset-top)+0.75rem)] pb-3 backdrop-blur-[2px] sm:items-center sm:p-4"
     >
       <button
         type="button"
@@ -320,10 +320,10 @@ export function FeedbackModal({
         tabIndex={-1}
         style={
           alturaVisivel
-            ? { maxHeight: `${Math.max(260, alturaVisivel - 24)}px` }
+            ? { maxHeight: `${Math.max(240, alturaVisivel - 80)}px` }
             : undefined
         }
-        className="relative z-10 max-h-[calc(100dvh-1.5rem)] w-full overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-2xl sm:max-h-[90dvh] sm:max-w-lg sm:p-5"
+        className="relative z-10 max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] w-full overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-2xl sm:max-h-[90dvh] sm:max-w-lg sm:p-5"
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
