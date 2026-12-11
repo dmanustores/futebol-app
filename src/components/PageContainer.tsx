@@ -12,9 +12,11 @@ interface PageContainerProps {
 }
 
 const VARIANTES: Record<NonNullable<PageContainerProps["variante"]>, string> = {
-  padrao: "mx-auto w-full max-w-5xl min-[1440px]:max-w-6xl",
-  estreito: "mx-auto w-full max-w-2xl",
-  largo: "mx-auto w-full max-w-6xl min-[1440px]:max-w-7xl",
+  padrao:
+    "mx-auto w-full max-w-5xl xl:max-w-6xl 2xl:max-w-[1440px] min-[1800px]:max-w-[1640px]",
+  estreito: "mx-auto w-full max-w-3xl xl:max-w-4xl",
+  largo:
+    "mx-auto w-full max-w-6xl xl:max-w-7xl 2xl:max-w-[1560px] min-[1800px]:max-w-[1760px]",
 };
 
 /**

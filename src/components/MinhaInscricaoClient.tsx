@@ -582,7 +582,7 @@ export function MinhaInscricaoClient() {
       : null;
 
   return (
-    <PageContainer variante="estreito" className="space-y-5">
+    <PageContainer variante="padrao" className="space-y-5">
       <VoltarMaisTopo />
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
       <ConfirmDialog
@@ -612,9 +612,9 @@ export function MinhaInscricaoClient() {
           Nenhum jogo encontrado para este grupo.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           {/* Hero do Jogo */}
-          <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
+          <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm lg:col-span-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
               Rodada atual
             </p>
@@ -631,7 +631,7 @@ export function MinhaInscricaoClient() {
             </p>
           </section>
 
-          <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5">
+          <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 lg:col-span-7">
             {!dados?.permissoes.podeInscrever ? (
               <p className="text-sm text-[#5a6270]">
                 Você está visualizando este grupo como Superadmin, sem cadastro de

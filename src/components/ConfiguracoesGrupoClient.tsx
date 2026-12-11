@@ -497,7 +497,7 @@ export function ConfiguracoesGrupoClient() {
                 </p>
               </section>
             ) : secaoEfetiva === null ? (
-              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {cardsSecoes.map((card) => (
                   <button
                     key={card.id}

@@ -1662,8 +1662,9 @@ export function ListaJogoClient() {
             </div>
           </section>
 
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-start">
           {/* Titulares */}
-          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5 xl:col-span-7">
             <div className="mb-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -2023,7 +2024,7 @@ export function ListaJogoClient() {
           </section>
 
           {/* Suplentes */}
-          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5 xl:col-span-5">
             <div className="mb-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
@@ -2384,6 +2385,7 @@ export function ListaJogoClient() {
               </ul>
             )}
           </section>
+          </div>
 
           {/* Não pagos */}
           {naoPagos.length > 0 && (

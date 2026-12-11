@@ -22,7 +22,7 @@ export default function GestaoHubPage() {
         </p>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {ABAS_GESTAO.map((aba) => {
           const mostrarBadge =
             aba.href === "/gestao/pendentes" && totalPendentes > 0;

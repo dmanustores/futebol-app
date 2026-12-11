@@ -95,8 +95,8 @@ async function InicioConteudo() {
 
   return (
     <PageContainer variante="padrao" className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 min-[1440px]:grid-cols-12 min-[1440px]:items-start">
-        <div className="space-y-6 min-[1440px]:col-span-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
+        <div className="space-y-6 xl:col-span-6">
           {/* Hero Card de boas-vindas */}
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -261,7 +261,7 @@ async function InicioConteudo() {
       />
         </div>
 
-        <div className="space-y-6 min-[1440px]:col-span-6">
+        <div className="space-y-6 xl:col-span-6">
           {/* Seus grupos */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">

@@ -283,7 +283,7 @@ export function WhatsappBotConfigCard({
           </div>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {eventosConfiguraveis.map((item) => {
             const chave = item.chave as keyof WhatsappEventosAtivosConfig;
             const ativoEvento = eventos[chave];
