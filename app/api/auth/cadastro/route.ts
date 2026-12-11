@@ -172,7 +172,7 @@ export async function POST(request: Request) {
       // Se estava recusado ou inativo, reabre pedido como pendente
       const { error: erroReabrir } = await db
         .from("membros")
-        .update({ apelido, posicao, status: "pendente" })
+        .update({ apelido, posicao, status: "pendente", adiado_em: null })
         .eq("id", membroExistente.id);
 
       if (erroReabrir) return jsonErro("falha_banco", 500);

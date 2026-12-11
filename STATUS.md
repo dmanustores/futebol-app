@@ -215,6 +215,12 @@
   - `app/api/grupos/[grupoId]/pendentes/[membroId]/aprovar/route.ts` e `recusar/route.ts`: substituído o código cru `"cadastro_nao_esta_pendente"` por mensagem amigável informando se o cadastro já foi aprovado ou recusado anteriormente (mantendo `codigo: "cadastro_nao_esta_pendente"`).
   - `src/components/BotaoReportarErro.tsx`, `src/components/PendentesNotificacaoProvider.tsx` e `src/components/PendentesClient.tsx`: ao receber `409`/`404` (`cadastro_nao_esta_pendente`), remove automaticamente o card já processado, sincroniza a lista com o servidor e fecha o modal quando não houver mais pendentes; adicionado o botão **`Reportar`** (com print automático e abertura do modal de Feedback) também aos alertas de erro inline de pendentes.
   - `app/api/auth/cadastro/route.ts`: quando um usuário teve todos os seus vínculos anteriores recusados (nunca aprovado nem inativo em nenhum grupo), permite concluir novo cadastro por link de convite redefinindo senha/dados sem travar em `telefone_ja_cadastrado`.
+- **Modal centralizado de senha temporária com envio direto por WhatsApp:**
+  - `src/components/MembrosGestaoClient.tsx` e `app/superadmin/usuarios/page.tsx`: substituído o banner estático no topo da página (que ficava fora da tela visível ao clicar em `Reset Senha` em membros mais abaixo na lista) por modal centralizado (`z-[70]`) com a senha selecionável, botão **Copiar** e atalho direto **Enviar no WhatsApp** (`wa.me`).
+- **Fila "Para aprovar depois" para cadastros pendentes:**
+  - `supabase/migrations/0029_membros_pendente_adiado.sql` (**aplicada no Supabase**): adicionada coluna `adiado_em` (`timestamptz`) e índice parcial para pendentes ativos (`status = 'pendente' and adiado_em is null`).
+  - `app/api/grupos/[grupoId]/pendentes/[membroId]/adiar/route.ts`, `aprovar/route.ts`, `recusar/route.ts`, `app/api/grupos/[grupoId]/pendentes/route.ts`, `app/api/auth/cadastro/route.ts` e `src/server/pendentes.ts`: pendentes marcados com `adiado_em` saem do modal/banner/sino insistente (sem recusar o jogador), mantendo `status = 'pendente'`.
+  - `src/components/PendentesNotificacaoProvider.tsx` e `src/components/PendentesClient.tsx`: botão **Depois** em cada pendente do modal e da tela `/gestao/pendentes`, além da seção dedicada **Para aprovar depois** em `/gestao/pendentes` com ações diretas de **Aprovar** e **Recusar**.
 - **Validação pós-edição:** `npx eslint` nos arquivos alterados, `npx tsc --noEmit` e `npm run build` aprovados (0 erros).
 
 ---

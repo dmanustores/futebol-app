@@ -213,7 +213,7 @@ export function PendentesNotificacaoProvider({
 
   async function decidir(
     pendente: PendenteResumo,
-    acao: "aprovar" | "recusar",
+    acao: "aprovar" | "recusar" | "adiar",
   ) {
     setAcaoId(pendente.id);
     setFeedback(null);
@@ -269,7 +269,9 @@ export function PendentesNotificacaoProvider({
         texto:
           acao === "aprovar"
             ? `${pendente.usuario.nome} aprovado(a) com sucesso!`
-            : `Solicitação de ${pendente.usuario.nome} recusada.`,
+            : acao === "adiar"
+              ? `${pendente.usuario.nome} enviado(a) para "Aprovar depois" em Gestão → Pendentes.`
+              : `Solicitação de ${pendente.usuario.nome} recusada.`,
       });
 
       // Dispara evento global caso a página /gestao/pendentes esteja montada
@@ -480,7 +482,7 @@ export function PendentesNotificacaoProvider({
                           </div>
                         </div>
 
-                        <div className="mt-3 flex gap-2">
+                        <div className="mt-3 flex flex-wrap gap-2">
                           <button
                             type="button"
                             disabled={processando}
@@ -492,8 +494,17 @@ export function PendentesNotificacaoProvider({
                           <button
                             type="button"
                             disabled={processando}
+                            onClick={() => decidir(p, "adiar")}
+                            title="Guardar em Gestão → Pendentes (Para aprovar depois) sem travar os alertas"
+                            className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60 dark:border-amber-400/40 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/70"
+                          >
+                            Depois
+                          </button>
+                          <button
+                            type="button"
+                            disabled={processando}
                             onClick={() => decidir(p, "recusar")}
-                            className="rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                            className="rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
                           >
                             Recusar
                           </button>

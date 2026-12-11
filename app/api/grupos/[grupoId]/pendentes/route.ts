@@ -15,7 +15,7 @@ export async function GET(
   const { data, error } = await getDb()
     .from("membros")
     .select(
-      "id, apelido, posicao, status, criado_em, usuarios!inner(id, nome, telefone, email)",
+      "id, apelido, posicao, status, criado_em, adiado_em, usuarios!inner(id, nome, telefone, email)",
     )
     .eq("grupo_id", grupoId)
     .eq("status", "pendente")
@@ -31,6 +31,7 @@ export async function GET(
       posicao: item.posicao,
       status: item.status,
       criado_em: item.criado_em,
+      adiado_em: item.adiado_em ?? null,
       usuario: {
         id: u.id,
         nome: u.nome,

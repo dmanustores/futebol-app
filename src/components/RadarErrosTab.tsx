@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  ExternalLink,
   Image as ImageIcon,
   RefreshCw,
 } from "lucide-react";
@@ -371,29 +370,6 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
           </p>
         )}
 
-        {item.print_url && (
-          <div>
-            <a
-              href={item.print_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
-            >
-              <ImageIcon
-                size={ICON_SIZE.sm}
-                strokeWidth={ICON_STROKE}
-                aria-hidden="true"
-              />
-              <span>Ver print anexado</span>
-              <ExternalLink
-                size={ICON_SIZE.sm}
-                strokeWidth={ICON_STROKE}
-                aria-hidden="true"
-              />
-            </a>
-          </div>
-        )}
-
         {item.detalhe_tecnico && (
           <div>
             <p className="mb-1 font-bold text-[#1a1a2e]">Detalhe técnico / Stack</p>
@@ -649,6 +625,22 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
                                   />
                                 )}
                               </button>
+                              {item.print_url && (
+                                <a
+                                  href={item.print_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label="Ver print anexado"
+                                  title="Ver print anexado"
+                                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#d6ebff] active:scale-[0.98]"
+                                >
+                                  <ImageIcon
+                                    size={ICON_SIZE.md}
+                                    strokeWidth={ICON_STROKE}
+                                    aria-hidden="true"
+                                  />
+                                </a>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => copiarParaAntigravity(item)}
@@ -763,6 +755,23 @@ export function RadarErrosTab({ onNovosCountChange }: RadarErrosTabProps) {
                         <ChevronDown size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                       )}
                     </button>
+
+                    {item.print_url && (
+                      <a
+                        href={item.print_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Ver print anexado"
+                        title="Ver print anexado"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#d6ebff] active:scale-[0.98]"
+                      >
+                        <ImageIcon
+                          size={ICON_SIZE.md}
+                          strokeWidth={ICON_STROKE}
+                          aria-hidden="true"
+                        />
+                      </a>
+                    )}
 
                     <button
                       type="button"

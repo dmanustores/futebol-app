@@ -59,6 +59,7 @@ export async function listarPendentesDoUsuario(
       "id, grupo_id, apelido, posicao, criado_em, grupos!inner(id, nome), usuarios!inner(id, nome, telefone, email)",
     )
     .eq("status", "pendente")
+    .is("adiado_em", null)
     .order("criado_em", { ascending: true });
 
   if (grupoIdsPermitidos) {

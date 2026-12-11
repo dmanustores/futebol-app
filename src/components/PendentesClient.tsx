@@ -23,6 +23,7 @@ interface PendenteItem {
   apelido: string;
   posicao: "linha" | "goleiro";
   criado_em: string;
+  adiado_em?: string | null;
   usuario: {
     id: string;
     nome: string;
@@ -81,8 +82,19 @@ export function PendentesClient() {
 
   useEffect(() => {
     function aoAtualizar(event: Event) {
-      const detail = (event as CustomEvent<{ membroId?: string }>).detail;
-      if (detail?.membroId) {
+      const detail = (
+        event as CustomEvent<{ membroId?: string; acao?: string }>
+      ).detail;
+      if (!detail?.membroId) return;
+      if (detail.acao === "adiar") {
+        setPendentes((prev) =>
+          prev.map((p) =>
+            p.id === detail.membroId
+              ? { ...p, adiado_em: new Date().toISOString() }
+              : p,
+          ),
+        );
+      } else {
         setPendentes((prev) => prev.filter((p) => p.id !== detail.membroId));
       }
     }
@@ -91,8 +103,19 @@ export function PendentesClient() {
   }, []);
 
   const grupoAtual = grupos.find((g) => g.id === grupoId);
+  const aguardando = useMemo(
+    () => pendentes.filter((p) => !p.adiado_em),
+    [pendentes],
+  );
+  const paraAprovarDepois = useMemo(
+    () => pendentes.filter((p) => Boolean(p.adiado_em)),
+    [pendentes],
+  );
 
-  async function decidir(membroId: string, acao: "aprovar" | "recusar") {
+  async function decidir(
+    membroId: string,
+    acao: "aprovar" | "recusar" | "adiar",
+  ) {
     if (!grupoId || acoesIds[membroId]) return;
     setAcoesIds((prev) => ({ ...prev, [membroId]: true }));
     setMensagem(null);
@@ -126,6 +149,22 @@ export function PendentesClient() {
         setErro(data.erro || "Não foi possível processar a ação.");
         return;
       }
+      if (acao === "adiar") {
+        setPendentes((prev) =>
+          prev.map((p) =>
+            p.id === membroId
+              ? { ...p, adiado_em: data.adiado_em ?? new Date().toISOString() }
+              : p,
+          ),
+        );
+        removerLocal(membroId);
+        void recarregar();
+        setMensagem(
+          'Cadastro movido para "Para aprovar depois" (não gera mais alertas).',
+        );
+        return;
+      }
+
       setPendentes((prev) => prev.filter((p) => p.id !== membroId));
       removerLocal(membroId);
       void recarregar();
@@ -247,13 +286,79 @@ export function PendentesClient() {
           <p className="text-sm text-[#5a6270]">
             Você não é ADM nem FISCAL de nenhum grupo.
           </p>
-        ) : pendentes.length === 0 ? (
+        ) : aguardando.length === 0 ? (
           <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
-            Nenhum cadastro pendente neste grupo.
+            Nenhum cadastro aguardando aprovação imediata neste grupo.
           </p>
         ) : (
           <ul className="divide-y divide-[#f1f5f9]">
-            {pendentes.map((p) => (
+            {aguardando.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-[#1a1a2e] break-words">
+                    {p.usuario.nome}{" "}
+                    <span className="font-normal text-[#5a6270]">
+                      ({p.apelido})
+                    </span>
+                  </p>
+                  <p className="text-xs text-[#5a6270]">
+                    {formatarTelefone(p.usuario.telefone)} · Posição:{" "}
+                    <span className="font-semibold capitalize text-[#1a1a2e]">
+                      {p.posicao}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0">
+                  <button
+                    type="button"
+                    disabled={Boolean(acoesIds[p.id])}
+                    onClick={() => decidir(p.id, "aprovar")}
+                    className="min-h-11 rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                  >
+                    Aprovar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(acoesIds[p.id])}
+                    onClick={() => decidir(p.id, "adiar")}
+                    className="min-h-11 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60 dark:border-amber-400/40 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/70"
+                  >
+                    Depois
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(acoesIds[p.id])}
+                    onClick={() => decidir(p.id, "recusar")}
+                    className="min-h-11 rounded-xl border border-red-200 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                  >
+                    Recusar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {!carregando && paraAprovarDepois.length > 0 && (
+        <section className="rounded-2xl border border-amber-200 bg-white p-5 dark:border-amber-400/30">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-[#1a1a2e]">
+                Para aprovar depois ({paraAprovarDepois.length})
+              </h2>
+              <p className="text-xs text-[#5a6270]">
+                Cadastros em espera — não disparam alertas nem travam a fila principal.
+              </p>
+            </div>
+          </div>
+
+          <ul className="divide-y divide-[#f1f5f9]">
+            {paraAprovarDepois.map((p) => (
               <li
                 key={p.id}
                 className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
@@ -294,8 +399,8 @@ export function PendentesClient() {
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
     </PageContainer>
   );
 }

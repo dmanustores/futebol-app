@@ -32,7 +32,7 @@ export async function POST(
 
   const { error: erroUpdate } = await db
     .from("membros")
-    .update({ status: "ativo" })
+    .update({ status: "ativo", adiado_em: null })
     .eq("id", membroId);
 
   if (erroUpdate) return jsonErro("falha_banco", 500);

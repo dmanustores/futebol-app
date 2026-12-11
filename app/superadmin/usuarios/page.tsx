@@ -29,6 +29,7 @@ export default function SuperadminUsuariosPage() {
   const [carregando, setCarregando] = useState(true);
   const [senhaGerada, setSenhaGerada] = useState<{
     nome: string;
+    telefone: string;
     senha: string;
   } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -95,7 +96,11 @@ export default function SuperadminUsuariosPage() {
         setErro(data.erro || "Não foi possível gerar senha temporária.");
         return;
       }
-      setSenhaGerada({ nome: u.nome, senha: data.senhaTemporaria });
+      setSenhaGerada({
+        nome: u.nome,
+        telefone: u.telefone,
+        senha: data.senhaTemporaria,
+      });
     } catch {
       setErro("Erro de conexão.");
     } finally {
@@ -225,25 +230,66 @@ export default function SuperadminUsuariosPage() {
       </form>
 
       {senhaGerada && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-          <p className="font-bold">
-            Senha temporária gerada para {senhaGerada.nome}:
-          </p>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="rounded-xl bg-white px-3.5 py-1.5 font-mono text-base font-bold">
-              {senhaGerada.senha}
-            </code>
-            <button
-              type="button"
-              onClick={() => navigator.clipboard.writeText(senhaGerada.senha)}
-              className="inline-flex min-h-11 items-center rounded-xl border border-amber-400 bg-white px-3.5 py-2 text-xs font-bold hover:bg-amber-100"
-            >
-              Copiar
-            </button>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Senha temporária gerada para ${senhaGerada.nome}`}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#021849]/65 p-4 backdrop-blur-[2px]"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-300 bg-white p-5 shadow-2xl dark:border-amber-400/40 dark:bg-[#0d1e3d]">
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+              Senha temporária gerada
+            </p>
+            <h2 className="mt-1 text-lg font-extrabold text-[#1a1a2e] dark:text-white">
+              {senhaGerada.nome}
+            </h2>
+            <p className="mt-1 text-xs text-[#5a6270] dark:text-[#9fb3d1]">
+              Envie esta senha para o usuário. Ele será obrigado a trocá-la no
+              próximo login (validade de 24h).
+            </p>
+
+            <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-400/30 dark:bg-amber-950/30">
+              <code className="select-all font-mono text-xl font-extrabold tracking-wider text-amber-950 dark:text-amber-100">
+                {senhaGerada.senha}
+              </code>
+              <button
+                type="button"
+                onClick={() => navigator.clipboard.writeText(senhaGerada.senha)}
+                className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-amber-400 bg-white px-3.5 py-2 text-xs font-bold text-amber-950 transition hover:bg-amber-100 dark:border-amber-400/50 dark:bg-[#071633] dark:text-amber-100"
+              >
+                Copiar
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              {(() => {
+                const digitos = senhaGerada.telefone.replace(/\D/g, "");
+                const foneWa = digitos.startsWith("55")
+                  ? digitos
+                  : `55${digitos}`;
+                const textoWa = encodeURIComponent(
+                  `Olá ${senhaGerada.nome}! Sua senha temporária no Peneira FC é: ${senhaGerada.senha}\n\nAcesse: ${typeof window !== "undefined" ? `${window.location.origin}/login` : ""}`,
+                );
+                return (
+                  <a
+                    href={`https://wa.me/${foneWa}?text=${textoWa}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#1ebe5d]"
+                  >
+                    Enviar no WhatsApp
+                  </a>
+                );
+              })()}
+              <button
+                type="button"
+                onClick={() => setSenhaGerada(null)}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#e2e8f0]"
+              >
+                Fechar
+              </button>
+            </div>
           </div>
-          <p className="mt-2 text-xs text-amber-800">
-            Envie esta senha para o usuário. Ele será obrigado a trocá-la no próximo login.
-          </p>
         </div>
       )}
 
