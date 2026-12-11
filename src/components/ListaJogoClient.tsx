@@ -2505,9 +2505,9 @@ export function ListaJogoClient() {
             </section>
           )}
 
-          {/* Emergências (ADM) ou Garantia de crédito (Jogador) */}
+          {/* Emergências (ADM/Superadmin) ou Garantia de crédito (Jogador) */}
           {["aberto", "fechado", "sorteado"].includes(jogo.status) &&
-            (dadosJogo?.permissoes.podeCancelarJogo ? (
+            (podeRemoverAdm ? (
               <section className="rounded-2xl border border-red-200 bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -2521,15 +2521,21 @@ export function ListaJogoClient() {
                       nas configurações do grupo.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirmacaoPendente({ tipo: "cancelar_jogo" })
-                    }
-                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100"
-                  >
-                    Cancelar partida
-                  </button>
+                  {dadosJogo?.permissoes.podeCancelarJogo ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmacaoPendente({ tipo: "cancelar_jogo" })
+                      }
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                    >
+                      Cancelar partida
+                    </button>
+                  ) : (
+                    <span className="inline-flex min-h-9 shrink-0 items-center rounded-xl border border-red-200 bg-red-50/60 px-3 py-1.5 text-[11px] font-semibold text-red-700/80">
+                      Disponível no dia do jogo
+                    </span>
+                  )}
                 </div>
               </section>
             ) : (dadosJogo?.grupo.credito_cancelamento_ativo ?? true) ? (
