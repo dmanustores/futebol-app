@@ -2335,9 +2335,20 @@ export function ListaJogoClient() {
               </form>
             )}
 
+            {!(dadosJogo?.convidadosInfo?.ativo ?? true) &&
+              suplentes.length > 0 && (
+                <p className="mb-2 rounded-xl bg-[#f4f7fc] px-3 py-2 text-center text-xs font-medium text-[#5a6270]">
+                  Sem convidados nesta lista
+                </p>
+              )}
+
             {suplentes.length === 0 ? (
               <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
-                Nenhum suplente na fila.
+                {!(dadosJogo?.convidadosInfo?.ativo ?? true)
+                  ? "Sem convidados nesta lista"
+                  : vagasSuplentes === 0
+                    ? "Fila de suplentes fechada."
+                    : "Nenhum suplente na fila."}
               </p>
             ) : (
               <ul className="space-y-2">

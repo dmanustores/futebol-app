@@ -39,8 +39,8 @@ export async function verificarERecalcularListaGrupo(params: {
     .from("jogos")
     .select("id, status")
     .eq("grupo_id", grupoId)
-    .in("status", ["aguardando_abertura", "aberto", "fechado"])
-    .order("data_hora_jogo", { ascending: false })
+    .in("status", ["agendado", "aberto", "fechado"])
+    .order("data_hora", { ascending: false })
     .limit(1)
     .maybeSingle();
 

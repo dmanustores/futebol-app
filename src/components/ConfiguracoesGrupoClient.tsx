@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { Toast } from "@/src/components/Toast";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
@@ -245,6 +246,8 @@ export function ConfiguracoesGrupoClient() {
     };
   }, [grupoId]);
 
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
   const [confirmarZerarSorteioMsg, setConfirmarZerarSorteioMsg] = useState<string | null>(null);
 
   async function salvarConfigGrupo(confirmarZerarSorteio = false) {
@@ -302,7 +305,11 @@ export function ConfiguracoesGrupoClient() {
         return;
       }
       if (!res.ok) {
-        setErro(data.error || data.erro || "Não foi possível salvar os dados do grupo.");
+        const msgErro =
+          data.error || data.erro || "Não foi possível salvar os dados do grupo.";
+        setErro(msgErro);
+        setToastTipo("erro");
+        setToastMsg(msgErro);
         return;
       }
       setConfirmarZerarSorteioMsg(null);
@@ -321,8 +328,12 @@ export function ConfiguracoesGrupoClient() {
         ),
       );
       setMensagem("Configurações salvas com sucesso!");
+      setToastTipo("sucesso");
+      setToastMsg("Configurações salvas com sucesso!");
     } catch {
       setErro("Erro de conexão.");
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
     } finally {
       setSalvando(false);
     }
@@ -405,6 +416,11 @@ export function ConfiguracoesGrupoClient() {
 
   return (
     <div className="space-y-6">
+      <Toast
+        mensagem={toastMsg}
+        tipo={toastTipo}
+        onFechar={() => setToastMsg(null)}
+      />
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
           {tituloPagina}
