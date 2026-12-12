@@ -317,6 +317,39 @@ export async function PATCH(
 
   const configDepois = extrairConfigGrupo(atualizado.config);
 
+  // Não altera inscrições já registradas em lista aberta: preserva o que passou
+  // e avisa o ADM que as novas regras passam a valer para novas inscrições/convidados.
+  const mudouRegraComLista =
+    JSON.stringify(configAntes.formas_pagamento_aceitas ?? []) !==
+      JSON.stringify(configDepois.formas_pagamento_aceitas ?? []) ||
+    configAntes.hora_sorteio !== configDepois.hora_sorteio ||
+    configAntes.dias_abertura_lista !== configDepois.dias_abertura_lista ||
+    configAntes.convidados_ativo !== configDepois.convidados_ativo ||
+    configAntes.convidados_limite_por_membro !==
+      configDepois.convidados_limite_por_membro ||
+    configAntes.promover_suplente_antes_prazo !==
+      configDepois.promover_suplente_antes_prazo ||
+    configAntes.credito_cancelamento_ativo !==
+      configDepois.credito_cancelamento_ativo ||
+    configAntes.tempo_partida_minutos !== configDepois.tempo_partida_minutos ||
+    configAntes.limite_gols !== configDepois.limite_gols ||
+    configAntes.regra_empate !== configDepois.regra_empate ||
+    configAntes.ordem_inicio_partidas !== configDepois.ordem_inicio_partidas;
+
+  let avisoListaAberta: string | null = null;
+  if (mudouRegraComLista) {
+    const { count } = await db
+      .from("jogos")
+      .select("id", { count: "exact", head: true })
+      .eq("grupo_id", grupoId)
+      .in("status", ["aberto", "fechado"]);
+
+    if ((count ?? 0) > 0) {
+      avisoListaAberta =
+        "Atenção: há uma lista aberta neste grupo. Quem já estava inscrito mantém o registro anterior; as novas inscrições e convidados seguirão a nova regra.";
+    }
+  }
+
   await executarEmBackground("GRUPO_CONFIG_ATUALIZADO", async () => {
     await registrarLog({
       grupoId,
@@ -331,6 +364,7 @@ export async function PATCH(
 
   return jsonOk({
     ok: true,
+    avisoListaAberta,
     grupo: {
       id: atualizado.id,
       nome: atualizado.nome,

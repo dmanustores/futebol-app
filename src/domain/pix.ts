@@ -97,6 +97,8 @@ export function validarCodigoPixE2E(
 export interface ResultadoValidacaoTemporal {
   valido: boolean;
   erro?: string;
+  dataCorrigidaUtc?: Date;
+  alertaAdm?: string;
 }
 
 /**
@@ -104,6 +106,10 @@ export interface ResultadoValidacaoTemporal {
  * - data/hora informada pelo jogador
  * - data/hora UTC embutida no E2EID
  * - data/hora do jogo e horário atual
+ *
+ * Se a data oficial do E2EID for válida, mas a data informada/lida vier no futuro
+ * ou divergente (ex.: erro de fuso horário na leitura da IA ou relógio do celular),
+ * aprova o envio usando a data oficial do E2EID e gera `alertaAdm` para conferência.
  */
 export function validarJanelaTemporalPix(params: {
   dataInformada: Date;
@@ -121,13 +127,6 @@ export function validarJanelaTemporalPix(params: {
   }
 
   const toleranciaFuturoMs = 15 * 60 * 1000; // 15 min
-  if (dataInformada.getTime() > agora.getTime() + toleranciaFuturoMs) {
-    return {
-      valido: false,
-      erro: PIX_MENSAGENS.dataHoraFuturo(tom),
-    };
-  }
-
   if (dataE2EUtc.getTime() > agora.getTime() + toleranciaFuturoMs) {
     return {
       valido: false,
@@ -147,14 +146,25 @@ export function validarJanelaTemporalPix(params: {
     };
   }
 
+  if (dataInformada.getTime() > agora.getTime() + toleranciaFuturoMs) {
+    return {
+      valido: true,
+      dataCorrigidaUtc: dataE2EUtc,
+      alertaAdm:
+        "Data/hora lida no comprovante estava no futuro (ajustada pelo horário oficial do Pix/E2EID) — conferir.",
+    };
+  }
+
   const maxDesvioInformadoMs = 24 * 60 * 60 * 1000; // 24h
   if (
     Math.abs(dataInformada.getTime() - dataE2EUtc.getTime()) >
     maxDesvioInformadoMs
   ) {
     return {
-      valido: false,
-      erro: PIX_MENSAGENS.dataNaoBateE2e(tom),
+      valido: true,
+      dataCorrigidaUtc: dataE2EUtc,
+      alertaAdm:
+        "Data/hora informada divergiu da data oficial do Pix/E2EID (ajustada automaticamente) — conferir.",
     };
   }
 

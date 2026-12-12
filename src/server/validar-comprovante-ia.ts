@@ -151,12 +151,17 @@ function normalizarRespostaIa(
 
   let codigoNormalizado: string | null = null;
   let codigoValidoE2e = false;
+  let dataE2eUtc: Date | null = null;
 
   if (parsed.codigo_transacao) {
     const norm = normalizarCodigoPix(parsed.codigo_transacao);
     if (norm.length > 0) {
       codigoNormalizado = norm;
-      codigoValidoE2e = validarCodigoPixE2E(norm).valido;
+      const resE2e = validarCodigoPixE2E(norm);
+      codigoValidoE2e = resE2e.valido;
+      if (resE2e.valido) {
+        dataE2eUtc = resE2e.dataUtc;
+      }
     }
   }
 
@@ -165,6 +170,21 @@ function normalizarRespostaIa(
     const dt = new Date(parsed.data_hora_iso);
     if (!Number.isNaN(dt.getTime())) {
       dataHoraIso = dt.toISOString();
+    }
+  }
+
+  // Se o E2EID traz uma data UTC oficial válida e a IA devolveu data ausente,
+  // no futuro (ex.: aplicou -03:00 sobre horário UTC) ou muito divergente,
+  // prioriza o timestamp oficial do BACEN.
+  if (dataE2eUtc && dataE2eUtc.getTime() <= Date.now() + 15 * 60 * 1000) {
+    const dtIa = dataHoraIso ? new Date(dataHoraIso) : null;
+    const iaNoFuturo =
+      dtIa !== null && dtIa.getTime() > Date.now() + 15 * 60 * 1000;
+    const iaDeslocada =
+      dtIa !== null &&
+      Math.abs(dtIa.getTime() - dataE2eUtc.getTime()) > 15 * 60 * 1000;
+    if (!dtIa || iaNoFuturo || iaDeslocada) {
+      dataHoraIso = dataE2eUtc.toISOString();
     }
   }
 

@@ -62,29 +62,40 @@ describe("Validação de Pix (padrão BACEN E2EID e integridade de arquivo)", ()
       true,
     );
 
-    // Data no futuro
+    // Data informada no futuro (com E2EID válido): aceita corrigindo pela data oficial e gera alertaAdm
+    const resFuturo = validarJanelaTemporalPix({
+      dataInformada: new Date("2026-12-03T20:00:00.000Z"),
+      dataE2EUtc: dataE2E,
+      dataHoraJogo: jogo,
+      agora,
+    });
+    assert.equal(resFuturo.valido, true);
+    assert.equal(resFuturo.dataCorrigidaUtc?.toISOString(), dataE2E.toISOString());
+    assert.ok(resFuturo.alertaAdm?.includes("futuro"));
+
+    // Data informada diverge mais de 24h do E2EID válido: aceita corrigindo pela data oficial e gera alertaAdm
+    const resDivergente = validarJanelaTemporalPix({
+      dataInformada: new Date("2026-11-30T10:00:00.000Z"),
+      dataE2EUtc: dataE2E,
+      dataHoraJogo: jogo,
+      agora,
+    });
+    assert.equal(resDivergente.valido, true);
+    assert.equal(resDivergente.dataCorrigidaUtc?.toISOString(), dataE2E.toISOString());
+    assert.ok(resDivergente.alertaAdm?.includes("divergiu"));
+
+    // E2EID no futuro continua bloqueado
     assert.equal(
       validarJanelaTemporalPix({
-        dataInformada: new Date("2026-12-03T20:00:00.000Z"),
-        dataE2EUtc: dataE2E,
+        dataInformada: new Date("2026-12-02T20:03:00.000Z"),
+        dataE2EUtc: new Date("2026-12-03T20:00:00.000Z"),
         dataHoraJogo: jogo,
         agora,
       }).valido,
       false,
     );
 
-    // Data informada diverge mais de 24h do E2EID
-    assert.equal(
-      validarJanelaTemporalPix({
-        dataInformada: new Date("2026-11-30T10:00:00.000Z"),
-        dataE2EUtc: dataE2E,
-        dataHoraJogo: jogo,
-        agora,
-      }).valido,
-      false,
-    );
-
-    // E2EID muito antigo (mais de 21 dias)
+    // E2EID muito antigo (mais de 21 dias) continua bloqueado
     assert.equal(
       validarJanelaTemporalPix({
         dataInformada: new Date("2026-10-01T10:00:00.000Z"),

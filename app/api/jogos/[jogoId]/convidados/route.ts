@@ -122,6 +122,7 @@ export async function POST(
     ordem?: number;
     posicao?: "linha" | "goleiro";
     convidado_nome?: string;
+    forma_pagamento?: "pix" | "dinheiro" | "cartao";
     status_pagamento?: string;
     lista_fechou?: boolean;
   };
@@ -147,6 +148,11 @@ export async function POST(
     );
   }
 
+  const formaPagamentoFinal = resultado.forma_pagamento ?? "pix";
+  const statusPagamentoFinal =
+    resultado.status_pagamento ??
+    (formaPagamentoFinal === "pix" ? "pendente" : "local");
+
   after(async () => {
     await registrarLog({
       grupoId: jogo.grupo_id,
@@ -160,7 +166,8 @@ export async function POST(
         posicao: resultado.posicao,
         convidado_nome: resultado.convidado_nome,
         convidado_por_membro_id: membro.id,
-        forma_pagamento: "pix",
+        forma_pagamento: formaPagamentoFinal,
+        status_pagamento: statusPagamentoFinal,
       },
     });
   });
@@ -174,7 +181,8 @@ export async function POST(
         ordem: resultado.ordem,
         posicao: resultado.posicao,
         convidado_nome: resultado.convidado_nome,
-        status_pagamento: "pendente",
+        forma_pagamento: formaPagamentoFinal,
+        status_pagamento: statusPagamentoFinal,
       },
       lista_fechou: Boolean(resultado.lista_fechou),
     },

@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   MessageSquare,
   SlidersHorizontal,
   Timer,
   Users,
+  X,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
@@ -113,6 +115,7 @@ export function ConfiguracoesGrupoClient() {
   const carregandoGrupos = !gruposInicializados;
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const [avisoListaAberta, setAvisoListaAberta] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   const { setVoltarOverride } = useGestaoVoltarOverride();
@@ -255,6 +258,7 @@ export function ConfiguracoesGrupoClient() {
 
     setErro(null);
     setMensagem(null);
+    setAvisoListaAberta(null);
     setSalvando(true);
 
     try {
@@ -327,9 +331,21 @@ export function ConfiguracoesGrupoClient() {
           g.id === grupoId ? { ...g, nome: data.grupo.nome } : g,
         ),
       );
+      const avisoLista =
+        typeof data.avisoListaAberta === "string" && data.avisoListaAberta
+          ? data.avisoListaAberta
+          : null;
+      setAvisoListaAberta(avisoLista);
       setMensagem("Configurações salvas com sucesso!");
       setToastTipo("sucesso");
-      setToastMsg("Configurações salvas com sucesso!");
+      setToastMsg(
+        avisoLista
+          ? "Salvo! Atenção: lista aberta mantém inscritos anteriores."
+          : "Configurações salvas com sucesso!",
+      );
+      if (avisoLista && typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } catch {
       setErro("Erro de conexão.");
       setToastTipo("erro");
@@ -504,6 +520,36 @@ export function ConfiguracoesGrupoClient() {
 
         return (
           <>
+            {avisoListaAberta && (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 shadow-sm dark:border-amber-500/80 dark:bg-[#2a1f07] dark:text-amber-100"
+              >
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-200/80 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                  <AlertTriangle
+                    size={ICON_SIZE.md}
+                    strokeWidth={ICON_STROKE}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-extrabold text-amber-950 dark:text-amber-200">
+                    Regra alterada com lista aberta
+                  </p>
+                  <p className="text-xs leading-relaxed font-medium text-amber-900 dark:text-amber-100">
+                    {avisoListaAberta}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAvisoListaAberta(null)}
+                  aria-label="Fechar aviso"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-amber-800 transition hover:bg-amber-200/70 dark:text-amber-300 dark:hover:bg-amber-500/20"
+                >
+                  <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {mensagem && (
               <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
                 {mensagem}

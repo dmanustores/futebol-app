@@ -252,6 +252,8 @@ body {
 .dark .border-emerald-300 {
   border-color: rgba(16, 185, 129, 0.4);
 }
+.dark .text-emerald-950,
+.dark .text-emerald-900,
 .dark .text-emerald-800,
 .dark .text-emerald-700 {
   color: #6ee7b7;
@@ -274,8 +276,14 @@ body {
 }
 .dark .text-red-600,
 .dark .text-red-700,
-.dark .text-red-800 {
+.dark .text-red-800,
+.dark .text-red-900,
+.dark .text-red-950 {
   color: #fecaca;
+}
+.dark .hover\:text-red-950:hover,
+.dark .hover\:text-red-900:hover {
+  color: #ffffff;
 }
 
 /* Inputs e selects no modo escuro */

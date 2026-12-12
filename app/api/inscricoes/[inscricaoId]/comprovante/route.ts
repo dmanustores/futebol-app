@@ -492,7 +492,11 @@ export async function POST(
     }
   }
 
-  const dataHoraPixIso = dataInformada.toISOString();
+  const dataHoraPixIso = (
+    validacaoTempo.dataCorrigidaUtc ?? dataInformada
+  ).toISOString();
+  const alertaAdmFinal =
+    [alertaAdm, validacaoTempo.alertaAdm].filter(Boolean).join(" ") || null;
   const ehPixConjunto = extrasValidadas.length > 0;
   let loteId: string | null = null;
 
@@ -538,7 +542,7 @@ export async function POST(
       data_hora_pix: dataHoraPixIso,
       comprovante_path: parsed.data.comprovante_path,
       pagador_comprovante: pagadorComprovante,
-      alerta_adm: alertaAdm,
+      alerta_adm: alertaAdmFinal,
       pix_conjunto_lote_id: loteId,
       pix_conjunto_ressalva: ehPixConjunto,
       enviado_por: auth.dados.id,

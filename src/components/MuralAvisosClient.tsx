@@ -142,6 +142,11 @@ function MuralAvisosConteudo({
         <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
           Mural de avisos
         </h2>
+        {grupoAtivo && (
+          <span className="shrink-0 rounded-full border border-[#bfdbfe] bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0d2147] dark:text-[#7cc4ff]">
+            {grupoAtivo.nome}
+          </span>
+        )}
       </div>
 
       {novidades.length > 0 && (
@@ -193,7 +198,7 @@ function MuralAvisosConteudo({
           </p>
         ) : (
           <ul className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a6e]">
-            {avisos.slice(0, 10).map((a, idx, listaExibida) => (
+            {avisos.slice(0, 10).map((a) => (
               <li key={a.id} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
                   <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-[#1a1a2e] dark:text-[#f1f5f9]">
@@ -210,27 +215,12 @@ function MuralAvisosConteudo({
                     <WhatsappIcon className="h-7 w-7" />
                   </a>
                 </div>
-                <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <p className="text-xs capitalize text-[#5a6270] dark:text-[#9fb3d1]">
-                    {formatarDataHoraFuso(a.criado_em)}
-                  </p>
-                  {grupoAtivo && idx === listaExibida.length - 1 && (
-                    <span className="shrink-0 rounded-full border border-[#bfdbfe] bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0d2147] dark:text-[#7cc4ff]">
-                      {grupoAtivo.nome}
-                    </span>
-                  )}
-                </div>
+                <p className="mt-1.5 text-xs capitalize text-[#5a6270] dark:text-[#9fb3d1]">
+                  {formatarDataHoraFuso(a.criado_em)}
+                </p>
               </li>
             ))}
           </ul>
-        )}
-
-        {(carregando || avisos.length === 0) && grupoAtivo && (
-          <div className="mt-3 flex justify-end">
-            <span className="rounded-full border border-[#bfdbfe] bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0d2147] dark:text-[#7cc4ff]">
-              {grupoAtivo.nome}
-            </span>
-          </div>
         )}
       </div>
     </section>
