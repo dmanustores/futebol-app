@@ -100,7 +100,7 @@ export const WHATSAPP_MENSAGENS_PADRAO: WhatsappMensagensConfig = {
   lista_aberta:
     "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
   lembrete_vagas:
-    "📢 Ainda temos {vagas} vaga(s) aberta(s) para a partida! ({titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s)). Garanta sua vaga na lista!",
+    "📢 Ainda temos {vagas} vaga(s) aberta(s) para a partida! ({titulares}/{max_titulares} inscritos · 🧤 {goleiros} goleiro(s)). Garanta sua vaga na lista!",
   lista_completa_dia_jogo:
     "✅ Lista completa para o jogo de hoje ({titulares}/{max_titulares} confirmados)! Caso haja inadimplentes até as {hora_prazo}, novas vagas poderão ser liberadas para a suplência.",
   suplente_promovido:

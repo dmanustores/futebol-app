@@ -82,9 +82,9 @@ export const BOT_MENSAGENS_BOLEIRAS: Record<EventoBotWhatsapp, readonly string[]
       "🔥 Lista aberta! Vai de fominha ou fica vendo os outros jogarem, a decisão é sua.",
     ],
     lembrete_vagas: [
-      "📢 Faltam {vagas} vaga(s) e vocês aí de migué! {titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s). Confirma logo!",
-      "📢 Vai ter pelada ou reunião de condomínio? {titulares}/{max_titulares} confirmados, {vagas} vaga(s) aberta(s) · 🧤 {goleiros} goleiro(s). Entra na lista, preguiçoso!",
-      "⏰ Tá faltando gente! {titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s). Para de fazer cera e confirma!",
+      "📢 Faltam {vagas} vaga(s) e vocês aí de migué! {titulares}/{max_titulares} inscritos · 🧤 {goleiros} goleiro(s). Confirma logo!",
+      "📢 Vai ter pelada ou reunião de condomínio? {titulares}/{max_titulares} inscritos, {vagas} vaga(s) aberta(s) · 🧤 {goleiros} goleiro(s). Entra na lista, preguiçoso!",
+      "⏰ Tá faltando gente! {titulares}/{max_titulares} inscritos · 🧤 {goleiros} goleiro(s). Para de fazer cera e confirma!",
     ],
     suplente_promovido: [
       "🔄 {jogador} saiu da geladeira e virou titular! Agora vai ter que correr, sem desculpa de joelho. {status_pagamento}",
@@ -213,7 +213,7 @@ export const PUSH_MENSAGENS_BOLEIRAS = {
   lembrete_vagas: {
     titulo: "Faltam {vagas} vaga(s)! 📢",
     corpo:
-      "📢 {titulares}/{max_titulares} confirmados · 🧤 {goleiros} goleiro(s). Para de migué e confirma!",
+      "📢 {titulares}/{max_titulares} inscritos · 🧤 {goleiros} goleiro(s). Para de migué e confirma!",
   },
   suplente_promovido: {
     titulo: "Saiu da geladeira! 🔄",

@@ -95,7 +95,7 @@ const JANELA_LIMITE_MS = 5 * 60_000; // janela de 5 minutos
 const MAX_RESPOSTAS_POR_JANELA = 6; // máx. 6 respostas a cada 5 min por grupo
 const LINHA_POR_TIME_PADRAO = 4;
 
-function calcularMaxTitulares(cfg) {
+function calcularLimitesGrupo(cfg) {
   const rawTimes = Number(cfg?.quantidade_times);
   const times =
     Number.isInteger(rawTimes) && rawTimes >= 2 && rawTimes <= 4 ? rawTimes : 3;
@@ -104,7 +104,16 @@ function calcularMaxTitulares(cfg) {
     Number.isInteger(rawLinha) && rawLinha >= 3 && rawLinha <= 10
       ? rawLinha
       : LINHA_POR_TIME_PADRAO;
-  return times * (linha + 1);
+  const rawSuplentes = Number(cfg?.vagas_suplentes);
+  const maxSuplentes =
+    Number.isInteger(rawSuplentes) && rawSuplentes >= 0 && rawSuplentes <= 15
+      ? rawSuplentes
+      : 5;
+  return {
+    quantidadeTimes: times,
+    maxTitulares: times * (linha + 1),
+    maxSuplentes,
+  };
 }
 
 function obterNomeInscricao(item) {
@@ -242,7 +251,8 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
   }
 
   const todas = inscricoes ?? [];
-  const maxTitulares = calcularMaxTitulares(cfg);
+  const { quantidadeTimes, maxTitulares, maxSuplentes } =
+    calcularLimitesGrupo(cfg);
   const titulares = todas.filter((i) => i.tipo === "titular");
   const suplentes = ordenarSuplentes(todas.filter((i) => i.tipo === "suplente"));
 
@@ -266,7 +276,7 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
 
     linhas.push(
       `*Titulares (${titulares.length}/${maxTitulares})*${vagasRestantes > 0 ? ` — ${vagasRestantes} vaga(s)` : " — Lotada"}`,
-      `🧤 Goleiros: ${qtdGoleiros} · 🏃 Linha: ${qtdLinha}`,
+      `🧤 Goleiros: ${qtdGoleiros}/${quantidadeTimes} · 🏃 Linha: ${qtdLinha}`,
     );
 
     if (titulares.length === 0) {
@@ -280,7 +290,11 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
     }
 
     if (suplentes.length > 0) {
-      linhas.push("", `*Suplentes (${suplentes.length})*`);
+      const labelSuplentes =
+        maxSuplentes > 0
+          ? `*Suplentes (${suplentes.length}/${maxSuplentes})*`
+          : `*Suplentes (${suplentes.length})*`;
+      linhas.push("", labelSuplentes);
       suplentes.forEach((item, idx) => {
         const nome = obterNomeInscricao(item);
         const goleiro = item.posicao === "goleiro" ? " 🧤" : "";

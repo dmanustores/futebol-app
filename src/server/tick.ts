@@ -446,7 +446,8 @@ export async function executarTickGrupo(
       cfgGrupo.whatsapp_eventos?.lista_completa_dia_jogo !== false;
 
     if (eventoLembreteAtivo || eventoListaCompletaAtivo) {
-      const maxTitulares = calcularLimitesListaGrupo(cfgGrupo).vagasTitulares;
+      const limitesGrupo = calcularLimitesListaGrupo(cfgGrupo);
+      const maxTitulares = limitesGrupo.vagasTitulares;
 
       const [inscRes, ultimoLembreteRes, ultimoListaCompletaRes] =
         await Promise.all([
@@ -522,17 +523,18 @@ export async function executarTickGrupo(
         });
 
         if (avaliacao.deveEnviar) {
+          const goleirosTexto = `${qtdGoleiros}/${limitesGrupo.quantidadeTimes}`;
           await criarAvisoENotificar({
             grupoId,
             tipo: "lembrete_vagas",
             tituloPush: `Ainda há ${avaliacao.vagasRestantes} vaga(s) aberta(s)!`,
-            texto: `📢 Ainda temos ${avaliacao.vagasRestantes} vaga(s) aberta(s) para a partida! (${titularesAtivos.length}/${maxTitulares} confirmados · 🧤 ${qtdGoleiros} goleiro(s)). Garanta sua vaga na lista!`,
+            texto: `📢 Ainda temos ${avaliacao.vagasRestantes} vaga(s) aberta(s) para a partida! (${titularesAtivos.length}/${maxTitulares} inscritos · 🧤 ${goleirosTexto} goleiro(s)). Garanta sua vaga na lista!`,
             urlPush: `/lista?grupoId=${grupoId}`,
             variaveisTemplate: {
               vagas: String(avaliacao.vagasRestantes),
               titulares: String(titularesAtivos.length),
               max_titulares: String(maxTitulares),
-              goleiros: String(qtdGoleiros),
+              goleiros: goleirosTexto,
             },
           });
         }
