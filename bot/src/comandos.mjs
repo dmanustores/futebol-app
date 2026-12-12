@@ -223,17 +223,18 @@ async function buscarJogoAtual(supabase, grupoId) {
   return data ?? null;
 }
 
-async function responderLista(supabase, grupo, cfg, appUrl) {
+async function responderLista(supabase, grupo, cfg) {
   const jogo = await buscarJogoAtual(supabase, grupo.id);
-  const linkLista = appUrl
-    ? `${appUrl}/lista?grupoId=${encodeURIComponent(grupo.id)}`
-    : null;
+  const chamadaAppLista = ehPlanoBoleiro(cfg)
+    ? "📲 Abre o app *Peneira FC* pra garantir ou gerenciar sua vaga!"
+    : "📲 Confira a lista completa no app *Peneira FC*.";
 
   if (!jogo) {
     return [
       `⚽ *${grupo.nome}*`,
       "Nenhuma partida agendada no momento.",
-      ...(linkLista ? ["", `🔗 ${linkLista}`] : []),
+      "",
+      chamadaAppLista,
     ].join("\n");
   }
 
@@ -332,24 +333,23 @@ async function responderLista(supabase, grupo, cfg, appUrl) {
     }
   }
 
-  if (linkLista) {
-    linhas.push("", `🔗 ${linkLista}`);
-  }
+  linhas.push("", chamadaAppLista);
 
   return linhas.join("\n");
 }
 
-async function responderTimes(supabase, grupo, cfg, appUrl) {
+async function responderTimes(supabase, grupo, cfg) {
   const jogo = await buscarJogoAtual(supabase, grupo.id);
-  const linkTimes = appUrl
-    ? `${appUrl}/times?grupoId=${encodeURIComponent(grupo.id)}`
-    : null;
+  const chamadaAppTimes = ehPlanoBoleiro(cfg)
+    ? "📲 Confere a escalação completa lá no app *Peneira FC*!"
+    : "📲 Confira os times completos no app *Peneira FC*.";
 
   if (!jogo) {
     return [
       `🏆 *Times — ${grupo.nome}*`,
       "Nenhuma partida ativa encontrada.",
-      ...(linkTimes ? ["", `🔗 ${linkTimes}`] : []),
+      "",
+      chamadaAppTimes,
     ].join("\n");
   }
 
@@ -368,7 +368,8 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
       ehPlanoBoleiro(cfg)
         ? "Os times ainda não foram sorteados. Para de ansiedade, craque!"
         : "Os times desta partida ainda não foram sorteados/confirmados.",
-      ...(linkTimes ? ["", `🔗 ${linkTimes}`] : []),
+      "",
+      chamadaAppTimes,
     ].join("\n");
   }
 
@@ -411,14 +412,12 @@ async function responderTimes(supabase, grupo, cfg, appUrl) {
     }
   }
 
-  if (linkTimes) {
-    linhas.push("", `🔗 ${linkTimes}`);
-  }
+  linhas.push("", chamadaAppTimes);
 
   return linhas.join("\n");
 }
 
-async function responderPix(supabase, grupo, cfg, appUrl) {
+async function responderPix(supabase, grupo, cfg) {
   const { aceitaPix } = obterFormasPagamentoGrupo(cfg);
   if (!aceitaPix) {
     return [
@@ -428,9 +427,6 @@ async function responderPix(supabase, grupo, cfg, appUrl) {
   }
 
   const jogo = await buscarJogoAtual(supabase, grupo.id);
-  const linkInscricao = appUrl
-    ? `${appUrl}/minha-inscricao?grupoId=${encodeURIComponent(grupo.id)}`
-    : null;
 
   const chavePix = typeof cfg.chave_pix === "string" ? cfg.chave_pix.trim() : "";
   const linhas = [`💳 *Pix da partida — ${grupo.nome}*`];
@@ -455,9 +451,12 @@ async function responderPix(supabase, grupo, cfg, appUrl) {
     );
   }
 
-  if (linkInscricao) {
-    linhas.push("", `Envie seu comprovante no app:\n🔗 ${linkInscricao}`);
-  }
+  linhas.push(
+    "",
+    ehPlanoBoleiro(cfg)
+      ? "📲 Envie seu comprovante direto no app *Peneira FC* — sem migué!"
+      : "📲 Envie seu comprovante diretamente no app *Peneira FC*.",
+  );
 
   return linhas.join("\n");
 }

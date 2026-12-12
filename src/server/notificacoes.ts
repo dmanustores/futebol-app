@@ -81,6 +81,27 @@ export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
   }
 }
 
+const RODAPES_APP_BOLEIRO = [
+  "📲 Abre o app *Peneira FC* e confere tudo por lá, craque!",
+  "📲 Cola lá no app *Peneira FC* pra acompanhar — sem migué!",
+  "📲 Confere os detalhes direto no app *Peneira FC*!",
+] as const;
+
+export function montarTextoWhatsappAvisoApp(
+  texto: string,
+  usaBoleiro: boolean,
+  incluirChamadaApp = true,
+): string {
+  const limpo = texto.trim();
+  if (!incluirChamadaApp) return limpo;
+  const rodape = usaBoleiro
+    ? RODAPES_APP_BOLEIRO[
+        Math.floor(Math.random() * RODAPES_APP_BOLEIRO.length)
+      ]
+    : "📲 Confira os detalhes no app *Peneira FC*.";
+  return `${limpo}\n\n${rodape}`;
+}
+
 export function montarTextoWhatsappComLink(
   texto: string,
   urlDestino?: string | null,
@@ -282,12 +303,10 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
         : true;
 
       if (cfg.whatsapp_bot_ativo && cfg.whatsapp_grupo_jid && eventoHabilitado) {
-        const baseUrl = obterBaseUrlRequisicao();
-        const caminho = caminhoDestinoAviso(params.tipo, params.grupoId);
-        const urlDestino = baseUrl ? `${baseUrl}${caminho}` : undefined;
-        const textoGrupo = montarTextoWhatsappComLink(
+        const textoGrupo = montarTextoWhatsappAvisoApp(
           textoResolvido,
-          urlDestino,
+          usaBoleiro,
+          params.tipo !== "teste",
         );
 
         await enviarMensagemGrupoBotWhatsapp({
