@@ -6,7 +6,8 @@
  * 1. Lista aberta, antes da hora marcada do jogo, e ainda faltando titulares.
  * 2. Passaram-se pelo menos 2 horas desde a abertura da lista.
  * 3. Está há pelo menos `horas_sem_inscricao` (padrão 3h) sem nenhuma nova inscrição.
- * 4. Dispara no máximo 1x por período habilitado no mesmo dia
+ * 4. Dispara até `max_por_dia` vezes (2x, 3x padrão ou 4x) no mesmo dia local,
+ *    espaçados pelo intervalo `horas_sem_inscricao`, dentro das janelas habilitadas
  *    (manhã 08:00–12:59, tarde 13:00–18:59, início da noite 19:00–20:59),
  *    sempre antes da hora marcada do jogo.
  */
@@ -17,8 +18,12 @@ export const HORAS_SEM_INSCRICAO_LEMBRETE_OPCOES = [2, 3, 4, 6] as const;
 export type HorasSemInscricaoLembrete =
   (typeof HORAS_SEM_INSCRICAO_LEMBRETE_OPCOES)[number];
 
+export const MAX_LEMBRETES_POR_DIA_OPCOES = [2, 3, 4] as const;
+export type MaxLembretesPorDia = (typeof MAX_LEMBRETES_POR_DIA_OPCOES)[number];
+
 export interface LembreteVagasConfig {
   horas_sem_inscricao: HorasSemInscricaoLembrete;
+  max_por_dia: MaxLembretesPorDia;
   enviar_manha: boolean;
   enviar_tarde: boolean;
   enviar_noite: boolean;
@@ -26,6 +31,7 @@ export interface LembreteVagasConfig {
 
 export const LEMBRETE_VAGAS_CONFIG_PADRAO: LembreteVagasConfig = {
   horas_sem_inscricao: 3,
+  max_por_dia: 3,
   enviar_manha: true,
   enviar_tarde: true,
   enviar_noite: false,
@@ -46,8 +52,15 @@ export function extrairConfigLembreteVagas(raw: unknown): LembreteVagasConfig {
       ? horasBruta
       : LEMBRETE_VAGAS_CONFIG_PADRAO.horas_sem_inscricao;
 
+  const maxPorDiaBruta = obj.max_por_dia;
+  const maxPorDia: MaxLembretesPorDia =
+    maxPorDiaBruta === 2 || maxPorDiaBruta === 3 || maxPorDiaBruta === 4
+      ? maxPorDiaBruta
+      : LEMBRETE_VAGAS_CONFIG_PADRAO.max_por_dia;
+
   return {
     horas_sem_inscricao: horas,
+    max_por_dia: maxPorDia,
     enviar_manha:
       typeof obj.enviar_manha === "boolean"
         ? obj.enviar_manha
@@ -103,6 +116,7 @@ export interface EntradaAvaliacaoLembreteVagas {
   titularesAtivos: number;
   maxTitulares: number;
   ultimoLembreteEnviadoEm: Date | null;
+  enviosHoje?: number;
   config?: Partial<LembreteVagasConfig> | null;
 }
 
@@ -136,6 +150,7 @@ export function avaliarLembreteVagasAbertas(
     titularesAtivos,
     maxTitulares,
     ultimoLembreteEnviadoEm,
+    enviosHoje,
     config,
   } = entrada;
 
@@ -203,20 +218,35 @@ export function avaliarLembreteVagasAbertas(
     };
   }
 
-  // 3. No máximo 1 envio por período (manhã / tarde / início da noite) no mesmo dia local
-  if (ultimoLembreteEnviadoEm) {
-    const infoUltimo = obterChavePeriodoLocal(ultimoLembreteEnviadoEm, fuso);
-    if (
-      infoUltimo.dataLocal === infoAgora.dataLocal &&
-      infoUltimo.periodo === infoAgora.periodo
-    ) {
-      return {
-        deveEnviar: false,
-        periodo: infoAgora.periodo,
-        vagasRestantes,
-        motivo: "ja_enviado_neste_periodo",
-      };
-    }
+  // 3. Espaçamento mínimo entre envios consecutivos e limite máximo diário
+  if (
+    ultimoLembreteEnviadoEm &&
+    agora.getTime() - ultimoLembreteEnviadoEm.getTime() < minSemMovimentacaoMs
+  ) {
+    return {
+      deveEnviar: false,
+      periodo: infoAgora.periodo,
+      vagasRestantes,
+      motivo: "intervalo_entre_lembretes",
+    };
+  }
+
+  const totalEnviosHoje =
+    typeof enviosHoje === "number"
+      ? enviosHoje
+      : ultimoLembreteEnviadoEm &&
+          obterChavePeriodoLocal(ultimoLembreteEnviadoEm, fuso).dataLocal ===
+            infoAgora.dataLocal
+        ? 1
+        : 0;
+
+  if (totalEnviosHoje >= cfg.max_por_dia) {
+    return {
+      deveEnviar: false,
+      periodo: infoAgora.periodo,
+      vagasRestantes,
+      motivo: "limite_diario_atingido",
+    };
   }
 
   return {
@@ -235,6 +265,7 @@ export interface EntradaAvaliacaoListaCompletaDiaJogo {
   titularesAtivos: number;
   maxTitulares: number;
   ultimoAvisoListaCompletaEm: Date | null;
+  abertoEm?: Date | null;
 }
 
 export interface ResultadoAvaliacaoListaCompletaDiaJogo {
@@ -258,6 +289,7 @@ export function avaliarAvisoListaCompletaDiaJogo(
     titularesAtivos,
     maxTitulares,
     ultimoAvisoListaCompletaEm,
+    abertoEm,
   } = entrada;
 
   if (statusJogo !== "aberto") {
@@ -274,6 +306,17 @@ export function avaliarAvisoListaCompletaDiaJogo(
 
   const infoAgora = obterChavePeriodoLocal(agora, fuso);
   const infoJogo = obterChavePeriodoLocal(dataHoraJogo, fuso);
+
+  // 1. Primeiro aviso imediato (em horário diurno) quando a lista acaba de encher nesta abertura
+  const primeiroAvisoAoCompletar =
+    Boolean(abertoEm) &&
+    infoAgora.periodo !== null &&
+    (!ultimoAvisoListaCompletaEm ||
+      ultimoAvisoListaCompletaEm.getTime() < (abertoEm as Date).getTime());
+
+  if (primeiroAvisoAoCompletar) {
+    return { deveEnviar: true };
+  }
 
   if (infoAgora.dataLocal !== infoJogo.dataLocal) {
     return { deveEnviar: false, motivo: "nao_eh_dia_do_jogo" };

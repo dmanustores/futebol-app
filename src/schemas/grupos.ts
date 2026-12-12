@@ -497,6 +497,9 @@ export const camposConfigGrupoSchema = z.object({
       horas_sem_inscricao: z
         .union([z.literal(2), z.literal(3), z.literal(4), z.literal(6)])
         .optional(),
+      max_por_dia: z
+        .union([z.literal(2), z.literal(3), z.literal(4)])
+        .optional(),
       enviar_manha: z.boolean().optional(),
       enviar_tarde: z.boolean().optional(),
       enviar_noite: z.boolean().optional(),

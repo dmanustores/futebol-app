@@ -58,8 +58,8 @@ describe("Regras do lembrete automático de vagas abertas", () => {
     assert.equal(manha.periodo, "manha");
     assert.equal(manha.vagasRestantes, 4);
 
-    // Segundo disparo na mesma manhã deve ser bloqueado
-    const mesmaManha = avaliarLembreteVagasAbertas({
+    // Segundo disparo com menos de 3h desde o último lembrete deve ser bloqueado
+    const intervaloCurto = avaliarLembreteVagasAbertas({
       agora: new Date("2026-12-05T11:30:00-03:00"),
       fuso: FUSO,
       statusJogo: "aberto",
@@ -69,13 +69,14 @@ describe("Regras do lembrete automático de vagas abertas", () => {
       titularesAtivos: 11,
       maxTitulares: 15,
       ultimoLembreteEnviadoEm: new Date("2026-12-05T10:00:00-03:00"),
+      enviosHoje: 1,
     });
-    assert.equal(mesmaManha.deveEnviar, false);
-    assert.equal(mesmaManha.motivo, "ja_enviado_neste_periodo");
+    assert.equal(intervaloCurto.deveEnviar, false);
+    assert.equal(intervaloCurto.motivo, "intervalo_entre_lembretes");
 
-    // Na tarde do mesmo dia, pode enviar o 2º lembrete
-    const tarde = avaliarLembreteVagasAbertas({
-      agora: new Date("2026-12-05T15:00:00-03:00"),
+    // Na mesma janela (manhã) ou à tarde, respeitando o intervalo e o limite diário, pode enviar
+    const segundoManha = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T11:30:00-03:00"),
       fuso: FUSO,
       statusJogo: "aberto",
       dataHoraJogo: JOGO_SEGUNDA_19H,
@@ -83,10 +84,41 @@ describe("Regras do lembrete automático de vagas abertas", () => {
       ultimaInscricaoEm: new Date("2026-12-04T20:00:00-03:00"),
       titularesAtivos: 11,
       maxTitulares: 15,
-      ultimoLembreteEnviadoEm: new Date("2026-12-05T10:00:00-03:00"),
+      ultimoLembreteEnviadoEm: new Date("2026-12-05T08:00:00-03:00"),
+      enviosHoje: 1,
+      config: {
+        horas_sem_inscricao: 3,
+        max_por_dia: 3,
+        enviar_manha: true,
+        enviar_tarde: true,
+        enviar_noite: false,
+      },
     });
-    assert.equal(tarde.deveEnviar, true);
-    assert.equal(tarde.periodo, "tarde");
+    assert.equal(segundoManha.deveEnviar, true);
+    assert.equal(segundoManha.periodo, "manha");
+
+    // Atingido max_por_dia (3x), bloqueia novo envio no mesmo dia
+    const limiteDiario = avaliarLembreteVagasAbertas({
+      agora: new Date("2026-12-05T17:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      abertoEm: new Date("2026-12-04T12:00:00-03:00"),
+      ultimaInscricaoEm: new Date("2026-12-04T20:00:00-03:00"),
+      titularesAtivos: 11,
+      maxTitulares: 15,
+      ultimoLembreteEnviadoEm: new Date("2026-12-05T14:00:00-03:00"),
+      enviosHoje: 3,
+      config: {
+        horas_sem_inscricao: 3,
+        max_por_dia: 3,
+        enviar_manha: true,
+        enviar_tarde: true,
+        enviar_noite: false,
+      },
+    });
+    assert.equal(limiteDiario.deveEnviar, false);
+    assert.equal(limiteDiario.motivo, "limite_diario_atingido");
   });
 
   it("bloqueia fora do horário (noite/madrugada), após a hora do jogo ou quando a lista está completa", () => {
@@ -255,6 +287,51 @@ describe("Aviso matinal de lista completa no dia do jogo", () => {
     });
     assert.equal(repetido.deveEnviar, false);
     assert.equal(repetido.motivo, "ja_enviado_hoje");
+  });
+
+  it("avisa 1x quando a lista completa antes do dia do jogo e pausa até a manhã do jogo", () => {
+    const abertoEm = new Date("2026-12-04T11:00:00-03:00");
+    const aoCompletarSabado = avaliarAvisoListaCompletaDiaJogo({
+      agora: new Date("2026-12-05T15:10:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      dataHoraPrazoPagamento: PRAZO_16H,
+      titularesAtivos: 15,
+      maxTitulares: 15,
+      ultimoAvisoListaCompletaEm: null,
+      abertoEm,
+    });
+    assert.equal(aoCompletarSabado.deveEnviar, true);
+
+    // No domingo permanece pausado aguardando comandos ou o dia do jogo
+    const domingoPausado = avaliarAvisoListaCompletaDiaJogo({
+      agora: new Date("2026-12-06T10:00:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      dataHoraPrazoPagamento: PRAZO_16H,
+      titularesAtivos: 15,
+      maxTitulares: 15,
+      ultimoAvisoListaCompletaEm: new Date("2026-12-05T15:10:00-03:00"),
+      abertoEm,
+    });
+    assert.equal(domingoPausado.deveEnviar, false);
+    assert.equal(domingoPausado.motivo, "nao_eh_dia_do_jogo");
+
+    // Na manhã do dia do jogo (segunda) envia o aviso final antes do prazo
+    const segundaManha = avaliarAvisoListaCompletaDiaJogo({
+      agora: new Date("2026-12-07T08:30:00-03:00"),
+      fuso: FUSO,
+      statusJogo: "aberto",
+      dataHoraJogo: JOGO_SEGUNDA_19H,
+      dataHoraPrazoPagamento: PRAZO_16H,
+      titularesAtivos: 15,
+      maxTitulares: 15,
+      ultimoAvisoListaCompletaEm: new Date("2026-12-05T15:10:00-03:00"),
+      abertoEm,
+    });
+    assert.equal(segundaManha.deveEnviar, true);
   });
 });
 

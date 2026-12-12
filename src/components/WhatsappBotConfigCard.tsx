@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BellRing, Clock, MessageSquareQuote, ShieldCheck } from "lucide-react";
 import {
   HORAS_SEM_INSCRICAO_LEMBRETE_OPCOES,
+  MAX_LEMBRETES_POR_DIA_OPCOES,
   type LembreteVagasConfig,
 } from "@/src/domain/lembrete-vagas";
 import {
@@ -395,7 +396,8 @@ export function WhatsappBotConfigCard({
               </p>
             </div>
             <span className="rounded-full bg-[#e8f4ff] px-2.5 py-1 text-[11px] font-bold text-[#0066e6]">
-              Lembrete {lembreteConfig.horas_sem_inscricao}h
+              Lembrete {lembreteConfig.horas_sem_inscricao}h · até{" "}
+              {lembreteConfig.max_por_dia}x/dia
             </span>
           </div>
         </div>
@@ -441,7 +443,38 @@ export function WhatsappBotConfigCard({
 
           <div className="border-t border-[#f1f5f9] pt-4">
             <p className="text-xs font-bold text-[#1a1a2e]">
-              Janelas permitidas (máx. 1x por período, sempre antes do jogo)
+              Limite máximo de lembretes por dia
+            </p>
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
+              {MAX_LEMBRETES_POR_DIA_OPCOES.map((qtd) => {
+                const selecionado = lembreteConfig.max_por_dia === qtd;
+                return (
+                  <button
+                    key={qtd}
+                    type="button"
+                    disabled={salvando}
+                    onClick={() =>
+                      onLembreteConfigChange({
+                        ...lembreteConfig,
+                        max_por_dia: qtd,
+                      })
+                    }
+                    className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      selecionado
+                        ? "border-[#0066e6] bg-[#e8f4ff] text-[#0066e6]"
+                        : "border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:border-[#cbd5e1]"
+                    }`}
+                  >
+                    {qtd}x/dia{qtd === 3 ? " (padrão)" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-[#f1f5f9] pt-4">
+            <p className="text-xs font-bold text-[#1a1a2e]">
+              Janelas permitidas (sempre antes da hora do jogo)
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {(
@@ -501,9 +534,11 @@ export function WhatsappBotConfigCard({
             </li>
             <li>
               <strong>Lembrete de vagas:</strong> aguarda no mínimo{" "}
-              <strong>2h após a abertura</strong>, dispara no máximo{" "}
-              <strong>1x por janela</strong> e para automaticamente quando a
-              lista enche ou chega a hora do jogo.
+              <strong>2h após a abertura</strong>, respeita o intervalo sem
+              inscrições até{" "}
+              <strong>{lembreteConfig.max_por_dia}x por dia</strong> e pausa
+              automaticamente quando a lista enche (avisando 1x ao completar e
+              no dia do jogo) ou quando chega a hora da partida.
             </li>
             <li>
               <strong>Anti-spam de comandos:</strong> intervalo de{" "}
@@ -785,7 +820,8 @@ export function WhatsappBotConfigCard({
                 Horários e Regras
               </p>
               <p className="mt-0.5 truncate text-xs text-[#5a6270]">
-                Lembrete {lembreteConfig.horas_sem_inscricao}h · {resumoJanelas}
+                {lembreteConfig.horas_sem_inscricao}h · até{" "}
+                {lembreteConfig.max_por_dia}x/dia · {resumoJanelas}
               </p>
             </div>
           </button>

@@ -10,6 +10,7 @@ import {
   avaliarAquecimentoOuPreAbertura,
   avaliarAvisoListaCompletaDiaJogo,
   avaliarLembreteVagasAbertas,
+  obterChavePeriodoLocal,
 } from "@/src/domain/lembrete-vagas";
 import {
   calcularLimitesListaGrupo,
@@ -462,8 +463,7 @@ export async function executarTickGrupo(
             .eq("grupo_id", grupoId)
             .eq("tipo", "lembrete_vagas")
             .order("criado_em", { ascending: false })
-            .limit(1)
-            .maybeSingle(),
+            .limit(5),
           db
             .from("avisos")
             .select("criado_em")
@@ -496,9 +496,16 @@ export async function executarTickGrupo(
       }
 
       const abertoEm = jogo.aberto_em ? new Date(jogo.aberto_em) : null;
-      const ultimoLembreteEm = ultimoLembreteRes.data?.criado_em
-        ? new Date(ultimoLembreteRes.data.criado_em)
+      const lembretesRecentes = ultimoLembreteRes.data ?? [];
+      const ultimoLembreteEm = lembretesRecentes[0]?.criado_em
+        ? new Date(lembretesRecentes[0].criado_em)
         : null;
+      const dataHojeLocal = obterChavePeriodoLocal(agora, fuso).dataLocal;
+      const enviosHoje = lembretesRecentes.filter(
+        (item) =>
+          obterChavePeriodoLocal(new Date(item.criado_em), fuso).dataLocal ===
+          dataHojeLocal,
+      ).length;
       const ultimoListaCompletaEm = ultimoListaCompletaRes.data?.criado_em
         ? new Date(ultimoListaCompletaRes.data.criado_em)
         : null;
@@ -519,6 +526,7 @@ export async function executarTickGrupo(
           titularesAtivos: titularesAtivos.length,
           maxTitulares,
           ultimoLembreteEnviadoEm: ultimoLembreteEm,
+          enviosHoje,
           config: cfgGrupo.whatsapp_lembrete_config,
         });
 
@@ -551,15 +559,23 @@ export async function executarTickGrupo(
           titularesAtivos: titularesAtivos.length,
           maxTitulares,
           ultimoAvisoListaCompletaEm: ultimoListaCompletaEm,
+          abertoEm,
         });
 
         if (avaliacaoCompleta.deveEnviar) {
           const horaPrazo = extrairConfigCronograma(grupo.config).hora_prazo_pagamento;
+          const ehDiaDoJogo =
+            dataHojeLocal ===
+            obterChavePeriodoLocal(new Date(jogo.data_hora), fuso).dataLocal;
           await criarAvisoENotificar({
             grupoId,
             tipo: "lista_completa_dia_jogo",
-            tituloPush: "Lista completa para o jogo de hoje!",
-            texto: `✅ Lista completa para o jogo de hoje (${titularesAtivos.length}/${maxTitulares} confirmados)! Caso haja inadimplentes até as ${horaPrazo}, novas vagas poderão ser liberadas para a suplência.`,
+            tituloPush: ehDiaDoJogo
+              ? "Lista completa para o jogo de hoje!"
+              : "Lista completa! Todas as vagas preenchidas",
+            texto: ehDiaDoJogo
+              ? `✅ Lista completa para o jogo de hoje (${titularesAtivos.length}/${maxTitulares} confirmados)! Caso haja inadimplentes até as ${horaPrazo}, novas vagas poderão ser liberadas para a suplência.`
+              : `✅ Lista completa (${titularesAtivos.length}/${maxTitulares} confirmados)! Os avisos de vagas foram pausados — use !lista ou !times no grupo quando quiser consultar. Caso haja desistência ou inadimplência até o prazo (${horaPrazo}), novas vagas serão liberadas.`,
             urlPush: `/lista?grupoId=${grupoId}`,
             variaveisTemplate: {
               titulares: String(titularesAtivos.length),
