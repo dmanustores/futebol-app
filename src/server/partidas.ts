@@ -215,7 +215,9 @@ export async function encerrarPartidasExpiradasDoJogo(
 
       const resumoResultado =
         decisao.vencedor === "empate"
-          ? `Empate — ${obterNomeTime(decisao.quemSai, nomesTimes)} sai.`
+          ? decisao.saemOsDois
+            ? "Empate — saem os 2 times!"
+            : `Empate — ${obterNomeTime(decisao.quemSai, nomesTimes)} sai.`
           : `Vitória ${obterNomeTime(decisao.vencedor, nomesTimes)}!`;
       notificacoesPendentes.push({
         tituloPush: "⏱️ Fim de partida!",

@@ -117,6 +117,10 @@ export function ConfiguracoesGrupoClient() {
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [avisoListaAberta, setAvisoListaAberta] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
+  const [partidaEmAndamento, setPartidaEmAndamento] = useState(false);
+  const [confirmarZerarSorteioMsg, setConfirmarZerarSorteioMsg] = useState<string | null>(null);
 
   const { setVoltarOverride } = useGestaoVoltarOverride();
   const carregandoConfig = Boolean(grupoId) && grupoCarregadoId !== grupoId;
@@ -166,6 +170,7 @@ export function ConfiguracoesGrupoClient() {
           return;
         }
         const g = data.grupo;
+        setPartidaEmAndamento(Boolean(data.partidaEmAndamento));
         setForm({
           nome: g.nome ?? "",
           chave_pix: g.config?.chave_pix ?? "",
@@ -249,10 +254,6 @@ export function ConfiguracoesGrupoClient() {
     };
   }, [grupoId]);
 
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
-  const [confirmarZerarSorteioMsg, setConfirmarZerarSorteioMsg] = useState<string | null>(null);
-
   async function salvarConfigGrupo(confirmarZerarSorteio = false) {
     if (!grupoId || !podeEditar) return;
 
@@ -335,15 +336,29 @@ export function ConfiguracoesGrupoClient() {
         typeof data.avisoListaAberta === "string" && data.avisoListaAberta
           ? data.avisoListaAberta
           : null;
-      setAvisoListaAberta(avisoLista);
-      setMensagem("Configurações salvas com sucesso!");
+      const avisoPartida =
+        typeof data.avisoPartidaEmAndamento === "string" &&
+        data.avisoPartidaEmAndamento
+          ? data.avisoPartidaEmAndamento
+          : null;
+      setPartidaEmAndamento(Boolean(data.partidaEmAndamento));
+      if (data.grupo?.config?.regra_empate) {
+        setForm((prev) => ({
+          ...prev,
+          regra_empate: data.grupo.config.regra_empate,
+        }));
+      }
+      setAvisoListaAberta(avisoPartida ?? avisoLista);
+      setMensagem(avisoPartida ?? "Configurações salvas com sucesso!");
       setToastTipo("sucesso");
       setToastMsg(
-        avisoLista
-          ? "Salvo! Atenção: lista aberta mantém inscritos anteriores."
-          : "Configurações salvas com sucesso!",
+        avisoPartida
+          ? "Regras salvas! Valem a partir da próxima partida."
+          : avisoLista
+            ? "Salvo! Atenção: lista aberta mantém inscritos anteriores."
+            : "Configurações salvas com sucesso!",
       );
-      if (avisoLista && typeof window !== "undefined") {
+      if ((avisoPartida || avisoLista) && typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     } catch {
@@ -786,6 +801,13 @@ export function ConfiguracoesGrupoClient() {
                 {secaoEfetiva === "partida" && podeEditar && (
                   <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
                     <form onSubmit={salvar} className="space-y-4">
+                      {partidaEmAndamento && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                          Há uma partida ocorrendo agora neste grupo. Alterações
+                          nas regras abaixo valem somente a partir da{" "}
+                          <strong>próxima partida</strong>.
+                        </div>
+                      )}
                       <GrupoDadosFields
                         valores={form}
                         onChange={setForm}

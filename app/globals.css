@@ -2,23 +2,24 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #e8eef7;
-  --foreground: #1a1a2e;
+  --background: #f2f4f8;
+  --foreground: #0f172a;
   --brand-navy: #021849;
   --brand-navy-elevated: #0a2a6b;
   --brand-primary: #0066e6;
   --brand-primary-hover: #0052bd;
-  --brand-mint: #38c6ff;
-  --surface-card: #ffffff;
-  --surface-border: #cbd5e1;
+  --surface-card: #faf9f6;
+  --surface-border: #d5dbe6;
+  --surface-subtle: #eff1f4;
   color-scheme: light;
 }
 
 .dark {
-  --background: #040b18;
-  --foreground: #f1f5f9;
-  --surface-card: #0d1e3d;
+  --background: #030a14;
+  --foreground: #f0f4f9;
+  --surface-card: #0c1d3a;
   --surface-border: #1e3a6e;
+  --surface-subtle: #071633;
   color-scheme: dark;
 }
 
@@ -29,7 +30,6 @@
   --color-navy-elevated: var(--brand-navy-elevated);
   --color-brand: var(--brand-primary);
   --color-brand-hover: var(--brand-primary-hover);
-  --color-mint: var(--brand-mint);
   --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
@@ -103,9 +103,8 @@ body {
   outline-offset: 2px !important;
 }
 
-.dark
-  :is(a, button, input, select, textarea, summary, [role="button"], [role="switch"], [tabindex]):focus-visible {
-  outline-color: var(--brand-mint) !important;
+.dark :is(a, button, input, select, textarea, summary, [role="button"], [role="switch"], [tabindex]):focus-visible {
+  outline-color: var(--brand-primary) !important;
 }
 
 /* Expande a área de toque/clique de links inline para >=44px sem alterar o visual */
@@ -139,32 +138,37 @@ body {
   scrollbar-width: none;
 }
 
-/* Adaptação global coesa do Modo Escuro Peneira FC para todas as telas */
-.dark .bg-\[\#f4f7fc\] {
-  background-color: #040b18;
+/* ===== MODO ESCURO - ADAPTAÇÃO GLOBAL COESA ===== */
+.dark .bg-\[\#f4f7fc\],
+.dark .bg-\[\#f2f4f8\] {
+  background-color: #030a14;
 }
-.dark .bg-white:not(.switch-thumb) {
-  background-color: #0d1e3d;
+.dark .bg-white:not(.switch-thumb),
+.dark .bg-\[\#faf9f6\] {
+  background-color: #0c1d3a;
 }
 .dark .bg-\[\#f8fafc\],
+.dark .bg-\[\#eff1f4\],
 .dark .bg-zinc-50 {
-  background-color: #11274e;
+  background-color: #071633;
 }
 .dark .bg-\[\#f1f5f9\],
 .dark .bg-zinc-100 {
-  background-color: #163161;
+  background-color: #0a1e3a;
 }
-.dark .bg-\[\#e2e8f0\] {
+.dark .bg-\[\#e2e8f0\],
+.dark .bg-\[\#d5dbe6\] {
   background-color: #1a3363;
 }
 .dark .bg-\[\#e8f4ff\],
 .dark .bg-\[\#e8f4ff\]\/60 {
-  background-color: rgba(0, 102, 230, 0.22);
+  background-color: rgba(0, 102, 230, 0.18);
 }
 .dark .bg-\[\#e2e8f0\]\/70 {
   background-color: #071636;
 }
 .dark .hover\:bg-\[\#f4f7fc\]:hover,
+.dark .hover\:bg-\[\#f2f4f8\]:hover,
 .dark .hover\:bg-\[\#f1f5f9\]:hover,
 .dark .hover\:bg-zinc-50:hover,
 .dark .active\:bg-\[\#f4f7fc\]:active,
@@ -172,11 +176,12 @@ body {
   background-color: #18366b;
 }
 .dark .hover\:bg-\[\#d6ebff\]:hover {
-  background-color: rgba(0, 102, 230, 0.34);
+  background-color: rgba(0, 102, 230, 0.28);
 }
 
 .dark .border-\[\#f1f5f9\],
 .dark .border-\[\#e2e8f0\],
+.dark .border-\[\#d5dbe6\],
 .dark .border-zinc-200 {
   border-color: #1e3a6e;
 }
@@ -185,7 +190,7 @@ body {
   border-color: #274884;
 }
 .dark .border-\[\#bfdbfe\] {
-  border-color: rgba(56, 198, 255, 0.35);
+  border-color: rgba(0, 102, 230, 0.3);
 }
 .dark .hover\:border-\[\#cbd5e1\]:hover {
   border-color: #345ea3;
@@ -200,10 +205,11 @@ body {
 }
 
 .dark .text-\[\#1a1a2e\],
+.dark .text-\[\#0f172a\],
 .dark .text-\[\#021849\],
 .dark .text-zinc-900,
 .dark .text-zinc-800 {
-  color: #f1f5f9;
+  color: #f0f4f9;
 }
 .dark .text-\[\#021849\]\/80 {
   color: #cbd5e1;
@@ -220,21 +226,38 @@ body {
   color: #7cc4ff;
 }
 .dark .hover\:text-\[\#1a1a2e\]:hover,
-.dark .hover\:text-\[\#021849\]:hover {
+.dark .hover\:text-\[\#021849\]:hover,
+.dark .hover\:text-\[\#0f172a\]:hover {
   color: #ffffff;
 }
 
-/* Badges e alertas semânticos no modo escuro */
+/* Badges e alertas semânticos no modo escuro - cores suaves */
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/40,
+.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.12);
+}
+.dark .border-emerald-200,
+.dark .border-emerald-300 {
+  border-color: rgba(16, 185, 129, 0.3);
+}
+.dark .text-emerald-950,
+.dark .text-emerald-900,
+.dark .text-emerald-800,
+.dark .text-emerald-700,
+.dark .text-emerald-600 {
+  color: #6ee7b7;
+}
+
 .dark .bg-amber-50,
 .dark .bg-amber-50\/40,
-.dark .bg-amber-50\/70,
 .dark .bg-amber-100,
 .dark .bg-amber-200 {
-  background-color: rgba(245, 158, 11, 0.2);
+  background-color: rgba(245, 158, 11, 0.12);
 }
 .dark .border-amber-200,
 .dark .border-amber-300 {
-  border-color: rgba(251, 191, 36, 0.42);
+  border-color: rgba(251, 191, 36, 0.3);
 }
 .dark .text-amber-950,
 .dark .text-amber-900,
@@ -244,35 +267,20 @@ body {
   color: #fde68a;
 }
 
-.dark .bg-emerald-50,
-.dark .bg-emerald-100 {
-  background-color: rgba(16, 185, 129, 0.16);
-}
-.dark .border-emerald-200,
-.dark .border-emerald-300 {
-  border-color: rgba(16, 185, 129, 0.4);
-}
-.dark .text-emerald-950,
-.dark .text-emerald-900,
-.dark .text-emerald-800,
-.dark .text-emerald-700 {
-  color: #6ee7b7;
-}
-
 .dark .bg-red-50,
 .dark .bg-red-50\/40,
 .dark .bg-red-50\/60,
 .dark .bg-red-50\/70,
 .dark .bg-red-100 {
-  background-color: rgba(239, 68, 68, 0.2);
+  background-color: rgba(239, 68, 68, 0.12);
 }
 .dark .hover\:bg-red-100:hover,
 .dark .active\:bg-red-100:active {
-  background-color: rgba(239, 68, 68, 0.32);
+  background-color: rgba(239, 68, 68, 0.2);
 }
 .dark .border-red-200,
 .dark .border-red-300 {
-  border-color: rgba(248, 113, 113, 0.48);
+  border-color: rgba(248, 113, 113, 0.35);
 }
 .dark .text-red-600,
 .dark .text-red-700,
@@ -290,21 +298,21 @@ body {
 .dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .dark select,
 .dark textarea {
-  background-color: #08183a;
-  border-color: #254580;
-  color: #f1f5f9;
+  background-color: #071633;
+  border-color: #1e3a6e;
+  color: #f0f4f9;
   color-scheme: dark;
 }
 .dark select.bg-\[\#e8f4ff\] {
   background-color: #0b2454;
-  border-color: #254580;
+  border-color: #1e3a6e;
   color: #93c5fd;
   color-scheme: dark;
 }
 .dark select option,
 .dark select optgroup {
-  background-color: #08183a;
-  color: #f1f5f9;
+  background-color: #071633;
+  color: #f0f4f9;
   color-scheme: dark;
 }
 .dark input::placeholder,
@@ -313,23 +321,50 @@ body {
 }
 
 /* Reforço de contraste entre fundo, cartões, caixas internas e bordas no modo claro */
-html:not(.dark) .bg-\[\#f4f7fc\] {
-  background-color: #e8eef7;
+html:not(.dark) .bg-\[\#f4f7fc\],
+html:not(.dark) .bg-\[\#f2f4f8\] {
+  background-color: #f2f4f8;
 }
-html:not(.dark) .bg-\[\#f8fafc\] {
-  background-color: #eff4fb;
+html:not(.dark) .bg-\[\#f8fafc\],
+html:not(.dark) .bg-\[\#eff1f4\] {
+  background-color: #eff1f4;
 }
 html:not(.dark) .bg-\[\#f1f5f9\] {
-  background-color: #e2eaf4;
+  background-color: #e8edf3;
 }
-html:not(.dark) .border-\[\#e2e8f0\] {
-  border-color: #cbd5e1;
+html:not(.dark) .border-\[\#e2e8f0\],
+html:not(.dark) .border-\[\#d5dbe6\] {
+  border-color: #d5dbe6;
 }
-html:not(.dark) .border-\[\#cbd5e1\] {
-  border-color: #94a3b8;
+html:not(.dark) .border-\[\#cbd5e1\],
+html:not(.dark) .border-zinc-300 {
+  border-color: #bcc7d4;
 }
 html:not(.dark) .border-\[\#f1f5f9\],
 html:not(.dark) .divide-\[\#f1f5f9\] > :not(:last-child),
 html:not(.dark) .divide-\[\#e2e8f0\] > :not(:last-child) {
-  border-color: #d5deea;
+  border-color: #dde4ec;
+}
+
+/* Payment screen theme (Regra 2) */
+.payment-theme {
+  --payment-bg: #fefcf8;
+  --payment-header-from: #d97706;
+  --payment-header-via: #b45309;
+  --payment-header-to: #92400e;
+}
+.dark .payment-theme {
+  --payment-bg: #0a1420;
+  --payment-header-from: #f59e0b;
+  --payment-header-via: #d97706;
+  --payment-header-to: #b45309;
+}
+.payment-theme .payment-bg {
+  background-color: var(--payment-bg);
+}
+.payment-theme .payment-header {
+  background: linear-gradient(to bottom right, var(--payment-header-from), var(--payment-header-via), var(--payment-header-to));
+}
+.dark .payment-theme .payment-header {
+  background: linear-gradient(to bottom right, var(--payment-header-from), var(--payment-header-via), var(--payment-header-to));
 }

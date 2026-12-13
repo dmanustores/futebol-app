@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 98/98 testes aprovados em 20 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 100/100 testes aprovados em 20 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -118,6 +118,8 @@
   - `src/components/TimesClient.tsx`: exibição do atalho **Ir para Gestão → Sorteio** (e aviso de rascunho/desatualizado com ação direta) para Superadmin, ADM e Fiscal quando o sorteio ainda não estiver confirmado.
 - **Autonomia operacional do ADM e Superadmin (edição cadastral e destravamento do jogo):**
   - `src/schemas/membros.ts`, `app/api/membros/[membroId]/dados/route.ts`, `app/api/membros/[membroId]/inativar/route.ts` e `src/components/MembrosGestaoClient.tsx`: edição completa de dados do membro pelo ADM/Superadmin (**nome de cadastro**, **apelido**, **telefone/WhatsApp** com validação de unicidade e **posição** sincronizada automaticamente com eventual inscrição ativa em jogo não encerrado), além de **inativação de membro no grupo** com confirmação e proteção do último ADM ativo.
+- **Superadmin (`/superadmin/usuarios`) — botão "Editar dados" abaixo do nome:**
+  - `app/(app)/superadmin/usuarios/page.tsx`: movido o botão **Editar dados** para linha própria abaixo do nome (com `[overflow-wrap:anywhere]` e `min-w-0` no nome), evitando que nomes longos estourem o card no mobile (`393px`). Validações: `npx tsc --noEmit` e `npx eslint app/(app)/superadmin/usuarios/page.tsx` aprovados (0 erros). `[CONCLUÍDO]`.
   - `app/api/superadmin/usuarios/[usuarioId]/dados/route.ts` e `app/superadmin/usuarios/page.tsx`: edição de **nome de cadastro** e **telefone (WhatsApp)** de qualquer conta ativa pelo Superadmin.
   - `src/schemas/jogos.ts`, `app/api/jogos/[jogoId]/inscricoes/route.ts`, `app/api/inscricoes/[inscricaoId]/forma-pagamento/route.ts` e `src/components/ListaJogoClient.tsx`: permissão para ADM/Superadmin **inscrever manualmente um membro ativo** na lista (com abatimento automático de crédito), **alternar a forma de pagamento (`Pix` ↔ `No local`)** de inscrições não pagas mesmo após o prazo e **aprovar manualmente (dar baixa) no próprio pagamento pendente/contestado** direto na lista, igual aos demais jogadores.
 - **Pix conjunto (1 comprovante para múltiplas vagas titulares):**
@@ -377,3 +379,5 @@
   - `src/server/notificacoes.ts` (`montarTextoWhatsappAvisoApp`) e `bot/src/comandos.mjs` (`!lista`, `!times`, `!pix`): removida a URL `🔗 https://...` do rodapé das mensagens automáticas e respostas de comandos do bot no WhatsApp, substituindo por chamada com emoji e frase boleira (no Plano Pro) convidando o jogador a conferir diretamente no app *Peneira FC*.
 - **Identificação de relatos de SuperAdmin em Feedbacks e Radar de Erros `[CONCLUÍDO]`:**
   - `app/api/superadmin/erros/route.ts`, `app/api/superadmin/feedbacks/route.ts`, `src/components/FeedbacksSuperadminClient.tsx` e `src/components/RadarErrosTab.tsx`: exposto `usuario_is_superadmin` / `ultimo_usuario_is_superadmin` nas listagens do Superadmin e exibida a etiqueta **SuperAdmin** (incluindo origem `SuperAdmin` no Radar de Erros quando o relato vier de conta superadmin).
+- **Regra de empate "Saem os 2 times" para 4 times e validação de partida em andamento `[CONCLUÍDO]`:**
+  - `src/domain/partidas.ts`, `src/schemas/grupos.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `app/api/jogos/[jogoId]/partidas/route.ts`, `src/server/partidas.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `src/components/CronometroPartidaCard.tsx`, `src/components/PartidasClient.tsx`, `tests/unit/partidas.test.ts`: adicionada a opção `saem_os_dois` no critério de empate exibida exclusivamente quando o grupo utiliza 4 times (em caso de empate, saem os dois times em quadra e entram os dois times de fora); em **Configurações → Regras da Partida**, a API verifica se há partida `em_andamento`/`pausada` no jogo atual, exibe alerta na tela e confirma ao salvar que as alterações valem apenas a partir da próxima partida. Também corrigido `dominantBaseline="hanging"` em `src/components/BrandMark.tsx`.

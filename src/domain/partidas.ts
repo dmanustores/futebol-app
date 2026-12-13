@@ -3,6 +3,7 @@ export type TimeLetra = "A" | "B" | "C" | "D";
 export type RegraEmpate =
   | "sai_quem_estava_ganhando"
   | "sai_quem_entrou_por_ultimo"
+  | "saem_os_dois"
   | "manual";
 
 export type OrdemInicioPartidas = "sequencial" | "aleatorio";
@@ -50,6 +51,7 @@ export function extrairConfigPartidas(raw: unknown): ConfigPartidas {
   const regra: RegraEmpate =
     obj.regra_empate === "sai_quem_estava_ganhando" ||
     obj.regra_empate === "sai_quem_entrou_por_ultimo" ||
+    obj.regra_empate === "saem_os_dois" ||
     obj.regra_empate === "manual"
       ? obj.regra_empate
       : CONFIG_PARTIDAS_PADRAO.regra_empate;
@@ -134,7 +136,8 @@ export interface ResultadoEncerramentoPartida {
   quemSai: TimeLetra;
   proximoCasa: TimeLetra;
   proximoVisitante: TimeLetra;
-  proximoDefensor: TimeLetra;
+  proximoDefensor: TimeLetra | null;
+  saemOsDois?: boolean;
 }
 
 /**
@@ -203,6 +206,23 @@ export function decidirProximaPartida(params: {
   }
 
   // Empate: não contabiliza vitória para nenhum dos dois
+  if (regraEmpate === "saem_os_dois" && quantidadeTimes >= 4) {
+    const fora = (["A", "B", "C", "D"] as TimeLetra[]).filter(
+      (t) => t !== timeCasa && t !== timeVisitante,
+    );
+    const proximoCasa = fora[0] ?? "C";
+    const proximoVisitante = fora[1] ?? "D";
+    return {
+      vencedor: "empate",
+      quemFica: proximoCasa,
+      quemSai: timeCasa,
+      proximoCasa,
+      proximoVisitante,
+      proximoDefensor: null,
+      saemOsDois: true,
+    };
+  }
+
   let quemSai: TimeLetra;
   if (
     quemSaiManual &&

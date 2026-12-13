@@ -423,12 +423,16 @@ export function GrupoDadosFields({
             id={`${idPrefixo}-quantidade-times`}
             disabled={disabled}
             value={qtdTimes}
-            onChange={(e) =>
-              atualizar(
-                "quantidade_times",
-                Math.max(2, Math.min(4, Number(e.target.value) || 3)),
-              )
-            }
+            onChange={(e) => {
+              const novaQtd = Math.max(2, Math.min(4, Number(e.target.value) || 3));
+              onChange({
+                ...valores,
+                quantidade_times: novaQtd,
+                ...(novaQtd < 4 && valores.regra_empate === "saem_os_dois"
+                  ? { regra_empate: "sai_quem_estava_ganhando" }
+                  : {}),
+              });
+            }}
             className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           >
             <option value={2}>2 times (A e B)</option>
@@ -636,13 +640,19 @@ export function GrupoDadosFields({
           <select
             id={`${idPrefixo}-regra-empate`}
             disabled={disabled}
-            value={valores.regra_empate ?? "sai_quem_estava_ganhando"}
+            value={
+              (valores.quantidade_times ?? 3) < 4 &&
+              valores.regra_empate === "saem_os_dois"
+                ? "sai_quem_estava_ganhando"
+                : (valores.regra_empate ?? "sai_quem_estava_ganhando")
+            }
             onChange={(e) =>
               atualizar(
                 "regra_empate",
                 e.target.value as
                   | "sai_quem_estava_ganhando"
                   | "sai_quem_entrou_por_ultimo"
+                  | "saem_os_dois"
                   | "manual",
               )
             }
@@ -654,6 +664,11 @@ export function GrupoDadosFields({
             <option value="sai_quem_entrou_por_ultimo">
               Quem entrou por último sai — defensor fica
             </option>
+            {(valores.quantidade_times ?? 3) === 4 && (
+              <option value="saem_os_dois">
+                Saem os 2 times — entram os 2 de fora (4 times)
+              </option>
+            )}
             <option value="manual">
               FISCAL / ADM escolhe manualmente quem sai
             </option>

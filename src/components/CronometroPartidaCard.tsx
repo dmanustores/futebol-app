@@ -90,6 +90,9 @@ export const CronometroPartidaCard = memo(function CronometroPartidaCard({
   if (regraEmpate === "manual") {
     linhaPrincipal = "Em caso de empate";
     linhaDetalhe = "(ADM/FISCAL define quem sai)";
+  } else if (regraEmpate === "saem_os_dois") {
+    linhaPrincipal = "Em caso de empate, saem os 2 times";
+    linhaDetalhe = "(Entram os 2 times de fora)";
   } else if (partidaAtiva.numero === 1 || !defensor) {
     linhaPrincipal = "Em caso de empate, decide no Par ou Ímpar";
     linhaDetalhe =

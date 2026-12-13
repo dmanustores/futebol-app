@@ -320,24 +320,26 @@ export default function SuperadminUsuariosPage() {
                 className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between md:gap-6"
               >
                 <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-bold text-[#1a1a2e] break-words">
-                      {u.nome}{" "}
+                  <div className="min-w-0 space-y-1">
+                    <p className="min-w-0 font-bold text-[#1a1a2e] [overflow-wrap:anywhere]">
+                      {u.nome}
                       {u.is_superadmin && (
-                        <span className="ml-1 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-xs font-bold text-[#0066e6]">
+                        <span className="ml-2 inline-block rounded-full bg-[#e8f4ff] px-2 py-0.5 align-middle text-xs font-bold text-[#0066e6]">
                           SUPERADMIN
                         </span>
                       )}
                     </p>
                     {u.status !== "bloqueado" && editandoUsuarioId !== u.id && (
-                      <button
-                        type="button"
-                        disabled={resetandoId === u.id}
-                        onClick={() => iniciarEdicaoDados(u)}
-                        className="tap-target shrink-0 text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
-                      >
-                        Editar dados
-                      </button>
+                      <div>
+                        <button
+                          type="button"
+                          disabled={resetandoId === u.id}
+                          onClick={() => iniciarEdicaoDados(u)}
+                          className="tap-target inline-flex items-center text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
+                        >
+                          Editar dados
+                        </button>
+                      </div>
                     )}
                   </div>
 

@@ -24,6 +24,7 @@ export const DIAS_SEMANA = [
 export type RegraEmpateGrupo =
   | "sai_quem_estava_ganhando"
   | "sai_quem_entrou_por_ultimo"
+  | "saem_os_dois"
   | "manual";
 
 export type FormaPagamentoGrupo = "pix" | "dinheiro" | "cartao";
@@ -314,7 +315,12 @@ export const camposConfigGrupoSchema = z.object({
     .optional()
     .default(2),
   regra_empate: z
-    .enum(["sai_quem_estava_ganhando", "sai_quem_entrou_por_ultimo", "manual"])
+    .enum([
+      "sai_quem_estava_ganhando",
+      "sai_quem_entrou_por_ultimo",
+      "saem_os_dois",
+      "manual",
+    ])
     .optional()
     .default("sai_quem_estava_ganhando"),
   ordem_inicio_partidas: z
@@ -596,13 +602,6 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
   const ordemInicioPartidas: "sequencial" | "aleatorio" =
     obj.ordem_inicio_partidas === "aleatorio" ? "aleatorio" : "sequencial";
 
-  const regraEmpate: RegraEmpateGrupo =
-    obj.regra_empate === "sai_quem_estava_ganhando" ||
-    obj.regra_empate === "sai_quem_entrou_por_ultimo" ||
-    obj.regra_empate === "manual"
-      ? obj.regra_empate
-      : "sai_quem_estava_ganhando";
-
   const quantidadeTimes =
     typeof obj.quantidade_times === "number" &&
     Number.isInteger(obj.quantidade_times) &&
@@ -610,6 +609,16 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     obj.quantidade_times <= 4
       ? obj.quantidade_times
       : 3;
+
+  const regraEmpate: RegraEmpateGrupo =
+    obj.regra_empate === "sai_quem_estava_ganhando" ||
+    obj.regra_empate === "sai_quem_entrou_por_ultimo" ||
+    obj.regra_empate === "saem_os_dois" ||
+    obj.regra_empate === "manual"
+      ? obj.regra_empate === "saem_os_dois" && quantidadeTimes < 4
+        ? "sai_quem_estava_ganhando"
+        : obj.regra_empate
+      : "sai_quem_estava_ganhando";
 
   const jogadoresLinhaPorTime =
     typeof obj.jogadores_linha_por_time === "number" &&

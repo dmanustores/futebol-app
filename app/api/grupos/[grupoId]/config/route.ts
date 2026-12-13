@@ -97,12 +97,24 @@ export async function GET(
   const podeExcluirColetes =
     usuario.is_superadmin || Boolean(membro?.papel_adm);
 
-  const { data: grupo, error } = await getDb()
-    .from("grupos")
-    .select("id, nome, codigo_convite, fuso, config, criado_em")
-    .eq("id", grupoId)
-    .maybeSingle();
+  const db = getDb();
+  const [grupoRes, partidaAtivaRes] = await Promise.all([
+    db
+      .from("grupos")
+      .select("id, nome, codigo_convite, fuso, config, criado_em")
+      .eq("id", grupoId)
+      .maybeSingle(),
+    db
+      .from("partidas")
+      .select("id, jogos!inner(grupo_id, partidas_encerradas_em)")
+      .eq("jogos.grupo_id", grupoId)
+      .is("jogos.partidas_encerradas_em", null)
+      .in("status", ["em_andamento", "pausada"])
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
+  const { data: grupo, error } = grupoRes;
   if (error) return jsonErro("falha_banco", 500);
   if (!grupo) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
 
@@ -115,6 +127,7 @@ export async function GET(
       codigo_convite: podeEditar ? grupo.codigo_convite : undefined,
       config: extrairConfigGrupo(grupo.config),
     },
+    partidaEmAndamento: Boolean(partidaAtivaRes.data),
     coletes: extrairCoresColetes(grupo.config),
     whatsappBot: {
       servidorConfigurado: botWhatsappEstaConfigurado(),
@@ -231,6 +244,11 @@ export async function PATCH(
   const diaAberturaSincronizado =
     (((diaJogoEfetivo - dias_abertura_lista) % 7) + 7) % 7;
 
+  const regraEmpateNormalizada =
+    regra_empate === "saem_os_dois" && quantidade_times < 4
+      ? "sai_quem_estava_ganhando"
+      : regra_empate;
+
   const novaConfigBruta: Record<string, unknown> = {
     ...configAtualBruta,
     chave_pix,
@@ -246,7 +264,7 @@ export async function PATCH(
     local_lng: lngFinal,
     tempo_partida_minutos,
     limite_gols,
-    regra_empate,
+    regra_empate: regraEmpateNormalizada,
     ordem_inicio_partidas,
     quantidade_times,
     jogadores_linha_por_time,
@@ -336,17 +354,45 @@ export async function PATCH(
     configAntes.regra_empate !== configDepois.regra_empate ||
     configAntes.ordem_inicio_partidas !== configDepois.ordem_inicio_partidas;
 
-  let avisoListaAberta: string | null = null;
-  if (mudouRegraComLista) {
-    const { count } = await db
-      .from("jogos")
-      .select("id", { count: "exact", head: true })
-      .eq("grupo_id", grupoId)
-      .in("status", ["aberto", "fechado"]);
+  const mudouRegraPartida =
+    configAntes.tempo_partida_minutos !== configDepois.tempo_partida_minutos ||
+    configAntes.limite_gols !== configDepois.limite_gols ||
+    configAntes.regra_empate !== configDepois.regra_empate ||
+    configAntes.ordem_inicio_partidas !== configDepois.ordem_inicio_partidas;
 
-    if ((count ?? 0) > 0) {
+  let avisoListaAberta: string | null = null;
+  let partidaEmAndamento = false;
+  let avisoPartidaEmAndamento: string | null = null;
+
+  if (mudouRegraComLista || mudouRegraPartida) {
+    const [jogosRes, partidaAtivaRes] = await Promise.all([
+      mudouRegraComLista
+        ? db
+            .from("jogos")
+            .select("id", { count: "exact", head: true })
+            .eq("grupo_id", grupoId)
+            .in("status", ["aberto", "fechado"])
+        : Promise.resolve({ count: 0 }),
+      mudouRegraPartida
+        ? db
+            .from("partidas")
+            .select("id, jogos!inner(grupo_id, partidas_encerradas_em)")
+            .eq("jogos.grupo_id", grupoId)
+            .is("jogos.partidas_encerradas_em", null)
+            .in("status", ["em_andamento", "pausada"])
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    if ((jogosRes.count ?? 0) > 0) {
       avisoListaAberta =
         "Atenção: há uma lista aberta neste grupo. Quem já estava inscrito mantém o registro anterior; as novas inscrições e convidados seguirão a nova regra.";
+    }
+    if (partidaAtivaRes.data) {
+      partidaEmAndamento = true;
+      avisoPartidaEmAndamento =
+        "Há uma partida ocorrendo agora. As novas regras passarão a valer a partir da próxima partida.";
     }
   }
 
@@ -365,6 +411,8 @@ export async function PATCH(
   return jsonOk({
     ok: true,
     avisoListaAberta,
+    partidaEmAndamento,
+    avisoPartidaEmAndamento,
     grupo: {
       id: atualizado.id,
       nome: atualizado.nome,

@@ -647,13 +647,17 @@ export function PartidasClient() {
         const semDefensor =
           dados.partidaAtiva.numero === 1 || !dados.partidaAtiva.time_defensor;
         setToastMsg(
-          vencedor === "empate" && semDefensor && !quemSaiManual
-            ? "Empate na 1ª partida! Decidam no Par ou Ímpar e escolham os times abaixo."
-            : vencedor === "empate" && quemSai && quemFica
-              ? `Empate! ${obterNomeTime(quemSai, dados.nomesTimes)} sai, ${obterNomeTime(quemFica, dados.nomesTimes)} fica.`
-              : vencedor && vencedor !== "empate"
-                ? `Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
-                : "Partida encerrada!",
+          vencedor === "empate" &&
+            dados.configPartidas.regra_empate === "saem_os_dois" &&
+            (dados.quantidadeTimes ?? 3) >= 4
+            ? "Empate! Saem os 2 times e entram os 2 times de fora."
+            : vencedor === "empate" && semDefensor && !quemSaiManual
+              ? "Empate na 1ª partida! Decidam no Par ou Ímpar e escolham os times abaixo."
+              : vencedor === "empate" && quemSai && quemFica
+                ? `Empate! ${obterNomeTime(quemSai, dados.nomesTimes)} sai, ${obterNomeTime(quemFica, dados.nomesTimes)} fica.`
+                : vencedor && vencedor !== "empate"
+                  ? `Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
+                  : "Partida encerrada!",
         );
       } else {
         const partidaIdAtual = dados.partidaAtiva.id;
@@ -2012,10 +2016,12 @@ export function PartidasClient() {
               Empate não contabiliza vitória —{" "}
               {dados.configPartidas.regra_empate === "manual"
                 ? "ADM/Fiscal define quem sai."
-                : dados.configPartidas.regra_empate ===
-                    "sai_quem_entrou_por_ultimo"
-                  ? "sai quem entrou por último."
-                  : "sai o vencedor anterior."}
+                : dados.configPartidas.regra_empate === "saem_os_dois"
+                  ? "saem os 2 times e entram os 2 de fora."
+                  : dados.configPartidas.regra_empate ===
+                      "sai_quem_entrou_por_ultimo"
+                    ? "sai quem entrou por último."
+                    : "sai o vencedor anterior."}
             </p>
           </section>
 

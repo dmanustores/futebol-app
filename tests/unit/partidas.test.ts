@@ -266,4 +266,33 @@ describe("Regras de partidas ao vivo, empate e comando de voz", () => {
     assert.equal(dec4TimesJogo2.proximoCasa, "A");
     assert.equal(dec4TimesJogo2.proximoVisitante, "D");
   });
+
+  it("na regra saem_os_dois (4 times), empate tira ambos os times e coloca os 2 de fora", () => {
+    const empateAB = decidirProximaPartida({
+      timeCasa: "A",
+      timeVisitante: "B",
+      golsCasa: 1,
+      golsVisitante: 1,
+      timeDefensor: "A",
+      regraEmpate: "saem_os_dois",
+      quantidadeTimes: 4,
+    });
+    assert.equal(empateAB.vencedor, "empate");
+    assert.equal(empateAB.saemOsDois, true);
+    assert.equal(empateAB.proximoCasa, "C");
+    assert.equal(empateAB.proximoVisitante, "D");
+    assert.equal(empateAB.proximoDefensor, null);
+
+    const empateBD = decidirProximaPartida({
+      timeCasa: "B",
+      timeVisitante: "D",
+      golsCasa: 0,
+      golsVisitante: 0,
+      timeDefensor: null,
+      regraEmpate: "saem_os_dois",
+      quantidadeTimes: 4,
+    });
+    assert.equal(empateBD.proximoCasa, "A");
+    assert.equal(empateBD.proximoVisitante, "C");
+  });
 });

@@ -240,7 +240,10 @@ export async function GET(
       golsVisitante: Number(ultima.gols_visitante),
       timeDefensor: (ultima.time_defensor as TimeLetra | null) ?? null,
       regraEmpate: configPartidas.regra_empate,
-      quemSaiManual: (ultima.proximo_fora as TimeLetra | null) ?? null,
+      quemSaiManual:
+        configPartidas.regra_empate === "manual"
+          ? ((ultima.proximo_fora as TimeLetra | null) ?? null)
+          : null,
       quantidadeTimes,
       ultimoQueSaiu: (penultima?.proximo_fora as TimeLetra | null) ?? null,
     });
