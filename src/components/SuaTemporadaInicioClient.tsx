@@ -36,7 +36,9 @@ function SuaTemporadaConteudo({
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[#0066e6]">
             Temporada {statsTemporada.ano}
-            {statsTemporada.grupoNome ? ` · ${statsTemporada.grupoNome}` : ""}
+            {statsTemporada.grupoNome ? (
+              <span className="block">{statsTemporada.grupoNome}</span>
+            ) : null}
           </p>
           <h2 className="text-base font-extrabold tracking-tight text-[#1a1a2e]">
             Sua temporada
