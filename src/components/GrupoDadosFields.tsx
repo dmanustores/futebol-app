@@ -561,7 +561,7 @@ export function GrupoDadosFields({
             htmlFor={`${idPrefixo}-hora-sorteio`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
           >
-            Horário do sorteio automático (dia do jogo)
+            Fechamento da lista e sorteio automático (dia do jogo)
           </label>
           <input
             id={`${idPrefixo}-hora-sorteio`}
@@ -574,9 +574,10 @@ export function GrupoDadosFields({
             className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs"
           />
           <p className="mt-1 text-xs text-[#5a6270]">
-            Padrão: <strong>16:30</strong>. Antes desse horário o sorteio
-            automático fica bloqueado; ao iniciar, aguarda aprovação de ADM ou
-            FISCAL.
+            Padrão: <strong>16:30</strong>. Nesse horário a lista fecha
+            automaticamente e o sorteio automático é gerado (aguardando
+            aprovação de ADM ou FISCAL). Antes desse horário o sorteio
+            automático fica bloqueado.
           </p>
         </div>
           </>

@@ -220,8 +220,11 @@ export async function executarPromocoesERemocoesJogo(
     });
   }
 
-  // 3. Se o jogo estava marcado como fechado mas possui menos ativos que o limite, reabre para "aberto"
-  if (jogo.status === "fechado") {
+  // 3. Se o jogo estava marcado como fechado antes do horário de fechamento/sorteio e possui menos ativos que o limite, reabre para "aberto"
+  if (
+    jogo.status === "fechado" &&
+    agora.getTime() < rodada.dataHoraSorteio.getTime()
+  ) {
     await reabrirListaSeHouverVaga(jogoId, limites.vagasTotais);
   }
 

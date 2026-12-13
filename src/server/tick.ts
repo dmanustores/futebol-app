@@ -324,11 +324,34 @@ export async function executarTickGrupo(
     suplentesPromovidos = resumo.promovidos;
   }
 
-  // Gera automaticamente o 1º sorteio às 16:30 (aguardando aprovação do ADM ou Fiscal) se ainda não houver sorteio
+  // No horário configurado (padrão 16:30), fecha a lista automaticamente e gera o 1º sorteio (aguardando aprovação do ADM ou Fiscal)
   if (
     agoraMs >= rodada.dataHoraSorteio.getTime() &&
     (statusFinal === "aberto" || statusFinal === "fechado")
   ) {
+    if (statusFinal === "aberto") {
+      const { data: fechadoAuto } = await db
+        .from("jogos")
+        .update({ status: "fechado" })
+        .eq("id", jogo.id)
+        .eq("status", "aberto")
+        .select("id")
+        .maybeSingle();
+
+      if (fechadoAuto) {
+        statusFinal = "fechado";
+        await registrarLog({
+          grupoId,
+          usuarioId: null,
+          acao: "lista_fechada_automatico",
+          entidade: "jogos",
+          entidadeId: jogo.id,
+          antes: { status: "aberto" },
+          depois: { status: "fechado" },
+        });
+      }
+    }
+
     const { data: sorteioExistente } = await db
       .from("sorteios")
       .select("id")

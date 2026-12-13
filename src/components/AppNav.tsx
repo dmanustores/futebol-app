@@ -27,7 +27,6 @@ import {
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 import { FeedbackModal } from "@/src/components/FeedbackCard";
 import { ThemeToggle } from "@/src/components/ThemeToggle";
-import { BrandMark } from "@/src/components/BrandMark";
 import { ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
 import {
@@ -103,6 +102,26 @@ function NavIcon({
     case "sair":
       return <LogOut className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
   }
+}
+
+function BrandBadge() {
+  const [erroImg, setErroImg] = useState(false);
+  if (erroImg) {
+    return (
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0066e6] text-sm font-black text-white">
+        PF
+      </span>
+    );
+  }
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src="/logo-peneira.png"
+      alt="Peneira FC"
+      onError={() => setErroImg(true)}
+      className="h-10 w-10 shrink-0 object-contain drop-shadow-sm"
+    />
+  );
 }
 
 export function AppNav({
@@ -347,12 +366,12 @@ export function AppNav({
           href="/inicio"
           className="mb-3.5 flex items-center gap-3 rounded-xl px-1 py-0.5 transition hover:opacity-95"
         >
-          <BrandMark size={40} />
+          <BrandBadge />
           <div className="min-w-0">
             <p className="truncate text-base font-extrabold tracking-tight text-white">
               Peneira FC
             </p>
-            <p className="truncate text-xs font-medium text-[#9fb3d1]">
+            <p className="truncate text-xs font-medium text-[#38c6ff]">
               {grupos.length === 1 ? grupos[0].nome : "Seu jogo organizado"}
             </p>
           </div>
@@ -540,12 +559,12 @@ export function AppNav({
           onClick={() => setMenuMaisAberto(false)}
           className="flex min-h-11 min-w-0 items-center gap-2.5"
         >
-          <BrandMark size={32} />
+          <BrandBadge />
           <div className="min-w-0">
             <span className="block truncate text-sm font-extrabold tracking-tight text-white">
               Peneira FC
             </span>
-            <span className="block truncate text-xs text-[#9fb3d1]">
+            <span className="block truncate text-xs text-[#38c6ff]">
               {grupos.length === 1 ? grupos[0].nome : "Seu jogo organizado"}
             </span>
           </div>
@@ -756,18 +775,49 @@ export function AppNav({
                 className="relative flex flex-col items-center justify-end gap-0.5 text-xs"
               >
                 <span
-                  className={`-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0066e6] via-[#0052bd] to-[#0066e6] text-white ring-4 ring-white transition-transform duration-200 active:scale-95 dark:ring-[#071633] ${
+                  className={`-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0066e6] via-[#1a7cf0] to-[#38c6ff] text-white ring-4 ring-white transition-transform duration-200 active:scale-95 dark:ring-[#071633] ${
                     ativo
-                      ? "scale-105 shadow-[0_6px_20px_rgba(0,102,230,0.55)]"
+                      ? "scale-105 shadow-[0_6px_20px_rgba(56,198,255,0.55)]"
                       : "shadow-[0_4px_14px_rgba(0,102,230,0.35)]"
                   }`}
                 >
-                  <BrandMark size={28} />
+                  {!erroIconePartidas ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src="/icone-peneira-partidas.png"
+                      alt=""
+                      aria-hidden="true"
+                      onError={() => setErroIconePartidas(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <svg
+                      className="h-7 w-7"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9.5" />
+                      <polygon
+                        points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3"
+                        fill="currentColor"
+                      />
+                      <path d="M12 2.5v5" />
+                      <path d="M21.2 9.2 15.8 10.3" />
+                      <path d="M17.8 19.6 14.3 14.8" />
+                      <path d="M6.2 19.6 9.7 14.8" />
+                      <path d="M2.8 9.2 8.2 10.3" />
+                    </svg>
+                  )}
                 </span>
                 <span
                   className={`truncate ${
                     ativo
-                      ? "font-extrabold text-[#0066e6] dark:text-[#7cc4ff]"
+                      ? "font-extrabold text-[#0066e6] dark:text-[#38c6ff]"
                       : "font-semibold text-[#5a6270]"
                   }`}
                 >
