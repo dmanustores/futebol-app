@@ -30,19 +30,21 @@ function SuaTemporadaConteudo({
     ? `/perfil?grupoId=${encodeURIComponent(grupoAtivoId)}`
     : "/perfil";
 
+  const nomeGrupoAtivo =
+    grupos.find((g) => g.id === grupoAtivoId)?.nome ?? statsTemporada.grupoNome;
+
   return (
     <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
       <div className="flex items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-widest text-[#0066e6]">
             Temporada {statsTemporada.ano}
-            {statsTemporada.grupoNome ? (
-              <span className="block">{statsTemporada.grupoNome}</span>
-            ) : null}
           </p>
-          <h2 className="text-base font-extrabold tracking-tight text-[#1a1a2e]">
-            Sua temporada
-          </h2>
+          {nomeGrupoAtivo ? (
+            <h2 className="truncate text-base font-extrabold tracking-tight text-[#1a1a2e]">
+              {nomeGrupoAtivo}
+            </h2>
+          ) : null}
         </div>
         <Link
           href={hrefPerfil}
