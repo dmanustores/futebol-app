@@ -46,6 +46,7 @@ interface FeedbackItem {
   criado_em: string;
   atualizado_em: string;
   usuario_nome: string;
+  usuario_is_superadmin?: boolean;
   grupo_nome: string | null;
 }
 
@@ -244,6 +245,7 @@ export function FeedbacksSuperadminClient() {
           criado_em: err.primeiro_visto_em,
           atualizado_em: err.atualizado_em,
           usuario_nome: err.ultimo_usuario_nome || "Sistema",
+          usuario_is_superadmin: Boolean(err.ultimo_usuario_is_superadmin),
           grupo_nome: err.ultimo_grupo_nome,
         }));
 
@@ -659,6 +661,11 @@ export function FeedbacksSuperadminClient() {
                     <span className="text-xs font-bold text-[#1a1a2e]">
                       {item.usuario_nome}
                     </span>
+                    {item.usuario_is_superadmin && (
+                      <span className="inline-flex items-center rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:border-orange-400/50 dark:bg-orange-500/20 dark:text-orange-200">
+                        SuperAdmin
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="truncate rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-medium text-[#5a6270]">

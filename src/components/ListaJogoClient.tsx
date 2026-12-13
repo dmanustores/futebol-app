@@ -1166,28 +1166,21 @@ export function ListaJogoClient() {
         }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-            Lista do jogo
-          </h1>
-          {dadosJogo?.grupo && (
-            <p className="text-sm text-[#5a6270]">{dadosJogo.grupo.nome}</p>
-          )}
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[#1a1a2e]">
+          Lista do jogo
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={
-              grupoId
-                ? `/partidas?aba=historico&grupoId=${grupoId}`
-                : "/partidas?aba=historico"
-            }
-            className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
-          >
-            Rodadas anteriores
-          </Link>
-        </div>
+        <Link
+          href={
+            grupoId
+              ? `/partidas?aba=historico&grupoId=${grupoId}`
+              : "/partidas?aba=historico"
+          }
+          className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+        >
+          Rodadas anteriores
+        </Link>
       </div>
 
       {carregando ? (
@@ -1200,29 +1193,11 @@ export function ListaJogoClient() {
         <>
           {/* Card Hero minimalista do jogo */}
           <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-            {/* Cabeçalho: Grupo em destaque + Data/Hora + Ícones compactos */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-2xl font-extrabold tracking-tight text-white">
-                  {dadosJogo?.grupo.nome || "Próxima rodada"}
-                </p>
-                {infoDataJogo ? (
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-bold text-[#c5d5e9]">
-                      {infoDataJogo.diaData} - {infoDataJogo.hora}
-                    </p>
-                    {infoDataJogo.contador && (
-                      <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#dbeafe]">
-                        {infoDataJogo.contador}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <p className="mt-1 text-sm font-bold capitalize text-[#c5d5e9]">
-                    {formatarDataHoraFuso(jogo.data_hora, fuso)}
-                  </p>
-                )}
-              </div>
+            {/* Cabeçalho: Linha 1 (Grupo + Ícones alinhados) + Linha 2 (Data/Hora + Contador em largura total) */}
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 truncate text-2xl font-extrabold leading-tight tracking-tight text-white">
+                {dadosJogo?.grupo.nome || "Próxima rodada"}
+              </p>
 
               <div className="flex shrink-0 items-center gap-1.5">
                 {dadosJogo?.grupo.codigo_convite && (
@@ -1256,16 +1231,33 @@ export function ListaJogoClient() {
                   onClick={copiarListaWhatsApp}
                   title="Enviar lista no WhatsApp"
                   aria-label="Enviar lista no WhatsApp"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
                 >
                   <WhatsappIcon className="h-7 w-7" />
                 </button>
               </div>
             </div>
 
+            {infoDataJogo ? (
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <p className="text-sm font-bold text-[#c5d5e9]">
+                  {infoDataJogo.diaData} - {infoDataJogo.hora}
+                </p>
+                {infoDataJogo.contador && (
+                  <span className="shrink-0 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#dbeafe]">
+                    {infoDataJogo.contador}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-sm font-bold capitalize text-[#c5d5e9]">
+                {formatarDataHoraFuso(jogo.data_hora, fuso)}
+              </p>
+            )}
+
             {/* Linha de status: Prazo Pix à esquerda e Status da lista alinhado à direita */}
             {(prazoCompacto || statusInfo) && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 {prazoCompacto ? (
                   <span className="rounded-full border border-[#38c6ff]/35 bg-[#38c6ff]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#dbeafe]">
                     {prazoCompacto}

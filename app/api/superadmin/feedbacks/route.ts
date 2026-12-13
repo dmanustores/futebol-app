@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   let query = db
     .from("feedbacks")
     .select(
-      "id, tipo, mensagem, resumo, rota, rotas_recentes, user_agent, viewport, pwa, print_path, status, nota_interna, criado_em, atualizado_em, usuarios(nome), grupos(nome)",
+      "id, tipo, mensagem, resumo, rota, rotas_recentes, user_agent, viewport, pwa, print_path, status, nota_interna, criado_em, atualizado_em, usuarios(nome, is_superadmin), grupos(nome)",
     )
     .order("criado_em", { ascending: false })
     .limit(100);
@@ -99,6 +99,9 @@ export async function GET(request: Request) {
       atualizado_em: row.atualizado_em as string,
       usuario_nome:
         (usuarioRel as { nome?: string } | null)?.nome ?? "Usuário",
+      usuario_is_superadmin: Boolean(
+        (usuarioRel as { is_superadmin?: boolean } | null)?.is_superadmin,
+      ),
       grupo_nome: (grupoRel as { nome?: string } | null)?.nome ?? null,
     };
   });

@@ -48,7 +48,28 @@ export interface ErroSistemaItem {
   ultimo_visto_em: string;
   atualizado_em: string;
   ultimo_usuario_nome: string | null;
+  ultimo_usuario_is_superadmin?: boolean;
   ultimo_grupo_nome: string | null;
+}
+
+function obterOrigemExibicao(item: ErroSistemaItem): {
+  label: string;
+  classe: string;
+} {
+  if (
+    item.origem === "feedback_usuario" &&
+    item.ultimo_usuario_is_superadmin
+  ) {
+    return {
+      label: "SuperAdmin",
+      classe:
+        "border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-400/50 dark:bg-orange-500/20 dark:text-orange-200",
+    };
+  }
+  return {
+    label: LABEL_ORIGEM[item.origem],
+    classe: CLASSE_ORIGEM[item.origem],
+  };
 }
 
 const LABEL_ORIGEM: Record<OrigemErroSistema, string> = {
@@ -103,8 +124,9 @@ function formatarDataBr(iso: string): string {
 }
 
 function montarTextoAntigravityErro(item: ErroSistemaItem): string {
+  const origemExibicao = obterOrigemExibicao(item);
   const linhas = [
-    `[Radar: ${LABEL_ORIGEM[item.origem]}${item.nivel === "fatal" ? " · FATAL" : ""}] ${item.mensagem}`,
+    `[Radar: ${origemExibicao.label}${item.nivel === "fatal" ? " · FATAL" : ""}] ${item.mensagem}`,
     `Código: ${item.codigo || "Não informado"} | Ocorrências: ${item.ocorrencias}x | Status: ${LABEL_STATUS[item.status]}`,
     `Rota: ${item.metodo_http ? `${item.metodo_http} ` : ""}${item.rota || "Não informada"}`,
   ];
@@ -572,6 +594,7 @@ export function RadarErrosTab({
                   {erros.map((item) => {
                     const expandido = expandidoId === item.id;
                     const copiado = copiadoId === item.id;
+                    const origemExibicao = obterOrigemExibicao(item);
 
                     return (
                       <Fragment key={item.id}>
@@ -579,9 +602,9 @@ export function RadarErrosTab({
                           <td className="px-4 py-3 align-top whitespace-nowrap">
                             <div className="flex flex-col items-start gap-1">
                               <span
-                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${CLASSE_ORIGEM[item.origem]}`}
+                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${origemExibicao.classe}`}
                               >
-                                {LABEL_ORIGEM[item.origem]}
+                                {origemExibicao.label}
                               </span>
                               {item.nivel === "fatal" && (
                                 <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
@@ -709,6 +732,7 @@ export function RadarErrosTab({
             {erros.map((item) => {
               const expandido = expandidoId === item.id;
               const copiado = copiadoId === item.id;
+              const origemExibicao = obterOrigemExibicao(item);
 
               return (
                 <article
@@ -718,9 +742,9 @@ export function RadarErrosTab({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${CLASSE_ORIGEM[item.origem]}`}
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${origemExibicao.classe}`}
                       >
-                        {LABEL_ORIGEM[item.origem]}
+                        {origemExibicao.label}
                       </span>
                       <span
                         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${CLASSE_STATUS[item.status]}`}

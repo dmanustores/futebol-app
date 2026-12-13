@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   let query = db
     .from("erros_sistema")
     .select(
-      "id, assinatura, origem, nivel, codigo, mensagem, resumo, detalhe_tecnico, rota, rotas_recentes, metodo_http, user_agent, viewport, pwa, ocorrencias, status, nota_interna, primeiro_visto_em, ultimo_visto_em, atualizado_em, usuarios(nome), grupos(nome)",
+      "id, assinatura, origem, nivel, codigo, mensagem, resumo, detalhe_tecnico, rota, rotas_recentes, metodo_http, user_agent, viewport, pwa, ocorrencias, status, nota_interna, primeiro_visto_em, ultimo_visto_em, atualizado_em, usuarios(nome, is_superadmin), grupos(nome)",
     )
     .order(apenasHistorico ? "atualizado_em" : "ultimo_visto_em", {
       ascending: false,
@@ -148,6 +148,9 @@ export async function GET(request: Request) {
       atualizado_em: row.atualizado_em as string,
       ultimo_usuario_nome:
         (usuarioRel as { nome?: string } | null)?.nome ?? null,
+      ultimo_usuario_is_superadmin: Boolean(
+        (usuarioRel as { is_superadmin?: boolean } | null)?.is_superadmin,
+      ),
       ultimo_grupo_nome: (grupoRel as { nome?: string } | null)?.nome ?? null,
     };
   });
