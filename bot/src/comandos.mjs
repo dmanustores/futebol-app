@@ -764,6 +764,47 @@ function descreverSimboloMetNorway(symbolCode, chuvaMm) {
   return { icone: "🌤️", texto: "Tempo variável", temporal: false, garoa: false };
 }
 
+async function consultarMetarAgora(lat, lng) {
+  try {
+    const minLat = (lat - 0.45).toFixed(3);
+    const maxLat = (lat + 0.45).toFixed(3);
+    const minLon = (lng - 0.45).toFixed(3);
+    const maxLon = (lng + 0.45).toFixed(3);
+    const url = `https://aviationweather.gov/api/data/metar?bbox=${minLat},${minLon},${maxLat},${maxLon}&format=json`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
+      },
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (!res.ok) return null;
+    const lista = await res.json();
+    if (!Array.isArray(lista) || lista.length === 0) return null;
+
+    const agoraSeg = Math.floor(Date.now() / 1000);
+    let melhor = null;
+    let menorDist = Infinity;
+    for (const est of lista) {
+      const temp = Number(est?.temp);
+      const obsTime = Number(est?.obsTime ?? 0);
+      const eLat = Number(est?.lat);
+      const eLon = Number(est?.lon);
+      if (!Number.isFinite(temp) || !Number.isFinite(eLat) || !Number.isFinite(eLon)) {
+        continue;
+      }
+      if (obsTime > 0 && agoraSeg - obsTime > 2 * 3600) continue;
+      const dist = (eLat - lat) ** 2 + (eLon - lng) ** 2;
+      if (dist < menorDist) {
+        menorDist = dist;
+        melhor = temp;
+      }
+    }
+    return melhor;
+  } catch {
+    return null;
+  }
+}
+
 async function consultarMetNorway(lat, lng, jogoDataHoraIso) {
   try {
     const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lng.toFixed(4)}`;
@@ -1030,8 +1071,12 @@ async function responderClima(supabase, grupo, cfg) {
 
   let foraDoAlcance = false;
   if (!clima) {
-    // 1. Primário: MET Norway (muito estável em nuvem, até ~9 dias)
-    clima = await consultarMetNorway(lat, lng, jogo.data_hora);
+    // Dispara estação real (METAR) em paralelo com o modelo primário (MET Norway)
+    const [metarTemp, metClima] = await Promise.all([
+      consultarMetarAgora(lat, lng),
+      consultarMetNorway(lat, lng, jogo.data_hora),
+    ]);
+    clima = metClima;
 
     // 2. Fallback: Open-Meteo (cobre até 15 dias)
     if (!clima) {
@@ -1043,6 +1088,35 @@ async function responderClima(supabase, grupo, cfg) {
     // 3. Fallback: wttr.in (cobre próximos 3 dias)
     if (!clima && !foraDoAlcance) {
       clima = await consultarWttrIn(lat, lng, dataLocal, horaLocal);
+    }
+
+    // Calibra temperatura atual e previsão de curto prazo (<= 6h) com a estação real METAR
+    if (clima && Number.isFinite(metarTemp)) {
+      const modeloAgora = clima.tempAgora;
+      clima = { ...clima, tempAgora: metarTemp };
+
+      const horasAteJogo =
+        (new Date(jogo.data_hora).getTime() - Date.now()) / (60 * 60 * 1000);
+      if (
+        horasAteJogo > 0 &&
+        horasAteJogo <= 6 &&
+        Number.isFinite(modeloAgora) &&
+        Number.isFinite(clima.temp)
+      ) {
+        const fator = Math.max(0, 1 - horasAteJogo / 8);
+        const tempCalibrada = clima.temp + (metarTemp - modeloAgora) * fator;
+        clima = {
+          ...clima,
+          temp: tempCalibrada,
+          categoria: classificarCategoriaClima(
+            tempCalibrada,
+            clima.chuvaMm,
+            clima.probChuva,
+            clima.categoria === "temporal",
+            clima.categoria === "garoa",
+          ),
+        };
+      }
     }
 
     if (clima) {
