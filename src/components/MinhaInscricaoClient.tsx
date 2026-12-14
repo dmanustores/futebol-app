@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -168,8 +168,42 @@ export function MinhaInscricaoClient() {
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
+  const telaPixLogadaRef = useRef<string | null>(null);
 
   const fecharToast = useCallback(() => setToastMsg(null), []);
+
+  const registrarEventoPix = useCallback(
+    (
+      inscricaoId: string,
+      evento:
+        | "pix_tela_aberta"
+        | "pix_arquivo_selecionado"
+        | "pix_analise_erro"
+        | "pix_confirmar_clicado"
+        | "pix_upload_erro"
+        | "pix_registro_erro",
+      payload?: {
+        mensagem?: string;
+        detalhes?: Record<string, string | number | boolean | null>;
+      },
+    ) => {
+      try {
+        void fetch(`/api/inscricoes/${inscricaoId}/comprovante/evento`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            evento,
+            mensagem: payload?.mensagem?.slice(0, 300),
+            detalhes: payload?.detalhes,
+          }),
+        });
+      } catch {
+        // telemetria não pode interromper o fluxo do jogador
+      }
+    },
+    [],
+  );
 
   const carregar = useCallback(async (id: string) => {
     try {
@@ -325,6 +359,27 @@ export function MinhaInscricaoClient() {
     }
   }
 
+  useEffect(() => {
+    const inscAtual = dados?.minhaInscricao;
+    if (
+      !inscAtual?.id ||
+      inscAtual.forma_pagamento !== "pix" ||
+      (inscAtual.status_pagamento !== "pendente" &&
+        inscAtual.status_pagamento !== "contestado")
+    ) {
+      return;
+    }
+    const chave = `${inscAtual.id}:${inscAtual.status_pagamento}`;
+    if (telaPixLogadaRef.current === chave) return;
+    telaPixLogadaRef.current = chave;
+    registrarEventoPix(inscAtual.id, "pix_tela_aberta", {
+      detalhes: {
+        status_pagamento: inscAtual.status_pagamento,
+        tipo: inscAtual.tipo,
+      },
+    });
+  }, [dados?.minhaInscricao, registrarEventoPix]);
+
   async function aoSelecionarArquivo(novoArquivo: File | null) {
     setArquivo(novoArquivo);
     setArquivoPreparado(null);
@@ -333,6 +388,14 @@ export function MinhaInscricaoClient() {
     setTokenValidacao(null);
 
     if (!novoArquivo || !dados?.minhaInscricao?.id) return;
+
+    registrarEventoPix(dados.minhaInscricao.id, "pix_arquivo_selecionado", {
+      detalhes: {
+        arquivo_nome: novoArquivo.name.slice(0, 120),
+        arquivo_tipo: novoArquivo.type || "(vazio)",
+        arquivo_kb: Math.round(novoArquivo.size / 1024),
+      },
+    });
 
     setAnalisandoArquivo(true);
     try {
@@ -407,12 +470,16 @@ export function MinhaInscricaoClient() {
         setMostrarCamposManuais(!preencheuCodigo);
       }
     } catch (err) {
-      setErroArquivo(
+      const msgErro =
         err instanceof Error
           ? err.message
-          : PIX_MENSAGENS.erroLerArquivo(tomMensagens),
-      );
+          : PIX_MENSAGENS.erroLerArquivo(tomMensagens);
+      setErroArquivo(msgErro);
       setArquivoPreparado(null);
+      registrarEventoPix(dados.minhaInscricao.id, "pix_analise_erro", {
+        mensagem: msgErro,
+        detalhes: { etapa: "cliente_preparo_ou_rede" },
+      });
     } finally {
       setAnalisandoArquivo(false);
     }
@@ -438,10 +505,23 @@ export function MinhaInscricaoClient() {
     if (!validacaoE2e.valido) {
       setToastTipo("erro");
       setToastMsg(validacaoE2e.erro);
+      registrarEventoPix(dados.minhaInscricao.id, "pix_registro_erro", {
+        mensagem: validacaoE2e.erro,
+        detalhes: { etapa: "e2e_cliente" },
+      });
       return;
     }
 
+    registrarEventoPix(dados.minhaInscricao.id, "pix_confirmar_clicado", {
+      detalhes: {
+        quantidade_vagas:
+          1 + (pagarParaOutros ? inscricoesAdicionaisIds.length : 0),
+        tem_token: Boolean(tokenValidacao),
+      },
+    });
+
     setEnviandoComprovante(true);
+    let etapaAtual: "upload" | "registro" = "upload";
     try {
       // 1. Usa o arquivo já preparado ou comprime no navegador
       const preparado =
@@ -478,6 +558,7 @@ export function MinhaInscricaoClient() {
       }
 
       // 4. Registra código da transação, data/hora e caminho no banco (servidor revalida tudo)
+      etapaAtual = "registro";
       const resReg = await fetch(
         `/api/inscricoes/${dados.minhaInscricao.id}/comprovante`,
         {
@@ -524,9 +605,17 @@ export function MinhaInscricaoClient() {
       );
       await carregar(grupoId);
     } catch (err) {
+      const msgErro =
+        err instanceof Error ? err.message : "Erro ao enviar comprovante.";
       setToastTipo("erro");
-      setToastMsg(
-        err instanceof Error ? err.message : "Erro ao enviar comprovante.",
+      setToastMsg(msgErro);
+      registrarEventoPix(
+        dados.minhaInscricao.id,
+        etapaAtual === "upload" ? "pix_upload_erro" : "pix_registro_erro",
+        {
+          mensagem: msgErro,
+          detalhes: { etapa: etapaAtual },
+        },
       );
     } finally {
       setEnviandoComprovante(false);
@@ -867,6 +956,11 @@ export function MinhaInscricaoClient() {
                                 Trocar
                               </label>
                             </div>
+
+                            <p className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-950 dark:border-amber-500/70 dark:bg-amber-950/50 dark:text-amber-200">
+                              Falta 1 passo: toque em &ldquo;Confirmar pagamento
+                              Pix&rdquo; abaixo para concluir.
+                            </p>
 
                             {resumoAnalise.preencheuCodigo &&
                               statusCodigoPix?.valido && (

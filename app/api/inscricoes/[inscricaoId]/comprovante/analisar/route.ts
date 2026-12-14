@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { PIX_MENSAGENS, tomDoPlano } from "@/src/domain/mensagens-catalogo";
 import { validarAssinaturaArquivoComprovante } from "@/src/domain/pix";
 import { extrairConfigGrupo } from "@/src/schemas/grupos";
@@ -11,6 +12,7 @@ import {
   verificarRateLimitMemoria,
 } from "@/src/server/auth/ip-rate-limit";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
+import { registrarLog } from "@/src/server/logs";
 import { agendarRegistroFalhaPagamentoPix } from "@/src/server/radar-erros";
 import {
   analisarComprovanteAutomatico,
@@ -57,6 +59,24 @@ export async function POST(
       jogador: extra?.jogador ?? auth.dados.nome,
       detalhes: extra?.detalhes,
     });
+    if (extra?.grupoId) {
+      const gId = extra.grupoId;
+      after(async () => {
+        await registrarLog({
+          grupoId: gId,
+          usuarioId: auth.dados.id,
+          acao: "pix_analise_erro",
+          entidade: "pagamentos_pix_fluxo",
+          entidadeId: inscricaoId,
+          depois: {
+            jogador: extra?.jogador ?? auth.dados.nome,
+            codigo,
+            mensagem,
+            ...(extra?.detalhes ?? {}),
+          },
+        });
+      });
+    }
     return jsonErro(mensagem, statusHttp, codigo);
   };
 
@@ -258,6 +278,24 @@ export async function POST(
       pagador_nome: analise.pagador_nome,
       alerta_adm: alertaAdm,
       valor_comprovante: analise.valor,
+    });
+
+    after(async () => {
+      await registrarLog({
+        grupoId: membro.grupo_id,
+        usuarioId: auth.dados.id,
+        acao: "pix_analise_ok",
+        entidade: "pagamentos_pix_fluxo",
+        entidadeId: inscricaoId,
+        depois: {
+          jogador: apelidoJogador ?? nomeJogador ?? auth.dados.nome,
+          provedor: analise.provedor,
+          valor_lido: analise.valor,
+          codigo_valido_e2e: analise.codigo_valido_e2e,
+          quantidade_vagas: quantidadeVagas,
+          status: "aguardando_confirmar",
+        },
+      });
     });
 
     return jsonOk({

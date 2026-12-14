@@ -36,6 +36,30 @@ interface ResumoTimeLogView {
 
 function formatarDetalhesLog(l: LogItem): string {
   if (!l.depois) return l.entidade;
+
+  if (l.entidade === "pagamentos_pix_fluxo") {
+    const d = l.depois;
+    const partes: string[] = [];
+    if (typeof d.jogador === "string") partes.push(d.jogador);
+    if (typeof d.arquivo_nome === "string") {
+      const kb = typeof d.arquivo_kb === "number" ? ` (${d.arquivo_kb} KB)` : "";
+      partes.push(`Arquivo: ${d.arquivo_nome}${kb}`);
+    }
+    if (typeof d.valor_lido === "number") {
+      partes.push(`R$ ${d.valor_lido.toFixed(2).replace(".", ",")}`);
+    }
+    if (typeof d.quantidade_vagas === "number" && d.quantidade_vagas > 1) {
+      partes.push(`${d.quantidade_vagas} vagas`);
+    }
+    if (d.status === "aguardando_confirmar") {
+      partes.push("Lido — aguardando clicar em Confirmar");
+    }
+    if (typeof d.mensagem === "string" && d.mensagem) {
+      partes.push(`Msg: ${d.mensagem}`);
+    }
+    if (partes.length > 0) return partes.join(" · ");
+  }
+
   const times = l.depois.times as
     | Partial<Record<"A" | "B" | "C" | "D", ResumoTimeLogView>>
     | undefined;

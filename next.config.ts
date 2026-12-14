@@ -9,6 +9,7 @@ const cspHeader = [
   "img-src 'self' data: blob: https://*.supabase.co https://server.arcgisonline.com",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co https://server.arcgisonline.com",
+  "frame-src 'self' blob: https://*.supabase.co",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

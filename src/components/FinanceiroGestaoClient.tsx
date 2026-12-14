@@ -780,11 +780,25 @@ export function FinanceiroGestaoClient() {
 
             <div className="flex flex-1 items-center justify-center overflow-auto bg-[#f8fafc] p-3">
               {urlEhPdf(comprovanteAberto.comprovante_url) ? (
-                <iframe
-                  src={comprovanteAberto.comprovante_url}
-                  title={`Comprovante PDF de ${comprovanteAberto.apelido}`}
-                  className="h-[68vh] w-full rounded-xl border border-[#e2e8f0] bg-white"
-                />
+                <div className="flex w-full flex-col gap-2">
+                  <iframe
+                    src={comprovanteAberto.comprovante_url}
+                    title={`Comprovante PDF de ${comprovanteAberto.apelido}`}
+                    className="h-[62vh] w-full rounded-xl border border-[#e2e8f0] bg-white"
+                  />
+                  <p className="text-center text-[11px] text-[#5a6270]">
+                    Em alguns celulares o PDF não abre dentro da janela — use{" "}
+                    <a
+                      href={comprovanteAberto.comprovante_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-[#0066e6] underline"
+                    >
+                      Abrir original ↗
+                    </a>{" "}
+                    para visualizar em tela cheia.
+                  </p>
+                </div>
               ) : erroImagemComprovante ? (
                 <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-xs text-amber-900">
                   <p className="font-bold">

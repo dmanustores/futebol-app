@@ -4,7 +4,7 @@ import { getDb } from "@/src/server/db";
 import { registrarLog } from "@/src/server/logs";
 
 export const BUCKET_COMPROVANTES = "comprovantes";
-const VALIDADE_URL_VISUALIZACAO_SEGUNDOS = 300; // 5 minutos (PRD 12.1)
+const VALIDADE_URL_VISUALIZACAO_SEGUNDOS = 1800; // 30 minutos a partir da abertura do Financeiro
 
 export async function criarUrlUploadComprovante(path: string) {
   const { data, error } = await getDb()
