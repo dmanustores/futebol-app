@@ -28,6 +28,7 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   formas_pagamento_aceitas: [...FORMAS_PAGAMENTO_PADRAO],
   dia_jogo: null,
   hora_jogo: "",
+  hora_fim_jogo: "",
   dias_abertura_lista: 3,
   hora_prazo_pagamento: "16:00",
   hora_fechamento_lista: "16:30",
@@ -166,13 +167,15 @@ export function GrupoDadosFields({
     horaFechamentoLista: valores.hora_fechamento_lista,
     horaSorteio: valores.hora_sorteio,
     horaJogo: valores.hora_jogo,
+    horaFimJogo: valores.hora_fim_jogo,
   });
   const erroCampo = (
     campo:
       | "hora_prazo_pagamento"
       | "hora_fechamento_lista"
       | "hora_sorteio"
-      | "hora_jogo",
+      | "hora_jogo"
+      | "hora_fim_jogo",
   ) => validacaoHorarios.erros.find((e) => e.campo === campo)?.mensagem ?? null;
 
   return (
@@ -380,6 +383,37 @@ export function GrupoDadosFields({
           {!validacaoHorarios.valido && (
             <p className="mt-1 text-xs font-semibold text-red-600">
               {validacaoHorarios.erros[0]?.mensagem}
+            </p>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <label
+            htmlFor={`${idPrefixo}-hora-fim-jogo`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Término do jogo (opcional)
+          </label>
+          <input
+            id={`${idPrefixo}-hora-fim-jogo`}
+            type="time"
+            disabled={disabled}
+            value={valores.hora_fim_jogo ?? ""}
+            onChange={(e) => atualizar("hora_fim_jogo", e.target.value)}
+            className={`w-full min-w-0 max-w-full appearance-none rounded-xl border px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] ${
+              erroCampo("hora_fim_jogo")
+                ? "border-red-400 bg-red-50/60 focus:border-red-500 focus:ring-red-500/20"
+                : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+            }`}
+          />
+          {erroCampo("hora_fim_jogo") ? (
+            <p className="mt-1 text-xs font-semibold text-red-600">
+              {erroCampo("hora_fim_jogo")}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-[#5a6270]">
+              Padrão: 2h após o início. Evita que o dia encerre automaticamente
+              antes do fim das partidas.
             </p>
           )}
         </div>

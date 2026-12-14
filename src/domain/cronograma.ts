@@ -10,6 +10,7 @@ export const TOLERANCIA_ENCERRAMENTO_JOGO_MS = 2 * 60 * 60 * 1000;
 export interface ConfigCronograma {
   dia_jogo: number; // 0..6 (padrão 1 = segunda)
   hora_jogo: string; // HH:MM (padrão 19:00)
+  hora_fim_jogo?: string; // HH:MM no dia do jogo (padrão = +2h do início)
   dias_abertura_lista?: number; // 3..7 dias antes do jogo (padrão 3)
   dia_abertura: number; // 0..6 (padrão 5 = sexta)
   hora_abertura: string; // HH:MM (padrão 11:00)
@@ -23,11 +24,13 @@ export interface ConfigCronograma {
 
 export interface RodadaCalculada {
   dataHoraJogo: Date;
+  dataHoraFimJogo: Date;
   dataHoraAbertura: Date;
   dataHoraPrazoPagamento: Date;
   dataHoraLimitePromocao: Date;
   dataHoraFechamentoLista: Date;
   dataHoraSorteio: Date;
+  horaFimJogoConfigurada: string;
   horaPrazoPagamentoConfigurada: string;
   horaFechamentoListaConfigurada: string;
   horaSorteioConfigurada: string;
@@ -122,9 +125,16 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
       ? Number(obj.valor.toFixed(2))
       : 13;
 
+  const horaFimJogo =
+    typeof obj.hora_fim_jogo === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_fim_jogo.trim())
+      ? obj.hora_fim_jogo.trim()
+      : undefined;
+
   return {
     dia_jogo: diaJogo,
     hora_jogo: horaJogo,
+    hora_fim_jogo: horaFimJogo,
     dias_abertura_lista: diasAberturaLista,
     dia_abertura: diaAbertura,
     hora_abertura: horaAbertura,
@@ -177,8 +187,40 @@ export function calcularRodadaAtual(
     fuso,
   );
 
-  // Se o jogo de hoje já passou há mais de 2 horas, avança para a próxima semana
-  if (agora.getTime() > dataHoraJogo.getTime() + TOLERANCIA_ENCERRAMENTO_JOGO_MS) {
+  const calcularFimNoDia = (
+    civil: { ano: number; mes: number; dia: number },
+    inicioJogo: Date,
+  ): { dataHoraFim: Date; horaStr: string } => {
+    if (cfg.hora_fim_jogo) {
+      const { hora: hFim, minuto: mFim } = parseHoraMinuto(
+        cfg.hora_fim_jogo,
+        21,
+        0,
+      );
+      const cand = criarDataNoFuso(
+        civil.ano,
+        civil.mes,
+        civil.dia,
+        hFim,
+        mFim,
+        fuso,
+      );
+      if (cand.getTime() > inicioJogo.getTime()) {
+        return { dataHoraFim: cand, horaStr: cfg.hora_fim_jogo };
+      }
+    }
+    const padrao = new Date(
+      inicioJogo.getTime() + TOLERANCIA_ENCERRAMENTO_JOGO_MS,
+    );
+    const pFim = obterPartesNoFuso(padrao, fuso);
+    const horaStr = `${String(pFim.hora).padStart(2, "0")}:${String(pFim.minuto).padStart(2, "0")}`;
+    return { dataHoraFim: padrao, horaStr };
+  };
+
+  let fimCalculado = calcularFimNoDia(dataCivilJogo, dataHoraJogo);
+
+  // Se o jogo de hoje já passou do término configurado, avança para a próxima semana
+  if (agora.getTime() > fimCalculado.dataHoraFim.getTime()) {
     diasAteJogo += 7;
     dataCivilJogo = somarDiasCivis(
       pAgora.ano,
@@ -194,6 +236,7 @@ export function calcularRodadaAtual(
       mJogo,
       fuso,
     );
+    fimCalculado = calcularFimNoDia(dataCivilJogo, dataHoraJogo);
   }
 
   // Abertura: usa dias_abertura_lista (3..7) quando definido, ou o dia_abertura anterior ao jogo
@@ -291,11 +334,13 @@ export function calcularRodadaAtual(
 
   return {
     dataHoraJogo,
+    dataHoraFimJogo: fimCalculado.dataHoraFim,
     dataHoraAbertura,
     dataHoraPrazoPagamento,
     dataHoraLimitePromocao,
     dataHoraFechamentoLista,
     dataHoraSorteio,
+    horaFimJogoConfigurada: fimCalculado.horaStr,
     horaPrazoPagamentoConfigurada: cfg.hora_prazo_pagamento,
     horaFechamentoListaConfigurada: cfg.hora_fechamento_lista,
     horaSorteioConfigurada: cfg.hora_sorteio,
@@ -367,7 +412,8 @@ export type CampoHorarioGrupo =
   | "hora_prazo_pagamento"
   | "hora_fechamento_lista"
   | "hora_sorteio"
-  | "hora_jogo";
+  | "hora_jogo"
+  | "hora_fim_jogo";
 
 export interface ErroValidacaoHorario {
   campo: CampoHorarioGrupo;
@@ -378,6 +424,7 @@ export interface ErroValidacaoHorario {
  * Valida a consistência cronológica dos horários no dia do jogo:
  * - Com Pix ativo: hora_prazo_pagamento < hora_fechamento_lista <= hora_sorteio (< hora_jogo, se informada).
  * - Sem Pix ativo: hora_fechamento_lista <= hora_sorteio (< hora_jogo, se informada).
+ * - Se hora_fim_jogo e hora_jogo forem informadas: hora_fim_jogo > hora_jogo.
  */
 export function validarRegrasHorariosGrupo(params: {
   aceitaPix: boolean;
@@ -385,6 +432,7 @@ export function validarRegrasHorariosGrupo(params: {
   horaFechamentoLista?: string | null;
   horaSorteio?: string | null;
   horaJogo?: string | null;
+  horaFimJogo?: string | null;
 }): { valido: boolean; erros: ErroValidacaoHorario[] } {
   const regexHora = /^([01]\d|2[0-3]):[0-5]\d$/;
   const erros: ErroValidacaoHorario[] = [];
@@ -405,6 +453,10 @@ export function validarRegrasHorariosGrupo(params: {
   const horaJogo =
     params.horaJogo && regexHora.test(params.horaJogo.trim())
       ? params.horaJogo.trim()
+      : null;
+  const horaFimJogo =
+    params.horaFimJogo && regexHora.test(params.horaFimJogo.trim())
+      ? params.horaFimJogo.trim()
       : null;
 
   if (horaFechamento > horaSorteio) {
@@ -445,6 +497,12 @@ export function validarRegrasHorariosGrupo(params: {
       erros.push({
         campo: "hora_prazo_pagamento",
         mensagem: `O limite do Pix (${horaPrazo}) deve ser anterior ao horário do jogo (${horaJogo}).`,
+      });
+    }
+    if (horaFimJogo && horaFimJogo <= horaJogo) {
+      erros.push({
+        campo: "hora_fim_jogo",
+        mensagem: `O término do jogo (${horaFimJogo}) deve ser posterior ao início do jogo (${horaJogo}).`,
       });
     }
   }

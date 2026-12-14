@@ -149,6 +149,7 @@ export interface GrupoConfigDados {
   formas_pagamento_aceitas?: FormaPagamentoGrupo[];
   dia_jogo: number | null;
   hora_jogo: string;
+  hora_fim_jogo?: string;
   dias_abertura_lista?: number;
   hora_prazo_pagamento?: string;
   hora_fechamento_lista?: string;
@@ -300,6 +301,7 @@ export const camposConfigGrupoSchema = z.object({
     .default(FORMAS_PAGAMENTO_PADRAO),
   dia_jogo: diaJogoSchema,
   hora_jogo: horaJogoSchema,
+  hora_fim_jogo: horaJogoSchema,
   hora_prazo_pagamento: z
     .string()
     .trim()
@@ -566,6 +568,7 @@ function aplicarValidacaoHorarios(
     hora_fechamento_lista?: string;
     hora_sorteio?: string;
     hora_jogo?: string;
+    hora_fim_jogo?: string;
   },
   ctx: z.RefinementCtx,
 ) {
@@ -575,6 +578,7 @@ function aplicarValidacaoHorarios(
     horaFechamentoLista: data.hora_fechamento_lista,
     horaSorteio: data.hora_sorteio,
     horaJogo: data.hora_jogo,
+    horaFimJogo: data.hora_fim_jogo,
   });
   for (const err of res.erros) {
     ctx.addIssue({
@@ -892,6 +896,8 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     ),
     dia_jogo: dia,
     hora_jogo: typeof obj.hora_jogo === "string" ? obj.hora_jogo : "",
+    hora_fim_jogo:
+      typeof obj.hora_fim_jogo === "string" ? obj.hora_fim_jogo : "",
     dias_abertura_lista: diasAberturaLista,
     hora_prazo_pagamento: horaPrazoPagamento,
     hora_fechamento_lista: horaFechamentoLista,

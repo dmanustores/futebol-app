@@ -109,4 +109,27 @@ describe("Validação cruzada de horários do grupo (Pix, Fechamento, Sorteio e 
     assert.equal(separado.hora_limite_promocao, "16:15");
     assert.equal(separado.hora_sorteio, "16:45");
   });
+
+  it("valida hora_fim_jogo posterior à hora_jogo e bloqueia quando igual ou anterior", () => {
+    const ok = validarRegrasHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "18:50",
+      horaSorteio: "18:59",
+      horaJogo: "19:00",
+      horaFimJogo: "21:30",
+    });
+    assert.equal(ok.valido, true);
+
+    const invalido = validarRegrasHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "18:50",
+      horaSorteio: "18:59",
+      horaJogo: "19:00",
+      horaFimJogo: "19:00",
+    });
+    assert.equal(invalido.valido, false);
+    assert.ok(invalido.erros.some((e) => e.campo === "hora_fim_jogo"));
+  });
 });

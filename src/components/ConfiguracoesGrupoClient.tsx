@@ -179,6 +179,7 @@ export function ConfiguracoesGrupoClient() {
             g.config?.formas_pagamento_aceitas ?? ["pix", "dinheiro", "cartao"],
           dia_jogo: g.config?.dia_jogo ?? null,
           hora_jogo: g.config?.hora_jogo ?? "",
+          hora_fim_jogo: g.config?.hora_fim_jogo ?? "",
           dias_abertura_lista: g.config?.dias_abertura_lista ?? 3,
           hora_prazo_pagamento: g.config?.hora_prazo_pagamento ?? "16:00",
           hora_fechamento_lista:
@@ -268,6 +269,7 @@ export function ConfiguracoesGrupoClient() {
       horaFechamentoLista: form.hora_fechamento_lista,
       horaSorteio: form.hora_sorteio,
       horaJogo: form.hora_jogo,
+      horaFimJogo: form.hora_fim_jogo,
     });
     if (!validacaoHorarios.valido) {
       const msg = validacaoHorarios.erros[0]?.mensagem ?? "Conflito nos horários configurados.";

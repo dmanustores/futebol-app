@@ -95,6 +95,9 @@ interface PartidasResponse {
   grupo: { nome: string; fuso: string };
   configPartidas: ConfigPartidas;
   quantidadeTimes?: number;
+  fimJogoPrevistoIso?: string | null;
+  fimProrrogado?: boolean;
+  horaFimJogoConfigurada?: string;
   coletesCores: CorColete[];
   nomesTimes: NomesTimesJogo;
   partidasDiaEncerradas?: boolean;
@@ -223,6 +226,54 @@ export function PartidasClient() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
   const fecharToast = useCallback(() => setToastMsg(null), []);
+  const [prorrogandoDia, setProrrogandoDia] = useState(false);
+  const [mostrarHorarioPersonalizado, setMostrarHorarioPersonalizado] =
+    useState(false);
+  const [horarioPersonalizado, setHorarioPersonalizado] = useState("");
+
+  async function prorrogarTerminoDia(
+    payload: { minutos: number } | { horario: string },
+  ) {
+    if (!jogoId || prorrogandoDia) return;
+    setProrrogandoDia(true);
+    try {
+      const res = await fetch(`/api/jogos/${jogoId}/partidas/prorrogar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || "Não foi possível prorrogar o término do dia.");
+        return;
+      }
+      setDados((prev) =>
+        prev
+          ? {
+              ...prev,
+              fimJogoPrevistoIso: json.fimJogoPrevistoIso,
+              fimProrrogado: true,
+            }
+          : prev,
+      );
+      setMostrarHorarioPersonalizado(false);
+      setHorarioPersonalizado("");
+      const fusoGrupo = dados?.grupo.fuso || "America/Sao_Paulo";
+      const horaFmt = new Intl.DateTimeFormat("pt-BR", {
+        timeZone: fusoGrupo,
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(json.fimJogoPrevistoIso));
+      setToastTipo("sucesso");
+      setToastMsg(`Término do dia prorrogado para ${horaFmt}!`);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão ao prorrogar término.");
+    } finally {
+      setProrrogandoDia(false);
+    }
+  }
 
   useDialogA11y({
     aberto: modalEncerrarDiaAberto,
@@ -2056,6 +2107,84 @@ export function PartidasClient() {
               </ul>
             </section>
           )}
+
+          {/* Prorrogação do horário de término do dia (evita encerramento automático) */}
+          {!dados.partidasDiaEncerradas &&
+            dados.permissoes.podeControlar &&
+            dados.fimJogoPrevistoIso && (
+              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#1a1a2e]">
+                      Término previsto do dia
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#5a6270]">
+                      Horário limite:{" "}
+                      <strong className="text-[#1a1a2e]">
+                        {new Intl.DateTimeFormat("pt-BR", {
+                          timeZone: dados.grupo.fuso || "America/Sao_Paulo",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        }).format(new Date(dados.fimJogoPrevistoIso))}
+                      </strong>
+                      {dados.fimProrrogado ? " (prorrogado)" : ""}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={prorrogandoDia}
+                      onClick={() => void prorrogarTerminoDia({ minutos: 15 })}
+                      className="rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
+                    >
+                      +15 min
+                    </button>
+                    <button
+                      type="button"
+                      disabled={prorrogandoDia}
+                      onClick={() => void prorrogarTerminoDia({ minutos: 30 })}
+                      className="rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
+                    >
+                      +30 min
+                    </button>
+                    <button
+                      type="button"
+                      disabled={prorrogandoDia}
+                      onClick={() =>
+                        setMostrarHorarioPersonalizado((v) => !v)
+                      }
+                      className="rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9] disabled:opacity-50"
+                    >
+                      Horário
+                    </button>
+                  </div>
+                </div>
+
+                {mostrarHorarioPersonalizado && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#e2e8f0] pt-3">
+                    <input
+                      type="time"
+                      aria-label="Novo horário de término do dia"
+                      value={horarioPersonalizado}
+                      onChange={(e) => setHorarioPersonalizado(e.target.value)}
+                      className="h-9 rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                    />
+                    <button
+                      type="button"
+                      disabled={prorrogandoDia || !horarioPersonalizado}
+                      onClick={() =>
+                        void prorrogarTerminoDia({
+                          horario: horarioPersonalizado,
+                        })
+                      }
+                      className="h-9 rounded-lg bg-[#0066e6] px-3 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
+                    >
+                      {prorrogandoDia ? "Aplicando..." : "Aplicar"}
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
 
           {/* Encerrar partidas do dia posicionado no final da tela para evitar toque acidental */}
           {!partidaAtiva &&

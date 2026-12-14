@@ -94,15 +94,14 @@ async function executarManutencaoGrupo(
     agora.getTime() - retencaoLogsDias * 24 * 60 * 60 * 1000,
   ).toISOString();
 
-  const [encerradosRes, comprovantesLimpos, jogosAntigosRes] =
+  const [candidatosEncerrarRes, comprovantesLimpos, jogosAntigosRes] =
     await Promise.all([
       db
         .from("jogos")
-        .update({ status: "encerrado" })
+        .select("id, data_hora, fim_prorrogado_em")
         .eq("grupo_id", grupoId)
         .in("status", ["agendado", "aberto", "fechado", "sorteado"])
-        .lt("data_hora", limiteEncerrar)
-        .select("id"),
+        .lt("data_hora", agora.toISOString()),
       executarLimpezaComprovantesGrupo(grupoId, fuso, agora),
       db
         .from("jogos")
@@ -117,7 +116,62 @@ async function executarManutencaoGrupo(
         .lt("criado_em", limiteLogs),
     ]);
 
-  const encerradosIds = (encerradosRes.data ?? []).map((j) => j.id as string);
+  const candidatos = candidatosEncerrarRes.data ?? [];
+  const encerradosIds: string[] = [];
+
+  if (candidatos.length > 0) {
+    const { data: partidasAtivas } = await db
+      .from("partidas")
+      .select("jogo_id")
+      .in(
+        "jogo_id",
+        candidatos.map((j) => j.id as string),
+      )
+      .in("status", ["em_andamento", "pausada"]);
+    const jogosComPartidaAtiva = new Set(
+      (partidasAtivas ?? []).map((p) => p.jogo_id as string),
+    );
+
+    const cfgCron = extrairConfigCronograma(configRaw);
+    const paraEncerrar = candidatos
+      .filter((j) => {
+        if (jogosComPartidaAtiva.has(j.id as string)) return false;
+        if (j.fim_prorrogado_em) {
+          return agora.getTime() > new Date(j.fim_prorrogado_em as string).getTime();
+        }
+        const inicioMs = new Date(j.data_hora as string).getTime();
+        if (cfgCron.hora_fim_jogo) {
+          const rodadaDoJogo = calcularRodadaAtual(
+            new Date(inicioMs),
+            configRaw,
+            fuso,
+          );
+          if (
+            Math.abs(rodadaDoJogo.dataHoraJogo.getTime() - inicioMs) <
+            12 * 60 * 60 * 1000
+          ) {
+            return agora.getTime() > rodadaDoJogo.dataHoraFimJogo.getTime();
+          }
+        }
+        return agora.getTime() > inicioMs + TOLERANCIA_ENCERRAMENTO_JOGO_MS;
+      })
+      .map((j) => j.id as string);
+
+    if (paraEncerrar.length > 0) {
+      const { data: enc } = await db
+        .from("jogos")
+        .update({ status: "encerrado" })
+        .in("id", paraEncerrar)
+        .select("id");
+      for (const row of enc ?? []) {
+        encerradosIds.push(row.id as string);
+      }
+    }
+  }
+
+  // Mantém referência para evitar lint de variável não usada caso limiteEncerrar não seja usado abaixo
+  void limiteEncerrar;
+
   for (const jogoEncerradoId of encerradosIds) {
     await consolidarEstatisticasJogo(jogoEncerradoId);
   }
@@ -133,7 +187,7 @@ async function executarManutencaoGrupo(
   }
 
   return {
-    encerrados: encerradosRes.data?.length ?? 0,
+    encerrados: encerradosIds.length,
     comprovantesLimpos,
   };
 }

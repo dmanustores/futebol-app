@@ -1,4 +1,5 @@
 import { after, connection } from "next/server";
+import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import {
   extrairCoresColetes,
   extrairNomesTimesJogo,
@@ -64,7 +65,7 @@ export async function GET(
   const { data: jogo, error } = await db
     .from("jogos")
     .select(
-      "id, grupo_id, data_hora, status, nomes_times, partidas_encerradas_em, grupos!inner(nome, fuso, config)",
+      "id, grupo_id, data_hora, status, nomes_times, partidas_encerradas_em, fim_prorrogado_em, grupos!inner(nome, fuso, config)",
     )
     .eq("id", jogoId)
     .maybeSingle();
@@ -283,14 +284,27 @@ export async function GET(
     ? `${baseUrl}${caminhoDestinoAviso("partidas_resumo", jogo.grupo_id)}`
     : undefined;
 
+  const fuso = grupo?.fuso || "America/Sao_Paulo";
+  const rodada = calcularRodadaAtual(
+    new Date(jogo.data_hora as string),
+    grupo?.config,
+    fuso,
+  );
+  const fimPrevistoIso =
+    (jogo.fim_prorrogado_em as string | null) ??
+    rodada.dataHoraFimJogo.toISOString();
+
   return jsonOk({
     jogoId: jogo.id,
     grupo: {
       nome: grupo?.nome ?? "",
-      fuso: grupo?.fuso || "America/Sao_Paulo",
+      fuso,
       plano: planoGrupo,
     },
     configPartidas,
+    fimJogoPrevistoIso: fimPrevistoIso,
+    fimProrrogado: Boolean(jogo.fim_prorrogado_em),
+    horaFimJogoConfigurada: rodada.horaFimJogoConfigurada,
     quantidadeTimes,
     coletesCores,
     nomesTimes,
