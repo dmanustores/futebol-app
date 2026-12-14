@@ -373,14 +373,16 @@ export async function PATCH(
   let avisoPartidaEmAndamento: string | null = null;
 
   if (mudouRegraComLista || mudouRegraPartida) {
-    const [jogosRes, partidaAtivaRes] = await Promise.all([
+    const [sorteioAtivoRes, partidaAtivaRes] = await Promise.all([
       mudouRegraComLista
         ? db
-            .from("jogos")
-            .select("id", { count: "exact", head: true })
-            .eq("grupo_id", grupoId)
-            .in("status", ["aberto", "fechado"])
-        : Promise.resolve({ count: 0 }),
+            .from("sorteios")
+            .select("id, jogos!inner(grupo_id, status)")
+            .eq("jogos.grupo_id", grupoId)
+            .in("jogos.status", ["aberto", "fechado"])
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
       mudouRegraPartida
         ? db
             .from("partidas")
@@ -393,9 +395,9 @@ export async function PATCH(
         : Promise.resolve({ data: null }),
     ]);
 
-    if ((jogosRes.count ?? 0) > 0) {
+    if (sorteioAtivoRes.data) {
       avisoListaAberta =
-        "Atenção: há uma lista aberta neste grupo. Quem já estava inscrito mantém o registro anterior; as novas inscrições e convidados seguirão a nova regra.";
+        "Atenção: já existe sorteio gerado neste jogo. Quem já estava inscrito mantém o registro anterior; as novas alterações valem para a sequência da rodada.";
     }
     if (partidaAtivaRes.data) {
       partidaEmAndamento = true;
