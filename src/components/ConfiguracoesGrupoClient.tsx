@@ -187,6 +187,7 @@ export function ConfiguracoesGrupoClient() {
           tempo_partida_minutos: g.config?.tempo_partida_minutos ?? 10,
           limite_gols:
             g.config?.limite_gols === undefined ? 2 : g.config.limite_gols,
+          retencao_logs_dias: g.config?.retencao_logs_dias ?? 30,
           regra_empate: g.config?.regra_empate ?? "sai_quem_estava_ganhando",
           ordem_inicio_partidas: g.config?.ordem_inicio_partidas ?? "sequencial",
           quantidade_times: g.config?.quantidade_times ?? 3,

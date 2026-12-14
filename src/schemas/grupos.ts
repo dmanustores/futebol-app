@@ -151,6 +151,7 @@ export interface GrupoConfigDados {
   local_lng: number | null;
   tempo_partida_minutos?: number;
   limite_gols?: number | null;
+  retencao_logs_dias?: number;
   regra_empate?: RegraEmpateGrupo;
   ordem_inicio_partidas?: "sequencial" | "aleatorio";
   quantidade_times?: number;
@@ -314,6 +315,13 @@ export const camposConfigGrupoSchema = z.object({
     .union([z.number().int().min(1).max(20), z.null()])
     .optional()
     .default(2),
+  retencao_logs_dias: z
+    .number()
+    .int("Informe um número inteiro de dias para retenção de logs.")
+    .min(7, "Retenção mínima de 7 dias.")
+    .max(365, "Retenção máxima de 365 dias.")
+    .optional()
+    .default(30),
   regra_empate: z
     .enum([
       "sai_quem_estava_ganhando",
@@ -786,6 +794,14 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       ? obj.hora_sorteio.trim()
       : "16:30";
 
+  const retencaoLogsDias =
+    typeof obj.retencao_logs_dias === "number" &&
+    Number.isInteger(obj.retencao_logs_dias) &&
+    obj.retencao_logs_dias >= 7 &&
+    obj.retencao_logs_dias <= 365
+      ? obj.retencao_logs_dias
+      : 30;
+
   return {
     chave_pix: typeof obj.chave_pix === "string" ? obj.chave_pix : "",
     formas_pagamento_aceitas: normalizarFormasPagamentoAceitas(
@@ -801,6 +817,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     local_lng: lng,
     tempo_partida_minutos: tempoPartida,
     limite_gols: limiteGols,
+    retencao_logs_dias: retencaoLogsDias,
     regra_empate: regraEmpate,
     ordem_inicio_partidas: ordemInicioPartidas,
     quantidade_times: quantidadeTimes,

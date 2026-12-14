@@ -267,6 +267,7 @@ export default function SuperadminGruposPage() {
       vagas_suplentes: g.config?.vagas_suplentes ?? 5,
       tempo_partida_minutos: g.config?.tempo_partida_minutos ?? 10,
       limite_gols: g.config?.limite_gols ?? null,
+      retencao_logs_dias: g.config?.retencao_logs_dias ?? 30,
       regra_empate: g.config?.regra_empate ?? "sai_quem_estava_ganhando",
     });
   }

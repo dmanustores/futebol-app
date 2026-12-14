@@ -75,6 +75,7 @@ async function executarManutencaoGrupo(
   grupoId: string,
   fuso: string,
   agora: Date,
+  configRaw?: unknown,
 ): Promise<{ encerrados: number; comprovantesLimpos: number }> {
   const db = getDb();
 
@@ -84,6 +85,12 @@ async function executarManutencaoGrupo(
 
   const limite90Dias = new Date(
     agora.getTime() - 90 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const retencaoLogsDias =
+    extrairConfigGrupo(configRaw).retencao_logs_dias ?? 30;
+  const limiteLogs = new Date(
+    agora.getTime() - retencaoLogsDias * 24 * 60 * 60 * 1000,
   ).toISOString();
 
   const [encerradosRes, comprovantesLimpos, jogosAntigosRes] =
@@ -102,6 +109,11 @@ async function executarManutencaoGrupo(
         .eq("grupo_id", grupoId)
         .lt("data_hora", limite90Dias)
         .select("id"),
+      db
+        .from("logs")
+        .delete()
+        .eq("grupo_id", grupoId)
+        .lt("criado_em", limiteLogs),
     ]);
 
   const encerradosIds = (encerradosRes.data ?? []).map((j) => j.id as string);
@@ -178,7 +190,7 @@ export async function executarTickGrupo(
     try {
       after(async () => {
         try {
-          await executarManutencaoGrupo(grupoId, fuso, agora);
+          await executarManutencaoGrupo(grupoId, fuso, agora, grupo.config);
         } catch (err) {
           console.error("[TICK] Falha na manutenção em background:", err);
         }
@@ -197,7 +209,7 @@ export async function executarTickGrupo(
       .eq("data_hora", dataHoraIso)
       .maybeSingle(),
     executarManutencaoSincrona
-      ? executarManutencaoGrupo(grupoId, fuso, agora)
+      ? executarManutencaoGrupo(grupoId, fuso, agora, grupo.config)
       : Promise.resolve({ encerrados: 0, comprovantesLimpos: 0 }),
   ]);
 

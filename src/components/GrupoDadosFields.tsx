@@ -36,6 +36,7 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   quantidade_times: 3,
   jogadores_linha_por_time: 4,
   vagas_suplentes: 5,
+  retencao_logs_dias: 30,
 };
 
 export type SecaoCamposGrupo = "todos" | "dados" | "lista" | "partida";
@@ -395,6 +396,32 @@ export function GrupoDadosFields({
               {valores.local_lng.toFixed(5)}
             </p>
           )}
+        </div>
+
+        <div className="min-w-0 sm:col-span-2">
+          <label
+            htmlFor={`${idPrefixo}-retencao-logs`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Limpeza automática de logs de auditoria
+          </label>
+          <select
+            id={`${idPrefixo}-retencao-logs`}
+            disabled={disabled}
+            value={valores.retencao_logs_dias ?? 30}
+            onChange={(e) =>
+              atualizar("retencao_logs_dias", Number(e.target.value) || 30)
+            }
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs"
+          >
+            <option value={15}>15 dias</option>
+            <option value={30}>30 dias (padrão)</option>
+            <option value={60}>60 dias</option>
+            <option value={90}>90 dias</option>
+          </select>
+          <p className="mt-1 text-xs text-[#5a6270]">
+            Logs mais antigos que esse prazo são removidos automaticamente.
+          </p>
         </div>
           </>
         )}

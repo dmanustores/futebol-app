@@ -60,6 +60,7 @@ export async function POST(request: Request) {
     local_url,
     local_lat,
     local_lng,
+    retencao_logs_dias,
   } = parsed.data;
   const codigoConvite = gerarCodigoConvite();
   const configInicial = {
@@ -71,6 +72,7 @@ export async function POST(request: Request) {
     local_url,
     local_lat,
     local_lng,
+    retencao_logs_dias,
   };
 
   const { data: grupo, error } = await getDb()
