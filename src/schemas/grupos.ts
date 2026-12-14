@@ -144,6 +144,7 @@ export interface GrupoConfigDados {
   dia_jogo: number | null;
   hora_jogo: string;
   dias_abertura_lista?: number;
+  hora_prazo_pagamento?: string;
   hora_sorteio?: string;
   local_nome: string;
   local_url: string;
@@ -292,6 +293,14 @@ export const camposConfigGrupoSchema = z.object({
     .default(FORMAS_PAGAMENTO_PADRAO),
   dia_jogo: diaJogoSchema,
   hora_jogo: horaJogoSchema,
+  hora_prazo_pagamento: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (!v || v === "" ? "16:00" : v))
+    .refine((v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v), {
+      message: "Informe o horário limite do Pix no formato HH:MM (ex.: 16:00).",
+    }),
   hora_sorteio: z
     .string()
     .trim()
@@ -526,14 +535,28 @@ export const criarGrupoComConfigSchema = camposConfigGrupoSchema.extend({
   fuso: z.string().trim().min(1).default("America/Sao_Paulo"),
 });
 
-export const atualizarGrupoConfigSchema = camposConfigGrupoSchema.extend({
-  nome: z
-    .string()
-    .trim()
-    .min(2, "O nome do grupo deve ter pelo menos 2 caracteres.")
-    .max(100, "O nome do grupo deve ter no máximo 100 caracteres."),
-  confirmar_zerar_sorteio: z.boolean().optional().default(false),
-});
+export const atualizarGrupoConfigSchema = camposConfigGrupoSchema
+  .extend({
+    nome: z
+      .string()
+      .trim()
+      .min(2, "O nome do grupo deve ter pelo menos 2 caracteres.")
+      .max(100, "O nome do grupo deve ter no máximo 100 caracteres."),
+    confirmar_zerar_sorteio: z.boolean().optional().default(false),
+  })
+  .superRefine((data, ctx) => {
+    const aceitaPix = (data.formas_pagamento_aceitas ?? []).includes("pix");
+    if (!aceitaPix) return;
+    const prazoPix = data.hora_prazo_pagamento || "16:00";
+    const horaSorteio = data.hora_sorteio || "16:30";
+    if (prazoPix >= horaSorteio) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["hora_prazo_pagamento"],
+        message: `O horário limite do Pix (${prazoPix}) deve ser anterior ao horário do sorteio/fechamento (${horaSorteio}).`,
+      });
+    }
+  });
 
 export const atualizarRegraConvidadosSchema = z.object({
   convidados_ativo: z.boolean(),
@@ -788,6 +811,12 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       ? obj.dias_abertura_lista
       : 3;
 
+  const horaPrazoPagamento =
+    typeof obj.hora_prazo_pagamento === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_prazo_pagamento.trim())
+      ? obj.hora_prazo_pagamento.trim()
+      : "16:00";
+
   const horaSorteio =
     typeof obj.hora_sorteio === "string" &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_sorteio.trim())
@@ -810,6 +839,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     dia_jogo: dia,
     hora_jogo: typeof obj.hora_jogo === "string" ? obj.hora_jogo : "",
     dias_abertura_lista: diasAberturaLista,
+    hora_prazo_pagamento: horaPrazoPagamento,
     hora_sorteio: horaSorteio,
     local_nome: typeof obj.local_nome === "string" ? obj.local_nome : "",
     local_url: typeof obj.local_url === "string" ? obj.local_url : "",

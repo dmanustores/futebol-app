@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 100/100 testes aprovados em 20 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 102/102 testes aprovados em 21 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -256,7 +256,7 @@
   - Adicionada diretiva `frame-src 'self' blob: https://*.supabase.co` à CSP em `next.config.ts` (antes herdava `default-src 'self'` e bloqueava o `<iframe>` de PDFs hospedados no Supabase Storage), incluído atalho explícito abaixo do PDF para abrir em tela cheia no celular e ampliada a validade da URL assinada de visualização em `src/server/storage.ts` de 5 min para 30 min.
 - **Trilha em linha do fluxo de envio Pix em Gestão → Logs (`app/api/inscricoes/[inscricaoId]/comprovante/evento/route.ts`, `app/api/inscricoes/[inscricaoId]/comprovante/analisar/route.ts`, `src/components/MinhaInscricaoClient.tsx`, `src/components/LogsGestaoClient.tsx`):**
   - Criado endpoint `POST /api/inscricoes/[inscricaoId]/comprovante/evento` e instrumentado o passo a passo na tabela `logs` (`pix_tela_aberta`, `pix_arquivo_selecionado`, `pix_analise_ok`, `pix_analise_erro`, `pix_confirmar_clicado`, `pix_upload_erro`, `pix_registro_erro`, seguido de `comprovante_enviado`), com formatação resumida em linha em `LogsGestaoClient.tsx` (filtrável por `pix_`).
-  - Adicionado aviso em destaque âmbar após a pré-análise em `MinhaInscricaoClient.tsx` (`"Falta 1 passo: toque em 'Confirmar pagamento Pix' abaixo para concluir."`) para evitar que o jogador feche a tela achando que o envio já foi concluído.
+  - Removido o título verde prematuro `"Golaço! Comprovante Pix validado."` da etapa de pré-análise em `MinhaInscricaoClient.tsx`, substituindo por `"Comprovante lido — falta confirmar"` com o próprio botão verde **`Confirmar pagamento Pix agora`** posicionado diretamente dentro do card (visível sem precisar rolar a tela no celular).
 - **Padronização visual dos cards nas 3 abas de Feedback (`src/components/FeedbackRegistroCard.tsx`, `src/components/FeedbacksSuperadminClient.tsx`, `src/components/RadarErrosTab.tsx`):**
   - Criado o componente unificado `FeedbackRegistroCard` compartilhado por **Relatos**, **Radar de erros** (substituindo a tabela desktop e os cards divergentes) e **Histórico** (preservando origem, ocorrências e detalhe técnico nos erros encerrados).
   - Cabeçalho padronizado em 2 linhas alinhadas: tipo (`Sugestão`, `Dúvida`, `Erro`) + origem/ocorrências à esquerda e solicitante em pílula alinhada à direita na linha 1; grupo em pílula à esquerda e pílula de status + data (`Novo`, `Em análise`, `Resolvido`, `Ignorado`) alinhada à direita na linha 2.
@@ -394,5 +394,7 @@
   - `app/api/superadmin/erros/route.ts`, `app/api/superadmin/feedbacks/route.ts`, `src/components/FeedbacksSuperadminClient.tsx` e `src/components/RadarErrosTab.tsx`: exposto `usuario_is_superadmin` / `ultimo_usuario_is_superadmin` nas listagens do Superadmin e exibida a etiqueta **SuperAdmin** (incluindo origem `SuperAdmin` no Radar de Erros quando o relato vier de conta superadmin).
 - **Regra de empate "Saem os 2 times" para 4 times e validação de partida em andamento `[CONCLUÍDO]`:**
   - `src/domain/partidas.ts`, `src/schemas/grupos.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `app/api/jogos/[jogoId]/partidas/route.ts`, `src/server/partidas.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `src/components/CronometroPartidaCard.tsx`, `src/components/PartidasClient.tsx`, `tests/unit/partidas.test.ts`: adicionada a opção `saem_os_dois` no critério de empate exibida exclusivamente quando o grupo utiliza 4 times (em caso de empate, saem os dois times em quadra e entram os dois times de fora); em **Configurações → Regras da Partida**, a API verifica se há partida `em_andamento`/`pausada` no jogo atual, exibe alerta na tela e confirma ao salvar que as alterações valem apenas a partir da próxima partida. Também corrigido `dominantBaseline="hanging"` em `src/components/BrandMark.tsx`.
+- **Horário limite do Pix configurável com validação contra fechamento/sorteio `[CONCLUÍDO]`:**
+  - `src/schemas/grupos.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx` e `app/(app)/superadmin/grupos/page.tsx`: exposto o campo `hora_prazo_pagamento` (padrão `16:00`) em **Configurações → Dados do Grupo** quando a forma de pagamento `Pix` está ativa, validando no frontend e no schema Zod que o horário limite do Pix seja estritamente anterior ao horário de fechamento/sorteio da lista (`hora_sorteio`).
 - **Suporte a `HEAD` no healthcheck do bot (`bot/src/index.mjs`) `[CONCLUÍDO]`:**
   - Rotas `/` e `/health` passam a responder `200 OK` sem corpo em requisições `HEAD` (além do JSON em `GET`), permitindo configurar o keep-alive do `cron-job.org` como `HEAD` para evitar falhas de `output too large`.

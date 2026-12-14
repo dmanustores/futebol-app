@@ -257,6 +257,7 @@ export default function SuperadminGruposPage() {
       dia_jogo: g.config?.dia_jogo ?? null,
       hora_jogo: g.config?.hora_jogo ?? "",
       dias_abertura_lista: g.config?.dias_abertura_lista ?? 3,
+      hora_prazo_pagamento: g.config?.hora_prazo_pagamento ?? "16:00",
       hora_sorteio: g.config?.hora_sorteio ?? "16:30",
       local_nome: g.config?.local_nome ?? "",
       local_url: g.config?.local_url ?? "",

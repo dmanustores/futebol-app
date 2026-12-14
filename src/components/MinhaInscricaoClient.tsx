@@ -929,19 +929,17 @@ export function MinhaInscricaoClient() {
                             </div>
                           </div>
                         ) : resumoAnalise && !erroArquivo ? (
-                          <div className="space-y-2.5 rounded-xl border-2 border-emerald-400 bg-emerald-50 p-3.5 text-xs text-emerald-900 dark:border-emerald-600/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+                          <div className="space-y-2.5 rounded-xl border-2 border-[#0066e6] bg-[#e8f4ff]/70 p-3.5 text-xs text-[#021849] dark:border-[#3b82f6] dark:bg-[#0d2142] dark:text-white">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
-                                  {PIX_MENSAGENS.comprovanteValidadoTitulo(
-                                    tomMensagens,
-                                  )}
+                                <p className="text-sm font-extrabold text-[#021849] dark:text-white">
+                                  Comprovante lido — falta confirmar
                                   {resumoAnalise.valor !== null
                                     ? ` · R$ ${resumoAnalise.valor.toFixed(2).replace(".", ",")}`
                                     : ""}
                                 </p>
                                 {resumoAnalise.destinatario_nome && (
-                                  <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300">
+                                  <p className="mt-0.5 text-xs text-[#334155] dark:text-[#cbd5e1]">
                                     Destinatário:{" "}
                                     <strong>
                                       {resumoAnalise.destinatario_nome}
@@ -951,22 +949,32 @@ export function MinhaInscricaoClient() {
                               </div>
                               <label
                                 htmlFor="comprovante-pix-arquivo"
-                                className="shrink-0 cursor-pointer rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-[#0b1930] dark:text-emerald-200"
+                                className="shrink-0 cursor-pointer rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#021849] hover:bg-[#f1f5f9] dark:border-[#3b5580] dark:bg-[#0b1930] dark:text-white"
                               >
                                 Trocar
                               </label>
                             </div>
 
-                            <p className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-950 dark:border-amber-500/70 dark:bg-amber-950/50 dark:text-amber-200">
-                              Falta 1 passo: toque em &ldquo;Confirmar pagamento
-                              Pix&rdquo; abaixo para concluir.
-                            </p>
+                            {resumoAnalise.preencheuCodigo &&
+                              statusCodigoPix?.valido && (
+                                <button
+                                  type="submit"
+                                  disabled={enviandoComprovante || analisandoArquivo}
+                                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#007a38] px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#00602c] active:scale-[0.99] disabled:opacity-60"
+                                >
+                                  {enviandoComprovante
+                                    ? "Confirmando pagamento..."
+                                    : quantidadeVagasPix > 1
+                                      ? `Confirmar pagamento Pix (${quantidadeVagasPix} vagas)`
+                                      : "Confirmar pagamento Pix agora"}
+                                </button>
+                              )}
 
                             {resumoAnalise.preencheuCodigo &&
                               statusCodigoPix?.valido && (
-                                <div className="rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-[11px] text-[#1a1a2e] dark:border-emerald-800/60 dark:bg-[#0b1930]/80 dark:text-white">
-                                  <p className="font-semibold text-emerald-800 dark:text-emerald-300">
-                                    Dados preenchidos automaticamente:
+                                <div className="rounded-xl border border-[#cbd5e1] bg-white/90 px-3 py-2 text-[11px] text-[#1a1a2e] dark:border-[#243c63] dark:bg-[#0b1930]/80 dark:text-white">
+                                  <p className="font-semibold text-[#475569] dark:text-[#94a3b8]">
+                                    Dados lidos automaticamente:
                                   </p>
                                   <p className="mt-0.5 break-all font-mono text-[11px] text-[#1a1a2e] dark:text-white">
                                     {codigoNormalizado}
