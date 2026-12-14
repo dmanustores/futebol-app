@@ -434,3 +434,76 @@ export function avaliarAquecimentoOuPreAbertura(
 
   return { tipo: null, motivo: "fora_janela_pre_abertura" };
 }
+
+export interface EntradaAvaliacaoLembretePagamento {
+  agora: Date;
+  statusJogo: string;
+  dataHoraPrazoPagamento: Date;
+  quantidadePendentes: number;
+  ultimoLembretePagamentoEm: Date | null;
+}
+
+export interface ResultadoAvaliacaoLembretePagamento {
+  deveEnviar: boolean;
+  marco?: MarcoPreAbertura;
+  motivo?: string;
+}
+
+/**
+ * Avalia se deve disparar a cobrança de titulares pendentes ("caloteiros")
+ * nos marcos de 2h e 1h antes do prazo limite de pagamento.
+ */
+export function avaliarLembretePagamento(
+  entrada: EntradaAvaliacaoLembretePagamento,
+): ResultadoAvaliacaoLembretePagamento {
+  const {
+    agora,
+    statusJogo,
+    dataHoraPrazoPagamento,
+    quantidadePendentes,
+    ultimoLembretePagamentoEm,
+  } = entrada;
+
+  if (statusJogo !== "aberto" && statusJogo !== "fechado") {
+    return { deveEnviar: false, motivo: "jogo_inativo" };
+  }
+
+  if (quantidadePendentes <= 0) {
+    return { deveEnviar: false, motivo: "sem_pendentes" };
+  }
+
+  const prazoMs = dataHoraPrazoPagamento.getTime();
+  const msRestantes = prazoMs - agora.getTime();
+
+  if (msRestantes <= 0) {
+    return { deveEnviar: false, motivo: "apos_prazo_pagamento" };
+  }
+
+  const umaHoraMs = 60 * 60 * 1000;
+  const duasHorasMs = 2 * umaHoraMs;
+
+  if (msRestantes > duasHorasMs) {
+    return { deveEnviar: false, motivo: "aguardando_marco_2h" };
+  }
+
+  if (msRestantes <= umaHoraMs) {
+    if (
+      ultimoLembretePagamentoEm &&
+      ultimoLembretePagamentoEm.getTime() < prazoMs &&
+      prazoMs - ultimoLembretePagamentoEm.getTime() <= umaHoraMs
+    ) {
+      return { deveEnviar: false, motivo: "lembrete_1h_ja_enviado" };
+    }
+    return { deveEnviar: true, marco: "1h" };
+  }
+
+  if (
+    ultimoLembretePagamentoEm &&
+    ultimoLembretePagamentoEm.getTime() < prazoMs &&
+    prazoMs - ultimoLembretePagamentoEm.getTime() <= duasHorasMs
+  ) {
+    return { deveEnviar: false, motivo: "lembrete_2h_ja_enviado" };
+  }
+
+  return { deveEnviar: true, marco: "2h" };
+}

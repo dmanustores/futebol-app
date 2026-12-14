@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { solicitarUploadComprovanteSchema } from "@/src/schemas/pagamentos";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
-import { agendarRegistroFalhaPagamentoPix } from "@/src/server/radar-erros";
 import { criarUrlUploadComprovante } from "@/src/server/storage";
 
 const EXTENSOES: Record<string, string> = {
@@ -23,7 +22,6 @@ export async function POST(
   if (!auth.ok) return auth.resposta;
 
   const { inscricaoId } = await context.params;
-  const rota = `/api/inscricoes/${inscricaoId}/comprovante/url-upload`;
 
   let body: unknown;
   try {
@@ -34,18 +32,11 @@ export async function POST(
 
   const parsed = solicitarUploadComprovanteSchema.safeParse(body);
   if (!parsed.success) {
-    const msg = parsed.error.issues[0]?.message ?? "dados_invalidos";
-    agendarRegistroFalhaPagamentoPix({
-      etapa: "url-upload",
-      statusHttp: 400,
-      codigo: "upload_validacao",
-      mensagem: msg,
-      rota,
-      usuarioId: auth.dados.id,
-      inscricaoId,
-      jogador: auth.dados.nome,
-    });
-    return jsonErro(msg, 400, "validacao");
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
   }
 
   const { data: insc, error } = await getDb()
@@ -68,20 +59,11 @@ export async function POST(
   }
 
   if (insc.forma_pagamento !== "pix") {
-    const msg = "Altere a forma de pagamento para Pix antes de enviar comprovante.";
-    agendarRegistroFalhaPagamentoPix({
-      etapa: "url-upload",
-      statusHttp: 409,
-      codigo: "forma_nao_pix",
-      mensagem: msg,
-      rota,
-      usuarioId: auth.dados.id,
-      grupoId: membro.grupo_id,
-      inscricaoId,
-      jogador: auth.dados.nome,
-      detalhes: { "Forma atual": insc.forma_pagamento },
-    });
-    return jsonErro(msg, 409, "forma_nao_pix");
+    return jsonErro(
+      "Altere a forma de pagamento para Pix antes de enviar comprovante.",
+      409,
+      "forma_nao_pix",
+    );
   }
 
   const ext = EXTENSOES[parsed.data.contentType] ?? "jpg";

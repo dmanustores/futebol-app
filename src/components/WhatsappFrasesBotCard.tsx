@@ -85,6 +85,14 @@ export const ITENS_FRASES_BOT: ReadonlyArray<{
     temToggle: true,
   },
   {
+    chave: "lembrete_pagamento",
+    titulo: "Lembrete de pagamento (pendentes)",
+    quando:
+      "Dispara 2h e 1h antes do prazo de pagamento se ainda houver titulares pendentes.",
+    dica: "Variáveis: {jogadores}, {quantidade}, {hora_prazo}, {grupo}",
+    temToggle: true,
+  },
+  {
     chave: "suplente_promovido",
     titulo: "Suplente promovido para titular",
     quando: "Quando um titular sai ou vence o prazo e o próximo suplente sobe.",
@@ -121,66 +129,140 @@ export const ITENS_FRASES_BOT: ReadonlyArray<{
   },
 ];
 
-const ITENS_COMANDOS_BOT: ReadonlyArray<{
+type GrupoComandoId =
+  | "lista"
+  | "times"
+  | "pix"
+  | "pendentes"
+  | "local"
+  | "clima";
+
+interface SituacaoComandoItem {
   chave: ComandoRodapeBot;
-  titulo: string;
+  rotulo: string;
   quando: string;
+}
+
+const GRUPOS_COMANDOS_BOT: ReadonlyArray<{
+  id: GrupoComandoId;
+  titulo: string;
+  subtitulo: string;
+  situacoes: ReadonlyArray<SituacaoComandoItem>;
 }> = [
   {
-    chave: "lista_vagas",
-    titulo: "!lista (faltando vagas)",
-    quando: "Rodapé exibido no comando !lista quando ainda existem vagas abertas.",
+    id: "lista",
+    titulo: "!lista",
+    subtitulo: "Faltando vagas · Com pendentes · Lotada e paga",
+    situacoes: [
+      {
+        chave: "lista_vagas",
+        rotulo: "Faltando vagas",
+        quando:
+          "Rodapé exibido no !lista quando ainda existem vagas abertas.",
+      },
+      {
+        chave: "lista_pendentes",
+        rotulo: "Com pendentes",
+        quando:
+          "Rodapé exibido no !lista quando lotou, mas há jogadores com Pix pendente.",
+      },
+      {
+        chave: "lista_lotada",
+        rotulo: "Lotada e paga",
+        quando:
+          "Rodapé exibido no !lista quando todas as vagas estão preenchidas e confirmadas.",
+      },
+    ],
   },
   {
-    chave: "lista_pendentes",
-    titulo: "!lista (com pendentes)",
-    quando: "Rodapé exibido no !lista quando lotou, mas há jogadores com Pix pendente.",
-  },
-  {
-    chave: "lista_lotada",
-    titulo: "!lista (lotada e paga)",
-    quando: "Rodapé exibido no !lista quando todas as vagas estão preenchidas e confirmadas.",
-  },
-  {
-    chave: "times",
+    id: "times",
     titulo: "!times",
-    quando: "Rodapé exibido abaixo da escalação confirmada no comando !times.",
+    subtitulo: "Rodapé abaixo da escalação confirmada",
+    situacoes: [
+      {
+        chave: "times",
+        rotulo: "Times sorteados",
+        quando: "Rodapé exibido abaixo da escalação confirmada no comando !times.",
+      },
+    ],
   },
   {
-    chave: "pix",
+    id: "pix",
     titulo: "!pix",
-    quando:
-      "Rodapé exibido abaixo da chave Pix (a chave continua isolada para copiar fácil).",
+    subtitulo: "Rodapé abaixo da chave Pix",
+    situacoes: [
+      {
+        chave: "pix",
+        rotulo: "Chave Pix",
+        quando:
+          "Rodapé exibido abaixo da chave Pix (a chave continua isolada para copiar fácil).",
+      },
+    ],
   },
   {
-    chave: "local",
+    id: "pendentes",
+    titulo: "!pendentes / !caloteiros",
+    subtitulo: "Com pendentes · Todos pagos",
+    situacoes: [
+      {
+        chave: "pendentes_cobranca",
+        rotulo: "Com pendentes",
+        quando:
+          "Zoeira exibida no rodapé de !pendentes / !caloteiros quando ainda há jogadores devendo.",
+      },
+      {
+        chave: "pendentes_zerado",
+        rotulo: "Todos pagos",
+        quando:
+          "Frase exibida no !pendentes / !caloteiros quando todos os titulares já pagaram.",
+      },
+    ],
+  },
+  {
+    id: "local",
     titulo: "!local / !horario",
-    quando: "Rodapé exibido abaixo do endereço, horário e link do mapa.",
+    subtitulo: "Rodapé abaixo do endereço e horário",
+    situacoes: [
+      {
+        chave: "local",
+        rotulo: "Local e horário",
+        quando: "Rodapé exibido abaixo do endereço, horário e link do mapa.",
+      },
+    ],
   },
   {
-    chave: "clima_temporal",
-    titulo: "!clima (temporal / chuva forte)",
-    quando: "Frase exibida no !clima quando há previsão de chuva forte ou temporal.",
-  },
-  {
-    chave: "clima_garoa",
-    titulo: "!clima (garoa / chuva leve)",
-    quando: "Frase exibida no !clima quando há chance de garoa ou chuva leve.",
-  },
-  {
-    chave: "clima_calor",
-    titulo: "!clima (calor ≥ 29°C)",
-    quando: "Frase exibida no !clima quando a previsão é de calor intenso.",
-  },
-  {
-    chave: "clima_frio",
-    titulo: "!clima (frio ≤ 16°C)",
-    quando: "Frase exibida no !clima quando a previsão é de frio.",
-  },
-  {
-    chave: "clima_bom",
-    titulo: "!clima (tempo bom)",
-    quando: "Frase exibida no !clima quando o tempo está firme e agradável.",
+    id: "clima",
+    titulo: "!clima",
+    subtitulo: "Temporal · Garoa · Calor · Frio · Tempo bom",
+    situacoes: [
+      {
+        chave: "clima_temporal",
+        rotulo: "Temporal / chuva forte",
+        quando:
+          "Frase exibida no !clima quando há previsão de chuva forte ou temporal.",
+      },
+      {
+        chave: "clima_garoa",
+        rotulo: "Garoa / chuva leve",
+        quando: "Frase exibida no !clima quando há chance de garoa ou chuva leve.",
+      },
+      {
+        chave: "clima_calor",
+        rotulo: "Calor (≥ 29°C)",
+        quando: "Frase exibida no !clima quando a previsão é de calor intenso.",
+      },
+      {
+        chave: "clima_frio",
+        rotulo: "Frio (≤ 16°C)",
+        quando: "Frase exibida no !clima quando a previsão é de frio.",
+      },
+      {
+        chave: "clima_bom",
+        rotulo: "Tempo bom",
+        quando:
+          "Frase exibida no !clima quando o tempo está firme e agradável.",
+      },
+    ],
   },
 ];
 
@@ -212,7 +294,7 @@ export function WhatsappFrasesBotCard({
     Partial<Record<EventoBotWhatsapp, boolean>>
   >({});
   const [expandidosComandos, setExpandidosComandos] = useState<
-    Partial<Record<ComandoRodapeBot, boolean>>
+    Partial<Record<GrupoComandoId, boolean>>
   >({});
   const [avisoLocal, setAvisoLocal] = useState<string | null>(null);
 
@@ -224,8 +306,8 @@ export function WhatsappFrasesBotCard({
     ITENS_FRASES_BOT.filter((item) => expandidosAvisos[item.chave]).length ===
     ITENS_FRASES_BOT.length;
   const todosComandosExpandidos =
-    ITENS_COMANDOS_BOT.filter((item) => expandidosComandos[item.chave])
-      .length === ITENS_COMANDOS_BOT.length;
+    GRUPOS_COMANDOS_BOT.filter((grupo) => expandidosComandos[grupo.id])
+      .length === GRUPOS_COMANDOS_BOT.length;
   const todosExpandidos =
     abaAtiva === "avisos" ? todosAvisosExpandidos : todosComandosExpandidos;
 
@@ -250,8 +332,8 @@ export function WhatsappFrasesBotCard({
       setExpandidosComandos({});
       return;
     }
-    const proximo: Partial<Record<ComandoRodapeBot, boolean>> = {};
-    for (const item of ITENS_COMANDOS_BOT) proximo[item.chave] = true;
+    const proximo: Partial<Record<GrupoComandoId, boolean>> = {};
+    for (const grupo of GRUPOS_COMANDOS_BOT) proximo[grupo.id] = true;
     setExpandidosComandos(proximo);
   }
 
@@ -443,29 +525,41 @@ export function WhatsappFrasesBotCard({
           )}
         </div>
 
-        {/* Seletor de 2 abas: Avisos automáticos vs Comandos */}
-        <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-[#f1f5f9] p-1">
+        {/* Seletor de 2 abas: Avisos automáticos vs Comandos (estilo card ativo) */}
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
           <button
             type="button"
+            aria-pressed={abaAtiva === "avisos"}
             onClick={() => setAbaAtiva("avisos")}
-            className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
               abaAtiva === "avisos"
-                ? "bg-white text-[#0066e6] shadow-xs"
-                : "text-[#475569] hover:text-[#1a1a2e]"
+                ? "border-[#0066e6] bg-[#f4f9ff] text-[#0066e6] ring-1 ring-[#0066e6]/20 dark:border-[#38c6ff]/75 dark:bg-[#0a214d] dark:text-white dark:ring-1 dark:ring-[#38c6ff]/25"
+                : "border-[#e2e8f0] bg-white text-[#475569] hover:border-[#cbd5e1] hover:text-[#1a1a2e] dark:border-[#1e3a6e]/70 dark:bg-[#081636] dark:text-[#94a3b8] dark:hover:border-[#274884] dark:hover:text-white"
             }`}
           >
-            Avisos ({ITENS_FRASES_BOT.length})
+            <span>Avisos ({ITENS_FRASES_BOT.length})</span>
+            {abaAtiva === "avisos" && (
+              <span className="rounded-full bg-[#0066e6] px-2 py-0.5 text-[10px] font-bold text-white">
+                Ativo
+              </span>
+            )}
           </button>
           <button
             type="button"
+            aria-pressed={abaAtiva === "comandos"}
             onClick={() => setAbaAtiva("comandos")}
-            className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
               abaAtiva === "comandos"
-                ? "bg-white text-[#0066e6] shadow-xs"
-                : "text-[#475569] hover:text-[#1a1a2e]"
+                ? "border-[#0066e6] bg-[#f4f9ff] text-[#0066e6] ring-1 ring-[#0066e6]/20 dark:border-[#38c6ff]/75 dark:bg-[#0a214d] dark:text-white dark:ring-1 dark:ring-[#38c6ff]/25"
+                : "border-[#e2e8f0] bg-white text-[#475569] hover:border-[#cbd5e1] hover:text-[#1a1a2e] dark:border-[#1e3a6e]/70 dark:bg-[#081636] dark:text-[#94a3b8] dark:hover:border-[#274884] dark:hover:text-white"
             }`}
           >
-            Comandos ({ITENS_COMANDOS_BOT.length})
+            <span>Comandos ({GRUPOS_COMANDOS_BOT.length})</span>
+            {abaAtiva === "comandos" && (
+              <span className="rounded-full bg-[#0066e6] px-2 py-0.5 text-[10px] font-bold text-white">
+                Ativo
+              </span>
+            )}
           </button>
         </div>
 
@@ -476,7 +570,7 @@ export function WhatsappFrasesBotCard({
             </span>
           ) : (
             <span className="rounded-full bg-[#f1f5f9] px-2.5 py-1">
-              Rodapé dos comandos (!lista, !times, !pix, !local, !clima)
+              Rodapé dos comandos (!lista, !times, !pix, !pendentes, !local, !clima)
             </span>
           )}
           {usaBoleiro && (
@@ -728,14 +822,17 @@ export function WhatsappFrasesBotCard({
           </div>
         ) : (
           <div className="space-y-2.5">
-            {ITENS_COMANDOS_BOT.map((item) => {
-              const aberto = Boolean(expandidosComandos[item.chave]);
-              const listaFrases = obterListaVariantesComando(item.chave);
-              const qtd = listaFrases.length;
+            {GRUPOS_COMANDOS_BOT.map((grupo) => {
+              const aberto = Boolean(expandidosComandos[grupo.id]);
+              const totalSituacoes = grupo.situacoes.length;
+              const totalVariacoes = grupo.situacoes.reduce(
+                (acc, sit) => acc + obterListaVariantesComando(sit.chave).length,
+                0,
+              );
 
               return (
                 <div
-                  key={item.chave}
+                  key={grupo.id}
                   className={`overflow-hidden rounded-2xl border bg-white transition ${
                     aberto
                       ? "border-[#93c5fd] shadow-xs"
@@ -748,7 +845,7 @@ export function WhatsappFrasesBotCard({
                       onClick={() =>
                         setExpandidosComandos((prev) => ({
                           ...prev,
-                          [item.chave]: !prev[item.chave],
+                          [grupo.id]: !prev[grupo.id],
                         }))
                       }
                       aria-expanded={aberto}
@@ -777,141 +874,186 @@ export function WhatsappFrasesBotCard({
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-extrabold text-[#1a1a2e]">
-                          {item.titulo}
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-[#5a6270]">
-                          {permiteEditar
-                            ? `${qtd}/${MAX_VARIANTES_MENSAGEM_BOT} ${qtd === 1 ? "variação" : "variações"}`
-                            : `${qtd} ${qtd === 1 ? "variação" : "variações"} boleiras`}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-extrabold text-[#1a1a2e]">
+                            {grupo.titulo}
+                          </p>
+                          <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-[10px] font-bold text-[#475569]">
+                            {totalSituacoes > 1
+                              ? `${totalSituacoes} situações · ${totalVariacoes} variações`
+                              : `${totalVariacoes}/${MAX_VARIANTES_MENSAGEM_BOT} ${totalVariacoes === 1 ? "variação" : "variações"}`}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] font-semibold text-[#5a6270]">
+                          {grupo.subtitulo}
                         </p>
                       </div>
                     </button>
                   </div>
 
                   {aberto && (
-                    <div className="space-y-3 border-t border-[#f1f5f9] bg-[#f8fafc] p-3 sm:p-4">
-                      <p className="text-xs text-[#5a6270]">{item.quando}</p>
-
-                      {permiteEditar ? (
-                        <div className="space-y-2.5">
-                          {listaFrases.map((textoFrase, idx) => (
-                            <div
-                              key={`${item.chave}-${idx}`}
-                              className="space-y-1.5 rounded-xl border border-[#e2e8f0] bg-white p-2.5"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[11px] font-bold text-[#0066e6]">
-                                  Variação {idx + 1}
+                    <div className="divide-y divide-[#cbd5e1] border-t border-[#f1f5f9] bg-[#f8fafc] dark:divide-[#1e3a6e]">
+                      {grupo.situacoes.map((sit) => {
+                        const listaFrases = obterListaVariantesComando(
+                          sit.chave,
+                        );
+                        return (
+                          <div
+                            key={sit.chave}
+                            className="space-y-3 p-3 sm:p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                {totalSituacoes > 1 && (
+                                  <span className="inline-flex rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0066e6]">
+                                    {sit.rotulo}
+                                  </span>
+                                )}
+                                <p
+                                  className={`${totalSituacoes > 1 ? "mt-1.5" : ""} text-xs text-[#5a6270]`}
+                                >
+                                  {sit.quando}
+                                </p>
+                              </div>
+                              {totalSituacoes > 1 && (
+                                <span className="text-[11px] font-bold text-[#5a6270]">
+                                  {listaFrases.length}/{MAX_VARIANTES_MENSAGEM_BOT}{" "}
+                                  {listaFrases.length === 1
+                                    ? "variação"
+                                    : "variações"}
                                 </span>
-                                {listaFrases.length > 1 && (
+                              )}
+                            </div>
+
+                            {permiteEditar ? (
+                              <div className="space-y-2.5">
+                                {listaFrases.map((textoFrase, idx) => (
+                                  <div
+                                    key={`${sit.chave}-${idx}`}
+                                    className="space-y-1.5 rounded-xl border border-[#e2e8f0] bg-white p-2.5"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[11px] font-bold text-[#0066e6]">
+                                        Variação {idx + 1}
+                                      </span>
+                                      {listaFrases.length > 1 && (
+                                        <button
+                                          type="button"
+                                          disabled={salvando}
+                                          onClick={() =>
+                                            removerVarianteComando(
+                                              sit.chave,
+                                              idx,
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                                        >
+                                          <Trash2
+                                            size={12}
+                                            strokeWidth={ICON_STROKE}
+                                            aria-hidden="true"
+                                          />
+                                          <span>Remover</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                    <textarea
+                                      rows={2}
+                                      maxLength={300}
+                                      disabled={salvando}
+                                      value={textoFrase}
+                                      placeholder="Digite o rodapé desta variação..."
+                                      onChange={(e) =>
+                                        atualizarVarianteComando(
+                                          sit.chave,
+                                          idx,
+                                          e.target.value,
+                                        )
+                                      }
+                                      className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs leading-relaxed text-[#1a1a2e] outline-none focus:border-[#0066e6] disabled:opacity-50"
+                                    />
+                                  </div>
+                                ))}
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                  {listaFrases.length <
+                                  MAX_VARIANTES_MENSAGEM_BOT ? (
+                                    <button
+                                      type="button"
+                                      disabled={salvando}
+                                      onClick={() =>
+                                        adicionarVarianteComando(sit.chave)
+                                      }
+                                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
+                                    >
+                                      <Plus
+                                        size={14}
+                                        strokeWidth={ICON_STROKE}
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        Adicionar variação ({listaFrases.length}
+                                        /{MAX_VARIANTES_MENSAGEM_BOT})
+                                      </span>
+                                    </button>
+                                  ) : (
+                                    <span className="text-[11px] font-semibold text-[#5a6270]">
+                                      Limite de {MAX_VARIANTES_MENSAGEM_BOT}{" "}
+                                      variações atingido.
+                                    </span>
+                                  )}
+
                                   <button
                                     type="button"
                                     disabled={salvando}
                                     onClick={() =>
-                                      removerVarianteComando(item.chave, idx)
+                                      restaurarComandoPadrao(sit.chave)
                                     }
-                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                                    className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#5a6270] hover:text-[#1a1a2e] hover:underline"
                                   >
-                                    <Trash2
+                                    <RotateCcw
                                       size={12}
                                       strokeWidth={ICON_STROKE}
                                       aria-hidden="true"
                                     />
-                                    <span>Remover</span>
+                                    <span>Restaurar padrão</span>
                                   </button>
-                                )}
+                                </div>
                               </div>
-                              <textarea
-                                rows={2}
-                                maxLength={300}
-                                disabled={salvando}
-                                value={textoFrase}
-                                placeholder="Digite o rodapé desta variação..."
-                                onChange={(e) =>
-                                  atualizarVarianteComando(
-                                    item.chave,
-                                    idx,
-                                    e.target.value,
-                                  )
-                                }
-                                className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs leading-relaxed text-[#1a1a2e] outline-none focus:border-[#0066e6] disabled:opacity-50"
-                              />
-                            </div>
-                          ))}
-
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                            {listaFrases.length < MAX_VARIANTES_MENSAGEM_BOT ? (
-                              <button
-                                type="button"
-                                disabled={salvando}
-                                onClick={() =>
-                                  adicionarVarianteComando(item.chave)
-                                }
-                                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
-                              >
-                                <Plus
-                                  size={14}
-                                  strokeWidth={ICON_STROKE}
-                                  aria-hidden="true"
-                                />
-                                <span>
-                                  Adicionar variação ({listaFrases.length}/
-                                  {MAX_VARIANTES_MENSAGEM_BOT})
-                                </span>
-                              </button>
                             ) : (
-                              <span className="text-[11px] font-semibold text-[#5a6270]">
-                                Limite de {MAX_VARIANTES_MENSAGEM_BOT} variações
-                                atingido.
-                              </span>
+                              <div className="space-y-2">
+                                {listaFrases.map((textoFrase, idx) => (
+                                  <div
+                                    key={`${sit.chave}-ro-${idx}`}
+                                    className="rounded-xl border border-[#e2e8f0] bg-white p-3"
+                                  >
+                                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#0066e6]">
+                                      Variação {idx + 1}
+                                    </p>
+                                    <p className="whitespace-pre-line text-xs leading-relaxed text-[#1a1a2e]">
+                                      {textoFrase}
+                                    </p>
+                                  </div>
+                                ))}
+
+                                <div className="flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-white/80 px-3 py-2 text-[11px] text-[#5a6270]">
+                                  <Lock
+                                    size={13}
+                                    strokeWidth={ICON_STROKE}
+                                    className="shrink-0 text-[#0066e6]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    Edição livre e até{" "}
+                                    {MAX_VARIANTES_MENSAGEM_BOT} variações por
+                                    comando disponíveis no Plano Pro.
+                                  </span>
+                                </div>
+                              </div>
                             )}
-
-                            <button
-                              type="button"
-                              disabled={salvando}
-                              onClick={() => restaurarComandoPadrao(item.chave)}
-                              className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#5a6270] hover:text-[#1a1a2e] hover:underline"
-                            >
-                              <RotateCcw
-                                size={12}
-                                strokeWidth={ICON_STROKE}
-                                aria-hidden="true"
-                              />
-                              <span>Restaurar padrão</span>
-                            </button>
                           </div>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {listaFrases.map((textoFrase, idx) => (
-                            <div
-                              key={`${item.chave}-ro-${idx}`}
-                              className="rounded-xl border border-[#e2e8f0] bg-white p-3"
-                            >
-                              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#0066e6]">
-                                Variação {idx + 1}
-                              </p>
-                              <p className="whitespace-pre-line text-xs leading-relaxed text-[#1a1a2e]">
-                                {textoFrase}
-                              </p>
-                            </div>
-                          ))}
-
-                          <div className="flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-white/80 px-3 py-2 text-[11px] text-[#5a6270]">
-                            <Lock
-                              size={13}
-                              strokeWidth={ICON_STROKE}
-                              className="shrink-0 text-[#0066e6]"
-                              aria-hidden="true"
-                            />
-                            <span>
-                              Edição livre e até {MAX_VARIANTES_MENSAGEM_BOT}{" "}
-                              variações por comando disponíveis no Plano Pro.
-                            </span>
-                          </div>
-                        </div>
-                      )}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

@@ -84,6 +84,15 @@ const RODAPES_BOLEIROS = {
     "✅ Pagou, jogou. Sem calote no vestiário!",
     "🔑 Chave na mão! Manda o comprovante no app pra garantir a vaga.",
   ],
+  pendentes_cobranca: [
+    "💸 Alô departamento de calote! O Pix tá esperando no app antes que a vaga rode.",
+    "⏳ Olha o relógio, craque! Manda o comprovante no app pra não virar suplente.",
+    "🚨 Quem deixar pra última hora vai assistir da arquibancada — acerta o Pix no app!",
+  ],
+  pendentes_zerado: [
+    "🏆 Milagre no vestiário! Todo mundo pagou em dia hoje — zero calote!",
+    "✅ Caixa limpo! Nenhum pendente na lista, hoje o ADM dorme tranquilo.",
+  ],
   local: [
     "⏰ Chega no horário! Atrasado começa no banco.",
     "📍 Sem desculpa de trânsito, o mapa tá aí em cima!",
@@ -162,6 +171,11 @@ function normalizarComando(texto) {
     case "pix":
     case "pagamento":
       return "pix";
+    case "pendentes":
+    case "caloteiros":
+    case "caloteiro":
+    case "devedores":
+      return "pendentes";
     case "local":
     case "horario":
     case "onde":
@@ -1059,6 +1073,97 @@ async function responderClima(supabase, grupo, cfg) {
   return linhas.join("\n");
 }
 
+async function responderPendentes(supabase, grupo, cfg) {
+  const jogo = await buscarJogoAtual(supabase, grupo.id);
+  const boleiro = ehPlanoBoleiro(cfg);
+  const chamadaApp = boleiro
+    ? "📲 Regulariza pelo app *Peneira FC* pra garantir sua vaga!"
+    : "📲 Regularize seu pagamento pelo app *Peneira FC*.";
+
+  if (!jogo) {
+    return `⚽ *${grupo.nome}*\nNenhuma partida agendada no momento.`;
+  }
+
+  if (jogo.status === "agendado") {
+    return [
+      `⚽ *Pendentes — ${grupo.nome}*`,
+      `📅 ${formatarDataHora(jogo.data_hora, grupo.fuso || "America/Sao_Paulo")}`,
+      "",
+      boleiro
+        ? "🔒 A lista ainda não abriu. Ninguém tá devendo nada ainda!"
+        : "🔒 A lista ainda não foi liberada.",
+    ].join("\n");
+  }
+
+  const { data: inscricoes, error } = await supabase
+    .from("inscricoes")
+    .select(
+      "tipo, ordem, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido)",
+    )
+    .eq("jogo_id", jogo.id)
+    .eq("situacao", "ativa")
+    .eq("tipo", "titular")
+    .in("status_pagamento", ["pendente", "contestado"])
+    .order("ordem", { ascending: true });
+
+  if (error) {
+    console.error("[bot] Erro ao consultar pendentes:", error.message);
+  }
+
+  const pendentes = inscricoes ?? [];
+  const horaPrazo =
+    typeof cfg?.hora_prazo_pagamento === "string" &&
+    cfg.hora_prazo_pagamento.trim()
+      ? cfg.hora_prazo_pagamento.trim()
+      : "16:00";
+
+  const linhas = [
+    `💸 *Pendentes de pagamento — ${grupo.nome}*`,
+    `📅 ${formatarDataHora(jogo.data_hora, grupo.fuso || "America/Sao_Paulo")}`,
+    `⏳ Prazo: *${horaPrazo}*`,
+    "",
+  ];
+
+  if (pendentes.length === 0) {
+    linhas.push(
+      boleiro
+        ? sortearFraseComando(
+            `${grupo.id}:pendentes_zerado`,
+            obterRodapesComando(cfg, "pendentes_zerado"),
+          )
+        : "✅ Todos os titulares já acertaram o pagamento!",
+    );
+    return linhas.join("\n");
+  }
+
+  linhas.push(`*Aguardando pagamento (${pendentes.length}):*`);
+  pendentes.forEach((item, idx) => {
+    const membro = Array.isArray(item.membro) ? item.membro[0] : item.membro;
+    const nome = item.eh_convidado
+      ? `${item.convidado_nome || "Convidado"} (Convidado)`
+      : membro?.apelido || "Jogador";
+    const statusTxt =
+      item.status_pagamento === "contestado" ? " ⚠️ (contestado)" : " ⏳";
+    linhas.push(`${idx + 1}. ${nome}${statusTxt}`);
+  });
+
+  linhas.push(
+    "",
+    boleiro
+      ? sortearFraseComando(
+          `${grupo.id}:pendentes_cobranca`,
+          obterRodapesComando(cfg, "pendentes_cobranca"),
+        )
+      : chamadaApp,
+  );
+
+  if (boleiro) {
+    linhas.push(chamadaApp);
+  }
+
+  return linhas.join("\n");
+}
+
 function responderAjuda(grupo, cfg) {
   const boleiro = ehPlanoBoleiro(cfg);
   const { aceitaPix } = obterFormasPagamentoGrupo(cfg);
@@ -1069,7 +1174,12 @@ function responderAjuda(grupo, cfg) {
     "",
     "• *!lista* — ver titulares, suplentes e vagas",
     "• *!times* — ver times sorteados da partida",
-    ...(aceitaPix ? ["• *!pix* — ver chave Pix e valor"] : []),
+    ...(aceitaPix
+      ? [
+          "• *!pix* — ver chave Pix e valor",
+          "• *!pendentes* ou *!caloteiros* — ver quem falta pagar",
+        ]
+      : []),
     "• *!local* ou *!horario* — ver local, mapa e horário",
     "• *!clima* — ver previsão do tempo no horário do jogo",
     "• *!ajuda* — mostrar esta lista de comandos",
@@ -1156,6 +1266,8 @@ export async function tratarComandoGrupo({
       return responderTimes(supabase, grupo, cfg, urlLimpa);
     case "pix":
       return responderPix(supabase, grupo, cfg, urlLimpa);
+    case "pendentes":
+      return responderPendentes(supabase, grupo, cfg);
     case "local":
       return responderLocal(supabase, grupo, cfg);
     case "clima":

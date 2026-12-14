@@ -73,6 +73,7 @@ export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
     case "cadastro_pendente":
       return `/gestao/pendentes${qs}`;
     case "suplente_promovido":
+    case "lembrete_pagamento":
       return `/minha-inscricao${qs}`;
     case "partidas_resumo":
       return `/partidas${qs}`;
@@ -163,6 +164,7 @@ const EVENTOS_WHATSAPP_CONFIGURAVEIS = new Set<
   "lista_aberta",
   "lembrete_vagas",
   "lista_completa_dia_jogo",
+  "lembrete_pagamento",
   "suplente_promovido",
   "times_confirmados",
   "sorteio_desatualizado",

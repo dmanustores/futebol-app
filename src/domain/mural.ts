@@ -19,6 +19,7 @@ const TIPOS_PRE_JOGO = new Set([
   "lista_aberta",
   "lembrete_vagas",
   "lista_completa_dia_jogo",
+  "lembrete_pagamento",
   "sorteio_aguardando_aprovacao",
   "sorteio_desatualizado",
   "suplente_promovido",
@@ -33,6 +34,7 @@ const TIPOS_SUBSTITUIVEIS = new Set([
   "pre_abertura_hoje",
   "lembrete_vagas",
   "lista_completa_dia_jogo",
+  "lembrete_pagamento",
   "times_confirmados",
   "partidas_resumo",
 ]);
@@ -120,7 +122,11 @@ export function filtrarAvisosMural<T extends AvisoMuralBase>(
       return false;
     }
 
-    if (sorteioJaConfirmado && aviso.tipo === "lista_completa_dia_jogo") {
+    if (
+      sorteioJaConfirmado &&
+      (aviso.tipo === "lista_completa_dia_jogo" ||
+        aviso.tipo === "lembrete_pagamento")
+    ) {
       return false;
     }
 

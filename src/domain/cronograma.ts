@@ -15,6 +15,7 @@ export interface ConfigCronograma {
   hora_abertura: string; // HH:MM (padrão 11:00)
   hora_prazo_pagamento: string; // HH:MM no dia do jogo (padrão 16:00)
   hora_limite_promocao: string; // HH:MM no dia do jogo (padrão 16:20)
+  hora_fechamento_lista: string; // HH:MM no dia do jogo (padrão = hora_sorteio)
   hora_sorteio: string; // HH:MM no dia do jogo (padrão 16:30)
   janela_suplente_minutos: number; // padrão 10
   valor: number; // padrão 13.00
@@ -25,8 +26,10 @@ export interface RodadaCalculada {
   dataHoraAbertura: Date;
   dataHoraPrazoPagamento: Date;
   dataHoraLimitePromocao: Date;
+  dataHoraFechamentoLista: Date;
   dataHoraSorteio: Date;
   horaPrazoPagamentoConfigurada: string;
+  horaFechamentoListaConfigurada: string;
   horaSorteioConfigurada: string;
   janelaSuplenteMinutos: number;
   deveEstarAberto: boolean;
@@ -94,6 +97,12 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
       ? obj.hora_sorteio.trim()
       : "16:30";
 
+  const horaFechamentoLista =
+    typeof obj.hora_fechamento_lista === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_fechamento_lista.trim())
+      ? obj.hora_fechamento_lista.trim()
+      : horaSorteio;
+
   const horaLimitePromocao =
     typeof obj.hora_limite_promocao === "string" &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_limite_promocao.trim())
@@ -121,6 +130,7 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
     hora_abertura: horaAbertura,
     hora_prazo_pagamento: horaPrazoPagamento,
     hora_limite_promocao: horaLimitePromocao,
+    hora_fechamento_lista: horaFechamentoLista,
     hora_sorteio: horaSorteio,
     janela_suplente_minutos: janelaSuplenteMinutos,
     valor,
@@ -244,6 +254,20 @@ export function calcularRodadaAtual(
     fuso,
   );
 
+  const { hora: hFechamento, minuto: mFechamento } = parseHoraMinuto(
+    cfg.hora_fechamento_lista,
+    16,
+    30,
+  );
+  const dataHoraFechamentoLista = criarDataNoFuso(
+    dataCivilJogo.ano,
+    dataCivilJogo.mes,
+    dataCivilJogo.dia,
+    hFechamento,
+    mFechamento,
+    fuso,
+  );
+
   const { hora: hSorteio, minuto: mSorteio } = parseHoraMinuto(
     cfg.hora_sorteio,
     16,
@@ -270,8 +294,10 @@ export function calcularRodadaAtual(
     dataHoraAbertura,
     dataHoraPrazoPagamento,
     dataHoraLimitePromocao,
+    dataHoraFechamentoLista,
     dataHoraSorteio,
     horaPrazoPagamentoConfigurada: cfg.hora_prazo_pagamento,
+    horaFechamentoListaConfigurada: cfg.hora_fechamento_lista,
     horaSorteioConfigurada: cfg.hora_sorteio,
     janelaSuplenteMinutos: cfg.janela_suplente_minutos,
     deveEstarAberto,

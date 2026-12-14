@@ -29,6 +29,7 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   hora_jogo: "",
   dias_abertura_lista: 3,
   hora_prazo_pagamento: "16:00",
+  hora_fechamento_lista: "16:30",
   hora_sorteio: "16:30",
   local_nome: "",
   local_url: "",
@@ -272,8 +273,12 @@ export function GrupoDadosFields({
           "pix",
         ) && (() => {
           const prazoPix = valores.hora_prazo_pagamento || "16:00";
+          const horaFechamento =
+            valores.hora_fechamento_lista || valores.hora_sorteio || "16:30";
           const horaSorteio = valores.hora_sorteio || "16:30";
-          const conflitoPixSorteio = prazoPix >= horaSorteio;
+          const conflitoFechamento = prazoPix >= horaFechamento;
+          const conflitoSorteio = prazoPix >= horaSorteio;
+          const temConflito = conflitoFechamento || conflitoSorteio;
           return (
             <div className="min-w-0 sm:col-span-2">
               <label
@@ -291,21 +296,22 @@ export function GrupoDadosFields({
                   atualizar("hora_prazo_pagamento", e.target.value || "16:00")
                 }
                 className={`h-11 w-full rounded-xl border px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs ${
-                  conflitoPixSorteio
+                  temConflito
                     ? "border-red-400 bg-red-50/60 focus:border-red-500 focus:ring-red-500/20"
                     : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
                 }`}
               />
-              {conflitoPixSorteio ? (
+              {temConflito ? (
                 <p className="mt-1 text-xs font-semibold text-red-600">
-                  Conflito: o horário limite do Pix ({prazoPix}) deve ser
-                  anterior ao fechamento/sorteio ({horaSorteio}).
+                  {conflitoFechamento
+                    ? `Conflito: o limite do Pix (${prazoPix}) deve ser anterior ao fechamento da lista (${horaFechamento}).`
+                    : `Conflito: o limite do Pix (${prazoPix}) deve ser anterior ao horário do sorteio (${horaSorteio}).`}
                 </p>
               ) : (
                 <p className="mt-1 text-xs text-[#5a6270]">
                   Padrão: <strong>16:00</strong>. Titulares com Pix pendente
                   após esse horário perdem a vaga automaticamente (antes do
-                  fechamento/sorteio das <strong>{horaSorteio}</strong>).
+                  fechamento da lista às <strong>{horaFechamento}</strong>).
                 </p>
               )}
             </div>
@@ -628,12 +634,58 @@ export function GrupoDadosFields({
           </p>
         </div>
 
-        <div className="min-w-0 sm:col-span-2">
+        <div className="flex flex-col justify-start">
+          <label
+            htmlFor={`${idPrefixo}-hora-fechamento`}
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Fechamento da lista (dia do jogo)
+          </label>
+          <input
+            id={`${idPrefixo}-hora-fechamento`}
+            type="time"
+            disabled={disabled}
+            value={valores.hora_fechamento_lista || valores.hora_sorteio || "16:30"}
+            onChange={(e) =>
+              atualizar("hora_fechamento_lista", e.target.value || "16:30")
+            }
+            className={`h-11 w-full rounded-xl border px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] ${
+              (valores.hora_fechamento_lista || valores.hora_sorteio || "16:30") >
+              (valores.hora_sorteio || "16:30")
+                ? "border-red-400 bg-red-50/60 focus:border-red-500 focus:ring-red-500/20"
+                : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+            }`}
+          />
+          <p className="mt-1 text-xs text-[#5a6270]">
+            Padrão: <strong>16:30</strong>. Nesse horário a lista fecha
+            automaticamente para novas inscrições.
+          </p>
+          {(valores.hora_fechamento_lista || valores.hora_sorteio || "16:30") >
+          (valores.hora_sorteio || "16:30") ? (
+            <p className="mt-1 text-xs font-semibold text-red-600">
+              Conflito: o fechamento da lista não pode ser após o horário do
+              sorteio ({valores.hora_sorteio || "16:30"}).
+            </p>
+          ) : (
+            (valores.formas_pagamento_aceitas ?? FORMAS_PAGAMENTO_PADRAO).includes(
+              "pix",
+            ) &&
+            (valores.hora_prazo_pagamento || "16:00") >=
+              (valores.hora_fechamento_lista || valores.hora_sorteio || "16:30") && (
+              <p className="mt-1 text-xs font-semibold text-red-600">
+                Conflito: deve ser posterior ao limite do Pix (
+                {valores.hora_prazo_pagamento || "16:00"}).
+              </p>
+            )
+          )}
+        </div>
+
+        <div className="flex flex-col justify-start">
           <label
             htmlFor={`${idPrefixo}-hora-sorteio`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
           >
-            Fechamento da lista e sorteio automático (dia do jogo)
+            Horário do sorteio automático (dia do jogo)
           </label>
           <input
             id={`${idPrefixo}-hora-sorteio`}
@@ -643,13 +695,12 @@ export function GrupoDadosFields({
             onChange={(e) =>
               atualizar("hora_sorteio", e.target.value || "16:30")
             }
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs"
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
           <p className="mt-1 text-xs text-[#5a6270]">
-            Padrão: <strong>16:30</strong>. Nesse horário a lista fecha
-            automaticamente e o sorteio automático é gerado (aguardando
-            aprovação de ADM ou FISCAL). Antes desse horário o sorteio
-            automático fica bloqueado.
+            Padrão: <strong>16:30</strong>. Antes desse horário o sorteio
+            automático fica bloqueado; ao iniciar, aguarda aprovação de ADM ou
+            FISCAL.
           </p>
           {(valores.formas_pagamento_aceitas ?? FORMAS_PAGAMENTO_PADRAO).includes(
             "pix",
@@ -657,7 +708,7 @@ export function GrupoDadosFields({
             (valores.hora_prazo_pagamento || "16:00") >=
               (valores.hora_sorteio || "16:30") && (
               <p className="mt-1 text-xs font-semibold text-red-600">
-                Conflito: o horário do sorteio/fechamento (
+                Conflito: o horário do sorteio (
                 {valores.hora_sorteio || "16:30"}) deve ser posterior ao limite
                 do Pix ({valores.hora_prazo_pagamento || "16:00"}).
               </p>

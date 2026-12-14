@@ -196,6 +196,7 @@ export async function PATCH(
     hora_jogo,
     dias_abertura_lista,
     hora_prazo_pagamento,
+    hora_fechamento_lista,
     hora_sorteio,
     local_nome,
     local_url,
@@ -260,6 +261,7 @@ export async function PATCH(
     dias_abertura_lista,
     dia_abertura: diaAberturaSincronizado,
     hora_prazo_pagamento,
+    hora_fechamento_lista,
     hora_sorteio,
     local_nome,
     local_url,
@@ -345,6 +347,7 @@ export async function PATCH(
     JSON.stringify(configAntes.formas_pagamento_aceitas ?? []) !==
       JSON.stringify(configDepois.formas_pagamento_aceitas ?? []) ||
     configAntes.hora_prazo_pagamento !== configDepois.hora_prazo_pagamento ||
+    configAntes.hora_fechamento_lista !== configDepois.hora_fechamento_lista ||
     configAntes.hora_sorteio !== configDepois.hora_sorteio ||
     configAntes.dias_abertura_lista !== configDepois.dias_abertura_lista ||
     configAntes.convidados_ativo !== configDepois.convidados_ativo ||

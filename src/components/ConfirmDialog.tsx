@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, HelpCircle, X } from "lucide-react";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
@@ -18,6 +18,7 @@ export interface ConfirmDialogProps {
   placeholderCampoMotivo?: string;
   motivoObrigatorio?: boolean;
   motivoInicial?: string;
+  children?: ReactNode;
   onCancelar: () => void;
   onConfirmar: (motivo?: string) => void | Promise<void>;
 }
@@ -44,6 +45,7 @@ function ConfirmDialogConteudo({
   placeholderCampoMotivo = "Descreva o motivo...",
   motivoObrigatorio = false,
   motivoInicial = "",
+  children,
   onCancelar,
   onConfirmar,
 }: ConfirmDialogProps) {
@@ -160,6 +162,8 @@ function ConfirmDialogConteudo({
                 </p>
               )}
             </div>
+
+            {children}
 
             <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-end">
               <button

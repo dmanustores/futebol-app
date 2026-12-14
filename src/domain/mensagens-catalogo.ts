@@ -14,6 +14,7 @@ export type EventoBotWhatsapp =
   | "lista_aberta"
   | "lembrete_vagas"
   | "lista_completa_dia_jogo"
+  | "lembrete_pagamento"
   | "suplente_promovido"
   | "times_confirmados"
   | "sorteio_desatualizado"
@@ -25,6 +26,8 @@ export type ComandoRodapeBot =
   | "lista_lotada"
   | "times"
   | "pix"
+  | "pendentes_cobranca"
+  | "pendentes_zerado"
   | "local"
   | "clima_temporal"
   | "clima_garoa"
@@ -125,6 +128,11 @@ export const BOT_MENSAGENS_BOLEIRAS: Record<EventoBotWhatsapp, readonly string[]
       "🔒 Lista lotada pra pelada de hoje ({titulares}/{max_titulares})! Só que o jogo só fecha às {hora_prazo} — quem tá na fila fica ligado que sempre tem quem pipoca no Pix.",
       "✅ Tudo lotado pra hoje ({titulares}/{max_titulares})! Mas o relógio tá correndo até as {hora_prazo}: vacilou no pagamento, a vaga roda!",
     ],
+    lembrete_pagamento: [
+      "⏳ Lembrete do Pix! O prazo fecha às {hora_prazo} e ainda temos {quantidade} jogador(es) pendente(s):\n{jogadores}",
+      "💸 Relógio correndo até as {hora_prazo}! Quem ainda não acertou o Pix pode perder a vaga pra suplência ({quantidade}):\n{jogadores}",
+      "⚽ Atenção galera de {grupo}! Prazo do pagamento até as {hora_prazo} — confere quem ainda tá pendente ({quantidade}):\n{jogadores}",
+    ],
     partidas_resumo: [
       "🏆 Apito final em {grupo}! {resumo_campeao} ({total_partidas} partida(s)). Quem perdeu já pode ir alongando pra semana que vem!",
       "⚽ Encerrado o expediente em {grupo}! {resumo_campeao} ({total_partidas} partida(s)). O resto agora é resenha!",
@@ -161,6 +169,15 @@ export const COMANDOS_RODAPES_BOLEIROS: Record<
     '💸 Copia a chave e manda o Pix — sem migué de "esqueci a carteira"!',
     "✅ Pagou, jogou. Sem calote no vestiário!",
     "🔑 Chave na mão! Manda o comprovante no app pra garantir a vaga.",
+  ],
+  pendentes_cobranca: [
+    "💸 Alô departamento de calote! O Pix tá esperando no app antes que a vaga rode.",
+    "⏳ Olha o relógio, craque! Manda o comprovante no app pra não virar suplente.",
+    "🚨 Quem deixar pra última hora vai assistir da arquibancada — acerta o Pix no app!",
+  ],
+  pendentes_zerado: [
+    "🏆 Milagre no vestiário! Todo mundo pagou em dia hoje — zero calote!",
+    "✅ Caixa limpo! Nenhum pendente na lista, hoje o ADM dorme tranquilo.",
   ],
   local: [
     "⏰ Chega no horário! Atrasado começa no banco.",
@@ -218,6 +235,11 @@ export const PUSH_MENSAGENS_BOLEIRAS = {
   suplente_promovido: {
     titulo: "Saiu da geladeira! 🔄",
     corpo: "🔄 {jogador} subiu pra titular! {status_pagamento}",
+  },
+  lembrete_pagamento: {
+    titulo: "Lembrete do Pix 💸",
+    corpo:
+      "⏳ Prazo até as {hora_prazo}! {quantidade} jogador(es) ainda pendente(s) em {grupo}.",
   },
   times_confirmados: {
     titulo: "Escalação na mesa! 🏆",

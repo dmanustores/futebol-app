@@ -73,4 +73,5 @@ export const estornarPagamentoSchema = z.object({
     .trim()
     .min(3, "Informe o motivo do estorno.")
     .max(300),
+  gerar_credito: z.boolean().optional().default(false),
 });

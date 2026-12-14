@@ -63,6 +63,7 @@ export interface WhatsappMensagensConfig {
   lista_aberta: string;
   lembrete_vagas: string;
   lista_completa_dia_jogo: string;
+  lembrete_pagamento: string;
   suplente_promovido: string;
   times_confirmados: string;
   sorteio_desatualizado: string;
@@ -83,6 +84,7 @@ export interface WhatsappEventosAtivosConfig {
   lista_aberta: boolean;
   lembrete_vagas: boolean;
   lista_completa_dia_jogo: boolean;
+  lembrete_pagamento: boolean;
   suplente_promovido: boolean;
   times_confirmados: boolean;
   sorteio_desatualizado: boolean;
@@ -104,6 +106,8 @@ export const WHATSAPP_MENSAGENS_PADRAO: WhatsappMensagensConfig = {
     "📢 Ainda temos {vagas} vaga(s) aberta(s) para a partida! ({titulares}/{max_titulares} inscritos · 🧤 {goleiros} goleiro(s)). Garanta sua vaga na lista!",
   lista_completa_dia_jogo:
     "✅ Lista completa para o jogo de hoje ({titulares}/{max_titulares} confirmados)! Caso haja inadimplentes até as {hora_prazo}, novas vagas poderão ser liberadas para a suplência.",
+  lembrete_pagamento:
+    "💸 Atenção ao pagamento! O prazo vai até as {hora_prazo}. Ainda estão pendentes ({quantidade}):\n{jogadores}",
   suplente_promovido:
     "🔄 {jogador} foi promovido(a) da suplência para a lista titular da partida! {status_pagamento}",
   times_confirmados: "🏆 Times confirmados para a partida!\n{times}",
@@ -119,6 +123,7 @@ export const WHATSAPP_EVENTOS_PADRAO: WhatsappEventosAtivosConfig = {
   lista_aberta: true,
   lembrete_vagas: true,
   lista_completa_dia_jogo: true,
+  lembrete_pagamento: true,
   suplente_promovido: true,
   times_confirmados: true,
   sorteio_desatualizado: true,
@@ -145,6 +150,7 @@ export interface GrupoConfigDados {
   hora_jogo: string;
   dias_abertura_lista?: number;
   hora_prazo_pagamento?: string;
+  hora_fechamento_lista?: string;
   hora_sorteio?: string;
   local_nome: string;
   local_url: string;
@@ -301,6 +307,14 @@ export const camposConfigGrupoSchema = z.object({
     .refine((v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v), {
       message: "Informe o horário limite do Pix no formato HH:MM (ex.: 16:00).",
     }),
+  hora_fechamento_lista: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (!v || v === "" ? "16:30" : v))
+    .refine((v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v), {
+      message: "Informe o horário de fechamento da lista no formato HH:MM (ex.: 16:30).",
+    }),
   hora_sorteio: z
     .string()
     .trim()
@@ -400,6 +414,7 @@ export const camposConfigGrupoSchema = z.object({
       lista_aberta: z.string().trim().max(500).optional(),
       lembrete_vagas: z.string().trim().max(500).optional(),
       lista_completa_dia_jogo: z.string().trim().max(500).optional(),
+      lembrete_pagamento: z.string().trim().max(500).optional(),
       suplente_promovido: z.string().trim().max(500).optional(),
       times_confirmados: z.string().trim().max(500).optional(),
       sorteio_desatualizado: z.string().trim().max(500).optional(),
@@ -433,6 +448,10 @@ export const camposConfigGrupoSchema = z.object({
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
       lista_completa_dia_jogo: z
+        .array(z.string().trim().min(1).max(500))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      lembrete_pagamento: z
         .array(z.string().trim().min(1).max(500))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
@@ -476,6 +495,14 @@ export const camposConfigGrupoSchema = z.object({
         .array(z.string().trim().min(1).max(300))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
+      pendentes_cobranca: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      pendentes_zerado: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
       local: z
         .array(z.string().trim().min(1).max(300))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
@@ -509,6 +536,7 @@ export const camposConfigGrupoSchema = z.object({
       lista_aberta: z.boolean().optional(),
       lembrete_vagas: z.boolean().optional(),
       lista_completa_dia_jogo: z.boolean().optional(),
+      lembrete_pagamento: z.boolean().optional(),
       suplente_promovido: z.boolean().optional(),
       times_confirmados: z.boolean().optional(),
       sorteio_desatualizado: z.boolean().optional(),
@@ -545,15 +573,29 @@ export const atualizarGrupoConfigSchema = camposConfigGrupoSchema
     confirmar_zerar_sorteio: z.boolean().optional().default(false),
   })
   .superRefine((data, ctx) => {
+    const fechamento = data.hora_fechamento_lista || data.hora_sorteio || "16:30";
+    const horaSorteio = data.hora_sorteio || "16:30";
+    if (fechamento > horaSorteio) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["hora_fechamento_lista"],
+        message: `O horário de fechamento da lista (${fechamento}) não pode ser posterior ao horário do sorteio (${horaSorteio}).`,
+      });
+    }
     const aceitaPix = (data.formas_pagamento_aceitas ?? []).includes("pix");
     if (!aceitaPix) return;
     const prazoPix = data.hora_prazo_pagamento || "16:00";
-    const horaSorteio = data.hora_sorteio || "16:30";
-    if (prazoPix >= horaSorteio) {
+    if (prazoPix >= fechamento) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["hora_prazo_pagamento"],
-        message: `O horário limite do Pix (${prazoPix}) deve ser anterior ao horário do sorteio/fechamento (${horaSorteio}).`,
+        message: `O horário limite do Pix (${prazoPix}) deve ser anterior ao horário de fechamento da lista (${fechamento}).`,
+      });
+    } else if (prazoPix >= horaSorteio) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["hora_prazo_pagamento"],
+        message: `O horário limite do Pix (${prazoPix}) deve ser anterior ao horário do sorteio (${horaSorteio}).`,
       });
     }
   });
@@ -744,6 +786,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     "lista_aberta",
     "lembrete_vagas",
     "lista_completa_dia_jogo",
+    "lembrete_pagamento",
     "suplente_promovido",
     "times_confirmados",
     "sorteio_desatualizado",
@@ -770,6 +813,8 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     "lista_lotada",
     "times",
     "pix",
+    "pendentes_cobranca",
+    "pendentes_zerado",
     "local",
     "clima_temporal",
     "clima_garoa",
@@ -823,6 +868,12 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       ? obj.hora_sorteio.trim()
       : "16:30";
 
+  const horaFechamentoLista =
+    typeof obj.hora_fechamento_lista === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_fechamento_lista.trim())
+      ? obj.hora_fechamento_lista.trim()
+      : horaSorteio;
+
   const retencaoLogsDias =
     typeof obj.retencao_logs_dias === "number" &&
     Number.isInteger(obj.retencao_logs_dias) &&
@@ -840,6 +891,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     hora_jogo: typeof obj.hora_jogo === "string" ? obj.hora_jogo : "",
     dias_abertura_lista: diasAberturaLista,
     hora_prazo_pagamento: horaPrazoPagamento,
+    hora_fechamento_lista: horaFechamentoLista,
     hora_sorteio: horaSorteio,
     local_nome: typeof obj.local_nome === "string" ? obj.local_nome : "",
     local_url: typeof obj.local_url === "string" ? obj.local_url : "",
@@ -872,6 +924,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       lista_aberta: lerMsg("lista_aberta"),
       lembrete_vagas: lerMsg("lembrete_vagas"),
       lista_completa_dia_jogo: lerMsg("lista_completa_dia_jogo"),
+      lembrete_pagamento: lerMsg("lembrete_pagamento"),
       suplente_promovido: lerMsg("suplente_promovido"),
       times_confirmados: lerMsg("times_confirmados"),
       sorteio_desatualizado: lerMsg("sorteio_desatualizado"),
@@ -885,6 +938,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       lista_aberta: lerEv("lista_aberta"),
       lembrete_vagas: lerEv("lembrete_vagas"),
       lista_completa_dia_jogo: lerEv("lista_completa_dia_jogo"),
+      lembrete_pagamento: lerEv("lembrete_pagamento"),
       suplente_promovido: lerEv("suplente_promovido"),
       times_confirmados: lerEv("times_confirmados"),
       sorteio_desatualizado: lerEv("sorteio_desatualizado"),

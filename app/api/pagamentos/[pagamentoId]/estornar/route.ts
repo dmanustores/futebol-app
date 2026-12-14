@@ -33,7 +33,7 @@ export async function POST(
   const { data: pag, error } = await db
     .from("pagamentos")
     .select(
-      "id, valor, estornado, pix_conjunto_lote_id, inscricoes!inner(jogos!inner(grupo_id))",
+      "id, inscricao_id, valor, estornado, pix_conjunto_lote_id, inscricoes!inner(id, jogo_id, membro_id, eh_convidado, convidado_por_membro_id, jogos!inner(id, grupo_id))",
     )
     .eq("id", pagamentoId)
     .maybeSingle();
@@ -51,6 +51,18 @@ export async function POST(
     return jsonErro("Este pagamento já foi estornado.", 409, "ja_estornado");
   }
 
+  const membroDestinoCreditoId = insc.eh_convidado
+    ? (insc.convidado_por_membro_id as string | null)
+    : (insc.membro_id as string | null);
+
+  if (parsed.data.gerar_credito && !membroDestinoCreditoId) {
+    return jsonErro(
+      "Não há membro vinculado a esta inscrição para receber o crédito.",
+      400,
+      "membro_sem_vinculo_credito",
+    );
+  }
+
   const { error: erroUpdate } = await db
     .from("pagamentos")
     .update({
@@ -60,6 +72,33 @@ export async function POST(
     .eq("id", pagamentoId);
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
+
+  let creditoGeradoId: string | null = null;
+  if (parsed.data.gerar_credito && membroDestinoCreditoId) {
+    const { data: creditoCriado, error: erroCredito } = await db
+      .from("creditos_membros")
+      .insert({
+        grupo_id: jogo.grupo_id,
+        membro_id: membroDestinoCreditoId,
+        valor: Number(pag.valor),
+        status: "disponivel",
+        origem_jogo_id: jogo.id,
+        origem_inscricao_id: insc.id,
+        motivo: `Estorno com crédito: ${parsed.data.motivo}`,
+        criado_por: auth.dados.usuario.id,
+      })
+      .select("id")
+      .single();
+
+    if (erroCredito) {
+      return jsonErro(
+        "Estorno salvo, mas não foi possível gerar o crédito do jogador.",
+        500,
+        "falha_credito",
+      );
+    }
+    creditoGeradoId = creditoCriado?.id ?? null;
+  }
 
   if (pag.pix_conjunto_lote_id) {
     const { count } = await db
@@ -87,8 +126,15 @@ export async function POST(
       estornado: true,
       valor: Number(pag.valor),
       motivo_estorno: parsed.data.motivo,
+      gerou_credito: Boolean(creditoGeradoId),
+      credito_id: creditoGeradoId,
+      credito_membro_id: creditoGeradoId ? membroDestinoCreditoId : null,
     },
   });
 
-  return jsonOk({ ok: true });
+  return jsonOk({
+    ok: true,
+    credito_gerado: Boolean(creditoGeradoId),
+    credito_id: creditoGeradoId,
+  });
 }

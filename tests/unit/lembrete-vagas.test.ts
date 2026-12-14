@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   avaliarAquecimentoOuPreAbertura,
   avaliarAvisoListaCompletaDiaJogo,
+  avaliarLembretePagamento,
   avaliarLembreteVagasAbertas,
 } from "../../src/domain/lembrete-vagas.ts";
 
@@ -420,5 +421,71 @@ describe("Aquecimento na véspera e pré-abertura da lista", () => {
     });
     assert.equal(aposAbertura.tipo, null);
     assert.equal(aposAbertura.motivo, "apos_abertura");
+  });
+});
+
+describe("Regras da cobrança de pendentes (caloteiros)", () => {
+  const PRAZO_16H = new Date("2026-12-07T16:00:00-03:00");
+
+  it("dispara nos marcos de 2h e 1h antes do prazo apenas quando há pendentes", () => {
+    const antes2h = avaliarLembretePagamento({
+      agora: new Date("2026-12-07T13:30:00-03:00"),
+      statusJogo: "aberto",
+      dataHoraPrazoPagamento: PRAZO_16H,
+      quantidadePendentes: 3,
+      ultimoLembretePagamentoEm: null,
+    });
+    assert.equal(antes2h.deveEnviar, false);
+    assert.equal(antes2h.motivo, "aguardando_marco_2h");
+
+    const marco2h = avaliarLembretePagamento({
+      agora: new Date("2026-12-07T14:05:00-03:00"),
+      statusJogo: "aberto",
+      dataHoraPrazoPagamento: PRAZO_16H,
+      quantidadePendentes: 3,
+      ultimoLembretePagamentoEm: null,
+    });
+    assert.equal(marco2h.deveEnviar, true);
+    assert.equal(marco2h.marco, "2h");
+
+    const repetido2h = avaliarLembretePagamento({
+      agora: new Date("2026-12-07T14:30:00-03:00"),
+      statusJogo: "aberto",
+      dataHoraPrazoPagamento: PRAZO_16H,
+      quantidadePendentes: 3,
+      ultimoLembretePagamentoEm: new Date("2026-12-07T14:05:00-03:00"),
+    });
+    assert.equal(repetido2h.deveEnviar, false);
+    assert.equal(repetido2h.motivo, "lembrete_2h_ja_enviado");
+
+    const marco1h = avaliarLembretePagamento({
+      agora: new Date("2026-12-07T15:05:00-03:00"),
+      statusJogo: "fechado",
+      dataHoraPrazoPagamento: PRAZO_16H,
+      quantidadePendentes: 2,
+      ultimoLembretePagamentoEm: new Date("2026-12-07T14:05:00-03:00"),
+    });
+    assert.equal(marco1h.deveEnviar, true);
+    assert.equal(marco1h.marco, "1h");
+
+    const semPendentes = avaliarLembretePagamento({
+      agora: new Date("2026-12-07T15:10:00-03:00"),
+      statusJogo: "aberto",
+      dataHoraPrazoPagamento: PRAZO_16H,
+      quantidadePendentes: 0,
+      ultimoLembretePagamentoEm: null,
+    });
+    assert.equal(semPendentes.deveEnviar, false);
+    assert.equal(semPendentes.motivo, "sem_pendentes");
+
+    const aposPrazo = avaliarLembretePagamento({
+      agora: new Date("2026-12-07T16:05:00-03:00"),
+      statusJogo: "aberto",
+      dataHoraPrazoPagamento: PRAZO_16H,
+      quantidadePendentes: 2,
+      ultimoLembretePagamentoEm: null,
+    });
+    assert.equal(aposPrazo.deveEnviar, false);
+    assert.equal(aposPrazo.motivo, "apos_prazo_pagamento");
   });
 });

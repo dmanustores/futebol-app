@@ -44,21 +44,24 @@ export async function POST(
     extra?: {
       grupoId?: string | null;
       jogador?: string | null;
+      registrarNoRadar?: boolean;
       detalhes?: Record<string, string | number | boolean | null | undefined>;
     },
   ) => {
-    agendarRegistroFalhaPagamentoPix({
-      etapa: "analisar",
-      statusHttp,
-      codigo,
-      mensagem,
-      rota,
-      usuarioId: auth.dados.id,
-      grupoId: extra?.grupoId ?? null,
-      inscricaoId,
-      jogador: extra?.jogador ?? auth.dados.nome,
-      detalhes: extra?.detalhes,
-    });
+    if (extra?.registrarNoRadar) {
+      agendarRegistroFalhaPagamentoPix({
+        etapa: "analisar",
+        statusHttp,
+        codigo,
+        mensagem,
+        rota,
+        usuarioId: auth.dados.id,
+        grupoId: extra?.grupoId ?? null,
+        inscricaoId,
+        jogador: extra?.jogador ?? auth.dados.nome,
+        detalhes: extra?.detalhes,
+      });
+    }
     if (extra?.grupoId) {
       const gId = extra.grupoId;
       after(async () => {
@@ -159,6 +162,7 @@ export async function POST(
       422,
       "arquivo_invalido",
       {
+        registrarNoRadar: true,
         detalhes: {
           "Tipo declarado": contentType,
           "Tamanho bytes": arquivo.size,
@@ -318,6 +322,7 @@ export async function POST(
         ? err.message
         : "Não foi possível analisar o comprovante.";
     return responderErroPix(msg, 503, "falha_validacao", {
+      registrarNoRadar: true,
       grupoId: membro.grupo_id,
       jogador: apelidoJogador ?? nomeJogador,
       detalhes: {

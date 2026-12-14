@@ -63,19 +63,22 @@ export async function POST(
     statusHttp: number,
     codigo: string,
     detalhes?: Record<string, string | number | boolean | null | undefined>,
+    registrarNoRadar = false,
   ) => {
-    agendarRegistroFalhaPagamentoPix({
-      etapa: "registrar",
-      statusHttp,
-      codigo,
-      mensagem,
-      rota,
-      usuarioId: auth.dados.id,
-      grupoId: grupoIdRadar,
-      inscricaoId,
-      jogador: jogadorRadar,
-      detalhes,
-    });
+    if (registrarNoRadar) {
+      agendarRegistroFalhaPagamentoPix({
+        etapa: "registrar",
+        statusHttp,
+        codigo,
+        mensagem,
+        rota,
+        usuarioId: auth.dados.id,
+        grupoId: grupoIdRadar,
+        inscricaoId,
+        jogador: jogadorRadar,
+        detalhes,
+      });
+    }
     return jsonErro(mensagem, statusHttp, codigo);
   };
 
@@ -293,6 +296,7 @@ export async function POST(
         "Data jogo": jogo.data_hora,
         "Código E2E": validacaoE2e.codigo,
       },
+      true,
     );
   }
 
@@ -337,6 +341,7 @@ export async function POST(
       400,
       "arquivo_ausente",
       { "Path": parsed.data.comprovante_path },
+      true,
     );
   }
 
@@ -355,6 +360,7 @@ export async function POST(
         "Tipo arquivo": contentType,
         "Tamanho bytes": bytesArquivo.length,
       },
+      true,
     );
   }
 
@@ -488,6 +494,7 @@ export async function POST(
           "Tipo arquivo": contentType,
           "Valor esperado": valorTotalEsperado,
         },
+        true,
       );
     }
   }

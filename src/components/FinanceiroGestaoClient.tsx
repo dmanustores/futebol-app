@@ -118,6 +118,7 @@ export function FinanceiroGestaoClient() {
     tipo: "contestar" | "estornar";
     pagamento: PagamentoItem;
   } | null>(null);
+  const [gerarCreditoEstorno, setGerarCreditoEstorno] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
 
@@ -211,10 +212,12 @@ export function FinanceiroGestaoClient() {
   });
 
   function contestar(p: PagamentoItem) {
+    setGerarCreditoEstorno(false);
     setAcaoMotivoPendente({ tipo: "contestar", pagamento: p });
   }
 
   function estornar(p: PagamentoItem) {
+    setGerarCreditoEstorno(false);
     setAcaoMotivoPendente({ tipo: "estornar", pagamento: p });
   }
 
@@ -265,7 +268,11 @@ export function FinanceiroGestaoClient() {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ motivo }),
+        body: JSON.stringify(
+          tipo === "estornar"
+            ? { motivo, gerar_credito: gerarCreditoEstorno }
+            : { motivo },
+        ),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -278,12 +285,16 @@ export function FinanceiroGestaoClient() {
         );
         return;
       }
+      const gerouCredito = tipo === "estornar" && Boolean(json.credito_gerado);
       setAcaoMotivoPendente(null);
+      setGerarCreditoEstorno(false);
       setToastTipo("sucesso");
       setToastMsg(
         tipo === "contestar"
           ? "Comprovante contestado."
-          : "Estorno registrado no histórico.",
+          : gerouCredito
+            ? `Estorno registrado e crédito de ${real(p.valor)} concedido para ${p.apelido}!`
+            : "Estorno registrado no histórico.",
       );
       if (dados?.jogo.id) {
         const [resFin, resCred] = await Promise.all([
@@ -343,7 +354,9 @@ export function FinanceiroGestaoClient() {
         labelConfirmar={
           acaoMotivoPendente?.tipo === "contestar"
             ? "Confirmar contestação"
-            : "Confirmar estorno"
+            : gerarCreditoEstorno
+              ? "Estornar e gerar crédito"
+              : "Confirmar estorno"
         }
         variante="destrutivo"
         comCampoMotivo
@@ -355,9 +368,35 @@ export function FinanceiroGestaoClient() {
         }
         placeholderCampoMotivo="Mínimo de 3 caracteres..."
         processando={acaoId !== null}
-        onCancelar={() => setAcaoMotivoPendente(null)}
+        onCancelar={() => {
+          setAcaoMotivoPendente(null);
+          setGerarCreditoEstorno(false);
+        }}
         onConfirmar={executarAcaoComMotivo}
-      />
+      >
+        {acaoMotivoPendente?.tipo === "estornar" && (
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-left text-xs text-emerald-950 transition hover:bg-emerald-100/70 dark:border-emerald-600/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+            <input
+              type="checkbox"
+              checked={gerarCreditoEstorno}
+              disabled={acaoId !== null}
+              onChange={(e) => setGerarCreditoEstorno(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-emerald-400 text-[#007a38] focus:ring-[#007a38]"
+            />
+            <span>
+              <strong className="block text-emerald-950 dark:text-emerald-200">
+                Gerar crédito de {real(acaoMotivoPendente.pagamento.valor)} para{" "}
+                {acaoMotivoPendente.pagamento.apelido}
+              </strong>
+              <span className="mt-0.5 block font-normal text-emerald-900 dark:text-emerald-200/90">
+                Desistiu com antecedência? Marque para deixar o valor como
+                crédito disponível — será abatido automaticamente na próxima
+                inscrição.
+              </span>
+            </span>
+          </label>
+        )}
+      </ConfirmDialog>
 
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">

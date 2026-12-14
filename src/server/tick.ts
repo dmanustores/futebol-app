@@ -9,6 +9,7 @@ import {
 import {
   avaliarAquecimentoOuPreAbertura,
   avaliarAvisoListaCompletaDiaJogo,
+  avaliarLembretePagamento,
   avaliarLembreteVagasAbertas,
   obterChavePeriodoLocal,
 } from "@/src/domain/lembrete-vagas";
@@ -336,33 +337,38 @@ export async function executarTickGrupo(
     suplentesPromovidos = resumo.promovidos;
   }
 
-  // No horário configurado (padrão 16:30), fecha a lista automaticamente e gera o 1º sorteio (aguardando aprovação do ADM ou Fiscal)
+  // No horário de fechamento configurado (padrão = hora_sorteio / 16:30), fecha a lista automaticamente
+  if (
+    agoraMs >= rodada.dataHoraFechamentoLista.getTime() &&
+    statusFinal === "aberto"
+  ) {
+    const { data: fechadoAuto } = await db
+      .from("jogos")
+      .update({ status: "fechado" })
+      .eq("id", jogo.id)
+      .eq("status", "aberto")
+      .select("id")
+      .maybeSingle();
+
+    if (fechadoAuto) {
+      statusFinal = "fechado";
+      await registrarLog({
+        grupoId,
+        usuarioId: null,
+        acao: "lista_fechada_automatico",
+        entidade: "jogos",
+        entidadeId: jogo.id,
+        antes: { status: "aberto" },
+        depois: { status: "fechado" },
+      });
+    }
+  }
+
+  // No horário de sorteio configurado (padrão 16:30), gera o 1º sorteio automático (aguardando aprovação do ADM ou Fiscal)
   if (
     agoraMs >= rodada.dataHoraSorteio.getTime() &&
     (statusFinal === "aberto" || statusFinal === "fechado")
   ) {
-    if (statusFinal === "aberto") {
-      const { data: fechadoAuto } = await db
-        .from("jogos")
-        .update({ status: "fechado" })
-        .eq("id", jogo.id)
-        .eq("status", "aberto")
-        .select("id")
-        .maybeSingle();
-
-      if (fechadoAuto) {
-        statusFinal = "fechado";
-        await registrarLog({
-          grupoId,
-          usuarioId: null,
-          acao: "lista_fechada_automatico",
-          entidade: "jogos",
-          entidadeId: jogo.id,
-          antes: { status: "aberto" },
-          depois: { status: "fechado" },
-        });
-      }
-    }
 
     const { data: sorteioExistente } = await db
       .from("sorteios")
@@ -473,41 +479,66 @@ export async function executarTickGrupo(
     }
   }
 
-  // Lembrete automático de vagas abertas e aviso matinal de lista completa no dia do jogo
-  if (opcoes?.forcarManutencao && statusFinal === "aberto") {
+  // Lembrete automático de vagas abertas, aviso de lista completa e cobrança de pendentes
+  if (
+    opcoes?.forcarManutencao &&
+    (statusFinal === "aberto" || statusFinal === "fechado")
+  ) {
     const cfgGrupo = extrairConfigGrupo(grupo.config);
     const eventoLembreteAtivo =
+      statusFinal === "aberto" &&
       cfgGrupo.whatsapp_eventos?.lembrete_vagas !== false;
     const eventoListaCompletaAtivo =
+      statusFinal === "aberto" &&
       cfgGrupo.whatsapp_eventos?.lista_completa_dia_jogo !== false;
+    const eventoLembretePagamentoAtivo =
+      cfgGrupo.whatsapp_eventos?.lembrete_pagamento !== false;
 
-    if (eventoLembreteAtivo || eventoListaCompletaAtivo) {
+    if (
+      eventoLembreteAtivo ||
+      eventoListaCompletaAtivo ||
+      eventoLembretePagamentoAtivo
+    ) {
       const limitesGrupo = calcularLimitesListaGrupo(cfgGrupo);
       const maxTitulares = limitesGrupo.vagasTitulares;
 
-      const [inscRes, ultimoLembreteRes, ultimoListaCompletaRes] =
-        await Promise.all([
-          db
-            .from("inscricoes")
-            .select("tipo, posicao, criado_em")
-            .eq("jogo_id", jogo.id)
-            .eq("situacao", "ativa"),
-          db
-            .from("avisos")
-            .select("criado_em")
-            .eq("grupo_id", grupoId)
-            .eq("tipo", "lembrete_vagas")
-            .order("criado_em", { ascending: false })
-            .limit(5),
-          db
-            .from("avisos")
-            .select("criado_em")
-            .eq("grupo_id", grupoId)
-            .eq("tipo", "lista_completa_dia_jogo")
-            .order("criado_em", { ascending: false })
-            .limit(1)
-            .maybeSingle(),
-        ]);
+      const [
+        inscRes,
+        ultimoLembreteRes,
+        ultimoListaCompletaRes,
+        ultimoLembretePagamentoRes,
+      ] = await Promise.all([
+        db
+          .from("inscricoes")
+          .select(
+            "tipo, posicao, criado_em, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido)",
+          )
+          .eq("jogo_id", jogo.id)
+          .eq("situacao", "ativa"),
+        db
+          .from("avisos")
+          .select("criado_em")
+          .eq("grupo_id", grupoId)
+          .eq("tipo", "lembrete_vagas")
+          .order("criado_em", { ascending: false })
+          .limit(5),
+        db
+          .from("avisos")
+          .select("criado_em")
+          .eq("grupo_id", grupoId)
+          .eq("tipo", "lista_completa_dia_jogo")
+          .order("criado_em", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        db
+          .from("avisos")
+          .select("criado_em")
+          .eq("grupo_id", grupoId)
+          .eq("tipo", "lembrete_pagamento")
+          .order("criado_em", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
       const inscricoesAtivas = inscRes.data ?? [];
       const titularesAtivos = inscricoesAtivas.filter(
@@ -615,6 +646,56 @@ export async function executarTickGrupo(
             variaveisTemplate: {
               titulares: String(titularesAtivos.length),
               max_titulares: String(maxTitulares),
+              hora_prazo: horaPrazo,
+            },
+          });
+        }
+      }
+
+      if (eventoLembretePagamentoAtivo) {
+        const pendentes = titularesAtivos.filter(
+          (i) =>
+            i.status_pagamento === "pendente" ||
+            i.status_pagamento === "contestado",
+        );
+        const ultimoLembretePagamentoEm = ultimoLembretePagamentoRes.data
+          ?.criado_em
+          ? new Date(ultimoLembretePagamentoRes.data.criado_em)
+          : null;
+
+        const avaliacaoPagamento = avaliarLembretePagamento({
+          agora,
+          statusJogo: statusFinal,
+          dataHoraPrazoPagamento: rodada.dataHoraPrazoPagamento,
+          quantidadePendentes: pendentes.length,
+          ultimoLembretePagamentoEm,
+        });
+
+        if (avaliacaoPagamento.deveEnviar) {
+          const horaPrazo = extrairConfigCronograma(
+            grupo.config,
+          ).hora_prazo_pagamento;
+          const jogadoresLista = pendentes
+            .map((item) => {
+              const membroRaw = Array.isArray(item.membro)
+                ? item.membro[0]
+                : item.membro;
+              const nome = item.eh_convidado
+                ? `${item.convidado_nome || "Convidado"} (Convidado)`
+                : membroRaw?.apelido || "Jogador";
+              return `• ${nome}`;
+            })
+            .join("\n");
+
+          await criarAvisoENotificar({
+            grupoId,
+            tipo: "lembrete_pagamento",
+            tituloPush: `Prazo do Pix até as ${horaPrazo}!`,
+            texto: `💸 Atenção ao pagamento! O prazo vai até as ${horaPrazo}. Ainda estão pendentes (${pendentes.length}):\n${jogadoresLista}`,
+            urlPush: `/minha-inscricao?grupoId=${grupoId}`,
+            variaveisTemplate: {
+              jogadores: jogadoresLista,
+              quantidade: String(pendentes.length),
               hora_prazo: horaPrazo,
             },
           });

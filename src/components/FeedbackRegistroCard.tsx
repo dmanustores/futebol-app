@@ -67,12 +67,22 @@ export function formatarDataFeedbackBr(iso: string): string {
   }
 }
 
-function TipoBadge({ tipo }: { tipo: TipoFeedback }) {
+function TipoBadge({
+  tipo,
+  origemLabel,
+}: {
+  tipo: TipoFeedback;
+  origemLabel?: string | null;
+}) {
   const props = {
     size: ICON_SIZE.sm,
     strokeWidth: ICON_STROKE,
     "aria-hidden": true as const,
   };
+  const label =
+    tipo === "bug" && origemLabel && origemLabel !== "Relato do jogador"
+      ? origemLabel
+      : LABEL_TIPO[tipo];
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${CLASSE_TIPO[tipo]}`}
@@ -80,7 +90,7 @@ function TipoBadge({ tipo }: { tipo: TipoFeedback }) {
       {tipo === "bug" && <Bug {...props} />}
       {tipo === "sugestao" && <Lightbulb {...props} />}
       {tipo === "duvida" && <HelpCircle {...props} />}
-      <span>{LABEL_TIPO[tipo]}</span>
+      <span>{label}</span>
     </span>
   );
 }
@@ -130,7 +140,6 @@ export function FeedbackRegistroCard({
   id,
   tipo,
   origemLabel,
-  origemClasse,
   nivel,
   ocorrencias,
   codigo,
@@ -178,17 +187,7 @@ export function FeedbackRegistroCard({
         {/* Linha 1: Tipo/Origem à esquerda · Solicitante em pílula alinhada à direita */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <TipoBadge tipo={tipo} />
-            {origemLabel && (
-              <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                  origemClasse ||
-                  "border-[#e2e8f0] bg-[#f1f5f9] text-[#5a6270]"
-                }`}
-              >
-                {origemLabel}
-              </span>
-            )}
+            <TipoBadge tipo={tipo} origemLabel={origemLabel} />
             {nivel === "fatal" && (
               <span className="inline-flex items-center rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                 Fatal
@@ -201,24 +200,25 @@ export function FeedbackRegistroCard({
             )}
           </div>
 
-          <div className="flex max-w-[55%] shrink-0 items-center justify-end gap-1.5">
-            {usuarioIsSuperadmin && (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:border-orange-400/50 dark:bg-orange-500/20 dark:text-orange-200">
+          <div className="flex max-w-[55%] shrink-0 items-center justify-end">
+            {usuarioIsSuperadmin ? (
+              <span className="inline-flex shrink-0 items-center rounded-full border border-orange-300 bg-orange-50 px-2.5 py-0.5 text-xs font-bold text-orange-700 dark:border-orange-400/50 dark:bg-orange-500/20 dark:text-orange-200">
                 SuperAdmin
               </span>
+            ) : (
+              <span
+                title={usuarioNome}
+                className="inline-flex min-w-0 items-center gap-1 rounded-full border border-[#e2e8f0] bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-semibold text-[#1a1a2e]"
+              >
+                <User
+                  size={12}
+                  strokeWidth={ICON_STROKE}
+                  className="shrink-0 text-[#5a6270]"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{usuarioNome}</span>
+              </span>
             )}
-            <span
-              title={usuarioNome}
-              className="inline-flex min-w-0 items-center gap-1 rounded-full border border-[#e2e8f0] bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-semibold text-[#1a1a2e]"
-            >
-              <User
-                size={12}
-                strokeWidth={ICON_STROKE}
-                className="shrink-0 text-[#5a6270]"
-                aria-hidden="true"
-              />
-              <span className="truncate">{usuarioNome}</span>
-            </span>
           </div>
         </div>
 
