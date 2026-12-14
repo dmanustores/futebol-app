@@ -36,6 +36,13 @@ export function RotaRastreador() {
     } catch {
       // ignora em modo privado ou storage bloqueado
     }
+
+    if (window.location.hash) return;
+    window.scrollTo(0, 0);
+    const rafId = window.requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, [pathname]);
 
   return null;

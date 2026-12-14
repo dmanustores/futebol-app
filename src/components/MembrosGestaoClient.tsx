@@ -744,12 +744,20 @@ export function MembrosGestaoClient() {
                   )}
                   <div className="mt-1.5 flex flex-wrap items-center gap-3">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
                         m.posicao === "goleiro"
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
-                          : "bg-[#f1f5f9] text-[#5a6270]"
+                          ? "border-amber-300/80 bg-amber-100 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300"
+                          : "border-emerald-300/80 bg-emerald-100 text-emerald-800 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300"
                       }`}
                     >
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          m.posicao === "goleiro"
+                            ? "bg-amber-500 dark:bg-amber-400"
+                            : "bg-emerald-500 dark:bg-emerald-400"
+                        }`}
+                      />
                       {m.posicao === "goleiro" ? "Goleiro" : "Linha"}
                     </span>
                     {podeEditar && editandoMembroId !== m.id && (

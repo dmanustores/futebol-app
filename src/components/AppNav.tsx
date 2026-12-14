@@ -355,6 +355,16 @@ export function AppNav({
     );
   }
 
+  function aoClicarNav(href: string) {
+    setMenuMaisAberto(false);
+    if (typeof window === "undefined") return;
+    if (pathname === href) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }
+
   const maisAtivo =
     menuMaisAberto || itensMaisMobile.some((item) => isAtivo(item.href));
 
@@ -364,6 +374,7 @@ export function AppNav({
       <aside className="hidden w-64 shrink-0 flex-col bg-[#021849] px-4 py-3.5 text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
         <Link
           href="/inicio"
+          onClick={() => aoClicarNav("/inicio")}
           className="mb-3.5 flex items-center gap-3 rounded-xl px-1 py-0.5 transition hover:opacity-95"
         >
           <BrandBadge />
@@ -391,6 +402,7 @@ export function AppNav({
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={() => aoClicarNav(item.href)}
                     className={`flex min-h-[2.375rem] items-center gap-3 rounded-xl px-3 py-1.5 text-sm font-medium transition ${
                       ativo
                         ? "bg-[#0066e6] font-semibold text-white shadow-sm"
@@ -453,6 +465,7 @@ export function AppNav({
                     <Link
                       key={item.href}
                       href={item.href}
+                      onClick={() => aoClicarNav(item.href)}
                       className={`flex min-h-[2.375rem] items-center justify-between gap-3 rounded-xl px-3 py-1.5 text-sm font-medium transition ${
                         ativo
                           ? "bg-[#0066e6] font-semibold text-white shadow-sm"
@@ -523,6 +536,7 @@ export function AppNav({
         <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-[#3c506f]/60 bg-[#0a2a6b]/70 p-2">
           <Link
             href="/perfil"
+            onClick={() => aoClicarNav("/perfil")}
             className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition ${
               isAtivo("/perfil")
                 ? "bg-[#0066e6]/40 ring-1 ring-[#38c6ff]/40"
@@ -556,7 +570,7 @@ export function AppNav({
       <header className="fixed inset-x-0 top-0 z-30 box-content flex h-14 items-center justify-between bg-[#021849] px-4 pt-[env(safe-area-inset-top)] text-white shadow-sm dark:border-b dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_4px_20px_rgba(0,0,0,0.55)] lg:hidden">
         <Link
           href="/inicio"
-          onClick={() => setMenuMaisAberto(false)}
+          onClick={() => aoClicarNav("/inicio")}
           className="flex min-h-11 min-w-0 items-center gap-2.5"
         >
           <BrandBadge />
@@ -589,7 +603,7 @@ export function AppNav({
           )}
           <Link
             href="/perfil"
-            onClick={() => setMenuMaisAberto(false)}
+            onClick={() => aoClicarNav("/perfil")}
             aria-label="Abrir meu perfil"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-sm font-bold text-white ring-2 ring-[#38c6ff]/40 transition active:scale-95"
           >
@@ -703,7 +717,7 @@ export function AppNav({
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMenuMaisAberto(false)}
+                    onClick={() => aoClicarNav(item.href)}
                     className={`relative flex min-h-14 items-start gap-2.5 rounded-2xl border p-3 transition ${
                       ativo
                         ? "border-[#0066e6] bg-[#e8f4ff]"
@@ -770,7 +784,7 @@ export function AppNav({
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMenuMaisAberto(false)}
+                onClick={() => aoClicarNav(item.href)}
                 aria-current={ativo ? "page" : undefined}
                 className="relative flex flex-col items-center justify-end gap-0.5 text-xs"
               >
@@ -831,7 +845,7 @@ export function AppNav({
             <Link
               key={item.href}
               href={item.href}
-              onClick={() => setMenuMaisAberto(false)}
+              onClick={() => aoClicarNav(item.href)}
               aria-current={ativo ? "page" : undefined}
               className={`relative flex flex-col items-center justify-center gap-0.5 text-xs transition ${
                 ativo
