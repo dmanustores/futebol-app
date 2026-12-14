@@ -439,6 +439,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
   origem: "painel_gestao" | "automatico_16h30";
   titularesPreCarregados?: Awaited<ReturnType<typeof obterTitularesParaSorteio>>;
   incluirAvaliacao?: boolean;
+  permitirIncompleto?: boolean;
   agendarLog?: (tarefa: () => Promise<void>) => void;
 }) {
   const {
@@ -449,6 +450,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
     origem,
     titularesPreCarregados,
     incluirAvaliacao = true,
+    permitirIncompleto = false,
     agendarLog,
   } = params;
   const db = getDb();
@@ -504,7 +506,9 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
   }
 
   const configSorteio = extrairConfigSorteio(grupoConfig);
-  const resultado = gerarSorteioAutomatico(titulares, refs.anterior, configSorteio);
+  const resultado = gerarSorteioAutomatico(titulares, refs.anterior, configSorteio, {
+    permitirIncompleto,
+  });
   if (!resultado.ok) {
     return {
       ok: false as const,
@@ -536,7 +540,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
         versao,
         tipo: "automatico",
         status: "rascunho",
-        permitir_incompleto: false,
+        permitir_incompleto: Boolean(permitirIncompleto),
         indice_repeticao: resultado.indiceRepeticao,
         penalidade_total: resultado.penalidadeTotal,
         criado_por: usuarioId,

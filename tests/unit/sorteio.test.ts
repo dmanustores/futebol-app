@@ -434,4 +434,30 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
       }
     }
   });
+
+  it("gera sorteio automático equilibrado com lista incompleta (18/20 em 4 times = 5, 5, 4, 4)", () => {
+    const titulares18 = criarTitulares(
+      2,
+      [5, 5, 4, 4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1],
+    ); // 2 goleiros + 16 linha = 18
+    const res = gerarSorteioAutomatico(
+      titulares18,
+      [],
+      { ...CONFIG_SORTEIO_PADRAO, quantidadeTimes: 4 },
+      { permitirIncompleto: true },
+    );
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      const val = validarRegrasDuras(res.alocacoes, {
+        jogadoresPorTime: 5,
+        quantidadeTimes: 4,
+        permitirIncompleto: true,
+      });
+      assert.equal(val.valido, true);
+      const tamanhos = (["A", "B", "C", "D"] as const)
+        .map((t) => res.alocacoes.filter((a) => a.time === t).length)
+        .sort((x, y) => y - x);
+      assert.deepEqual(tamanhos, [5, 5, 4, 4]);
+    }
+  });
 });

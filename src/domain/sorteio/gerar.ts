@@ -156,17 +156,37 @@ export function gerarSorteioAutomatico(
   titulares: JogadorSorteio[],
   anterior: ParReferencia[] = [],
   config: ConfigSorteio = CONFIG_SORTEIO_PADRAO,
+  opcoes?: { permitirIncompleto?: boolean },
 ): ResultadoGeracaoAutomatica | ErroGeracaoAutomatica {
   const timesAtivos = obterTimesAtivos(config.quantidadeTimes);
   const jogadoresPorTime = config.jogadoresLinhaPorTime + 1;
   const totalTitularesEsperado = timesAtivos.length * jogadoresPorTime;
+  const permitirIncompleto = Boolean(opcoes?.permitirIncompleto);
 
-  if (titulares.length !== totalTitularesEsperado) {
+  if (!permitirIncompleto && titulares.length !== totalTitularesEsperado) {
     return {
       ok: false,
       codigo: "titulares_insuficientes",
       erro: `O sorteio automático exige exatamente ${totalTitularesEsperado} titulares ativos (${timesAtivos.length} times de ${jogadoresPorTime} jogadores; atual: ${titulares.length}).`,
     };
+  }
+
+  if (permitirIncompleto) {
+    const minimoIncompleto = timesAtivos.length * 2;
+    if (titulares.length < minimoIncompleto) {
+      return {
+        ok: false,
+        codigo: "titulares_insuficientes",
+        erro: `São necessários pelo menos ${minimoIncompleto} titulares (mínimo 2 por time) para sortear com lista incompleta (atual: ${titulares.length}).`,
+      };
+    }
+    if (titulares.length > totalTitularesEsperado) {
+      return {
+        ok: false,
+        codigo: "titulares_insuficientes",
+        erro: `Há mais titulares (${titulares.length}) do que o limite configurado (${totalTitularesEsperado}).`,
+      };
+    }
   }
 
   const goleirosTitulares = titulares.filter((j) => j.posicao === "goleiro");
@@ -182,6 +202,15 @@ export function gerarSorteioAutomatico(
       erro: `Defina as estrelas de todos os jogadores de linha antes de sortear (faltam ${semEstrelas.length}).`,
     };
   }
+
+  const basePorTime = Math.floor(titulares.length / timesAtivos.length);
+  const sobra = titulares.length % timesAtivos.length;
+  const capacidadePorTime: Record<TimeLetra, number> = { A: 0, B: 0, C: 0, D: 0 };
+  timesAtivos.forEach((t, idx) => {
+    capacidadePorTime[t] = permitirIncompleto
+      ? basePorTime + (idx < sobra ? 1 : 0)
+      : jogadoresPorTime;
+  });
 
   // 1. Goleiros em ordem aleatória para os times
   const goleirosEmbaralhados = embaralhar(goleirosTitulares);
@@ -199,12 +228,7 @@ export function gerarSorteioAutomatico(
     ehConvidado: g.ehConvidado,
   }));
 
-  const slotsLinhaPorTime: Record<TimeLetra, number> = {
-    A: timesAtivos.includes("A") ? jogadoresPorTime : 0,
-    B: timesAtivos.includes("B") ? jogadoresPorTime : 0,
-    C: timesAtivos.includes("C") ? jogadoresPorTime : 0,
-    D: timesAtivos.includes("D") ? jogadoresPorTime : 0,
-  };
+  const slotsLinhaPorTime: Record<TimeLetra, number> = { ...capacidadePorTime };
   for (const g of alocacoesGoleiros) {
     slotsLinhaPorTime[g.time] -= 1;
   }
@@ -251,6 +275,7 @@ export function gerarSorteioAutomatico(
     const validacao = validarRegrasDuras(completa, {
       jogadoresPorTime,
       quantidadeTimes: timesAtivos.length,
+      permitirIncompleto,
     });
     if (!validacao.valido) return null;
 

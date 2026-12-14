@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 109/109 testes aprovados em 23 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 110/110 testes aprovados em 23 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -418,6 +418,8 @@
 - **Auditoria e validação cruzada unificada dos horários do grupo (`src/domain/cronograma.ts`, `src/schemas/grupos.ts`, `app/api/jogos/[jogoId]/sorteios/automatico/route.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `src/components/ListaJogoClient.tsx`, `tests/unit/horarios-grupo.test.ts`) `[CONCLUÍDO]`:**
   - Criada função pura única `validarRegrasHorariosGrupo` aplicada tanto no frontend quanto nos schemas Zod (`criarGrupoComConfigSchema` e `atualizarGrupoConfigSchema`), garantindo `limite do Pix < fechamento da lista <= horário do sorteio < hora do jogo` (com `limite do Pix` exigido apenas quando `Pix` está ativo).
   - Ajustado o fallback de `hora_limite_promocao` para respeitar `hora_fechamento_lista` (em vez de `hora_sorteio`), fechado o status do jogo (`fechado`) automaticamente ao gerar sorteio automático após o fechamento/sorteio, exibida a linha do tempo resumida no dia do jogo em **Lista e Convidados** e substituído o texto fixo `"antes das 16h"` pelo horário dinâmico do Pix. Validado com `npx tsc --noEmit`, `npm test` (109/109 em 23 suítes), `npx eslint app src tests` e `npm run build`.
+- **Sorteio automático e manual unificados em 2 opções com lista incompleta para ADM `[CONCLUÍDO]`:**
+  - `src/domain/sorteio/gerar.ts`, `src/server/sorteio.ts`, `app/api/jogos/[jogoId]/sorteios/automatico/route.ts`, `src/components/SorteioGestaoClient.tsx`, `tests/unit/sorteio.test.ts`: `gerarSorteioAutomatico` passa a aceitar `permitirIncompleto: true` dividindo os titulares equilibradamente entre os times ativos (ex.: `18/20` em 4 times = `5, 5, 4, 4`) e mantendo o equilíbrio de estrelas; removido o botão separado *Liberar manual incompleto* em `/gestao/sorteio`, mantendo apenas os 2 fluxos (**Automático × Manual**) com `ConfirmDialog` para o ADM confirmar quando a lista estiver incompleta.
 - **Reset de rolagem ao topo na troca de menus (`src/components/RotaRastreador.tsx`, `src/components/AppNav.tsx`) `[CONCLUÍDO]`:**
   - `RotaRastreador.tsx`: adicionado `window.scrollTo(0, 0)` (e reforço em `requestAnimationFrame` quando não há `#hash` na URL) ao trocar de rota, evitando que o layout compartilhado mantenha a rolagem da tela anterior ou role para dentro do conteúdo atrás do cabeçalho fixo.
   - `AppNav.tsx`: adicionado `aoClicarNav(href)` nos links da barra inferior mobile, drawer **Mais**, cabeçalho e barra lateral desktop, garantindo abertura no topo ao trocar de menu e rolagem suave ao topo quando o usuário toca novamente na aba já ativa. Validado com `npx tsc --noEmit`, `npx eslint src/components/AppNav.tsx src/components/RotaRastreador.tsx` e `npm test` (109/109 em 23 suítes).

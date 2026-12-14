@@ -21,11 +21,22 @@ import {
 } from "@/src/server/sorteio";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
   const { jogoId } = await context.params;
   const db = getDb();
+
+  let permitirIncompleto = false;
+  try {
+    const raw = await request.text();
+    if (raw.trim()) {
+      const body = JSON.parse(raw) as { permitirIncompleto?: unknown };
+      permitirIncompleto = Boolean(body?.permitirIncompleto);
+    }
+  } catch {
+    return jsonErro("JSON inválido.", 400, "json_invalido");
+  }
 
   const [jogoRes, sessaoRes] = await Promise.all([
     db
@@ -50,6 +61,16 @@ export async function POST(
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;
+
+  const podeLiberarIncompleto =
+    auth.dados.usuario.is_superadmin || Boolean(membro?.papel_adm);
+  if (permitirIncompleto && !podeLiberarIncompleto) {
+    return jsonErro(
+      "Apenas ADM ou Superadmin podem liberar sorteio com lista incompleta.",
+      403,
+      "sem_permissao",
+    );
+  }
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const fuso = grupo?.fuso || "America/Sao_Paulo";
@@ -90,7 +111,9 @@ export async function POST(
       dataHoraPrazoPagamento: rodada.dataHoraPrazoPagamento,
       dataHoraSorteio: rodada.dataHoraSorteio,
       titularesAtivos: titulares.length,
-      vagasTitulares: limites.vagasTitulares,
+      vagasTitulares: permitirIncompleto
+        ? titulares.length
+        : limites.vagasTitulares,
       titularesIrregulares,
       suplentesElegiveis,
     });
@@ -118,6 +141,7 @@ export async function POST(
     origem: "painel_gestao",
     titularesPreCarregados,
     incluirAvaliacao: false,
+    permitirIncompleto,
     agendarLog: (tarefa) => {
       try {
         after(async () => {

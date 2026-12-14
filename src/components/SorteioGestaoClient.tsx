@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { CoresColetesCard } from "@/src/components/CoresColetesCard";
 import { EscolherSorteioManualModal } from "@/src/components/EscolherSorteioManualModal";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
@@ -173,6 +174,9 @@ export function SorteioGestaoClient() {
   const [coletesAberto, setColetesAberto] = useState(false);
   const [sugerirManual, setSugerirManual] = useState(false);
   const [modalBaseManualAberto, setModalBaseManualAberto] = useState(false);
+  const [confirmarIncompletoTipo, setConfirmarIncompletoTipo] = useState<
+    "automatico" | "manual" | null
+  >(null);
   const [jogadorParaTrocar, setJogadorParaTrocar] =
     useState<AlocacaoItem | null>(null);
   const [convidadosEditadosIds, setConvidadosEditadosIds] = useState<string[]>(
@@ -282,7 +286,7 @@ export function SorteioGestaoClient() {
     };
   }, [grupoId, sorteioIdQuery, carregar]);
 
-  async function sortearAutomatico() {
+  async function sortearAutomatico(permitirIncompleto = false) {
     if (!dados?.jogo.id || processando || dados.partidaIniciada) return;
     if ((dados.qtdAutomaticos ?? 0) >= (dados.limiteAutomaticos ?? 2)) {
       setSugerirManual(true);
@@ -293,6 +297,8 @@ export function SorteioGestaoClient() {
     try {
       const res = await fetch(`/api/jogos/${dados.jogo.id}/sorteios/automatico`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ permitirIncompleto }),
         cache: "no-store",
       });
       const json = await res.json();
@@ -310,6 +316,7 @@ export function SorteioGestaoClient() {
         await carregar(grupoId);
         return;
       }
+      setConfirmarIncompletoTipo(null);
       setSugerirManual(false);
       setAvisoErro(null);
       const params = new URLSearchParams();
@@ -377,8 +384,23 @@ export function SorteioGestaoClient() {
     }
   }
 
+  function clicarSortearAutomatico() {
+    if (dados?.partidaIniciada) return;
+    if (titulares.length < vagasTitulares) {
+      if (!dados?.permissoes.podeLiberarIncompleto) return;
+      setConfirmarIncompletoTipo("automatico");
+      return;
+    }
+    void sortearAutomatico(false);
+  }
+
   function clicarMontagemManual() {
     if (dados?.partidaIniciada) return;
+    if (titulares.length < vagasTitulares) {
+      if (!dados?.permissoes.podeLiberarIncompleto) return;
+      setConfirmarIncompletoTipo("manual");
+      return;
+    }
     if ((dados?.sorteios?.length ?? 0) > 0) {
       setModalBaseManualAberto(true);
       return;
@@ -653,6 +675,41 @@ export function SorteioGestaoClient() {
         processando={processando}
         onEscolher={(idBase) => void criarRascunhoManual(false, idBase)}
         onFechar={() => setModalBaseManualAberto(false)}
+      />
+
+      <ConfirmDialog
+        aberto={confirmarIncompletoTipo !== null}
+        titulo={
+          confirmarIncompletoTipo === "automatico"
+            ? "Sortear automaticamente com lista incompleta?"
+            : "Montar times manualmente com lista incompleta?"
+        }
+        descricao={
+          confirmarIncompletoTipo === "automatico"
+            ? `A lista está com ${titulares.length}/${vagasTitulares} titulares. Ao confirmar, o sorteio automático distribuirá os ${titulares.length} jogadores de forma equilibrada entre os ${timesAtivos.length} times.`
+            : `A lista está com ${titulares.length}/${vagasTitulares} titulares. Deseja liberar e iniciar a montagem manual mesmo assim?`
+        }
+        labelConfirmar={
+          confirmarIncompletoTipo === "automatico"
+            ? "Sim, realizar sorteio"
+            : "Sim, iniciar montagem manual"
+        }
+        variante="primario"
+        processando={processando}
+        onCancelar={() => setConfirmarIncompletoTipo(null)}
+        onConfirmar={() => {
+          const tipo = confirmarIncompletoTipo;
+          setConfirmarIncompletoTipo(null);
+          if (tipo === "automatico") {
+            void sortearAutomatico(true);
+          } else if (tipo === "manual") {
+            if ((dados?.sorteios?.length ?? 0) > 0) {
+              setModalBaseManualAberto(true);
+            } else {
+              void criarRascunhoManual(true);
+            }
+          }
+        }}
       />
 
       {jogadorParaTrocar && dados && !partidaIniciada && (
@@ -1048,9 +1105,11 @@ export function SorteioGestaoClient() {
                     processando ||
                     salvandoEstrelas > 0 ||
                     !sorteioAutomaticoLiberado ||
-                    titulares.length !== vagasTitulares
+                    (titulares.length < vagasTitulares &&
+                      (!dados.permissoes.podeLiberarIncompleto ||
+                        titulares.length < timesAtivos.length * 2))
                   }
-                  onClick={() => void sortearAutomatico()}
+                  onClick={clicarSortearAutomatico}
                   className="col-span-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-70 sm:w-auto"
                 >
                   {gerandoSorteio ? (
@@ -1067,6 +1126,9 @@ export function SorteioGestaoClient() {
                     `Sorteio automático (${horarioSorteioAutomatico})`
                   ) : dados.sorteio ? (
                     `Gerar novo sorteio (${qtdAutomaticos}/${limiteAutomaticos})`
+                  ) : titulares.length < vagasTitulares &&
+                    dados.permissoes.podeLiberarIncompleto ? (
+                    `Sorteio automático (${titulares.length}/${vagasTitulares})`
                   ) : (
                     "Realizar sorteio automático"
                   )}
@@ -1088,25 +1150,20 @@ export function SorteioGestaoClient() {
 
               <button
                 type="button"
-                disabled={processando || titulares.length < vagasTitulares}
+                disabled={
+                  processando ||
+                  (titulares.length < vagasTitulares &&
+                    (!dados.permissoes.podeLiberarIncompleto ||
+                      titulares.length === 0))
+                }
                 onClick={clicarMontagemManual}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50 sm:w-auto"
               >
-                Montagem manual
+                {titulares.length < vagasTitulares &&
+                dados.permissoes.podeLiberarIncompleto
+                  ? `Montagem manual (${titulares.length}/${vagasTitulares})`
+                  : "Montagem manual"}
               </button>
-
-              {titulares.length < vagasTitulares &&
-                titulares.length > 0 &&
-                dados.permissoes.podeLiberarIncompleto && (
-                  <button
-                    type="button"
-                    disabled={processando}
-                    onClick={() => void criarRascunhoManual(true)}
-                    className="col-span-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50 sm:w-auto"
-                  >
-                    Liberar manual incompleto ({titulares.length}/{vagasTitulares} · ADM)
-                  </button>
-                )}
 
               <button
                 type="button"
