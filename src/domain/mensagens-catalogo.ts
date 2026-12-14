@@ -187,22 +187,27 @@ export const COMANDOS_RODAPES_BOLEIROS: Record<
   clima_temporal: [
     "⛈️ Previsão de temporal! Campo vai virar piscina — quem não sabe nadar fica no banco!",
     "🌧️ Vai ter lama e carrinho voador! Leva chuteira de trava e prepara a resenha.",
+    "⚡ Toró armado na hora do jogo! Só os raízes entram em campo sem reclamar.",
   ],
   clima_garoa: [
     "🌦️ Pode cair uma garoa na pelada! Jogo raiz, proibido arregar por causa de chuvinha.",
     "💧 Chance de campo molhado! Cuidado pra não escorregar e culpar a chuteira.",
+    "🌧️ Chuvinha fina só deixa o passe mais rápido — sem migué de 'molhou meu tênis'!",
   ],
   clima_calor: [
     "🥵 Calor de rachar! Leva água dobrada porque hoje não tem sombra pra fazer cera.",
     "🔥 Sol forte pro jogo! Quem ficar andando em campo vai tomar bronca.",
+    "💦 Bafo de vestiário! Hidrata antes porque hoje até o goleiro vai suar a camisa.",
   ],
   clima_frio: [
     "🥶 Friozinho de vestiário! Quem chegar atrasado vai aquecer batendo queixo no banco.",
     "🧥 Tempo gelado! Corre bastante desde o início senão a perna trava.",
+    "❄️ Hoje é proibido ficar parado esperando a bola no pé — quem não correr congela!",
   ],
   clima_bom: [
     "☀️ Clima perfeito de estádio! Sem desculpa do São Pedro, só entrar e jogar.",
     "⚽ Tempo firme pro jogo! Tudo conspirando pra uma pelada de respeito.",
+    "🏟️ Tapete verde e céu limpo! Hoje quem errar passe não pode culpar o vento.",
   ],
 };
 

@@ -545,22 +545,27 @@ const FRASES_CLIMA_BOLEIRO = {
   temporal: [
     "⛈️ Previsão de temporal! Campo vai virar piscina — quem não sabe nadar fica no banco!",
     "🌧️ Vai ter lama e carrinho voador! Leva chuteira de trava e prepara a resenha.",
+    "⚡ Toró armado na hora do jogo! Só os raízes entram em campo sem reclamar.",
   ],
   garoa: [
     "🌦️ Pode cair uma garoa na pelada! Jogo raiz, proibido arregar por causa de chuvinha.",
     "💧 Chance de campo molhado! Cuidado pra não escorregar e culpar a chuteira.",
+    "🌧️ Chuvinha fina só deixa o passe mais rápido — sem migué de 'molhou meu tênis'!",
   ],
   calor: [
     "🥵 Calor de rachar! Leva água dobrada porque hoje não tem sombra pra fazer cera.",
     "🔥 Sol forte pro jogo! Quem ficar andando em campo vai tomar bronca.",
+    "💦 Bafo de vestiário! Hidrata antes porque hoje até o goleiro vai suar a camisa.",
   ],
   frio: [
     "🥶 Friozinho de vestiário! Quem chegar atrasado vai aquecer batendo queixo no banco.",
     "🧥 Tempo gelado! Corre bastante desde o início senão a perna trava.",
+    "❄️ Hoje é proibido ficar parado esperando a bola no pé — quem não correr congela!",
   ],
   bom: [
     "☀️ Clima perfeito de estádio! Sem desculpa do São Pedro, só entrar e jogar.",
     "⚽ Tempo firme pro jogo! Tudo conspirando pra uma pelada de respeito.",
+    "🏟️ Tapete verde e céu limpo! Hoje quem errar passe não pode culpar o vento.",
   ],
 };
 
@@ -790,6 +795,21 @@ async function consultarMetNorway(lat, lng, jogoDataHoraIso) {
     }
     if (!melhor || menorDiff > 3 * 60 * 60 * 1000) return null;
 
+    const agoraMs = Date.now();
+    let melhorAgora = series[0];
+    let menorDiffAgora = Infinity;
+    for (const item of series) {
+      const ms = new Date(item?.time).getTime();
+      if (!Number.isFinite(ms)) continue;
+      const diff = Math.abs(ms - agoraMs);
+      if (diff < menorDiffAgora) {
+        menorDiffAgora = diff;
+        melhorAgora = item;
+      }
+    }
+    const tempAgoraBruto = Number(melhorAgora?.data?.instant?.details?.air_temperature);
+    const tempAgora = Number.isFinite(tempAgoraBruto) ? tempAgoraBruto : null;
+
     const instant = melhor.data?.instant?.details ?? {};
     const prox =
       melhor.data?.next_1_hours ||
@@ -806,6 +826,7 @@ async function consultarMetNorway(lat, lng, jogoDataHoraIso) {
 
     return {
       temp,
+      tempAgora,
       probChuva: null,
       chuvaMm,
       ventoKmh,
@@ -824,6 +845,7 @@ async function consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo) {
     const url = new URL("https://api.open-meteo.com/v1/forecast");
     url.searchParams.set("latitude", String(lat));
     url.searchParams.set("longitude", String(lng));
+    url.searchParams.set("current", "temperature_2m");
     url.searchParams.set(
       "hourly",
       "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m",
@@ -870,10 +892,14 @@ async function consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo) {
         probChuva >= 40 ||
         chuvaMm >= 0.3);
 
+    const tempAgoraBruto = Number(json?.current?.temperature_2m);
+    const tempAgora = Number.isFinite(tempAgoraBruto) ? tempAgoraBruto : null;
+
     return {
       foraDoAlcance: false,
       dados: {
         temp,
+        tempAgora,
         probChuva,
         chuvaMm,
         ventoKmh,
@@ -954,8 +980,12 @@ async function consultarWttrIn(lat, lng, dataLocal, horaLocal) {
       texto = "Nublado";
     }
 
+    const tempAgoraBruto = Number(json?.current_condition?.[0]?.temp_C);
+    const tempAgora = Number.isFinite(tempAgoraBruto) ? tempAgoraBruto : null;
+
     return {
       temp,
+      tempAgora,
       probChuva,
       chuvaMm,
       ventoKmh,
@@ -1049,18 +1079,35 @@ async function responderClima(supabase, grupo, cfg) {
         ? `💧 Chuva prevista: *${clima.chuvaMm.toFixed(1)} mm*`
         : "💧 Chuva prevista: *Sem chuva (0 mm)*";
 
+  const boleiro = ehPlanoBoleiro(cfg);
+  const tempAgoraTxt = Number.isFinite(clima.tempAgora)
+    ? `${Math.round(clima.tempAgora)}°C`
+    : null;
+  const tempJogoTxt = Number.isFinite(clima.temp)
+    ? `${Math.round(clima.temp)}°C`
+    : "--";
+
   const linhas = [
     `🌦️ *Previsão do tempo — ${grupo.nome}*`,
     `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
     ...(localNome ? [`🏟️ Local: *${localNome}*`] : []),
     "",
-    `${clima.icone} Condição: *${clima.texto}*`,
-    `🌡️ Temperatura: *${Number.isFinite(clima.temp) ? `${Math.round(clima.temp)}°C` : "--"}*`,
+    `${clima.icone} Condição pro jogo: *${clima.texto}*`,
+    ...(tempAgoraTxt
+      ? [
+          boleiro
+            ? `🌡️ Agora no campo: *${tempAgoraTxt}*`
+            : `🌡️ Temperatura agora: *${tempAgoraTxt}*`,
+        ]
+      : []),
+    boleiro
+      ? `⚽ Na hora do apito (${horaLocal}): *${tempJogoTxt}*`
+      : `⏰ Previsão para as ${horaLocal}: *${tempJogoTxt}*`,
     linhaChuva,
     `💨 Vento: *${Number.isFinite(clima.ventoKmh) ? `${Math.round(clima.ventoKmh)} km/h` : "--"}*`,
   ];
 
-  if (ehPlanoBoleiro(cfg)) {
+  if (boleiro) {
     linhas.push(
       "",
       sortearFraseComando(
