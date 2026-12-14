@@ -137,7 +137,15 @@ const server = http.createServer(async (req, res) => {
   const method = req.method || "GET";
 
   // Healthcheck público para Render / cron-job.org (não expõe dados sensíveis)
-  if (method === "GET" && (path === "/" || path === "/health")) {
+  if ((method === "GET" || method === "HEAD") && (path === "/" || path === "/health")) {
+    if (method === "HEAD") {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      res.end();
+      return;
+    }
     let conectadas = 0;
     for (const ger of instancias.values()) {
       if (ger.obterStatus().conectado) conectadas += 1;
