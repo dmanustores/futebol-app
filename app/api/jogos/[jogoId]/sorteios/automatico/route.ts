@@ -137,6 +137,18 @@ export async function POST(
     return jsonErro(res.erro, res.statusHttp, res.codigo);
   }
 
+  if (
+    jogo.status === "aberto" &&
+    (agora.getTime() >= rodada.dataHoraFechamentoLista.getTime() ||
+      agora.getTime() >= rodada.dataHoraSorteio.getTime())
+  ) {
+    await db
+      .from("jogos")
+      .update({ status: "fechado" })
+      .eq("id", jogoId)
+      .eq("status", "aberto");
+  }
+
   return jsonOk(
     {
       ok: true,

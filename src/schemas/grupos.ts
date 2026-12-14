@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validarRegrasHorariosGrupo } from "@/src/domain/cronograma";
 import {
   extrairConfigLembreteVagas,
   type LembreteVagasConfig,
@@ -558,10 +559,38 @@ export const camposConfigGrupoSchema = z.object({
     .optional(),
 });
 
-export const criarGrupoComConfigSchema = camposConfigGrupoSchema.extend({
-  nome: z.string().trim().min(2, "Informe o nome do grupo.").max(100),
-  fuso: z.string().trim().min(1).default("America/Sao_Paulo"),
-});
+function aplicarValidacaoHorarios(
+  data: {
+    formas_pagamento_aceitas?: string[];
+    hora_prazo_pagamento?: string;
+    hora_fechamento_lista?: string;
+    hora_sorteio?: string;
+    hora_jogo?: string;
+  },
+  ctx: z.RefinementCtx,
+) {
+  const res = validarRegrasHorariosGrupo({
+    aceitaPix: (data.formas_pagamento_aceitas ?? ["pix"]).includes("pix"),
+    horaPrazoPagamento: data.hora_prazo_pagamento,
+    horaFechamentoLista: data.hora_fechamento_lista,
+    horaSorteio: data.hora_sorteio,
+    horaJogo: data.hora_jogo,
+  });
+  for (const err of res.erros) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [err.campo],
+      message: err.mensagem,
+    });
+  }
+}
+
+export const criarGrupoComConfigSchema = camposConfigGrupoSchema
+  .extend({
+    nome: z.string().trim().min(2, "Informe o nome do grupo.").max(100),
+    fuso: z.string().trim().min(1).default("America/Sao_Paulo"),
+  })
+  .superRefine(aplicarValidacaoHorarios);
 
 export const atualizarGrupoConfigSchema = camposConfigGrupoSchema
   .extend({
@@ -572,33 +601,7 @@ export const atualizarGrupoConfigSchema = camposConfigGrupoSchema
       .max(100, "O nome do grupo deve ter no máximo 100 caracteres."),
     confirmar_zerar_sorteio: z.boolean().optional().default(false),
   })
-  .superRefine((data, ctx) => {
-    const fechamento = data.hora_fechamento_lista || data.hora_sorteio || "16:30";
-    const horaSorteio = data.hora_sorteio || "16:30";
-    if (fechamento > horaSorteio) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["hora_fechamento_lista"],
-        message: `O horário de fechamento da lista (${fechamento}) não pode ser posterior ao horário do sorteio (${horaSorteio}).`,
-      });
-    }
-    const aceitaPix = (data.formas_pagamento_aceitas ?? []).includes("pix");
-    if (!aceitaPix) return;
-    const prazoPix = data.hora_prazo_pagamento || "16:00";
-    if (prazoPix >= fechamento) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["hora_prazo_pagamento"],
-        message: `O horário limite do Pix (${prazoPix}) deve ser anterior ao horário de fechamento da lista (${fechamento}).`,
-      });
-    } else if (prazoPix >= horaSorteio) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["hora_prazo_pagamento"],
-        message: `O horário limite do Pix (${prazoPix}) deve ser anterior ao horário do sorteio (${horaSorteio}).`,
-      });
-    }
-  });
+  .superRefine(aplicarValidacaoHorarios);
 
 export const atualizarRegraConvidadosSchema = z.object({
   convidados_ativo: z.boolean(),

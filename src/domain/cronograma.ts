@@ -107,7 +107,7 @@ export function extrairConfigCronograma(raw: unknown): ConfigCronograma {
     typeof obj.hora_limite_promocao === "string" &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.hora_limite_promocao.trim())
       ? obj.hora_limite_promocao.trim()
-      : horaSorteio;
+      : horaFechamentoLista;
 
   const janelaSuplenteMinutos =
     typeof obj.janela_suplente_minutos === "number" &&
@@ -361,4 +361,93 @@ export function podeIniciarSorteioAutomatico(params: {
     };
   }
   return { liberado: true, antecipado: true };
+}
+
+export type CampoHorarioGrupo =
+  | "hora_prazo_pagamento"
+  | "hora_fechamento_lista"
+  | "hora_sorteio"
+  | "hora_jogo";
+
+export interface ErroValidacaoHorario {
+  campo: CampoHorarioGrupo;
+  mensagem: string;
+}
+
+/**
+ * Valida a consistência cronológica dos horários no dia do jogo:
+ * - Com Pix ativo: hora_prazo_pagamento < hora_fechamento_lista <= hora_sorteio (< hora_jogo, se informada).
+ * - Sem Pix ativo: hora_fechamento_lista <= hora_sorteio (< hora_jogo, se informada).
+ */
+export function validarRegrasHorariosGrupo(params: {
+  aceitaPix: boolean;
+  horaPrazoPagamento?: string | null;
+  horaFechamentoLista?: string | null;
+  horaSorteio?: string | null;
+  horaJogo?: string | null;
+}): { valido: boolean; erros: ErroValidacaoHorario[] } {
+  const regexHora = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const erros: ErroValidacaoHorario[] = [];
+
+  const horaSorteio =
+    params.horaSorteio && regexHora.test(params.horaSorteio.trim())
+      ? params.horaSorteio.trim()
+      : "16:30";
+  const horaFechamento =
+    params.horaFechamentoLista &&
+    regexHora.test(params.horaFechamentoLista.trim())
+      ? params.horaFechamentoLista.trim()
+      : horaSorteio;
+  const horaPrazo =
+    params.horaPrazoPagamento && regexHora.test(params.horaPrazoPagamento.trim())
+      ? params.horaPrazoPagamento.trim()
+      : "16:00";
+  const horaJogo =
+    params.horaJogo && regexHora.test(params.horaJogo.trim())
+      ? params.horaJogo.trim()
+      : null;
+
+  if (horaFechamento > horaSorteio) {
+    erros.push({
+      campo: "hora_fechamento_lista",
+      mensagem: `O fechamento da lista (${horaFechamento}) não pode ser após o horário do sorteio (${horaSorteio}).`,
+    });
+  }
+
+  if (params.aceitaPix) {
+    if (horaPrazo >= horaFechamento) {
+      erros.push({
+        campo: "hora_prazo_pagamento",
+        mensagem: `O limite do Pix (${horaPrazo}) deve ser anterior ao fechamento da lista (${horaFechamento}).`,
+      });
+    } else if (horaPrazo >= horaSorteio) {
+      erros.push({
+        campo: "hora_prazo_pagamento",
+        mensagem: `O limite do Pix (${horaPrazo}) deve ser anterior ao horário do sorteio (${horaSorteio}).`,
+      });
+    }
+  }
+
+  if (horaJogo) {
+    if (horaSorteio >= horaJogo) {
+      erros.push({
+        campo: "hora_sorteio",
+        mensagem: `O horário do sorteio (${horaSorteio}) deve ser anterior ao horário do jogo (${horaJogo}).`,
+      });
+    }
+    if (horaFechamento >= horaJogo) {
+      erros.push({
+        campo: "hora_fechamento_lista",
+        mensagem: `O fechamento da lista (${horaFechamento}) deve ser anterior ao horário do jogo (${horaJogo}).`,
+      });
+    }
+    if (params.aceitaPix && horaPrazo >= horaJogo) {
+      erros.push({
+        campo: "hora_prazo_pagamento",
+        mensagem: `O limite do Pix (${horaPrazo}) deve ser anterior ao horário do jogo (${horaJogo}).`,
+      });
+    }
+  }
+
+  return { valido: erros.length === 0, erros };
 }

@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 102/102 testes aprovados em 21 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 109/109 testes aprovados em 23 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -412,3 +412,6 @@
 - **Seletor Avisos/Comandos e agrupamento de comandos em Frases do Bot (`src/components/WhatsappFrasesBotCard.tsx`) `[CONCLUÍDO]`:**
   - Botões **Avisos** e **Comandos** atualizados com destaque de seleção ativo (borda azul/ciano, fundo destacado e selo *Ativo*) seguindo o mesmo padrão visual dos cards de seleção de grupo.
   - Aba **Comandos** consolidada em 5 grupos (`!lista`, `!times`, `!pix`, `!local / !horario`, `!clima`), agrupando sub-situações (`Faltando vagas`, `Com pendentes`, `Lotada e paga` em `!lista`; `Temporal`, `Garoa`, `Calor`, `Frio`, `Tempo bom` em `!clima`) com divisórias e cabeçalhos internos ao expandir.
+- **Auditoria e validação cruzada unificada dos horários do grupo (`src/domain/cronograma.ts`, `src/schemas/grupos.ts`, `app/api/jogos/[jogoId]/sorteios/automatico/route.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `src/components/ListaJogoClient.tsx`, `tests/unit/horarios-grupo.test.ts`) `[CONCLUÍDO]`:**
+  - Criada função pura única `validarRegrasHorariosGrupo` aplicada tanto no frontend quanto nos schemas Zod (`criarGrupoComConfigSchema` e `atualizarGrupoConfigSchema`), garantindo `limite do Pix < fechamento da lista <= horário do sorteio < hora do jogo` (com `limite do Pix` exigido apenas quando `Pix` está ativo).
+  - Ajustado o fallback de `hora_limite_promocao` para respeitar `hora_fechamento_lista` (em vez de `hora_sorteio`), fechado o status do jogo (`fechado`) automaticamente ao gerar sorteio automático após o fechamento/sorteio, exibida a linha do tempo resumida no dia do jogo em **Lista e Convidados** e substituído o texto fixo `"antes das 16h"` pelo horário dinâmico do Pix. Validado com `npx tsc --noEmit`, `npm test` (109/109 em 23 suítes), `npx eslint app src tests` e `npm run build`.

@@ -17,6 +17,7 @@ import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { validarRegrasHorariosGrupo } from "@/src/domain/cronograma";
 import {
   LEMBRETE_VAGAS_CONFIG_PADRAO,
   type LembreteVagasConfig,
@@ -260,6 +261,21 @@ export function ConfiguracoesGrupoClient() {
 
   async function salvarConfigGrupo(confirmarZerarSorteio = false) {
     if (!grupoId || !podeEditar) return;
+
+    const validacaoHorarios = validarRegrasHorariosGrupo({
+      aceitaPix: (form.formas_pagamento_aceitas ?? ["pix"]).includes("pix"),
+      horaPrazoPagamento: form.hora_prazo_pagamento,
+      horaFechamentoLista: form.hora_fechamento_lista,
+      horaSorteio: form.hora_sorteio,
+      horaJogo: form.hora_jogo,
+    });
+    if (!validacaoHorarios.valido) {
+      const msg = validacaoHorarios.erros[0]?.mensagem ?? "Conflito nos horários configurados.";
+      setErro(msg);
+      setToastTipo("erro");
+      setToastMsg(msg);
+      return;
+    }
 
     setErro(null);
     setMensagem(null);
@@ -685,7 +701,8 @@ export function ConfiguracoesGrupoClient() {
                       <div className="divide-y divide-[#e2e8f0] rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-1 text-xs">
                         <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
                           <span className="font-semibold text-[#1a1a2e]">
-                            Promover suplentes antes das 16h
+                            Promover suplentes antes das{" "}
+                            {form.hora_prazo_pagamento || "16:00"}
                           </span>
                           <input
                             type="checkbox"

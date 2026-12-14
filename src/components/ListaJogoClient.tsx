@@ -2182,7 +2182,7 @@ export function ListaJogoClient() {
 
                     <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
                       <span className="font-semibold text-[#1a1a2e]">
-                        Promover suplentes antes das 16h
+                        Promover suplentes antes do prazo do Pix
                       </span>
                       <input
                         type="checkbox"
