@@ -101,6 +101,9 @@ export function LogsGestaoClient() {
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [logs, setLogs] = useState<LogItem[]>([]);
+  const [logsSistema, setLogsSistema] = useState<LogItem[]>([]);
+  const [podeVerLogsSistema, setPodeVerLogsSistema] = useState(false);
+  const [sistemaAberto, setSistemaAberto] = useState(true);
   const [acaoFiltro, setAcaoFiltro] = useState("");
   const [deFiltro, setDeFiltro] = useState("");
   const [ateFiltro, setAteFiltro] = useState("");
@@ -119,6 +122,8 @@ export function LogsGestaoClient() {
         const data = await res.json();
         if (res.ok) {
           setLogs(data.logs ?? []);
+          setLogsSistema(data.logsSistema ?? []);
+          setPodeVerLogsSistema(Boolean(data.podeVerLogsSistema));
         }
       } finally {
         setCarregando(false);
@@ -214,76 +219,147 @@ export function LogsGestaoClient() {
       </form>
 
       <section className="rounded-2xl border border-[#e2e8f0] bg-white">
+        {podeVerLogsSistema && (
+          <div className="flex items-center justify-between gap-2 border-b border-[#e2e8f0] px-4 py-3">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#1a1a2e]">
+                Logs do grupo
+              </h2>
+              <p className="text-xs text-[#5a6270]">
+                Ações de jogadores, gestão e partidas do grupo.
+              </p>
+            </div>
+            <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-bold text-[#475569]">
+              {logs.length}
+            </span>
+          </div>
+        )}
         {carregando ? (
           <div className="p-5">
             <AppLoader mensagem="Carregando logs..." />
           </div>
-        ) : logs.length === 0 ? (
-          <p className="p-6 text-center text-sm text-[#5a6270]">
-            Nenhum registro encontrado para os filtros selecionados.
-          </p>
         ) : (
-          <>
-            {/* Visão em cards para celular e tablet (<1024px) sem overflow horizontal */}
-            <ul className="divide-y divide-[#f1f5f9] lg:hidden">
-              {logs.map((l) => (
-                <li key={l.id} className="space-y-1.5 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#1a1a2e]">
-                      {l.usuario_nome}
-                    </span>
-                    <span className="text-xs capitalize text-[#475569]">
-                      {formatarDataHoraFuso(l.criado_em)}
-                    </span>
-                  </div>
-                  <div>
-                    <code className="inline-block break-all rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold text-[#021849]">
-                      {l.acao}
-                    </code>
-                  </div>
-                  <p className="break-words text-xs leading-relaxed text-[#475569]">
-                    {formatarDetalhesLog(l)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-
-            {/* Tabela completa em desktop (>=1024px) */}
-            <div className="hidden lg:block">
-              <table className="w-full table-fixed text-left text-xs">
-                <thead className="border-b border-[#e2e8f0] bg-[#f4f7fc] text-xs font-bold uppercase tracking-wider text-[#475569]">
-                  <tr>
-                    <th className="w-40 px-4 py-3">Data/Hora</th>
-                    <th className="w-40 px-4 py-3">Usuário</th>
-                    <th className="w-44 px-4 py-3">Ação</th>
-                    <th className="px-4 py-3">Detalhes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f1f5f9]">
-                  {logs.map((l) => (
-                    <tr key={l.id} className="hover:bg-[#f8fafc]">
-                      <td className="whitespace-nowrap px-4 py-2.5 capitalize text-[#475569]">
-                        {formatarDataHoraFuso(l.criado_em)}
-                      </td>
-                      <td className="break-words px-4 py-2.5 font-semibold text-[#1a1a2e]">
-                        {l.usuario_nome}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <code className="inline-block max-w-full break-all rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold text-[#021849]">
-                          {l.acao}
-                        </code>
-                      </td>
-                      <td className="px-4 py-2.5 text-[#475569] [overflow-wrap:anywhere]">
-                        {formatarDetalhesLog(l)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+          <ListaLogsConteudo
+            itens={logs}
+            mensagemVazio="Nenhum registro encontrado para os filtros selecionados."
+          />
         )}
       </section>
+
+      {podeVerLogsSistema && (
+        <section className="rounded-2xl border border-[#bfdbfe] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] px-4 py-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-extrabold text-[#1a1a2e]">
+                Atualizações do sistema
+              </h2>
+              <p className="text-xs text-[#5a6270]">
+                Comandos e ajustes de Superadmin e rotinas automáticas do sistema.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-bold text-[#0066e6]">
+                {logsSistema.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSistemaAberto((v) => !v)}
+                className="rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+              >
+                {sistemaAberto ? "Ocultar" : "Mostrar"}
+              </button>
+            </div>
+          </div>
+
+          {sistemaAberto &&
+            (carregando ? (
+              <div className="p-5">
+                <AppLoader mensagem="Carregando atualizações do sistema..." />
+              </div>
+            ) : (
+              <ListaLogsConteudo
+                itens={logsSistema}
+                mensagemVazio="Nenhuma atualização do sistema encontrada para os filtros selecionados."
+              />
+            ))}
+        </section>
+      )}
     </div>
+  );
+}
+
+function ListaLogsConteudo({
+  itens,
+  mensagemVazio,
+}: {
+  itens: LogItem[];
+  mensagemVazio: string;
+}) {
+  if (itens.length === 0) {
+    return (
+      <p className="p-6 text-center text-sm text-[#5a6270]">{mensagemVazio}</p>
+    );
+  }
+
+  return (
+    <>
+      {/* Visão em cards para celular e tablet (<1024px) sem overflow horizontal */}
+      <ul className="divide-y divide-[#f1f5f9] lg:hidden">
+        {itens.map((l) => (
+          <li key={l.id} className="space-y-1.5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#1a1a2e]">
+                {l.usuario_nome}
+              </span>
+              <span className="text-xs capitalize text-[#475569]">
+                {formatarDataHoraFuso(l.criado_em)}
+              </span>
+            </div>
+            <div>
+              <code className="inline-block break-all rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold text-[#021849]">
+                {l.acao}
+              </code>
+            </div>
+            <p className="break-words text-xs leading-relaxed text-[#475569]">
+              {formatarDetalhesLog(l)}
+            </p>
+          </li>
+        ))}
+      </ul>
+
+      {/* Tabela completa em desktop (>=1024px) */}
+      <div className="hidden lg:block">
+        <table className="w-full table-fixed text-left text-xs">
+          <thead className="border-b border-[#e2e8f0] bg-[#f4f7fc] text-xs font-bold uppercase tracking-wider text-[#475569]">
+            <tr>
+              <th className="w-40 px-4 py-3">Data/Hora</th>
+              <th className="w-40 px-4 py-3">Usuário</th>
+              <th className="w-44 px-4 py-3">Ação</th>
+              <th className="px-4 py-3">Detalhes</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#f1f5f9]">
+            {itens.map((l) => (
+              <tr key={l.id} className="hover:bg-[#f8fafc]">
+                <td className="whitespace-nowrap px-4 py-2.5 capitalize text-[#475569]">
+                  {formatarDataHoraFuso(l.criado_em)}
+                </td>
+                <td className="break-words px-4 py-2.5 font-semibold text-[#1a1a2e]">
+                  {l.usuario_nome}
+                </td>
+                <td className="px-4 py-2.5">
+                  <code className="inline-block max-w-full break-all rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold text-[#021849]">
+                    {l.acao}
+                  </code>
+                </td>
+                <td className="px-4 py-2.5 text-[#475569] [overflow-wrap:anywhere]">
+                  {formatarDetalhesLog(l)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

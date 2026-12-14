@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ehLogSistemaOuSuperadmin } from "@/src/domain/logs";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 
@@ -23,33 +24,70 @@ export async function GET(
   const de = (url.searchParams.get("de") ?? "").trim();
   const ate = (url.searchParams.get("ate") ?? "").trim();
 
+  const ehSuperadmin = auth.dados.usuario.is_superadmin;
   const db = getDb();
-  let query = db
-    .from("logs")
-    .select(
-      "id, acao, entidade, entidade_id, antes, depois, criado_em, usuario_id, usuarios(nome)",
-    )
-    .eq("grupo_id", grupoId)
-    .order("criado_em", { ascending: false })
-    .limit(150);
 
-  if (acao) {
-    query = query.ilike("acao", `%${acao.replace(/[%_,]/g, "")}%`);
-  }
-  if (usuarioId) {
-    query = query.eq("usuario_id", usuarioId);
-  }
-  if (de && /^\d{4}-\d{2}-\d{2}$/.test(de)) {
-    query = query.gte("criado_em", `${de}T00:00:00.000Z`);
-  }
-  if (ate && /^\d{4}-\d{2}-\d{2}$/.test(ate)) {
-    query = query.lte("criado_em", `${ate}T23:59:59.999Z`);
-  }
+  const aplicarFiltros = <
+    T extends {
+      ilike: (col: string, val: string) => T;
+      eq: (col: string, val: string) => T;
+      gte: (col: string, val: string) => T;
+      lte: (col: string, val: string) => T;
+    },
+  >(
+    q: T,
+  ): T => {
+    let queryAtual = q;
+    if (acao) {
+      queryAtual = queryAtual.ilike(
+        "acao",
+        `%${acao.replace(/[%_,]/g, "")}%`,
+      );
+    }
+    if (usuarioId) {
+      queryAtual = queryAtual.eq("usuario_id", usuarioId);
+    }
+    if (de && /^\d{4}-\d{2}-\d{2}$/.test(de)) {
+      queryAtual = queryAtual.gte("criado_em", `${de}T00:00:00.000Z`);
+    }
+    if (ate && /^\d{4}-\d{2}-\d{2}$/.test(ate)) {
+      queryAtual = queryAtual.lte("criado_em", `${ate}T23:59:59.999Z`);
+    }
+    return queryAtual;
+  };
 
-  const { data, error } = await query;
-  if (error) return jsonErro("falha_banco", 500);
+  const queryGrupo = aplicarFiltros(
+    db
+      .from("logs")
+      .select(
+        "id, acao, entidade, entidade_id, antes, depois, criado_em, usuario_id, usuarios(nome)",
+      )
+      .eq("grupo_id", grupoId)
+      .order("criado_em", { ascending: false })
+      .limit(250),
+  );
 
-  const logs = (data ?? []).map((item) => {
+  const querySistema = ehSuperadmin
+    ? aplicarFiltros(
+        db
+          .from("logs")
+          .select(
+            "id, acao, entidade, entidade_id, antes, depois, criado_em, usuario_id, usuarios(nome)",
+          )
+          .or(`grupo_id.eq.${grupoId},grupo_id.is.null`)
+          .order("criado_em", { ascending: false })
+          .limit(250),
+      )
+    : null;
+
+  const [grupoRes, sistemaRes] = await Promise.all([
+    queryGrupo,
+    querySistema ?? Promise.resolve({ data: null, error: null }),
+  ]);
+
+  if (grupoRes.error || sistemaRes.error) return jsonErro("falha_banco", 500);
+
+  const mapearLog = (item: NonNullable<typeof grupoRes.data>[number]) => {
     const u = Array.isArray(item.usuarios) ? item.usuarios[0] : item.usuarios;
     return {
       id: item.id,
@@ -62,7 +100,23 @@ export async function GET(
       usuario_id: item.usuario_id,
       usuario_nome: u?.nome ?? "Sistema",
     };
-  });
+  };
 
-  return jsonOk({ logs });
+  const logs = (grupoRes.data ?? [])
+    .filter((item) => !ehLogSistemaOuSuperadmin(item))
+    .slice(0, 150)
+    .map(mapearLog);
+
+  const logsSistema = ehSuperadmin
+    ? (sistemaRes.data ?? [])
+        .filter((item) => ehLogSistemaOuSuperadmin(item))
+        .slice(0, 150)
+        .map(mapearLog)
+    : [];
+
+  return jsonOk({
+    logs,
+    logsSistema,
+    podeVerLogsSistema: ehSuperadmin,
+  });
 }
