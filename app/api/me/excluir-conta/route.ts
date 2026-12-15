@@ -5,12 +5,14 @@ import {
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import { BUCKET_COMPROVANTES } from "@/src/server/storage";
 
 /**
  * POST /api/me/excluir-conta
  * Autoexclusão (LGPD) pelo próprio jogador:
- * - Anonimiza nome, telefone e e-mail e bloqueia a conta.
+ * - Anonimiza nome, telefone, e-mail e vínculo Google e bloqueia a conta.
  * - Inativa vínculos de membro preservando histórico financeiro e estatísticas anônimas.
+ * - Limpa rastros auxiliares (tentativas de login, pagador em comprovantes, feedbacks/prints).
  * - Remove assinaturas push e revoga todas as sessões.
  */
 export async function POST() {
@@ -35,6 +37,7 @@ export async function POST() {
       nome: "Usuário removido",
       telefone: telefoneAnon,
       email: null,
+      google_id: null,
       status: "bloqueado",
     })
     .eq("id", usuario.id);
@@ -54,7 +57,30 @@ export async function POST() {
     })
     .eq("usuario_id", usuario.id);
 
-  await db.from("push_subscriptions").delete().eq("usuario_id", usuario.id);
+  const { data: feedbacksComPrint } = await db
+    .from("feedbacks")
+    .select("print_path")
+    .eq("usuario_id", usuario.id)
+    .not("print_path", "is", null);
+
+  const printsPaths = (feedbacksComPrint ?? [])
+    .map((f) => f.print_path as string | null)
+    .filter((p): p is string => Boolean(p));
+
+  if (printsPaths.length > 0) {
+    await db.storage.from(BUCKET_COMPROVANTES).remove(printsPaths);
+  }
+
+  await Promise.all([
+    db.from("login_tentativas").delete().eq("telefone", usuario.telefone),
+    db
+      .from("pagamentos")
+      .update({ pagador_comprovante: null })
+      .eq("enviado_por", usuario.id),
+    db.from("feedbacks").delete().eq("usuario_id", usuario.id),
+    db.from("push_subscriptions").delete().eq("usuario_id", usuario.id),
+  ]);
+
   await revogarSessoesUsuario(usuario.id);
   await encerrarSessao();
 

@@ -1,20 +1,37 @@
+import { VERSAO_TERMO_LGPD } from "@/src/domain/lgpd";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
  * POST /api/me/aceitar-termo
- * Registra o consentimento do usuário ao termo de privacidade (LGPD).
+ * Registra o consentimento do usuário ao termo de privacidade (LGPD) com a versão vigente.
  */
 export async function POST() {
   const auth = await exigirSessao({ permitirSenhaTemporaria: true });
   if (!auth.ok) return auth.resposta;
 
+  const db = getDb();
   const agora = new Date().toISOString();
-  const { error } = await getDb()
+
+  let { error } = await db
     .from("usuarios")
-    .update({ aceitou_termo_em: agora })
+    .update({ aceitou_termo_em: agora, termo_versao: VERSAO_TERMO_LGPD })
     .eq("id", auth.dados.id);
+
+  // Fallback seguro caso a migration 0034_lgpd_termo_versao ainda não tenha sido aplicada
+  if (
+    error &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      error.message?.includes("termo_versao"))
+  ) {
+    const fallback = await db
+      .from("usuarios")
+      .update({ aceitou_termo_em: agora })
+      .eq("id", auth.dados.id);
+    error = fallback.error;
+  }
 
   if (error) return jsonErro("falha_banco", 500);
 
@@ -23,8 +40,12 @@ export async function POST() {
     acao: "termo_lgpd_aceito",
     entidade: "usuarios",
     entidadeId: auth.dados.id,
-    depois: { aceitou_termo_em: agora },
+    depois: { aceitou_termo_em: agora, termo_versao: VERSAO_TERMO_LGPD },
   });
 
-  return jsonOk({ ok: true, aceitou_termo_em: agora });
+  return jsonOk({
+    ok: true,
+    aceitou_termo_em: agora,
+    termo_versao: VERSAO_TERMO_LGPD,
+  });
 }

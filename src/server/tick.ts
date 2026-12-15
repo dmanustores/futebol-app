@@ -782,12 +782,16 @@ export async function executarTickTodosGrupos(agora = new Date()) {
     throw new Error("Falha ao listar grupos no tick");
   }
 
-  // Limpa tentativas de login antigas (> 7 dias) e feedbacks resolvidos (> 90 dias) globalmente
+  // Limpa tentativas de login antigas (> 7 dias), feedbacks resolvidos (> 90 dias),
+  // logs globais (> 90 dias) e erros muito antigos (> 180 dias)
   const limiteTentativas = new Date(
     agora.getTime() - 7 * 24 * 60 * 60 * 1000,
   ).toISOString();
   const limiteFeedbacks90Dias = new Date(
     agora.getTime() - 90 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const limite180Dias = new Date(
+    agora.getTime() - 180 * 24 * 60 * 60 * 1000,
   ).toISOString();
 
   const [, feedbacksLimpos] = await Promise.all([
@@ -806,6 +810,15 @@ export async function executarTickTodosGrupos(agora = new Date()) {
       .delete()
       .in("status", ["resolvido", "ignorado"])
       .lt("atualizado_em", limiteFeedbacks90Dias),
+    db
+      .from("logs")
+      .delete()
+      .is("grupo_id", null)
+      .lt("criado_em", limiteFeedbacks90Dias),
+    db
+      .from("erros_sistema")
+      .delete()
+      .lt("ultimo_visto_em", limite180Dias),
   ]);
 
   const pathsFeedbacks = (feedbacksLimpos.data ?? [])

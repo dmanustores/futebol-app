@@ -23,10 +23,10 @@ async function PerfilConteudo() {
   const { usuario } = sessao;
   const db = getDb();
 
-  const [usuarioRes, membrosRes] = await Promise.all([
+  const [usuarioComVersaoRes, membrosRes] = await Promise.all([
     db
       .from("usuarios")
-      .select("aceitou_termo_em")
+      .select("aceitou_termo_em, termo_versao")
       .eq("id", usuario.id)
       .maybeSingle(),
     db
@@ -37,6 +37,22 @@ async function PerfilConteudo() {
       .eq("usuario_id", usuario.id)
       .eq("status", "ativo"),
   ]);
+
+  let aceitouTermoEm: string | null =
+    (usuarioComVersaoRes.data?.aceitou_termo_em as string | null) ?? null;
+  let termoVersao: string | null =
+    (usuarioComVersaoRes.data?.termo_versao as string | null) ?? null;
+
+  if (usuarioComVersaoRes.error) {
+    const fallbackUsuario = await db
+      .from("usuarios")
+      .select("aceitou_termo_em")
+      .eq("id", usuario.id)
+      .maybeSingle();
+    aceitouTermoEm =
+      (fallbackUsuario.data?.aceitou_termo_em as string | null) ?? null;
+    termoVersao = null;
+  }
 
   let membrosRaw = membrosRes.data as Array<Record<string, unknown>> | null;
   if (membrosRes.error) {
@@ -136,9 +152,6 @@ async function PerfilConteudo() {
       formaPagamento: item.forma_pagamento as string,
     };
   });
-
-  const aceitouTermoEm =
-    (usuarioRes.data?.aceitou_termo_em as string | null) ?? null;
 
   const vinculos = (membrosRaw ?? []).map((m) => {
     const g = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
@@ -261,6 +274,7 @@ async function PerfilConteudo() {
 
           <TermoPerfilCard
             aceitouEmInicial={aceitouTermoEm}
+            termoVersaoInicial={termoVersao}
             isSuperadmin={usuario.is_superadmin}
           />
         </div>
