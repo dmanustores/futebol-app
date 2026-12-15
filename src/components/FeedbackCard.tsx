@@ -305,7 +305,7 @@ export function FeedbackModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={tituloId}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#021849]/60 px-3 pt-[calc(3.5rem+env(safe-area-inset-top)+0.75rem)] pb-3 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[80] flex items-start justify-center bg-[#021849]/85 px-3 pt-[calc(env(safe-area-inset-top)+1rem)] pb-4 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <button
         type="button"

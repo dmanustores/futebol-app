@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Peneira FC",
-    statusBarStyle: "black",
+    statusBarStyle: "black-translucent",
   },
 };
 
