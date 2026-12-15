@@ -75,9 +75,27 @@ function dataPadraoParaPeriodo(ano: number, mes: number): string {
   return `${ano}-${String(mes).padStart(2, "0")}-01`;
 }
 
+function sanitizarEntradaMoeda(valor: string, permitirNegativo = false): string {
+  const limpo = valor.replace(/[^\d,.-]/g, "");
+  const negativo = permitirNegativo && limpo.startsWith("-") ? "-" : "";
+  const semSinal = limpo.replace(/-/g, "");
+  const normalizado = semSinal.replace(/\./g, ",");
+  const partes = normalizado.split(",");
+  if (partes.length === 1) {
+    return `${negativo}${partes[0]}`;
+  }
+  const inteira = partes[0];
+  const decimal = partes.slice(1).join("").slice(0, 2);
+  return `${negativo}${inteira},${decimal}`;
+}
+
 function parseValorMonetario(texto: string): number {
-  const limpo = texto.trim().replace(/\s+/g, "").replace(",", ".");
-  return Number(limpo);
+  const trimmed = texto.trim().replace(/\s+/g, "");
+  if (!trimmed) return Number.NaN;
+  const comPonto = trimmed.includes(",")
+    ? trimmed.replace(/\./g, "").replace(",", ".")
+    : trimmed;
+  return Number(comPonto);
 }
 
 interface Props {
@@ -94,7 +112,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   const [enviando, setEnviando] = useState(false);
 
   // Formulário de abertura
-  const [saldoInicialInput, setSaldoInicialInput] = useState("0,00");
+  const [saldoInicialInput, setSaldoInicialInput] = useState("");
   const [obsAbertura, setObsAbertura] = useState("");
 
   // Formulário de movimentação
@@ -130,8 +148,11 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         const resposta = json as CaixaResponse;
         setDados(resposta);
         setSaldoInicialInput(
-          resposta.sugestaoSaldoInicial.toFixed(2).replace(".", ","),
+          resposta.sugestaoSaldoInicial !== 0
+            ? resposta.sugestaoSaldoInicial.toFixed(2).replace(".", ",")
+            : "",
         );
+        setValorMov("");
         setDataMov(dataPadraoParaPeriodo(anoAlvo, mesAlvo));
         setConfirmandoFechamento(false);
         setObsFechamento("");
@@ -173,7 +194,10 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
 
   async function abrirMes(e: React.FormEvent) {
     e.preventDefault();
-    const saldoNum = parseValorMonetario(saldoInicialInput);
+    const saldoNum =
+      saldoInicialInput.trim() === ""
+        ? 0
+        : parseValorMonetario(saldoInicialInput);
     if (Number.isNaN(saldoNum)) {
       onNotificar("Informe um saldo inicial válido (ex.: 150,00).", "erro");
       return;
@@ -519,13 +543,18 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                   </label>
                   <input
                     id="caixa-saldo-inicial"
+                    name="caixa_saldo_inicial"
                     type="text"
                     inputMode="decimal"
+                    autoComplete="off"
                     value={saldoInicialInput}
-                    onChange={(e) => setSaldoInicialInput(e.target.value)}
+                    onChange={(e) =>
+                      setSaldoInicialInput(
+                        sanitizarEntradaMoeda(e.target.value, true),
+                      )
+                    }
                     placeholder="0,00"
                     className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-                    required
                   />
                   <p className="mt-1 text-xs text-[#5a6270]">
                     {dados.mesAnteriorFechado
@@ -743,7 +772,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
 
                 <form onSubmit={registrarMovimentacao} className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-3">
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor="caixa-mov-categoria"
                         className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
@@ -764,7 +793,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor="caixa-mov-valor"
                         className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
@@ -773,17 +802,23 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       </label>
                       <input
                         id="caixa-mov-valor"
+                        name="caixa_mov_valor"
                         type="text"
                         inputMode="decimal"
+                        autoComplete="off"
                         value={valorMov}
-                        onChange={(e) => setValorMov(e.target.value)}
+                        onChange={(e) =>
+                          setValorMov(
+                            sanitizarEntradaMoeda(e.target.value, false),
+                          )
+                        }
                         placeholder="0,00"
                         className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
                         required
                       />
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor="caixa-mov-data"
                         className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
@@ -792,6 +827,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       </label>
                       <input
                         id="caixa-mov-data"
+                        name="caixa_mov_data"
                         type="date"
                         value={dataMov}
                         onChange={(e) => setDataMov(e.target.value)}

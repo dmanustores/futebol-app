@@ -1,10 +1,7 @@
 import { after } from "next/server";
-import {
-  calcularRodadaAtual,
-  podeIniciarSorteioAutomatico,
-} from "@/src/domain/cronograma";
-import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
+import { sortearAutomaticoSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
 import {
   exigirSessao,
@@ -14,7 +11,6 @@ import {
   verificarPermissaoMembro,
 } from "@/src/server/guards";
 import {
-  contarSuplentesElegiveisParaSorteio,
   exigirNenhumaPartidaIniciada,
   gerarESalvarSorteioAutomaticoJogo,
   obterTitularesParaSorteio,
@@ -27,15 +23,23 @@ export async function POST(
   const { jogoId } = await context.params;
   const db = getDb();
 
-  let permitirIncompleto = false;
+  let bodyRaw: unknown = {};
   try {
     const raw = await request.text();
     if (raw.trim()) {
-      const body = JSON.parse(raw) as { permitirIncompleto?: unknown };
-      permitirIncompleto = Boolean(body?.permitirIncompleto);
+      bodyRaw = JSON.parse(raw);
     }
   } catch {
     return jsonErro("JSON inválido.", 400, "json_invalido");
+  }
+
+  const parsed = sortearAutomaticoSchema.safeParse(bodyRaw);
+  if (!parsed.success) {
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
   }
 
   const [jogoRes, sessaoRes] = await Promise.all([
@@ -52,86 +56,63 @@ export async function POST(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const agora = new Date();
-  const [membro, travaPartida] = await Promise.all([
+  const [membro, travaPartida, titulares] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
     exigirNenhumaPartidaIniciada(jogoId),
+    obterTitularesParaSorteio(jogoId),
   ]);
 
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;
 
-  const podeLiberarIncompleto =
-    auth.dados.usuario.is_superadmin || Boolean(membro?.papel_adm);
-  if (permitirIncompleto && !podeLiberarIncompleto) {
-    return jsonErro(
-      "Apenas ADM ou Superadmin podem liberar sorteio com lista incompleta.",
-      403,
-      "sem_permissao",
-    );
-  }
-
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const fuso = grupo?.fuso || "America/Sao_Paulo";
+  const agora = new Date();
   const rodada = calcularRodadaAtual(
     new Date(jogo.data_hora),
     grupo?.config,
     fuso,
   );
+  const limites = calcularLimitesListaGrupo(grupo?.config);
 
-  let titularesPreCarregados:
-    | Awaited<ReturnType<typeof obterTitularesParaSorteio>>
-    | undefined;
-
-  if (
-    !auth.dados.usuario.is_superadmin &&
-    agora.getTime() < rodada.dataHoraSorteio.getTime()
-  ) {
-    if (agora.getTime() < rodada.dataHoraPrazoPagamento.getTime()) {
-      return jsonErro(
-        `O sorteio automático só é liberado às ${rodada.horaSorteioConfigurada} (ou após ${rodada.horaPrazoPagamentoConfigurada} se a lista estiver completa, sem suplentes e com todos pagos).`,
-        409,
-        "sorteio_antes_horario",
+  let titularesParaSortear = titulares;
+  if (parsed.data.excluirInscricaoIds !== undefined) {
+    const excluidos = new Set(parsed.data.excluirInscricaoIds);
+    if (excluidos.size > 0) {
+      titularesParaSortear = titulares.filter(
+        (t) => !excluidos.has(t.inscricaoId),
       );
     }
+  } else {
+    // Ao refazer sorteio diretamente na tela /times, preserva eventual filtro de faltantes do último sorteio
+    const { data: ultimoSort } = await db
+      .from("sorteios")
+      .select("id, permitir_incompleto")
+      .eq("jogo_id", jogoId)
+      .order("versao", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-    const limites = calcularLimitesListaGrupo(grupo?.config);
-    const [titulares, suplentesElegiveis] = await Promise.all([
-      obterTitularesParaSorteio(jogoId),
-      contarSuplentesElegiveisParaSorteio(jogoId),
-    ]);
-    titularesPreCarregados = titulares;
-    const titularesIrregulares = titulares.filter(
-      (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
-    ).length;
-
-    const estadoHorario = podeIniciarSorteioAutomatico({
-      agora,
-      dataHoraPrazoPagamento: rodada.dataHoraPrazoPagamento,
-      dataHoraSorteio: rodada.dataHoraSorteio,
-      titularesAtivos: titulares.length,
-      vagasTitulares: permitirIncompleto
-        ? titulares.length
-        : limites.vagasTitulares,
-      titularesIrregulares,
-      suplentesElegiveis,
-    });
-
-    if (!estadoHorario.liberado) {
-      const detalhe =
-        estadoHorario.motivoBloqueio === "pagamento_pendente"
-          ? "há titulares com pagamento pendente ou contestado"
-          : estadoHorario.motivoBloqueio === "suplentes_na_fila"
-            ? `há ${suplentesElegiveis} suplente(s) na fila aguardando`
-            : "a lista titular ainda não está completa";
-      return jsonErro(
-        `Antes das ${rodada.horaSorteioConfigurada}, o sorteio automático só é liberado após ${rodada.horaPrazoPagamentoConfigurada} sem pendências (${detalhe}; horário padrão: ${formatarDataHoraFuso(rodada.dataHoraSorteio.toISOString(), fuso)}).`,
-        409,
-        "sorteio_antes_horario",
+    if (ultimoSort?.permitir_incompleto) {
+      const { data: alocAnt } = await db
+        .from("sorteio_alocacoes")
+        .select("inscricao_id")
+        .eq("sorteio_id", ultimoSort.id);
+      const idsAnteriores = new Set(
+        (alocAnt ?? []).map((a) => a.inscricao_id as string),
       );
+      if (idsAnteriores.size > 0 && idsAnteriores.size < titulares.length) {
+        titularesParaSortear = titulares.filter((t) =>
+          idsAnteriores.has(t.inscricaoId),
+        );
+      }
     }
   }
+
+  const permitirIncompleto =
+    parsed.data.permitirIncompleto ||
+    titularesParaSortear.length < limites.vagasTitulares;
 
   const res = await gerarESalvarSorteioAutomaticoJogo({
     jogoId,
@@ -139,7 +120,7 @@ export async function POST(
     grupoConfig: grupo?.config,
     usuarioId: auth.dados.usuario.id,
     origem: "painel_gestao",
-    titularesPreCarregados,
+    titularesPreCarregados: titularesParaSortear,
     incluirAvaliacao: false,
     permitirIncompleto,
     agendarLog: (tarefa) => {

@@ -62,24 +62,34 @@ export async function POST(
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;
 
-  const titulares = await obterTitularesParaSorteio(jogoId);
+  const todosTitulares = await obterTitularesParaSorteio(jogoId);
+  const excluidos = new Set(parsed.data.excluirInscricaoIds ?? []);
+  const titulares =
+    excluidos.size > 0
+      ? todosTitulares.filter((t) => !excluidos.has(t.inscricaoId))
+      : todosTitulares;
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const limites = calcularLimitesListaGrupo(grupo?.config);
 
-  const isAdm =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  if (titulares.length === 0) {
+    return jsonErro(
+      "Selecione pelo menos 1 participante para iniciar a montagem manual.",
+      409,
+      "titulares_insuficientes",
+    );
+  }
 
-  const incompleto = titulares.length < limites.vagasTitulares;
+  const incompleto =
+    titulares.length < limites.vagasTitulares ||
+    Boolean(parsed.data.permitirIncompleto);
 
-  if (incompleto) {
-    if (!parsed.data.permitirIncompleto || !isAdm) {
-      return jsonErro(
-        `Há apenas ${titulares.length}/${limites.vagasTitulares} titular(es) ativo(s). Somente o ADM pode liberar montagem manual com times incompletos.`,
-        409,
-        "titulares_insuficientes",
-      );
-    }
+  if (titulares.length < limites.vagasTitulares && !parsed.data.permitirIncompleto) {
+    return jsonErro(
+      `Há ${titulares.length}/${limites.vagasTitulares} participante(s) selecionado(s). Confirme a montagem manual com lista incompleta para continuar.`,
+      409,
+      "titulares_insuficientes",
+    );
   }
 
   const irregulares = titulares.filter(

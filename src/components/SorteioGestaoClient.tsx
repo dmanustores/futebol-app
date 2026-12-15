@@ -6,11 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeftRight,
+  Bot,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Lock,
-  RefreshCw,
   Shirt,
   Shuffle,
   SlidersHorizontal,
@@ -177,6 +178,9 @@ export function SorteioGestaoClient() {
   const [confirmarIncompletoTipo, setConfirmarIncompletoTipo] = useState<
     "automatico" | "manual" | null
   >(null);
+  const [excluidosPorJogo, setExcluidosPorJogo] = useState<
+    Record<string, string[]>
+  >({});
   const [jogadorParaTrocar, setJogadorParaTrocar] =
     useState<AlocacaoItem | null>(null);
   const [convidadosEditadosIds, setConvidadosEditadosIds] = useState<string[]>(
@@ -298,16 +302,21 @@ export function SorteioGestaoClient() {
       const res = await fetch(`/api/jogos/${dados.jogo.id}/sorteios/automatico`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ permitirIncompleto }),
+        body: JSON.stringify({
+          permitirIncompleto,
+          excluirInscricaoIds: excluidosIds,
+        }),
         cache: "no-store",
       });
       const json = await res.json();
       if (!res.ok) {
         mostrarErro(json.erro || "Não foi possível sortear automaticamente.");
+        aplicarTravaSePartidaIniciada(json.codigo);
         if (
           json.codigo !== "sorteio_antes_horario" &&
           json.codigo !== "pagamento_irregular" &&
-          json.codigo !== "estrelas_ausentes"
+          json.codigo !== "estrelas_ausentes" &&
+          json.codigo !== "sorteio_bloqueado_partida_iniciada"
         ) {
           setSugerirManual(true);
         }
@@ -365,7 +374,11 @@ export function SorteioGestaoClient() {
       const res = await fetch(`/api/jogos/${dados.jogo.id}/sorteios/rascunho`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ permitirIncompleto, copiarDeSorteioId }),
+        body: JSON.stringify({
+          permitirIncompleto,
+          copiarDeSorteioId,
+          excluirInscricaoIds: excluidosIds,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -386,18 +399,16 @@ export function SorteioGestaoClient() {
 
   function clicarSortearAutomatico() {
     if (dados?.partidaIniciada) return;
-    if (titulares.length < vagasTitulares) {
-      if (!dados?.permissoes.podeLiberarIncompleto) return;
+    if (participantesSelecionados.length < vagasTitulares) {
       setConfirmarIncompletoTipo("automatico");
       return;
     }
-    void sortearAutomatico(false);
+    void sortearAutomatico(excluidosIds.length > 0);
   }
 
   function clicarMontagemManual() {
     if (dados?.partidaIniciada) return;
-    if (titulares.length < vagasTitulares) {
-      if (!dados?.permissoes.podeLiberarIncompleto) return;
+    if (participantesSelecionados.length < vagasTitulares) {
       setConfirmarIncompletoTipo("manual");
       return;
     }
@@ -405,7 +416,7 @@ export function SorteioGestaoClient() {
       setModalBaseManualAberto(true);
       return;
     }
-    void criarRascunhoManual(false);
+    void criarRascunhoManual(excluidosIds.length > 0);
   }
 
   async function trocarJogadores(inscricaoIdA: string, inscricaoIdB: string) {
@@ -585,6 +596,12 @@ export function SorteioGestaoClient() {
   }
 
   const titulares = dados?.titulares ?? [];
+  const jogoAtualId = dados?.jogo.id ?? "";
+  const excluidosIds = jogoAtualId ? (excluidosPorJogo[jogoAtualId] ?? []) : [];
+  const excluidosSet = new Set(excluidosIds);
+  const participantesSelecionados = titulares.filter(
+    (t) => !excluidosSet.has(t.inscricaoId),
+  );
   const suplentesConvidados = dados?.suplentesConvidados ?? [];
   const vagasTitulares = dados?.limites?.vagasTitulares ?? 15;
   const jogadoresPorTime = dados?.limites?.jogadoresPorTime ?? 5;
@@ -594,7 +611,6 @@ export function SorteioGestaoClient() {
   );
   const sorteioAutomaticoLiberado = dados?.sorteioAutomaticoLiberado ?? false;
   const sorteioAntecipadoLiberado = Boolean(dados?.sorteioAntecipadoLiberado);
-  const motivoBloqueioHorario = dados?.motivoBloqueioHorario ?? null;
   const horarioPrazoPagamento = dados?.horarioPrazoPagamento ?? "16:00";
   const horarioSorteioAutomatico = dados?.horarioSorteioAutomatico ?? "16:30";
   const qtdAutomaticos = dados?.qtdAutomaticos ?? 0;
@@ -602,16 +618,35 @@ export function SorteioGestaoClient() {
   const limiteAutomaticos = dados?.limiteAutomaticos ?? (extrasLiberados ? 4 : 2);
   const cotaAutomaticoEsgotada = qtdAutomaticos >= limiteAutomaticos;
   const podeOptarMaisDois = qtdAutomaticos >= 2 && !extrasLiberados;
-  const qtdGoleiros = titulares.filter((t) => t.posicao === "goleiro").length;
-  const titularesPagamentoPendente = titulares.filter(
+  const qtdGoleiros = participantesSelecionados.filter(
+    (t) => t.posicao === "goleiro",
+  ).length;
+  const titularesPagamentoPendente = participantesSelecionados.filter(
     (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
   ).length;
-  const convidadosLinhaTitularesSemEstrelas = titulares.filter(
+  const convidadosLinhaTitularesSemEstrelas = participantesSelecionados.filter(
     (t) =>
       t.ehConvidado &&
       t.posicao === "linha" &&
       (t.estrelas === null || convidadosEditadosIds.includes(t.inscricaoId)),
   );
+
+  function alternarParticipanteSorteio(inscricaoId: string) {
+    if (!jogoAtualId || dados?.partidaIniciada) return;
+    setExcluidosPorJogo((prev) => {
+      const atual = prev[jogoAtualId] ?? [];
+      const existe = atual.includes(inscricaoId);
+      const proximo = existe
+        ? atual.filter((id) => id !== inscricaoId)
+        : [...atual, inscricaoId];
+      return { ...prev, [jogoAtualId]: proximo };
+    });
+  }
+
+  function restaurarParticipantesSorteio() {
+    if (!jogoAtualId) return;
+    setExcluidosPorJogo((prev) => ({ ...prev, [jogoAtualId]: [] }));
+  }
   const convidadosLinhaSuplentesSemEstrelas = suplentesConvidados.filter(
     (s) =>
       s.posicao === "linha" &&
@@ -673,7 +708,12 @@ export function SorteioGestaoClient() {
         sorteios={dados?.sorteios ?? []}
         sorteioAtualId={dados?.sorteio?.id}
         processando={processando}
-        onEscolher={(idBase) => void criarRascunhoManual(false, idBase)}
+        onEscolher={(idBase) =>
+          void criarRascunhoManual(
+            participantesSelecionados.length < vagasTitulares,
+            idBase,
+          )
+        }
         onFechar={() => setModalBaseManualAberto(false)}
       />
 
@@ -681,13 +721,13 @@ export function SorteioGestaoClient() {
         aberto={confirmarIncompletoTipo !== null}
         titulo={
           confirmarIncompletoTipo === "automatico"
-            ? "Sortear automaticamente com lista incompleta?"
-            : "Montar times manualmente com lista incompleta?"
+            ? "Sortear automaticamente com lista ajustada?"
+            : "Montar times manualmente com lista ajustada?"
         }
         descricao={
           confirmarIncompletoTipo === "automatico"
-            ? `A lista está com ${titulares.length}/${vagasTitulares} titulares. Ao confirmar, o sorteio automático distribuirá os ${titulares.length} jogadores de forma equilibrada entre os ${timesAtivos.length} times.`
-            : `A lista está com ${titulares.length}/${vagasTitulares} titulares. Deseja liberar e iniciar a montagem manual mesmo assim?`
+            ? `Serão sorteados ${participantesSelecionados.length}/${vagasTitulares} participantes${excluidosIds.length > 0 ? ` (${excluidosIds.length} ausente(s) retirado(s))` : ""} de forma equilibrada entre os ${timesAtivos.length} times.`
+            : `Serão incluídos ${participantesSelecionados.length}/${vagasTitulares} participantes${excluidosIds.length > 0 ? ` (${excluidosIds.length} ausente(s) retirado(s))` : ""}. Deseja iniciar a montagem manual?`
         }
         labelConfirmar={
           confirmarIncompletoTipo === "automatico"
@@ -847,7 +887,9 @@ export function SorteioGestaoClient() {
           Sorteio de times
         </h1>
         <p className="text-sm text-[#5a6270]">
-          {titulares.length}/{vagasTitulares} titulares · {qtdGoleiros} goleiro(s) · {timesAtivos.length} times (1 gol + {jogadoresLinhaPorTime} linha)
+          {participantesSelecionados.length}/{vagasTitulares} titulares ·{" "}
+          {qtdGoleiros} goleiro(s) · {timesAtivos.length} times (1 gol +{" "}
+          {jogadoresLinhaPorTime} linha)
         </p>
       </div>
 
@@ -1104,33 +1146,36 @@ export function SorteioGestaoClient() {
                   disabled={
                     processando ||
                     salvandoEstrelas > 0 ||
-                    !sorteioAutomaticoLiberado ||
-                    (titulares.length < vagasTitulares &&
-                      (!dados.permissoes.podeLiberarIncompleto ||
-                        titulares.length < timesAtivos.length * 2))
+                    participantesSelecionados.length < timesAtivos.length * 2
                   }
                   onClick={clicarSortearAutomatico}
-                  className="col-span-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-70 sm:w-auto"
+                  className="col-span-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50 sm:w-auto"
                 >
                   {gerandoSorteio ? (
                     <>
-                      <RefreshCw
+                      <Bot
                         size={ICON_SIZE.sm}
                         strokeWidth={ICON_STROKE}
-                        className="animate-spin"
+                        className="animate-bounce"
                         aria-hidden="true"
                       />
-                      <span>Gerando sorteio...</span>
+                      <span>IA sorteando times...</span>
                     </>
-                  ) : !sorteioAutomaticoLiberado ? (
-                    `Sorteio automático (${horarioSorteioAutomatico})`
-                  ) : dados.sorteio ? (
-                    `Gerar novo sorteio (${qtdAutomaticos}/${limiteAutomaticos})`
-                  ) : titulares.length < vagasTitulares &&
-                    dados.permissoes.podeLiberarIncompleto ? (
-                    `Sorteio automático (${titulares.length}/${vagasTitulares})`
                   ) : (
-                    "Realizar sorteio automático"
+                    <>
+                      <Bot
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {dados.sorteio
+                          ? `Gerar novo sorteio (${qtdAutomaticos}/${limiteAutomaticos})`
+                          : participantesSelecionados.length < vagasTitulares
+                            ? `Sorteio automático (${participantesSelecionados.length}/${vagasTitulares})`
+                            : "Realizar sorteio automático"}
+                      </span>
+                    </>
                   )}
                 </button>
               ) : podeOptarMaisDois ? (
@@ -1150,18 +1195,12 @@ export function SorteioGestaoClient() {
 
               <button
                 type="button"
-                disabled={
-                  processando ||
-                  (titulares.length < vagasTitulares &&
-                    (!dados.permissoes.podeLiberarIncompleto ||
-                      titulares.length === 0))
-                }
+                disabled={processando || participantesSelecionados.length === 0}
                 onClick={clicarMontagemManual}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50 sm:w-auto"
               >
-                {titulares.length < vagasTitulares &&
-                dados.permissoes.podeLiberarIncompleto
-                  ? `Montagem manual (${titulares.length}/${vagasTitulares})`
+                {participantesSelecionados.length < vagasTitulares
+                  ? `Montagem manual (${participantesSelecionados.length}/${vagasTitulares})`
                   : "Montagem manual"}
               </button>
 
@@ -1187,13 +1226,7 @@ export function SorteioGestaoClient() {
 
             {!sorteioAutomaticoLiberado && (
               <p className="text-xs font-medium text-[#5a6270]">
-                {motivoBloqueioHorario === "suplentes_na_fila"
-                  ? `Libera às ${horarioSorteioAutomatico} (há suplentes na fila).`
-                  : motivoBloqueioHorario === "pagamento_pendente"
-                    ? `Libera às ${horarioSorteioAutomatico} (há pagamentos pendentes).`
-                    : motivoBloqueioHorario === "lista_incompleta"
-                      ? `Libera às ${horarioSorteioAutomatico} (lista incompleta).`
-                      : `Libera às ${horarioSorteioAutomatico} (ou após ${horarioPrazoPagamento} sem suplentes e todos pagos).`}
+                Sorteio automático sozinho às {horarioSorteioAutomatico} com a lista completa ({vagasTitulares}/{vagasTitulares}); ADM ou Fiscal já podem sortear manualmente.
               </p>
             )}
 
@@ -1267,6 +1300,97 @@ export function SorteioGestaoClient() {
               podeGerenciar={dados.permissoes.podeGestao}
               podeExcluir={dados.permissoes.podeLiberarIncompleto}
             />
+          )}
+
+          {!partidaIniciada && titulares.length > 0 && (
+            <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#1a1a2e]">
+                    Participantes do sorteio ({participantesSelecionados.length}/{titulares.length})
+                  </h2>
+                  <p className="text-xs text-[#5a6270]">
+                    Desmarque quem faltou ou desistiu na hora para sortear apenas os presentes.
+                  </p>
+                </div>
+                {excluidosIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={restaurarParticipantesSorteio}
+                    className="inline-flex min-h-9 items-center rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-xs font-bold text-[#0066e6] transition hover:bg-[#e8f4ff]"
+                  >
+                    Restaurar todos
+                  </button>
+                )}
+              </div>
+
+              <ul className="divide-y divide-[#f1f5f9]">
+                {titulares.map((t) => {
+                  const marcado = !excluidosSet.has(t.inscricaoId);
+                  const pagamentoIrregular =
+                    t.status_pagamento !== "pago" &&
+                    t.status_pagamento !== "local";
+                  return (
+                    <li key={t.inscricaoId}>
+                      <button
+                        type="button"
+                        disabled={processando}
+                        aria-pressed={marcado}
+                        onClick={() =>
+                          alternarParticipanteSorteio(t.inscricaoId)
+                        }
+                        className="flex min-h-11 w-full items-center justify-between gap-2.5 py-2 text-left text-xs transition hover:opacity-90 disabled:opacity-50"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                              marcado
+                                ? "border-[#0066e6] bg-[#0066e6] text-white"
+                                : "border-[#cbd5e1] bg-white text-transparent dark:bg-[#08183a]"
+                            }`}
+                          >
+                            <Check
+                              size={13}
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <span
+                              className={`block truncate font-bold ${
+                                marcado
+                                  ? "text-[#1a1a2e]"
+                                  : "text-[#5a6270] line-through"
+                              }`}
+                            >
+                              {t.apelido}
+                            </span>
+                            <span className="text-[11px] text-[#5a6270]">
+                              {t.posicao === "goleiro"
+                                ? "Goleiro"
+                                : t.estrelas
+                                  ? `Linha · ${t.estrelas}★`
+                                  : "Linha · Sem ★"}
+                              {t.ehConvidado ? " · Convidado" : ""}
+                              {pagamentoIrregular ? " · Pgto pendente" : ""}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            marcado
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-[#f1f5f9] text-[#5a6270]"
+                          }`}
+                        >
+                          {marcado ? "Presente" : "Fora"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           )}
 
           {/* Estrelas de convidados pendentes (apenas quando faltar definir) */}
@@ -1616,13 +1740,13 @@ export function SorteioGestaoClient() {
                       disabled={
                         processando ||
                         salvandoEstrelas > 0 ||
-                        !sorteioAutomaticoLiberado ||
-                        titulares.length !== vagasTitulares
+                        participantesSelecionados.length < timesAtivos.length * 2
                       }
-                      onClick={() => void sortearAutomatico()}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
+                      onClick={clicarSortearAutomatico}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
                     >
-                      Gerar novo sorteio ({qtdAutomaticos}/{limiteAutomaticos})
+                      <Bot size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      <span>Gerar novo sorteio ({qtdAutomaticos}/{limiteAutomaticos})</span>
                     </button>
                   )}
                 </div>

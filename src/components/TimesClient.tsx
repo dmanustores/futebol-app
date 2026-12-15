@@ -672,11 +672,7 @@ export function TimesClient() {
                   {!cotaAutomaticoEsgotada && (
                     <button
                       type="button"
-                      disabled={
-                        processandoAcao ||
-                        trocandoSorteio ||
-                        dados.sorteioAutomaticoLiberado === false
-                      }
+                      disabled={processandoAcao || trocandoSorteio}
                       onClick={() => void refazerSorteio()}
                       className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
                     >

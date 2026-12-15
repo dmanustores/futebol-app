@@ -1,8 +1,20 @@
 import { z } from "zod";
 
+export const sortearAutomaticoSchema = z.object({
+  permitirIncompleto: z.boolean().optional().default(false),
+  excluirInscricaoIds: z
+    .array(z.string().uuid("Inscrição inválida."))
+    .max(40)
+    .optional(),
+});
+
 export const criarRascunhoSorteioSchema = z.object({
   permitirIncompleto: z.boolean().optional().default(false),
   copiarDeSorteioId: z.string().uuid("Sorteio de origem inválido.").optional(),
+  excluirInscricaoIds: z
+    .array(z.string().uuid("Inscrição inválida."))
+    .max(40)
+    .optional(),
 });
 
 export const moverAlocacaoSchema = z.object({

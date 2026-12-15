@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 111/111 testes aprovados em 23 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 116/116 testes aprovados em 25 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -168,6 +168,9 @@
   - `src/schemas/grupos.ts`, `app/api/grupos/route.ts`, `app/api/grupos/[grupoId]/config/route.ts`, `src/components/GrupoDadosFields.tsx`, `src/components/ConfiguracoesGrupoClient.tsx`, `app/(app)/superadmin/grupos/page.tsx` e `src/server/tick.ts`: adicionado o campo `retencao_logs_dias` na configuração do grupo com padrão `30` dias para todos os grupos (existentes e novos), caixa de seleção (`15`, `30 (padrão)`, `60` e `90` dias) em **Dados do Grupo** (e no painel Superadmin de grupos) e exclusão automática de registros da tabela `logs` mais antigos que o prazo configurado durante a manutenção periódica (`executarManutencaoGrupo`). Validações: `npx tsc --noEmit`, `npx eslint` nos arquivos alterados e `npm test` (`102/102` aprovados em `21` suítes).
 - **Separação de logs do grupo × atualizações do sistema / Superadmin (`/gestao/logs`):**
   - `src/domain/logs.ts`, `app/api/grupos/[grupoId]/logs/route.ts`, `src/components/LogsGestaoClient.tsx` e `tests/unit/logs.test.ts`: criada a classificação `ehLogSistemaOuSuperadmin` para separar ações operacionais/de jogador (**Logs do grupo**) dos comandos e ajustes exclusivos de Superadmin e rotinas do sistema (`erro_sistema_atualizado`, `feedback_atualizado`, `plano_grupo_alterado`, `grupo_criado`, `comunicado_novidade_*`, `*_superadmin`, `conta_anonimizada_lgpd`, `partida_reaberta`, `retencao_90_dias_executada`), exibidos em card separado **Atualizações do sistema** (visível para Superadmin, incluindo registros globais com `grupo_id` nulo e com botão de ocultar/mostrar). Validações: `npx tsc --noEmit`, `npx eslint` nos arquivos alterados e `npm test` (`113/113` aprovados em `24` suítes).
+- **Seleção de participantes no sorteio e melhorias nos inputs do Caixa Mensal:**
+  - `src/schemas/sorteio.ts`, `app/api/jogos/[jogoId]/sorteios/automatico/route.ts`, `app/api/jogos/[jogoId]/sorteios/rascunho/route.ts`, `src/components/SorteioGestaoClient.tsx` e `src/components/TimesClient.tsx`: adicionado suporte a `excluirInscricaoIds` para retirar participantes ausentes antes do sorteio automático ou montagem manual, além de confirmação de lista incompleta acessível para Fiscal/ADM.
+  - `src/components/CaixaMensalClient.tsx`: adicionada sanitização de entrada monetária (`sanitizarEntradaMoeda`), ajuste em `parseValorMonetario`, `autoComplete="off"` / `name` explícitos e `min-w-0` no grid de movimentações. Validações: `npx tsc --noEmit`, `npx eslint` nos arquivos alterados e `npm test` (`116/116` aprovados em `25` suítes).
 - **Correção de aviso de cancelamento e reabertura de partida:**
   - `app/api/jogos/[jogoId]/cancelar/route.ts`, `app/api/jogos/[jogoId]/reabrir/route.ts`, `src/server/notificacoes.ts` e `src/domain/mural.ts`: substituído `tipo: "lista_aberta"` pelos tipos próprios `partida_cancelada` e `partida_reaberta` para que o WhatsApp e o mural exibam o texto real de cancelamento/reabertura em vez da frase de abertura de lista.
 - **Toggles e personalização dos avisos semanais e `!clima` em ordem cronológica:**
