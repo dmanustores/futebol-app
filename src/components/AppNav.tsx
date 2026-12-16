@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock3,
-  History,
   Home,
   Layers,
   LayoutGrid,
@@ -19,11 +18,13 @@ import {
   Trophy,
   User,
 } from "lucide-react";
+import { useGrupos } from "@/src/components/GruposProvider";
 import {
   GrupoSeletorTopo,
   limparGrupoSalvo,
   type GrupoResumoNav,
 } from "@/src/components/GrupoSeletorTopo";
+import { resolverPermissoesGrupo, temVisibilidadeJogador } from "@/src/domain/permissoes";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 import { FeedbackModal } from "@/src/components/FeedbackCard";
 import { ThemeToggle } from "@/src/components/ThemeToggle";
@@ -50,7 +51,6 @@ type IconKey =
   | "times"
   | "partidas"
   | "ranking"
-  | "historico"
   | "gestao"
   | "admin"
   | "perfil"
@@ -87,8 +87,6 @@ function NavIcon({
       return <Shield className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
     case "ranking":
       return <Trophy className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
-    case "historico":
-      return <History className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
     case "gestao":
       return <Settings className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
     case "admin":
@@ -145,6 +143,20 @@ export function AppNav({
   const drawerMaisRef = useRef<HTMLDivElement>(null);
   const { total: totalPendentes, abrirModal: abrirModalPendentes } =
     usePendentesNotificacao();
+  const { grupos: gruposCtx } = useGrupos();
+  const grupoRef = gruposCtx[0];
+  const permsRef = resolverPermissoesGrupo(grupoRef?.config?.permissoes);
+  const ctxVisibilidade = {
+    isSuperadmin,
+    modoJogadorSimulado: modoVisualizacao === "jogador" && podeAlternarModo,
+    papelAdm: Boolean(grupoRef?.papel_adm),
+    papelFiscal: Boolean(grupoRef?.papel_fiscal),
+    permissoes: permsRef,
+  };
+  const mostrarRanking =
+    !grupoRef || temVisibilidadeJogador(ctxVisibilidade, "jog.ranking");
+  const mostrarPartidas =
+    !grupoRef || temVisibilidadeJogador(ctxVisibilidade, "jog.partidas");
 
   useDialogA11y({
     aberto: menuMaisAberto,
@@ -215,9 +227,12 @@ export function AppNav({
     { href: "/lista", label: "Lista", icon: "lista" },
     { href: "/minha-inscricao", label: "Minha inscrição", icon: "inscricao" },
     { href: "/times", label: "Times", icon: "times" },
-    { href: "/partidas", label: "Partidas", icon: "partidas" },
-    { href: "/ranking", label: "Ranking", icon: "ranking" },
-    { href: "/historico", label: "Histórico", icon: "historico" },
+    ...(mostrarPartidas
+      ? [{ href: "/partidas", label: "Partidas", icon: "partidas" as const }]
+      : []),
+    ...(mostrarRanking
+      ? [{ href: "/ranking", label: "Ranking", icon: "ranking" as const }]
+      : []),
   ];
 
   const itensAdminDesktop: NavItem[] = [
@@ -250,18 +265,16 @@ export function AppNav({
       descricao: "Confirmar vaga e Pix",
       icon: "inscricao",
     },
-    {
-      href: "/ranking",
-      label: "Ranking",
-      descricao: "Artilharia e vitórias",
-      icon: "ranking",
-    },
-    {
-      href: "/historico",
-      label: "Histórico",
-      descricao: "Rodadas anteriores",
-      icon: "historico",
-    },
+    ...(mostrarRanking
+      ? [
+          {
+            href: "/ranking",
+            label: "Ranking",
+            descricao: "Artilharia e vitórias",
+            icon: "ranking" as const,
+          },
+        ]
+      : []),
     {
       href: "#feedback",
       label: "Ajuda e sugestões",

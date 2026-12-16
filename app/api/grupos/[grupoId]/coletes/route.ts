@@ -11,7 +11,15 @@ import {
   excluirColeteSchema,
 } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoAcao,
+  exigirPermissaoGrupo,
+  jsonErro,
+  jsonOk,
+  obterPermissoesDoGrupo,
+} from "@/src/server/guards";
+import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
 
 function extrairConfigObjeto(raw: unknown): Record<string, unknown> {
@@ -32,11 +40,16 @@ export async function GET(
   if (!auth.ok) return auth.resposta;
 
   const { usuario, membro } = auth.dados;
-  const podeGerenciar =
-    usuario.is_superadmin ||
-    Boolean(membro?.papel_adm) ||
-    Boolean(membro?.papel_fiscal);
-  const podeExcluir = usuario.is_superadmin || Boolean(membro?.papel_adm);
+  const permissoesGrupo = await obterPermissoesDoGrupo(grupoId);
+  const ctxPerm = {
+    isSuperadmin: usuario.is_superadmin,
+    modoJogadorSimulado: ehModoJogadorSimulado(usuario),
+    papelAdm: Boolean(membro?.papel_adm),
+    papelFiscal: Boolean(membro?.papel_fiscal),
+    permissoes: permissoesGrupo,
+  };
+  const podeGerenciar = temPermissaoGestao(ctxPerm, "col.editar");
+  const podeExcluir = temPermissaoGestao(ctxPerm, "col.excluir");
 
   const { data: grupo, error } = await getDb()
     .from("grupos")
@@ -62,7 +75,7 @@ export async function POST(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  const auth = await exigirPermissaoAcao(grupoId, "col.editar");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;
@@ -140,7 +153,7 @@ export async function PATCH(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  const auth = await exigirPermissaoAcao(grupoId, "col.editar");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;
@@ -229,7 +242,7 @@ export async function DELETE(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoAcao(grupoId, "col.excluir");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;

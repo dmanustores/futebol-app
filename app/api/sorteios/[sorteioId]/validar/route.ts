@@ -1,5 +1,5 @@
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { avaliarSorteioCompleto } from "@/src/server/sorteio";
 
 export async function POST(
@@ -16,7 +16,7 @@ export async function POST(
   if (!s) return jsonErro("sorteio_nao_encontrado", 404);
 
   const jogo = Array.isArray(s.jogos) ? s.jogos[0] : s.jogos;
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const auth = await exigirPermissaoAcao(jogo.grupo_id, "sort.gerar");
   if (!auth.ok) return auth.resposta;
 
   const avaliacao = await avaliarSorteioCompleto(sorteioId);

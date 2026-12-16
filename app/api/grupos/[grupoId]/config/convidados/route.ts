@@ -4,7 +4,7 @@ import {
   extrairConfigGrupo,
 } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { verificarERecalcularListaGrupo } from "@/src/server/recalcular-lista";
 
@@ -18,7 +18,7 @@ export async function PATCH(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  const auth = await exigirPermissaoAcao(grupoId, "cfg.convidados");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;

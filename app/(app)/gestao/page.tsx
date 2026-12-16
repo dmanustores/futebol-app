@@ -1,12 +1,53 @@
 "use client";
 
 import Link from "next/link";
+import { useGrupos } from "@/src/components/GruposProvider";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 import { ABAS_GESTAO, GestaoIcon } from "@/src/components/GestaoTabs";
 import { PageContainer } from "@/src/components/PageContainer";
+import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+  type ChavePermissaoGestao,
+} from "@/src/domain/permissoes";
+
+const MAPA_CHAVE_ABA: Record<string, ChavePermissaoGestao | "configuracoes"> = {
+  "/gestao/pendentes": "tela.pendentes",
+  "/gestao/sorteio": "tela.sorteio",
+  "/gestao/configuracoes": "configuracoes",
+  "/gestao/membros": "tela.membros",
+  "/gestao/presenca": "tela.presenca",
+  "/gestao/financeiro": "tela.financeiro",
+  "/gestao/logs": "tela.logs",
+};
 
 export default function GestaoHubPage() {
   const { total: totalPendentes } = usePendentesNotificacao();
+  const { grupos } = useGrupos();
+
+  const abasVisiveis = ABAS_GESTAO.filter((aba) => {
+    const chave = MAPA_CHAVE_ABA[aba.href];
+    if (!chave || grupos.length === 0) return true;
+    return grupos.some((g) => {
+      const perms = resolverPermissoesGrupo(g.config?.permissoes);
+      const ctx = {
+        papelAdm: Boolean(g.papel_adm),
+        papelFiscal: Boolean(g.papel_fiscal),
+        permissoes: perms,
+      };
+      if (chave === "configuracoes") {
+        return (
+          temPermissaoGestao(ctx, "cfg.dados") ||
+          temPermissaoGestao(ctx, "cfg.lista") ||
+          temPermissaoGestao(ctx, "cfg.convidados") ||
+          temPermissaoGestao(ctx, "cfg.partida") ||
+          temPermissaoGestao(ctx, "cfg.bot") ||
+          temPermissaoGestao(ctx, "cfg.editar_jogador")
+        );
+      }
+      return temPermissaoGestao(ctx, chave);
+    });
+  });
 
   return (
     <PageContainer variante="padrao" className="space-y-5">
@@ -23,7 +64,7 @@ export default function GestaoHubPage() {
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-        {ABAS_GESTAO.map((aba) => {
+        {abasVisiveis.map((aba) => {
           const mostrarBadge =
             aba.href === "/gestao/pendentes" && totalPendentes > 0;
           return (

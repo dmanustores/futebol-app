@@ -6,7 +6,7 @@ import {
 } from "@/src/domain/coletes";
 import { atualizarNomesTimesJogoSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -31,7 +31,7 @@ export async function PATCH(
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
   const [auth, partidaRes] = await Promise.all([
-    exigirPermissaoGrupo(jogo.grupo_id, "fiscal"),
+    exigirPermissaoAcao(jogo.grupo_id, "col.editar"),
     db
       .from("partidas")
       .select("id")

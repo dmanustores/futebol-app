@@ -6,7 +6,8 @@ import {
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
-  verificarPermissaoMembro,
+  obterPermissoesDoGrupo,
+  verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
@@ -58,11 +59,17 @@ export async function PATCH(
   if (!sorteio) return jsonErro("sorteio_nao_encontrado", 404);
 
   const jogo = Array.isArray(sorteio.jogos) ? sorteio.jogos[0] : sorteio.jogos;
-  const [membro, travaPartida] = await Promise.all([
+  const [membro, permissoesGrupo, travaPartida] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
     exigirNenhumaPartidaIniciada(sorteio.jogo_id),
   ]);
-  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
+  const auth = verificarPermissaoAcaoMembro(
+    sessaoRes.dados,
+    membro,
+    permissoesGrupo,
+    "sort.gerar",
+  );
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;
 

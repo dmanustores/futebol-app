@@ -8,6 +8,12 @@ import {
 } from "@/src/server/auth/sessao";
 import { registrarAtividadeSuspeita } from "@/src/server/auth/ip-rate-limit";
 import { agendarRegistroErroApi } from "@/src/server/radar-erros";
+import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+  type ChavePermissaoGestao,
+  type PermissoesGrupoConfig,
+} from "@/src/domain/permissoes";
 
 export const HEADERS_SEM_CACHE = { "Cache-Control": "no-store" };
 
@@ -145,4 +151,83 @@ export async function exigirPermissaoGrupo(
   const usuario = res.dados;
   const membroTipado = await obterMembroDoGrupo(grupoId, usuario.id);
   return verificarPermissaoMembro(usuario, membroTipado, papel);
+}
+
+export const obterPermissoesDoGrupo = cache(
+  async (grupoId: string): Promise<PermissoesGrupoConfig> => {
+    const { data } = await getDb()
+      .from("grupos")
+      .select("config")
+      .eq("id", grupoId)
+      .maybeSingle();
+
+    const cfgObj =
+      data?.config && typeof data.config === "object" && !Array.isArray(data.config)
+        ? (data.config as Record<string, unknown>)
+        : {};
+    return resolverPermissoesGrupo(cfgObj.permissoes);
+  },
+);
+
+export function verificarPermissaoAcaoMembro(
+  usuario: UsuarioSessao,
+  membroTipado: MembroGrupo | null,
+  permissoes: PermissoesGrupoConfig,
+  chave: ChavePermissaoGestao,
+): ResultadoGuard<{
+  usuario: UsuarioSessao;
+  membro: MembroGrupo | null;
+  permissoes: PermissoesGrupoConfig;
+}> {
+  if (usuario.is_superadmin && !ehModoJogadorSimulado(usuario)) {
+    return { ok: true, dados: { usuario, membro: membroTipado, permissoes } };
+  }
+
+  if (!membroTipado || membroTipado.status !== "ativo") {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  const modoJogador = ehModoJogadorSimulado(usuario);
+  const membroEfetivo: MembroGrupo = modoJogador
+    ? { ...membroTipado, papel_adm: false, papel_fiscal: false }
+    : membroTipado;
+
+  const permitido = temPermissaoGestao(
+    {
+      isSuperadmin: usuario.is_superadmin,
+      modoJogadorSimulado: modoJogador,
+      papelAdm: membroEfetivo.papel_adm,
+      papelFiscal: membroEfetivo.papel_fiscal,
+      permissoes,
+    },
+    chave,
+  );
+
+  if (!permitido) {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  return { ok: true, dados: { usuario, membro: membroEfetivo, permissoes } };
+}
+
+export async function exigirPermissaoAcao(
+  grupoId: string,
+  chave: ChavePermissaoGestao,
+): Promise<
+  ResultadoGuard<{
+    usuario: UsuarioSessao;
+    membro: MembroGrupo | null;
+    permissoes: PermissoesGrupoConfig;
+  }>
+> {
+  const res = await exigirSessao();
+  if (!res.ok) return res;
+
+  const usuario = res.dados;
+  const [membroTipado, permissoes] = await Promise.all([
+    obterMembroDoGrupo(grupoId, usuario.id),
+    obterPermissoesDoGrupo(grupoId),
+  ]);
+
+  return verificarPermissaoAcaoMembro(usuario, membroTipado, permissoes, chave);
 }

@@ -11,7 +11,8 @@ import {
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
-  verificarPermissaoMembro,
+  obterPermissoesDoGrupo,
+  verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
@@ -58,8 +59,16 @@ export async function PATCH(
   const jogo = Array.isArray(partida.jogos) ? partida.jogos[0] : partida.jogos;
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
 
-  const membro = await obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id);
-  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
+  const [membro, permissoesGrupo] = await Promise.all([
+    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
+  ]);
+  const auth = verificarPermissaoAcaoMembro(
+    sessaoRes.dados,
+    membro,
+    permissoesGrupo,
+    "part.operar",
+  );
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;

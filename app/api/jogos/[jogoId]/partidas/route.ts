@@ -27,6 +27,8 @@ import {
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
+  obterPermissoesDoGrupo,
+  verificarPermissaoAcaoMembro,
   verificarPermissaoMembro,
 } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -387,8 +389,9 @@ export async function POST(
     );
   }
 
-  const [membro, sorteioRes, partidasExistentesRes] = await Promise.all([
+  const [membro, permissoesGrupo, sorteioRes, partidasExistentesRes] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
     db
       .from("sorteios")
       .select("id, status")
@@ -404,7 +407,12 @@ export async function POST(
       .order("numero", { ascending: false }),
   ]);
 
-  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
+  const auth = verificarPermissaoAcaoMembro(
+    sessaoRes.dados,
+    membro,
+    permissoesGrupo,
+    "part.operar",
+  );
   if (!auth.ok) return auth.resposta;
 
   if (!sorteioRes.data) {

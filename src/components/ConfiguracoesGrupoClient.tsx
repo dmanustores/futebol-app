@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   MessageSquare,
+  ShieldCheck,
   SlidersHorizontal,
   Timer,
   Users,
@@ -45,19 +46,22 @@ import {
   WhatsappBotConfigCard,
   type SubsecaoBot,
 } from "@/src/components/WhatsappBotConfigCard";
+import { PermissoesGrupoCard } from "@/src/components/PermissoesGrupoCard";
+import { resolverPermissoesGrupo } from "@/src/domain/permissoes";
 
 interface GrupoItem {
   id: string;
   nome: string;
   papel_adm: boolean;
+  papel_fiscal?: boolean;
   config?: GrupoConfigDados;
 }
 
-type SecaoConfig = "dados" | "lista" | "partida" | "bot";
+type SecaoConfig = "dados" | "lista" | "partida" | "bot" | "permissoes";
 
 function resolverSecaoInicial(param: string | null): SecaoConfig | null {
   if (param === "dados" || param === "geral") return "dados";
-  if (param === "lista" || param === "partida" || param === "bot") {
+  if (param === "lista" || param === "partida" || param === "bot" || param === "permissoes") {
     return param;
   }
   return null;
@@ -81,6 +85,10 @@ export function ConfiguracoesGrupoClient() {
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
   const [form, setForm] = useState<GrupoFormValores>(GRUPO_FORM_INICIAL);
   const [podeEditar, setPodeEditar] = useState(false);
+  const [podeEditarDados, setPodeEditarDados] = useState(false);
+  const [podeEditarLista, setPodeEditarLista] = useState(false);
+  const [podeEditarPartida, setPodeEditarPartida] = useState(false);
+  const [podeEditarBot, setPodeEditarBot] = useState(false);
 
   // Regra de convidados (ADM e Fiscal podem ajustar a qualquer momento)
   const [podeConfigurarConvidados, setPodeConfigurarConvidados] =
@@ -125,8 +133,25 @@ export function ConfiguracoesGrupoClient() {
 
   const { setVoltarOverride } = useGestaoVoltarOverride();
   const carregandoConfig = Boolean(grupoId) && grupoCarregadoId !== grupoId;
+  const grupoAtualObj = grupos.find((g) => g.id === grupoId);
+  const permsGrupo = resolverPermissoesGrupo(grupoAtualObj?.config?.permissoes);
+  const podeVerCardPermissoes =
+    Boolean(grupoAtualObj?.papel_adm) ||
+    (Boolean(grupoAtualObj?.papel_fiscal) &&
+      permsGrupo.adm["cfg.editar_jogador"] &&
+      permsGrupo.fiscal["cfg.editar_jogador"]) ||
+    podeEditar;
+
   const secaoEfetiva: SecaoConfig | null =
-    !podeEditar && secaoAtiva && secaoAtiva !== "lista" ? null : secaoAtiva;
+    secaoAtiva === "dados" && !podeEditarDados
+      ? null
+      : secaoAtiva === "partida" && !podeEditarPartida
+        ? null
+        : secaoAtiva === "bot" && !podeEditarBot
+          ? null
+          : secaoAtiva === "permissoes" && !podeVerCardPermissoes
+            ? null
+            : secaoAtiva;
   const dentroSubsecaoBot = secaoEfetiva === "bot" && subsecaoBot !== null;
 
   useEffect(() => {
@@ -200,6 +225,18 @@ export function ConfiguracoesGrupoClient() {
           vagas_suplentes: g.config?.vagas_suplentes ?? 5,
         });
         setPodeEditar(Boolean(data.permissoes?.podeEditar));
+        setPodeEditarDados(
+          data.permissoes?.podeEditarDados ?? Boolean(data.permissoes?.podeEditar),
+        );
+        setPodeEditarLista(
+          data.permissoes?.podeEditarLista ?? Boolean(data.permissoes?.podeEditar),
+        );
+        setPodeEditarPartida(
+          data.permissoes?.podeEditarPartida ?? Boolean(data.permissoes?.podeEditar),
+        );
+        setPodeEditarBot(
+          data.permissoes?.podeEditarBot ?? Boolean(data.permissoes?.podeEditar),
+        );
         setPodeConfigurarConvidados(
           Boolean(data.permissoes?.podeConfigurarConvidados),
         );
@@ -450,7 +487,9 @@ export function ConfiguracoesGrupoClient() {
               ? "Lista e Convidados"
               : secaoEfetiva === "partida"
                 ? "Regras da Partida"
-                : "Configurações do Grupo";
+                : secaoEfetiva === "permissoes"
+                  ? "Permissões e Acessos"
+                  : "Configurações do Grupo";
 
   const subtituloPagina =
     dentroSubsecaoBot && subsecaoBot === "eventos"
@@ -465,7 +504,9 @@ export function ConfiguracoesGrupoClient() {
               ? "Formação dos times, vagas na lista, suplentes, convidados e crédito."
               : secaoEfetiva === "partida"
                 ? "Tempo de partida, limite de gols e critério de empate."
-                : "Escolha a área que deseja configurar no seu grupo.";
+                : secaoEfetiva === "permissoes"
+                  ? "Defina o que cada perfil pode acessar, fazer ou visualizar."
+                  : "Escolha a área que deseja configurar no seu grupo.";
 
   return (
     <div className="space-y-6">
@@ -488,7 +529,7 @@ export function ConfiguracoesGrupoClient() {
           label: string;
           descricao: string;
         }> = [
-          ...(podeEditar
+          ...(podeEditarDados
             ? [
                 {
                   id: "dados" as const,
@@ -497,22 +538,39 @@ export function ConfiguracoesGrupoClient() {
                 },
               ]
             : []),
-          {
-            id: "lista",
-            label: "Lista e Convidados",
-            descricao: "Formação, suplentes, convidados e crédito",
-          },
-          ...(podeEditar
+          ...(podeEditarLista || podeConfigurarConvidados
+            ? [
+                {
+                  id: "lista" as const,
+                  label: "Lista e Convidados",
+                  descricao: "Formação, suplentes, convidados e crédito",
+                },
+              ]
+            : []),
+          ...(podeEditarPartida
             ? [
                 {
                   id: "partida" as const,
                   label: "Regras da Partida",
                   descricao: "Tempo, gols e critério de empate",
                 },
+              ]
+            : []),
+          ...(podeEditarBot
+            ? [
                 {
                   id: "bot" as const,
                   label: "Bot WhatsApp",
                   descricao: "Conexão, eventos e frases",
+                },
+              ]
+            : []),
+          ...(podeVerCardPermissoes
+            ? [
+                {
+                  id: "permissoes" as const,
+                  label: "Permissões e Acessos",
+                  descricao: "Regras de ADM, Fiscal e o que o Jogador vê",
                 },
               ]
             : []),
@@ -547,6 +605,14 @@ export function ConfiguracoesGrupoClient() {
             case "bot":
               return (
                 <MessageSquare
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              );
+            case "permissoes":
+              return (
+                <ShieldCheck
                   size={ICON_SIZE.md}
                   strokeWidth={ICON_STROKE}
                   aria-hidden="true"
@@ -646,7 +712,7 @@ export function ConfiguracoesGrupoClient() {
               </section>
             ) : (
               <>
-                {secaoEfetiva === "dados" && podeEditar && (
+                {secaoEfetiva === "dados" && podeEditarDados && (
                   <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
                     <form onSubmit={salvar} className="space-y-4">
                       <GrupoDadosFields
@@ -821,7 +887,7 @@ export function ConfiguracoesGrupoClient() {
                   </section>
                 )}
 
-                {secaoEfetiva === "partida" && podeEditar && (
+                {secaoEfetiva === "partida" && podeEditarPartida && (
                   <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
                     <form onSubmit={salvar} className="space-y-4">
                       {partidaEmAndamento && (
@@ -852,7 +918,7 @@ export function ConfiguracoesGrupoClient() {
                   </section>
                 )}
 
-                {secaoEfetiva === "bot" && podeEditar && (
+                {secaoEfetiva === "bot" && podeEditarBot && (
                   <WhatsappBotConfigCard
                     grupoId={grupoId}
                     plano={planoGrupo}
@@ -879,6 +945,13 @@ export function ConfiguracoesGrupoClient() {
                     onComandosVariantesChange={setWhatsappComandosVariantes}
                     salvando={salvando}
                     onSalvarBot={salvarConfigGrupo}
+                  />
+                )}
+                {secaoEfetiva === "permissoes" && podeVerCardPermissoes && (
+                  <PermissoesGrupoCard
+                    grupoId={grupoId}
+                    onSucesso={(msg) => setMensagem(msg)}
+                    onErro={(msg) => setErro(msg)}
                   />
                 )}
               </>

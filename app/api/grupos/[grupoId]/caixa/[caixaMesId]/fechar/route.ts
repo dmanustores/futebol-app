@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { fecharCaixaMesSchema } from "@/src/schemas/caixa";
 import { calcularResumoVivoCaixaMes, type CaixaMesRow } from "@/src/server/caixa";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -16,7 +16,7 @@ export async function POST(
   await connection();
   const { grupoId, caixaMesId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoAcao(grupoId, "fin.caixa");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown = {};

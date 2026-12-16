@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ehMesmoDiaNoFuso } from "@/src/domain/tempo";
 import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
 
@@ -54,7 +54,7 @@ export async function POST(
   if (erroJogo) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "adm");
+  const auth = await exigirPermissaoAcao(jogo.grupo_id, "jogo.cancelar");
   if (!auth.ok) return auth.resposta;
 
   if (jogo.status === "agendado") {

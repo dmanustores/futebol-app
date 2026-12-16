@@ -1,5 +1,5 @@
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -29,7 +29,7 @@ export async function POST(
   const insc = Array.isArray(pag.inscricoes) ? pag.inscricoes[0] : pag.inscricoes;
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "adm");
+  const auth = await exigirPermissaoAcao(jogo.grupo_id, "fin.aprovar_pix");
   if (!auth.ok) return auth.resposta;
 
   if (pag.contestado || pag.estornado) {

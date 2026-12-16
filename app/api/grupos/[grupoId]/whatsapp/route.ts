@@ -13,7 +13,7 @@ import {
   WHATSAPP_MENSAGENS_PADRAO,
 } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import {
   montarTextoWhatsappComLink,
   obterBaseUrlRequisicao,
@@ -48,7 +48,7 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoAcao(grupoId, "cfg.bot");
   if (!auth.ok) return auth.resposta;
 
   if (!botWhatsappEstaConfigurado()) {
@@ -91,7 +91,7 @@ export async function POST(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoAcao(grupoId, "cfg.bot");
   if (!auth.ok) return auth.resposta;
 
   if (!botWhatsappEstaConfigurado()) {

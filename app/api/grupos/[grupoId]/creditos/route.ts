@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 
 /**
  * GET /api/grupos/[grupoId]/creditos
@@ -14,7 +14,7 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  const auth = await exigirPermissaoAcao(grupoId, "tela.financeiro");
   if (!auth.ok) return auth.resposta;
 
   const { data: rows, error } = await getDb()

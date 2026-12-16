@@ -10,7 +10,15 @@ import {
 } from "@/src/schemas/grupos";
 import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoGrupo,
+  jsonErro,
+  jsonOk,
+  obterPermissoesDoGrupo,
+  verificarPermissaoAcaoMembro,
+} from "@/src/server/guards";
+import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
 import { verificarERecalcularListaGrupo } from "@/src/server/recalcular-lista";
 import { botWhatsappEstaConfigurado } from "@/src/server/whatsapp-bot";
@@ -89,13 +97,25 @@ export async function GET(
   if (!auth.ok) return auth.resposta;
 
   const { usuario, membro } = auth.dados;
-  const podeEditar = usuario.is_superadmin || Boolean(membro?.papel_adm);
-  const podeGerenciarColetes =
-    usuario.is_superadmin ||
-    Boolean(membro?.papel_adm) ||
-    Boolean(membro?.papel_fiscal);
-  const podeExcluirColetes =
-    usuario.is_superadmin || Boolean(membro?.papel_adm);
+  const permissoesGrupo = await obterPermissoesDoGrupo(grupoId);
+  const ctxPerm = {
+    isSuperadmin: usuario.is_superadmin,
+    modoJogadorSimulado: ehModoJogadorSimulado(usuario),
+    papelAdm: Boolean(membro?.papel_adm),
+    papelFiscal: Boolean(membro?.papel_fiscal),
+    permissoes: permissoesGrupo,
+  };
+  const podeEditarDados = temPermissaoGestao(ctxPerm, "cfg.dados");
+  const podeEditarLista = temPermissaoGestao(ctxPerm, "cfg.lista");
+  const podeEditarPartida = temPermissaoGestao(ctxPerm, "cfg.partida");
+  const podeEditarBot = temPermissaoGestao(ctxPerm, "cfg.bot");
+  const podeEditar =
+    podeEditarDados || podeEditarLista || podeEditarPartida || podeEditarBot;
+  const podeConfigurarConvidados =
+    podeEditarLista || temPermissaoGestao(ctxPerm, "cfg.convidados");
+  const podeGerenciarColetes = temPermissaoGestao(ctxPerm, "col.editar");
+  const podeExcluirColetes = temPermissaoGestao(ctxPerm, "col.excluir");
+  const podeRenovarConvite = temPermissaoGestao(ctxPerm, "cfg.convite");
 
   const db = getDb();
   const [grupoRes, partidaAtivaRes] = await Promise.all([
@@ -124,7 +144,7 @@ export async function GET(
       nome: grupo.nome,
       fuso: grupo.fuso,
       criado_em: grupo.criado_em,
-      codigo_convite: podeEditar ? grupo.codigo_convite : undefined,
+      codigo_convite: podeEditarDados || podeRenovarConvite ? grupo.codigo_convite : undefined,
       config: extrairConfigGrupo(grupo.config),
     },
     partidaEmAndamento: Boolean(partidaAtivaRes.data),
@@ -134,9 +154,14 @@ export async function GET(
     },
     permissoes: {
       podeEditar,
+      podeEditarDados,
+      podeEditarLista,
+      podeEditarPartida,
+      podeEditarBot,
       podeGerenciarColetes,
       podeExcluirColetes,
-      podeConfigurarConvidados: podeGerenciarColetes,
+      podeConfigurarConvidados,
+      podeRenovarConvite,
     },
   });
 }
@@ -147,8 +172,23 @@ export async function PATCH(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
   if (!auth.ok) return auth.resposta;
+
+  const permissoesGrupo = await obterPermissoesDoGrupo(grupoId);
+  const { usuario, membro } = auth.dados;
+
+  const checarSecao = (chave: "cfg.dados" | "cfg.lista" | "cfg.partida" | "cfg.bot") =>
+    verificarPermissaoAcaoMembro(usuario, membro, permissoesGrupo, chave).ok;
+
+  if (
+    !checarSecao("cfg.dados") &&
+    !checarSecao("cfg.lista") &&
+    !checarSecao("cfg.partida") &&
+    !checarSecao("cfg.bot")
+  ) {
+    return jsonErro("sem_permissao", 403);
+  }
 
   let body: unknown;
   try {

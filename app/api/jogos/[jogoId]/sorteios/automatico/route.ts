@@ -8,7 +8,8 @@ import {
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
-  verificarPermissaoMembro,
+  obterPermissoesDoGrupo,
+  verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import {
   exigirNenhumaPartidaIniciada,
@@ -56,13 +57,19 @@ export async function POST(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const [membro, travaPartida, titulares] = await Promise.all([
+  const [membro, permissoesGrupo, travaPartida, titulares] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
     exigirNenhumaPartidaIniciada(jogoId),
     obterTitularesParaSorteio(jogoId),
   ]);
 
-  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
+  const auth = verificarPermissaoAcaoMembro(
+    sessaoRes.dados,
+    membro,
+    permissoesGrupo,
+    "sort.gerar",
+  );
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;
 

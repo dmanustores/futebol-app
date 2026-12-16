@@ -4,7 +4,7 @@ import {
   dentroPrazoPresenca,
 } from "@/src/domain/presenca";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 
 /**
  * GET /api/grupos/[grupoId]/presenca
@@ -18,7 +18,7 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  const auth = await exigirPermissaoAcao(grupoId, "tela.presenca");
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();

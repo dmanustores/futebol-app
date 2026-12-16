@@ -1,5 +1,5 @@
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -25,7 +25,7 @@ export async function POST(
   if (erroBusca) return jsonErro("falha_banco", 500);
   if (!alvo) return jsonErro("membro_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(alvo.grupo_id, "adm");
+  const auth = await exigirPermissaoAcao(alvo.grupo_id, "mem.senha_inativar");
   if (!auth.ok) return auth.resposta;
 
   if (alvo.status === "inativo") {

@@ -6,7 +6,8 @@ import {
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
-  verificarPermissaoMembro,
+  obterPermissoesDoGrupo,
+  verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import { criarUrlsVisualizacaoComprovantes } from "@/src/server/storage";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -39,12 +40,18 @@ export async function GET(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const [membro] = await Promise.all([
+  const [membro, permissoesGrupo] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
     executarTickGrupo(jogo.grupo_id),
   ]);
 
-  const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "fiscal");
+  const auth = verificarPermissaoAcaoMembro(
+    sessaoRes.dados,
+    membro,
+    permissoesGrupo,
+    "tela.financeiro",
+  );
   if (!auth.ok) return auth.resposta;
 
   const [inscricoesRes, pagamentosRes] = await Promise.all([

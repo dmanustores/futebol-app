@@ -1,6 +1,6 @@
 import { atualizarDadosMembroSchema } from "@/src/schemas/membros";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 
@@ -43,7 +43,7 @@ export async function PATCH(
   if (erroBusca) return jsonErro("falha_banco", 500);
   if (!alvo) return jsonErro("membro_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(alvo.grupo_id, "adm");
+  const auth = await exigirPermissaoAcao(alvo.grupo_id, "mem.editar");
   if (!auth.ok) return auth.resposta;
 
   const usuarioAlvo = Array.isArray(alvo.usuarios)

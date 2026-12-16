@@ -1,7 +1,7 @@
 import { getDb } from "@/src/server/db";
 import { gerarSenhaTemporaria, hashSenha } from "@/src/server/auth/senha";
 import { revogarSessoesUsuario } from "@/src/server/auth/sessao";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 export async function POST(
@@ -9,7 +9,7 @@ export async function POST(
   context: { params: Promise<{ grupoId: string; membroId: string }> },
 ) {
   const { grupoId, membroId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoAcao(grupoId, "mem.senha_inativar");
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();

@@ -4,7 +4,7 @@ import {
 } from "@/src/domain/presenca";
 import { marcarPresencaSchema } from "@/src/schemas/presenca";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 const MOTIVO_AUTO = "Falta com pagamento no local";
@@ -55,7 +55,7 @@ export async function PATCH(
   }
 
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const auth = await exigirPermissaoAcao(jogo.grupo_id, "tela.presenca");
   if (!auth.ok) return auth.resposta;
 
   const { data: grupo } = await db

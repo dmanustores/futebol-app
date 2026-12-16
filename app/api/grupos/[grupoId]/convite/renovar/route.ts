@@ -1,6 +1,6 @@
 import { getDb } from "@/src/server/db";
 import { gerarCodigoConvite } from "@/src/server/auth/senha";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 export async function POST(
@@ -8,7 +8,7 @@ export async function POST(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoAcao(grupoId, "cfg.convite");
   if (!auth.ok) return auth.resposta;
 
   const novoCodigo = gerarCodigoConvite();

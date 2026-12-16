@@ -1,5 +1,5 @@
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -23,7 +23,7 @@ export async function POST(
   if (!adv) return jsonErro("advertencia_nao_encontrada", 404);
 
   const membro = Array.isArray(adv.membros) ? adv.membros[0] : adv.membros;
-  const auth = await exigirPermissaoGrupo(membro.grupo_id, "adm");
+  const auth = await exigirPermissaoAcao(membro.grupo_id, "mem.advertencias");
   if (!auth.ok) return auth.resposta;
 
   if (!adv.ativa) {

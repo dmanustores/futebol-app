@@ -7,7 +7,9 @@ import {
   type CaixaMesRow,
 } from "@/src/server/caixa";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -21,7 +23,7 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  const auth = await exigirPermissaoAcao(grupoId, "tela.financeiro");
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();
@@ -68,8 +70,16 @@ export async function GET(
       .limit(24),
   ]);
 
-  const podeGerenciarAdm =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  const podeGerenciarAdm = temPermissaoGestao(
+    {
+      isSuperadmin: auth.dados.usuario.is_superadmin,
+      modoJogadorSimulado: ehModoJogadorSimulado(auth.dados.usuario),
+      papelAdm: Boolean(auth.dados.membro?.papel_adm),
+      papelFiscal: Boolean(auth.dados.membro?.papel_fiscal),
+      permissoes: auth.dados.permissoes,
+    },
+    "fin.caixa",
+  );
 
   const mesesDisponiveis = (mesesLista ?? []).map((m) => ({
     id: m.id,
@@ -168,7 +178,7 @@ export async function POST(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "adm");
+  const auth = await exigirPermissaoAcao(grupoId, "fin.caixa");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;

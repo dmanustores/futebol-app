@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { atualizarEstrelasSchema } from "@/src/schemas/membros";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { exigirNenhumaPartidaIniciada } from "@/src/server/sorteio";
 
@@ -50,7 +50,7 @@ export async function PATCH(
     : inscricao.jogos;
 
   const [auth, travaPartida] = await Promise.all([
-    exigirPermissaoGrupo(jogo.grupo_id, "fiscal"),
+    exigirPermissaoAcao(jogo.grupo_id, "sort.estrelas_jogo"),
     exigirNenhumaPartidaIniciada(inscricao.jogo_id),
   ]);
   if (!auth.ok) return auth.resposta;

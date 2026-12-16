@@ -1,5 +1,5 @@
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -12,7 +12,7 @@ export async function POST(
   context: { params: Promise<{ grupoId: string; membroId: string }> },
 ) {
   const { grupoId, membroId } = await context.params;
-  const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
+  const auth = await exigirPermissaoAcao(grupoId, "pend.gerenciar");
   if (!auth.ok) return auth.resposta;
 
   let voltarParaFila = false;

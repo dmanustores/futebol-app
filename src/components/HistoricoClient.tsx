@@ -62,6 +62,11 @@ interface PartidaHistorico {
 
 interface HistoricoResponse {
   grupo: { id: string; nome: string; fuso: string };
+  limites?: {
+    maxTitulares: number;
+    maxSuplentes: number;
+    maxInscritos: number;
+  };
   rodadas: RodadaResumo[];
   detalhe: {
     jogo: {
@@ -577,7 +582,8 @@ export function HistoricoClient({
               <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                    Lista final · Titulares ({detalhe.titulares.length}/15)
+                    Lista final · Titulares ({detalhe.titulares.length}/
+                    {dados?.limites?.maxTitulares ?? 15})
                   </h2>
                   <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
                     {

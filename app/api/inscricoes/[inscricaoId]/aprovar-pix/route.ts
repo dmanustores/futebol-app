@@ -6,7 +6,8 @@ import {
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
-  verificarPermissaoMembro,
+  obterPermissoesDoGrupo,
+  verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
@@ -78,8 +79,9 @@ export async function POST(
     );
   }
 
-  const [membroEncontrado, pagAtivoRes] = await Promise.all([
+  const [membroEncontrado, permissoesGrupo, pagAtivoRes] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
     db
       .from("pagamentos")
       .select("id")
@@ -89,10 +91,11 @@ export async function POST(
       .maybeSingle(),
   ]);
 
-  const auth = verificarPermissaoMembro(
+  const auth = verificarPermissaoAcaoMembro(
     sessaoRes.dados,
     membroEncontrado,
-    "adm",
+    permissoesGrupo,
+    "fin.aprovar_pix",
   );
   if (!auth.ok) return auth.resposta;
 

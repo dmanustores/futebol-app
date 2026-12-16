@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { extrairNomesTimesJogo } from "@/src/domain/coletes";
 import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
 import { calcularClassificacaoDia, type TimeLetra } from "@/src/domain/partidas";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 
@@ -27,7 +28,7 @@ export async function GET(
   const [grupoRes, jogosRes] = await Promise.all([
     db
       .from("grupos")
-      .select("id, nome, fuso")
+      .select("id, nome, fuso, config")
       .eq("id", grupoId)
       .maybeSingle(),
     db
@@ -51,11 +52,13 @@ export async function GET(
     nome: grupoRes.data.nome,
     fuso: grupoRes.data.fuso || "America/Sao_Paulo",
   };
+  const limites = calcularLimitesListaGrupo(grupoRes.data.config);
 
   const jogos = jogosRes.data ?? [];
   if (jogos.length === 0) {
     return jsonOk({
       grupo,
+      limites,
       rodadas: [],
       detalhe: null,
     });
@@ -200,7 +203,7 @@ export async function GET(
   let alocacoes: Array<{
     inscricaoId: string;
     apelido: string;
-    time: "A" | "B" | "C";
+    time: TimeLetra;
     papel: "goleiro" | "linha";
   }> = [];
 
@@ -226,7 +229,7 @@ export async function GET(
         apelido: insc?.eh_convidado
           ? (insc.convidado_nome ?? "Convidado")
           : (membro?.apelido ?? "Jogador"),
-        time: row.time as "A" | "B" | "C",
+        time: row.time as TimeLetra,
         papel: row.papel as "goleiro" | "linha",
       };
     });
@@ -248,6 +251,7 @@ export async function GET(
 
   return jsonOk({
     grupo,
+    limites,
     rodadas,
     detalhe: {
       jogo: {

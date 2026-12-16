@@ -1,6 +1,6 @@
 import { criarAdvertenciaSchema } from "@/src/schemas/presenca";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -41,7 +41,7 @@ export async function POST(
     return jsonErro("membro_nao_encontrado", 404);
   }
 
-  const auth = await exigirPermissaoGrupo(membro.grupo_id, "adm");
+  const auth = await exigirPermissaoAcao(membro.grupo_id, "mem.advertencias");
   if (!auth.ok) return auth.resposta;
 
   const { data: adv, error: erroInsert } = await db

@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { confirmarSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
 import {
@@ -44,7 +44,7 @@ export async function POST(
   if (!avaliacao) return jsonErro("sorteio_nao_encontrado", 404);
 
   const [auth, travaPartida] = await Promise.all([
-    exigirPermissaoGrupo(avaliacao.sorteio.grupo_id, "fiscal"),
+    exigirPermissaoAcao(avaliacao.sorteio.grupo_id, "sort.extras_confirmar"),
     exigirNenhumaPartidaIniciada(avaliacao.sorteio.jogo_id),
   ]);
   if (!auth.ok) return auth.resposta;

@@ -1,5 +1,5 @@
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 export async function DELETE(
@@ -22,7 +22,7 @@ export async function DELETE(
   }
 
   const jogo = Array.isArray(partida.jogos) ? partida.jogos[0] : partida.jogos;
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "fiscal");
+  const auth = await exigirPermissaoAcao(jogo.grupo_id, "part.operar");
   if (!auth.ok) return auth.resposta;
 
   await db

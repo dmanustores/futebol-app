@@ -1,7 +1,7 @@
 import { TODOS_TIMES } from "@/src/domain/sorteio/tipos";
 import { definirGoleirosSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
   avaliarSorteioCompleto,
@@ -48,7 +48,7 @@ export async function POST(
 
   const jogo = Array.isArray(sorteio.jogos) ? sorteio.jogos[0] : sorteio.jogos;
   const [auth, travaPartida] = await Promise.all([
-    exigirPermissaoGrupo(jogo.grupo_id, "fiscal"),
+    exigirPermissaoAcao(jogo.grupo_id, "sort.gerar"),
     exigirNenhumaPartidaIniciada(sorteio.jogo_id),
   ]);
   if (!auth.ok) return auth.resposta;

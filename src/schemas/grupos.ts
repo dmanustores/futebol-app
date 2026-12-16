@@ -11,6 +11,10 @@ import {
   type EventoBotWhatsapp,
   type PlanoGrupo,
 } from "@/src/domain/mensagens-catalogo";
+import {
+  resolverPermissoesGrupo,
+  type PermissoesGrupoConfig,
+} from "@/src/domain/permissoes";
 
 export const DIAS_SEMANA = [
   { valor: 0, label: "Domingo" },
@@ -179,6 +183,7 @@ export interface GrupoConfigDados {
   whatsapp_eventos?: WhatsappEventosAtivosConfig;
   whatsapp_lembrete_config?: LembreteVagasConfig;
   plano?: PlanoGrupo;
+  permissoes?: PermissoesGrupoConfig;
 }
 
 export function gerarUrlGoogleMaps(lat: number, lng: number): string {
@@ -957,6 +962,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       obj.whatsapp_lembrete_config,
     ),
     plano: normalizarPlanoGrupo(obj.plano),
+    permissoes: resolverPermissoesGrupo(obj.permissoes),
   };
 }
 
