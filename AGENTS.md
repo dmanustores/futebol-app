@@ -29,9 +29,29 @@ Before the final response, run one reporting pass. If candidates remain, from th
 
 <!-- END:nextjs-agent-feedback -->
 
-# Regras de Validação e Histórico
+# Idioma e Autonomia
+
+- Responda sempre em português do Brasil (pt-BR), salvo quando o usuário pedir explicitamente outro idioma.
+- Escreva explicações, resumos, planos de implementação e mensagens de orientação em português do Brasil, preservando nomes de comandos, caminhos de arquivos, identificadores de código e mensagens de erro no idioma original.
+- Execute etapas simples e reversíveis dentro do projeto sem pedir confirmação a cada passo; peça confirmação antes de excluir dados, publicar conteúdo, enviar informações a serviços externos ou alterar algo fora do projeto.
+
+# Regras de Validação, Histórico e Segurança
 
 1. ANTES de sugerir qualquer correção, refatoração ou novo código, leia sempre o arquivo atual no workspace e o arquivo `STATUS.md` na raiz do projeto.
-2. Nunca sugira alterações em bugs ou funcionalidades já marcados como [CONCLUÍDO] no `STATUS.md`.
+2. Nunca sugira alterações em bugs ou funcionalidades já marcados como `[CONCLUÍDO]` no `STATUS.md`.
 3. Sempre que finalizar uma correção ou implementação com sucesso, atualize o `STATUS.md` registrando o que foi feito e em qual arquivo.
 4. Nunca substitua os ícones oficiais do app (`/logo-peneira.png` no logo, `/icone-peneira-partidas.png` no botão central de Partidas e os ícones PWA/favicon) por SVGs genéricos (`BrandMark`, etc.); mantenha os arquivos oficiais em `public/` e valide com `npm test`.
+5. Nunca execute ações destrutivas (como `DROP`/`TRUNCATE`/`DELETE` sem `WHERE`, alteração de migrations já aplicadas, `git reset --hard`, `git push --force` ou exposição de `.env`) sem confirmação explícita.
+6. Ao mexer em fluxos críticos (lista, sorteio, Pix/financeiro, partidas, bot), leia e siga o roteiro de `.agent/skills/qa-seguranca/SKILL.md`.
+
+# Skills do Projeto (`.agent/skills/`)
+
+Quando a tarefa envolver algum destes temas, leia o respectivo `SKILL.md` antes de agir:
+
+- `.agent/skills/qa-seguranca/SKILL.md` — QA no navegador, validação de fluxos críticos e guardrails de segurança.
+- `.agent/skills/code-review/SKILL.md` — revisão de código, branches ou PRs.
+- `.agent/skills/diagnosing-bugs/SKILL.md` — diagnóstico de bugs difíceis, falhas intermitentes ou regressões.
+- `.agent/skills/tdd/SKILL.md` — desenvolvimento e correção guiados por testes.
+- `.agent/skills/lgpd-audit/SKILL.md` — auditoria de privacidade e conformidade LGPD.
+- `.agent/skills/security-audit/SKILL.md` — análise e auditoria de segurança.
+- `.agent/skills/impeccable/SKILL.md` e `.agent/skills/hallmark/SKILL.md` — design, UI/UX e polimento visual.
