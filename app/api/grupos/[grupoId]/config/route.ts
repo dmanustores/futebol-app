@@ -181,12 +181,12 @@ export async function PATCH(
   const checarSecao = (chave: "cfg.dados" | "cfg.lista" | "cfg.partida" | "cfg.bot") =>
     verificarPermissaoAcaoMembro(usuario, membro, permissoesGrupo, chave).ok;
 
-  if (
-    !checarSecao("cfg.dados") &&
-    !checarSecao("cfg.lista") &&
-    !checarSecao("cfg.partida") &&
-    !checarSecao("cfg.bot")
-  ) {
+  const podeDados = checarSecao("cfg.dados");
+  const podeLista = checarSecao("cfg.lista");
+  const podePartida = checarSecao("cfg.partida");
+  const podeBot = checarSecao("cfg.bot");
+
+  if (!podeDados && !podeLista && !podePartida && !podeBot) {
     return jsonErro("sem_permissao", 403);
   }
 
@@ -266,7 +266,7 @@ export async function PATCH(
     whatsapp_lembrete_config,
   } = parsed.data;
 
-  if (!permiteBot && whatsapp_bot_ativo) {
+  if (podeBot && !permiteBot && whatsapp_bot_ativo) {
     return jsonErro(
       "O Bot de WhatsApp está disponível a partir do plano Basic.",
       403,
@@ -274,9 +274,9 @@ export async function PATCH(
     );
   }
 
-  let latFinal = local_lat;
-  let lngFinal = local_lng;
-  if (local_url && (latFinal === null || lngFinal === null)) {
+  let latFinal = podeDados ? local_lat : configAntes.local_lat;
+  let lngFinal = podeDados ? local_lng : configAntes.local_lng;
+  if (podeDados && local_url && (latFinal === null || lngFinal === null)) {
     const resolvidas = await resolverCoordsDeLinkMapa(local_url);
     if (resolvidas) {
       latFinal = resolvidas.lat;
@@ -284,64 +284,106 @@ export async function PATCH(
     }
   }
 
-  const diaJogoEfetivo = typeof dia_jogo === "number" ? dia_jogo : 1;
+  const nomeEfetivo = podeDados ? nome : atual.nome;
+  const diaJogoEfetivo = podeDados
+    ? typeof dia_jogo === "number"
+      ? dia_jogo
+      : 1
+    : typeof configAntes.dia_jogo === "number"
+      ? configAntes.dia_jogo
+      : 1;
+  const diasAberturaEfetivo = podeLista
+    ? dias_abertura_lista
+    : (configAntes.dias_abertura_lista ?? 3);
   const diaAberturaSincronizado =
-    (((diaJogoEfetivo - dias_abertura_lista) % 7) + 7) % 7;
+    (((diaJogoEfetivo - diasAberturaEfetivo) % 7) + 7) % 7;
 
+  const quantidadeTimesEfetivo = podeLista
+    ? quantidade_times
+    : (configAntes.quantidade_times ?? 3);
+  const jogadoresLinhaEfetivo = podeLista
+    ? jogadores_linha_por_time
+    : (configAntes.jogadores_linha_por_time ?? 4);
+  const vagasSuplentesEfetivo = podeLista
+    ? vagas_suplentes
+    : (configAntes.vagas_suplentes ?? 5);
+
+  const regraEmpateBruta = podePartida
+    ? regra_empate
+    : (configAntes.regra_empate ?? "sai_quem_estava_ganhando");
   const regraEmpateNormalizada =
-    regra_empate === "saem_os_dois" && quantidade_times < 4
+    regraEmpateBruta === "saem_os_dois" && quantidadeTimesEfetivo < 4
       ? "sai_quem_estava_ganhando"
-      : regra_empate;
+      : regraEmpateBruta;
 
   const novaConfigBruta: Record<string, unknown> = {
     ...configAtualBruta,
-    chave_pix,
-    formas_pagamento_aceitas,
-    dia_jogo,
-    hora_jogo,
-    hora_fim_jogo,
-    dias_abertura_lista,
-    dia_abertura: diaAberturaSincronizado,
-    hora_prazo_pagamento,
-    hora_fechamento_lista,
-    hora_sorteio,
-    local_nome,
-    local_url,
-    local_lat: latFinal,
-    local_lng: lngFinal,
-    tempo_partida_minutos,
-    limite_gols,
-    retencao_logs_dias,
-    regra_empate: regraEmpateNormalizada,
-    ordem_inicio_partidas,
-    quantidade_times,
-    jogadores_linha_por_time,
-    vagas_suplentes,
-    promover_suplente_antes_prazo,
-    credito_cancelamento_ativo,
-    convidados_ativo,
-    convidados_limite_por_membro,
-    whatsapp_bot_ativo: permiteBot ? whatsapp_bot_ativo : false,
-    whatsapp_comandos_ativos,
-    whatsapp_grupo_jid,
-    ...(whatsapp_mensagens !== undefined ? { whatsapp_mensagens } : {}),
-    ...(permiteEditarFrases && whatsapp_mensagens_variantes !== undefined
-      ? { whatsapp_mensagens_variantes }
+    ...(podeDados
+      ? {
+          chave_pix,
+          formas_pagamento_aceitas,
+          dia_jogo,
+          hora_jogo,
+          hora_fim_jogo,
+          hora_prazo_pagamento,
+          local_nome,
+          local_url,
+          local_lat: latFinal,
+          local_lng: lngFinal,
+          retencao_logs_dias,
+        }
       : {}),
-    ...(permiteEditarFrases && whatsapp_comandos_variantes !== undefined
-      ? { whatsapp_comandos_variantes }
+    ...(podeLista
+      ? {
+          dias_abertura_lista,
+          dia_abertura: diaAberturaSincronizado,
+          hora_fechamento_lista,
+          hora_sorteio,
+          quantidade_times: quantidadeTimesEfetivo,
+          jogadores_linha_por_time: jogadoresLinhaEfetivo,
+          vagas_suplentes: vagasSuplentesEfetivo,
+          promover_suplente_antes_prazo,
+          credito_cancelamento_ativo,
+          convidados_ativo,
+          convidados_limite_por_membro,
+        }
+      : podeDados
+        ? { dia_abertura: diaAberturaSincronizado }
+        : {}),
+    ...(podePartida
+      ? {
+          tempo_partida_minutos,
+          limite_gols,
+          regra_empate: regraEmpateNormalizada,
+          ordem_inicio_partidas,
+        }
       : {}),
-    ...(whatsapp_eventos !== undefined ? { whatsapp_eventos } : {}),
-    ...(whatsapp_lembrete_config !== undefined
-      ? { whatsapp_lembrete_config }
+    ...(podeBot
+      ? {
+          whatsapp_bot_ativo: permiteBot ? whatsapp_bot_ativo : false,
+          whatsapp_comandos_ativos,
+          whatsapp_grupo_jid,
+          ...(whatsapp_mensagens !== undefined ? { whatsapp_mensagens } : {}),
+          ...(permiteEditarFrases && whatsapp_mensagens_variantes !== undefined
+            ? { whatsapp_mensagens_variantes }
+            : {}),
+          ...(permiteEditarFrases && whatsapp_comandos_variantes !== undefined
+            ? { whatsapp_comandos_variantes }
+            : {}),
+          ...(whatsapp_eventos !== undefined ? { whatsapp_eventos } : {}),
+          ...(whatsapp_lembrete_config !== undefined
+            ? { whatsapp_lembrete_config }
+            : {}),
+        }
       : {}),
   };
 
   const alterouEstruturaTimes =
-    (configAntes.quantidade_times ?? 3) !== quantidade_times ||
-    (configAntes.jogadores_linha_por_time ?? 4) !== jogadores_linha_por_time;
+    podeLista &&
+    ((configAntes.quantidade_times ?? 3) !== quantidadeTimesEfetivo ||
+      (configAntes.jogadores_linha_por_time ?? 4) !== jogadoresLinhaEfetivo);
   const alterouSuplentes =
-    (configAntes.vagas_suplentes ?? 5) !== vagas_suplentes;
+    podeLista && (configAntes.vagas_suplentes ?? 5) !== vagasSuplentesEfetivo;
 
   if (alterouEstruturaTimes || alterouSuplentes) {
     const recalculo = await verificarERecalcularListaGrupo({
@@ -366,7 +408,7 @@ export async function PATCH(
   const { data: atualizado, error: erroUpdate } = await db
     .from("grupos")
     .update({
-      nome,
+      nome: nomeEfetivo,
       config: novaConfigBruta,
     })
     .eq("id", grupoId)

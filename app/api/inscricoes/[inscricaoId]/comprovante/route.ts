@@ -47,7 +47,7 @@ export async function POST(
     db
       .from("inscricoes")
       .select(
-        "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, data_hora, grupos!inner(config))",
+        "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, data_hora, status, grupos!inner(config))",
       )
       .eq("id", inscricaoId)
       .maybeSingle(),
@@ -133,6 +133,29 @@ export async function POST(
 
   if (!membro || membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
+  }
+
+  const prefixoEsperado = `${membro.grupo_id}/${insc.jogo_id}/${inscricaoId}/`;
+  const sufixoPath = parsed.data.comprovante_path.startsWith(prefixoEsperado)
+    ? parsed.data.comprovante_path.slice(prefixoEsperado.length)
+    : "";
+  const regexNomeArquivoComprovante =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|pdf)$/i;
+
+  if (!regexNomeArquivoComprovante.test(sufixoPath)) {
+    return jsonErro("Caminho do comprovante inválido.", 400, "path_invalido");
+  }
+
+  if (!["aberto", "fechado", "sorteado"].includes(jogo.status)) {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    return responderErroPix(
+      "Este jogo não está aceitando envio de comprovantes.",
+      409,
+      "jogo_nao_aceita_comprovante",
+      { "Status jogo": jogo.status },
+    );
   }
 
   if (insc.forma_pagamento !== "pix") {
@@ -259,11 +282,6 @@ export async function POST(
     (valorUnitario * quantidadeVagas).toFixed(2),
   );
 
-  const prefixoEsperado = `${membro.grupo_id}/${insc.jogo_id}/${inscricaoId}/`;
-  if (!parsed.data.comprovante_path.startsWith(prefixoEsperado)) {
-    return jsonErro("Caminho do comprovante inválido.", 400, "path_invalido");
-  }
-
   const contentType = inferirContentTypePorExtensao(
     parsed.data.comprovante_path,
   );
@@ -380,10 +398,12 @@ export async function POST(
 
   const podeReaproveitarToken =
     Boolean(tokenVerificado) &&
-    (extrasValidadas.length === 0 ||
-      tokenVerificado?.valor_comprovante !== undefined);
+    typeof tokenVerificado?.valor_comprovante === "number" &&
+    Number.isFinite(tokenVerificado.valor_comprovante) &&
+    tokenVerificado.valor_comprovante > 0;
 
   if (tokenVerificado && podeReaproveitarToken) {
+    const valorToken = tokenVerificado.valor_comprovante as number;
     if (
       tokenVerificado.codigo_transacao &&
       tokenVerificado.codigo_valido_e2e &&
@@ -403,24 +423,35 @@ export async function POST(
         },
       );
     }
-    if (
-      tokenVerificado.valor_comprovante != null &&
-      tokenVerificado.valor_comprovante < valorTotalEsperado - 0.01
-    ) {
+    if (extrasValidadas.length > 0 && !tokenVerificado.codigo_valido_e2e) {
+      await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+        () => undefined,
+      );
+      return responderErroPix(
+        "Para pagamento conjunto, envie um comprovante com o ID da transação (E2EID) legível.",
+        422,
+        "comprovante_rejeitado",
+        {
+          "Quantidade vagas": quantidadeVagas,
+          "E2E token": tokenVerificado.codigo_transacao ?? null,
+        },
+      );
+    }
+    if (valorToken < valorTotalEsperado - 0.01) {
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(
         () => undefined,
       );
       return responderErroPix(
         PIX_MENSAGENS.valorMenor(
           tom,
-          tokenVerificado.valor_comprovante.toFixed(2).replace(".", ","),
+          valorToken.toFixed(2).replace(".", ","),
           valorTotalEsperado.toFixed(2).replace(".", ","),
         ),
         422,
         "comprovante_rejeitado",
         {
           "Valor esperado": valorTotalEsperado,
-          "Valor lido": tokenVerificado.valor_comprovante,
+          "Valor lido": valorToken,
           "Quantidade vagas": quantidadeVagas,
         },
       );
@@ -432,8 +463,9 @@ export async function POST(
             pagadorComprovante: tokenVerificado.pagador_nome ?? null,
             nomeJogador,
             apelidoJogador,
-            valorComprovante: tokenVerificado.valor_comprovante ?? null,
+            valorComprovante: valorToken,
             valorEsperado: valorTotalEsperado,
+            codigoValidoE2e: Boolean(tokenVerificado.codigo_valido_e2e),
           })
         : (tokenVerificado.alerta_adm ?? null);
   } else {
@@ -472,6 +504,20 @@ export async function POST(
           },
         );
       }
+      if (extrasValidadas.length > 0 && !analise.codigo_valido_e2e) {
+        await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+          () => undefined,
+        );
+        return responderErroPix(
+          "Para pagamento conjunto, envie um comprovante com o ID da transação (E2EID) legível.",
+          422,
+          "comprovante_rejeitado",
+          {
+            "Quantidade vagas": quantidadeVagas,
+            "E2EID lido": analise.codigo_transacao,
+          },
+        );
+      }
       pagadorComprovante = analise.pagador_nome ?? null;
       alertaAdm = montarAlertaAdmComprovante({
         pagadorComprovante: analise.pagador_nome,
@@ -479,6 +525,7 @@ export async function POST(
         apelidoJogador,
         valorComprovante: analise.valor,
         valorEsperado: valorTotalEsperado,
+        codigoValidoE2e: analise.codigo_valido_e2e,
       });
     } catch (err) {
       await removerComprovanteStorage(parsed.data.comprovante_path).catch(

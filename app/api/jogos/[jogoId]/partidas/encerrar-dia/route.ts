@@ -7,7 +7,12 @@ import {
 } from "@/src/domain/partidas";
 import { getDb } from "@/src/server/db";
 import { consolidarEstatisticasJogo } from "@/src/server/estatisticas";
-import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoAcao,
+  exigirPermissaoGrupo,
+  jsonErro,
+  jsonOk,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
 
@@ -212,7 +217,7 @@ export async function DELETE(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoAcao(jogo.grupo_id, "part.operar");
+  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "adm");
   if (!auth.ok) return auth.resposta;
 
   const { error: erroUpdate } = await db

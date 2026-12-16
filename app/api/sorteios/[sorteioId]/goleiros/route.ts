@@ -56,6 +56,25 @@ export async function POST(
 
   const ids = Array.from(new Set(parsed.data.goleirosInscricaoIds));
 
+  if (ids.length > 0) {
+    const { data: inscricoesValidas, error: erroInsc } = await db
+      .from("inscricoes")
+      .select("id")
+      .in("id", ids)
+      .eq("jogo_id", sorteio.jogo_id)
+      .eq("situacao", "ativa")
+      .eq("tipo", "titular");
+
+    if (erroInsc) return jsonErro("falha_banco", 500);
+    if ((inscricoesValidas?.length ?? 0) !== ids.length) {
+      return jsonErro(
+        "Uma ou mais inscrições informadas não pertencem aos titulares ativos deste jogo.",
+        400,
+        "inscricao_invalida",
+      );
+    }
+  }
+
   // Rebaixa eventuais goleiros anteriores deste sorteio para linha
   await db
     .from("sorteio_alocacoes")

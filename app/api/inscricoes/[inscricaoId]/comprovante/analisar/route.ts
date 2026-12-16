@@ -175,7 +175,7 @@ export async function POST(
   const { data: insc, error } = await db
     .from("inscricoes")
     .select(
-      "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, grupos!inner(config))",
+      "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, status, grupos!inner(config))",
     )
     .eq("id", inscricaoId)
     .maybeSingle();
@@ -207,6 +207,19 @@ export async function POST(
 
   if (!membro || membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
+  }
+
+  if (!["aberto", "fechado", "sorteado"].includes(jogo.status)) {
+    return responderErroPix(
+      "Este jogo não está aceitando envio de comprovantes.",
+      409,
+      "jogo_nao_aceita_comprovante",
+      {
+        grupoId: membro.grupo_id,
+        jogador: apelidoJogador ?? nomeJogador,
+        detalhes: { "Status jogo": jogo.status },
+      },
+    );
   }
 
   if (insc.forma_pagamento !== "pix") {
@@ -272,6 +285,7 @@ export async function POST(
       apelidoJogador,
       valorComprovante: analise.valor,
       valorEsperado,
+      codigoValidoE2e: analise.codigo_valido_e2e,
     });
 
     const tokenValidacao = gerarTokenValidacaoComprovante({

@@ -35,6 +35,24 @@ export async function POST(
     );
   }
 
+  if (!auth.dados.usuario.is_superadmin) {
+    const { data: outrosVinculos } = await db
+      .from("membros")
+      .select("id")
+      .eq("usuario_id", membro.usuario_id)
+      .neq("grupo_id", grupoId)
+      .in("status", ["ativo", "pendente"])
+      .limit(1);
+
+    if (outrosVinculos && outrosVinculos.length > 0) {
+      return jsonErro(
+        "Este jogador também participa de outro grupo. Por segurança, apenas o Superadmin pode resetar a senha global desta conta.",
+        403,
+        "conta_multi_grupo",
+      );
+    }
+  }
+
   const senhaTemporaria = gerarSenhaTemporaria();
   const senhaHash = await hashSenha(senhaTemporaria);
 

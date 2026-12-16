@@ -78,6 +78,27 @@ export async function PATCH(
   const mudouApelido = novoApelido !== alvo.apelido;
   const mudouPosicao = novaPosicao !== alvo.posicao;
 
+  if (
+    (mudouNome || mudouTelefone) &&
+    !auth.dados.usuario.is_superadmin
+  ) {
+    const { data: outrosVinculos } = await db
+      .from("membros")
+      .select("id")
+      .eq("usuario_id", alvo.usuario_id)
+      .neq("grupo_id", alvo.grupo_id)
+      .in("status", ["ativo", "pendente"])
+      .limit(1);
+
+    if (outrosVinculos && outrosVinculos.length > 0) {
+      return jsonErro(
+        "Este jogador também participa de outro grupo. Por segurança, apenas o Superadmin pode alterar nome ou telefone global desta conta.",
+        403,
+        "conta_multi_grupo",
+      );
+    }
+  }
+
   if (!mudouNome && !mudouTelefone && !mudouApelido && !mudouPosicao) {
     return jsonOk({
       ok: true,

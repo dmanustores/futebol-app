@@ -63,15 +63,21 @@ export async function POST(
     );
   }
 
-  const { error: erroUpdate } = await db
+  const { data: estornoAtualizado, error: erroUpdate } = await db
     .from("pagamentos")
     .update({
       estornado: true,
       motivo_estorno: parsed.data.motivo,
     })
-    .eq("id", pagamentoId);
+    .eq("id", pagamentoId)
+    .eq("estornado", false)
+    .select("id")
+    .maybeSingle();
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
+  if (!estornoAtualizado) {
+    return jsonErro("Este pagamento já foi estornado.", 409, "ja_estornado");
+  }
 
   let creditoGeradoId: string | null = null;
   if (parsed.data.gerar_credito && membroDestinoCreditoId) {

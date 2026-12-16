@@ -44,6 +44,20 @@ export async function POST(
   const auth = await exigirPermissaoAcao(membro.grupo_id, "mem.advertencias");
   if (!auth.ok) return auth.resposta;
 
+  if (parsed.data.jogoId) {
+    const { data: jogoVinculo, error: erroJogo } = await db
+      .from("jogos")
+      .select("id")
+      .eq("id", parsed.data.jogoId)
+      .eq("grupo_id", membro.grupo_id)
+      .maybeSingle();
+
+    if (erroJogo) return jsonErro("falha_banco", 500);
+    if (!jogoVinculo) {
+      return jsonErro("Jogo não encontrado neste grupo.", 404, "jogo_nao_encontrado");
+    }
+  }
+
   const { data: adv, error: erroInsert } = await db
     .from("advertencias")
     .insert({

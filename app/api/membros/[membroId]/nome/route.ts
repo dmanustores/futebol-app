@@ -71,6 +71,24 @@ export async function PATCH(
     return jsonOk({ ok: true, nome });
   }
 
+  if (!auth.dados.usuario.is_superadmin) {
+    const { data: outrosVinculos } = await db
+      .from("membros")
+      .select("id")
+      .eq("usuario_id", alvo.usuario_id)
+      .neq("grupo_id", alvo.grupo_id)
+      .in("status", ["ativo", "pendente"])
+      .limit(1);
+
+    if (outrosVinculos && outrosVinculos.length > 0) {
+      return jsonErro(
+        "Este jogador também participa de outro grupo. Por segurança, apenas o Superadmin pode alterar o nome global desta conta.",
+        403,
+        "conta_multi_grupo",
+      );
+    }
+  }
+
   const { error: erroUpdate } = await db
     .from("usuarios")
     .update({ nome })

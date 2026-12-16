@@ -20,7 +20,7 @@ export async function POST() {
   if (!auth.ok) return auth.resposta;
 
   const usuario = auth.dados;
-  if (usuario.is_superadmin) {
+  if (usuario.is_superadmin_real) {
     return jsonErro(
       "Contas de superadmin não podem ser autoexcluídas pelo aplicativo.",
       403,

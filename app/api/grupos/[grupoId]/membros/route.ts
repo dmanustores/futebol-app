@@ -31,7 +31,7 @@ export async function GET(
   const { data, error } = await getDb()
     .from("membros")
     .select(
-      "id, usuario_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, status, criado_em, usuarios!inner(id, nome, telefone, email)",
+      "id, usuario_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, status, criado_em, usuarios!inner(id, nome, telefone)",
     )
     .eq("grupo_id", grupoId)
     .eq("status", "ativo")
@@ -50,11 +50,15 @@ export async function GET(
       papel_fiscal: item.papel_adm ? false : item.papel_fiscal,
       status: item.status,
       criado_em: item.criado_em,
-      usuario: {
-        id: u.id,
-        nome: u.nome,
-        telefone: u.telefone,
-      },
+      usuario: podeVerEstrelas
+        ? {
+            id: u.id,
+            nome: u.nome,
+            telefone: u.telefone,
+          }
+        : {
+            id: u.id,
+          },
     };
 
     if (podeVerEstrelas) {

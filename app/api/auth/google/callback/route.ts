@@ -53,41 +53,17 @@ export async function GET(request: NextRequest) {
   const db = getDb();
 
   // 1. Procura usuário já vinculado pelo google_id
-  const { data: usuarioInicial, error } = await db
+  const { data: usuario, error } = await db
     .from("usuarios")
     .select("id, status, senha_temporaria, google_id, email")
     .eq("google_id", usuarioGoogle.googleId)
     .maybeSingle();
 
-  let usuario = usuarioInicial;
-
   if (error) {
     return redirecionarErro(origin, "falha_banco");
   }
 
-  // 2. Fallback seguro: se não achou por google_id e o e-mail do Google é verificado,
-  // tenta localizar conta única com esse e-mail já cadastrado.
-  if (!usuario && usuarioGoogle.emailVerificado && usuarioGoogle.email) {
-    const { data: porEmail, error: erroEmail } = await db
-      .from("usuarios")
-      .select("id, status, senha_temporaria, google_id, email")
-      .ilike("email", usuarioGoogle.email)
-      .limit(2);
-
-    if (erroEmail) {
-      return redirecionarErro(origin, "falha_banco");
-    }
-
-    if (porEmail && porEmail.length === 1 && !porEmail[0].google_id) {
-      usuario = porEmail[0];
-      await db
-        .from("usuarios")
-        .update({ google_id: usuarioGoogle.googleId })
-        .eq("id", usuario.id);
-    }
-  }
-
-  // 3. Usuário já encontrado -> cria sessão e entra direto
+  // 2. Usuário já encontrado -> cria sessão e entra direto
   if (usuario) {
     if (usuario.status !== "ativo") {
       return redirecionarErro(origin, "conta_bloqueada");

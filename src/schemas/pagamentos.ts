@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizarCodigoPix, validarCodigoPixE2E } from "@/src/domain/pix";
+import { normalizarCodigoPix, validarCodigoPixE2E } from "../domain/pix.ts";
 
 export const TIPOS_COMPROVANTE_ACEITOS = [
   "image/jpeg",
@@ -51,7 +51,11 @@ export const registrarComprovanteSchema = z.object({
     .string()
     .trim()
     .min(5, "Caminho do comprovante inválido.")
-    .max(300),
+    .max(300)
+    .refine(
+      (v) => !v.includes("..") && !v.includes("\\") && !v.includes("%"),
+      { message: "Caminho do comprovante inválido." },
+    ),
   token_validacao: z.string().trim().min(10).max(2000).optional(),
   inscricoes_adicionais_ids: z
     .array(z.string().uuid("Inscrição adicional inválida."))

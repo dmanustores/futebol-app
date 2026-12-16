@@ -14,10 +14,14 @@ describe("Sanitização de destino pós-login (?next=)", () => {
     );
   });
 
-  it("bloqueia URLs externas, protocol-relative e loop para /login", () => {
+  it("bloqueia URLs externas, protocol-relative, caracteres de controle e loop para /login", () => {
     assert.equal(sanitizarDestinoPosLogin("https://evil.com"), "/inicio");
     assert.equal(sanitizarDestinoPosLogin("//evil.com"), "/inicio");
     assert.equal(sanitizarDestinoPosLogin("/\\evil.com"), "/inicio");
+    assert.equal(sanitizarDestinoPosLogin("/\t/evil.com"), "/inicio");
+    assert.equal(sanitizarDestinoPosLogin("/\n/evil.com"), "/inicio");
+    assert.equal(sanitizarDestinoPosLogin("/\r/evil.com"), "/inicio");
+    assert.equal(sanitizarDestinoPosLogin("/\u0000/evil.com"), "/inicio");
     assert.equal(sanitizarDestinoPosLogin("/login"), "/inicio");
     assert.equal(sanitizarDestinoPosLogin("/login?next=/inicio"), "/inicio");
     assert.equal(sanitizarDestinoPosLogin(null), "/inicio");

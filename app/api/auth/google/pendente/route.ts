@@ -7,6 +7,15 @@ import { sanitizarDestinoPosLogin } from "@/src/lib/redirect-seguro";
 import { hashSenha, verificarSenha } from "@/src/server/auth/senha";
 import { criarSessao } from "@/src/server/auth/sessao";
 import {
+  extrairIpRequisicao,
+  registrarAtividadeSuspeita,
+  verificarRateLimitMemoria,
+} from "@/src/server/auth/ip-rate-limit";
+import {
+  registrarTentativaLogin,
+  verificarBloqueioLogin,
+} from "@/src/server/auth/rate-limit";
+import {
   NOME_COOKIE_GOOGLE_PENDENTE,
   verificarPayloadOAuth,
   type GooglePendentePayload,
@@ -53,6 +62,21 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ip = extrairIpRequisicao(request);
+  const rlIp = verificarRateLimitMemoria({
+    chave: `google-pendente:${ip}`,
+    maxRequisicoes: 15,
+    janelaMs: 15 * 60 * 1000,
+  });
+  if (!rlIp.permitido) {
+    registrarAtividadeSuspeita("google_pendente_rate_limit_ip", { ip });
+    return jsonErro(
+      `Muitas tentativas em sequência. Tente novamente em ${rlIp.tentarEmSegundos}s.`,
+      429,
+      "muitas_tentativas",
+    );
+  }
+
   const cookieStore = await cookies();
   const token = cookieStore.get(NOME_COOKIE_GOOGLE_PENDENTE)?.value;
   const pendente = verificarPayloadOAuth<GooglePendentePayload>(token);
@@ -87,7 +111,9 @@ export async function POST(request: Request) {
 
   const { data: usuarioExistente, error: erroUsuario } = await db
     .from("usuarios")
-    .select("id, status, senha_hash, senha_temporaria, google_id, email")
+    .select(
+      "id, status, senha_hash, senha_temporaria, senha_temporaria_expira_em, google_id, email",
+    )
     .eq("telefone", telefone)
     .maybeSingle();
 
@@ -121,10 +147,37 @@ export async function POST(request: Request) {
       );
     }
 
+    const bloqueio = await verificarBloqueioLogin(telefone);
+    if (bloqueio.bloqueado) {
+      registrarAtividadeSuspeita("google_pendente_bloqueio", { ip, telefone });
+      return jsonErro(
+        `Muitas tentativas incorretas. Tente novamente em ${bloqueio.minutosRestantes} minuto(s).`,
+        429,
+        "muitas_tentativas",
+      );
+    }
+
     const senhaConfere = await verificarSenha(senha, usuarioExistente.senha_hash);
     if (!senhaConfere) {
+      await registrarTentativaLogin(telefone, false);
       return jsonErro("Senha atual incorreta.", 401, "credenciais_invalidas");
     }
+
+    if (
+      usuarioExistente.senha_temporaria &&
+      usuarioExistente.senha_temporaria_expira_em &&
+      new Date(usuarioExistente.senha_temporaria_expira_em).getTime() <
+        Date.now()
+    ) {
+      await registrarTentativaLogin(telefone, false);
+      return jsonErro(
+        "Esta senha temporária expirou (validade de 24 horas). Peça ao ADM ou superadmin para gerar uma nova.",
+        401,
+        "senha_temporaria_expirada",
+      );
+    }
+
+    await registrarTentativaLogin(telefone, true);
 
     const { error: erroAtualizar } = await db
       .from("usuarios")

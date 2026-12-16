@@ -132,7 +132,12 @@ function lerJsonBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  let url;
+  try {
+    url = new URL(req.url || "/", "http://localhost");
+  } catch {
+    return responderJson(res, 400, { erro: "requisicao_invalida" });
+  }
   const path = url.pathname;
   const method = req.method || "GET";
 

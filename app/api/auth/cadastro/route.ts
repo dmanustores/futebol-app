@@ -1,12 +1,19 @@
 import { cadastroSchema } from "@/src/schemas/auth";
 import { getDb } from "@/src/server/db";
 import { hashSenha, verificarSenha } from "@/src/server/auth/senha";
-import { criarSessao } from "@/src/server/auth/sessao";
+import {
+  criarSessao,
+  revogarSessoesUsuario,
+} from "@/src/server/auth/sessao";
 import {
   extrairIpRequisicao,
   registrarAtividadeSuspeita,
   verificarRateLimitMemoria,
 } from "@/src/server/auth/ip-rate-limit";
+import {
+  registrarTentativaLogin,
+  verificarBloqueioLogin,
+} from "@/src/server/auth/rate-limit";
 import { jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
@@ -64,7 +71,9 @@ export async function POST(request: Request) {
   // 2. Verifica se já existe usuário com esse telefone
   const { data: usuarioExistente, error: erroUsuario } = await db
     .from("usuarios")
-    .select("id, nome, senha_hash, status, is_superadmin")
+    .select(
+      "id, nome, senha_hash, senha_temporaria, senha_temporaria_expira_em, status, is_superadmin",
+    )
     .eq("telefone", telefone)
     .maybeSingle();
 
@@ -78,10 +87,20 @@ export async function POST(request: Request) {
       return jsonErro("Esta conta está bloqueada.", 403, "conta_bloqueada");
     }
 
+    const bloqueio = await verificarBloqueioLogin(telefone);
+    if (bloqueio.bloqueado) {
+      registrarAtividadeSuspeita("cadastro_bloqueio_telefone", { ip, telefone });
+      return jsonErro(
+        `Muitas tentativas incorretas. Tente novamente em ${bloqueio.minutosRestantes} minuto(s).`,
+        429,
+        "muitas_tentativas",
+      );
+    }
+
     const senhaConfere = await verificarSenha(senha, usuarioExistente.senha_hash);
     if (!senhaConfere) {
-      // Se a conta nunca foi aprovada em nenhum grupo (apenas vínculos recusados ou nenhum vínculo)
-      // e não é superadmin, permite redefinir a senha e atualizar os dados para um novo pedido.
+      // Se a conta nunca foi aprovada em nenhum grupo (possui apenas vínculos recusados)
+      // e não é superadmin, permite redefinir a senha, limpar vínculos OAuth/sessões e atualizar os dados.
       let podeReaproveitarContaRecusada = false;
       if (!usuarioExistente.is_superadmin) {
         const { data: vinculosExistentes } = await db
@@ -90,12 +109,13 @@ export async function POST(request: Request) {
           .eq("usuario_id", usuarioExistente.id);
 
         const listaVinculos = vinculosExistentes ?? [];
-        podeReaproveitarContaRecusada = listaVinculos.every(
-          (v) => v.status === "recusado",
-        );
+        podeReaproveitarContaRecusada =
+          listaVinculos.length > 0 &&
+          listaVinculos.every((v) => v.status === "recusado");
       }
 
       if (!podeReaproveitarContaRecusada) {
+        await registrarTentativaLogin(telefone, false);
         return jsonErro(
           "Este telefone já possui conta. Informe sua senha atual para pedir entrada neste grupo.",
           401,
@@ -108,7 +128,8 @@ export async function POST(request: Request) {
         .from("usuarios")
         .update({
           nome,
-          ...(email ? { email } : {}),
+          email: email ?? null,
+          google_id: null,
           senha_hash: novaSenhaHash,
           senha_temporaria: false,
           senha_temporaria_expira_em: null,
@@ -118,7 +139,23 @@ export async function POST(request: Request) {
       if (erroAtualizarConta) {
         return jsonErro("Não foi possível concluir o cadastro.", 500, "falha_banco");
       }
+      await revogarSessoesUsuario(usuarioExistente.id);
       usuarioExistente.nome = nome;
+    } else {
+      if (
+        usuarioExistente.senha_temporaria &&
+        usuarioExistente.senha_temporaria_expira_em &&
+        new Date(usuarioExistente.senha_temporaria_expira_em).getTime() <
+          Date.now()
+      ) {
+        await registrarTentativaLogin(telefone, false);
+        return jsonErro(
+          "Esta senha temporária expirou (validade de 24 horas). Peça ao ADM ou superadmin para gerar uma nova.",
+          401,
+          "senha_temporaria_expirada",
+        );
+      }
+      await registrarTentativaLogin(telefone, true);
     }
 
     const { data: membroExistente } = await db
