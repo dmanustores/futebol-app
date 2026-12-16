@@ -1,12 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  ClipboardList,
-  Clock3,
-  Shield,
-} from "lucide-react";
 import { formatarMesReferencia } from "@/src/domain/caixa";
 import {
   extrairConfigGrupo,
@@ -24,6 +16,7 @@ import {
   obterEstatisticasTemporadaUsuario,
 } from "@/src/server/temporada";
 import { AppLoader } from "@/src/components/AppLoader";
+import { AcessoRapidoInicioClient } from "@/src/components/AcessoRapidoInicioClient";
 import { MuralAvisosClient } from "@/src/components/MuralAvisosClient";
 import { NotificacoesPushCard } from "@/src/components/NotificacoesPushCard";
 import { PageContainer } from "@/src/components/PageContainer";
@@ -32,7 +25,6 @@ import {
   type GrupoInicioResumo,
 } from "@/src/components/SeusGruposInicioClient";
 import { SuaTemporadaInicioClient } from "@/src/components/SuaTemporadaInicioClient";
-import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarMoedaReal as formatarReal } from "@/src/domain/moeda";
 
 async function InicioConteudo() {
@@ -119,121 +111,10 @@ async function InicioConteudo() {
         </div>
       </section>
 
-      {/* Hub 2x2 estilo app nativo com gradientes */}
-      {grupoPrincipal && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
-              Acesso rápido
-            </h2>
-            <span className="text-xs font-medium text-[#5a6270]">
-              {grupoPrincipal.nome}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Link
-              href={`/lista?grupoId=${grupoPrincipal.id}`}
-              className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0066e6] via-[#0055cc] to-[#023c94] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                  <ClipboardList size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                </span>
-                <ArrowRight
-                  size={ICON_SIZE.sm}
-                  strokeWidth={ICON_STROKE}
-                  className="text-white/80 transition group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-3">
-                <p className="text-sm font-extrabold tracking-tight text-white">
-                  Lista do jogo
-                </p>
-                <p className="mt-0.5 text-xs text-white/85">
-                  Vagas e presença
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href={`/minha-inscricao?grupoId=${grupoPrincipal.id}`}
-              className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#053b73] via-[#075094] to-[#0b6ec2] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                  <CheckCircle2 size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                </span>
-                <ArrowRight
-                  size={ICON_SIZE.sm}
-                  strokeWidth={ICON_STROKE}
-                  className="text-white/80 transition group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-3">
-                <p className="text-sm font-extrabold tracking-tight text-white">
-                  Minha inscrição
-                </p>
-                <p className="mt-0.5 text-xs text-white/85">
-                  Confirmar e Pix
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href={`/times?grupoId=${grupoPrincipal.id}`}
-              className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#0a2a6b] to-[#113d8f] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-[#38c6ff] ring-1 ring-[#38c6ff]/35">
-                  <Shield size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                </span>
-                <ArrowRight
-                  size={ICON_SIZE.sm}
-                  strokeWidth={ICON_STROKE}
-                  className="text-[#38c6ff] transition group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-3">
-                <p className="text-sm font-extrabold tracking-tight text-white">
-                  Times sorteados
-                </p>
-                <p className="mt-0.5 text-xs text-[#c5d5e9]">
-                  Escalação da rodada
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href={`/partidas?grupoId=${grupoPrincipal.id}`}
-              className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d3b66] via-[#0f5288] to-[#1474b8] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                  <Clock3 size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                </span>
-                <ArrowRight
-                  size={ICON_SIZE.sm}
-                  strokeWidth={ICON_STROKE}
-                  className="text-white/80 transition group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-3">
-                <p className="text-sm font-extrabold tracking-tight text-white">
-                  Partidas ao vivo
-                </p>
-                <p className="mt-0.5 text-xs text-white/85">
-                  Placar e histórico
-                </p>
-              </div>
-            </Link>
-          </div>
-        </section>
-      )}
+      {/* Hub 2x2 estilo app nativo com gradientes sincronizado com o grupo ativo */}
+      <AcessoRapidoInicioClient
+        grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
+      />
 
       {/* Notificações push bem acima para garantir que o jogador ative */}
       <NotificacoesPushCard />
