@@ -1575,6 +1575,14 @@ export function ListaJogoClient() {
             </div>
           </section>
 
+          <div
+            aria-disabled={jogo.status === "agendado" ? true : undefined}
+            className={`space-y-5 transition-opacity ${
+              jogo.status === "agendado"
+                ? "pointer-events-none select-none opacity-45 saturate-50"
+                : ""
+            }`}
+          >
           {/* Bento Grid 2x2 de KPIs */}
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5">
@@ -2542,6 +2550,7 @@ export function ListaJogoClient() {
                 </p>
               </section>
             ) : null)}
+          </div>
         </>
       )}
     </PageContainer>
