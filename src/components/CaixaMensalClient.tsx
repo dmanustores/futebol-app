@@ -416,17 +416,17 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         }}
       />
       {/* Navegação de período */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4">
+        <div className="flex w-full items-center justify-between gap-2 sm:max-w-md">
           <button
             type="button"
             onClick={() => mudarPeriodo(anterior.ano, anterior.mes)}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
             aria-label="Mês anterior"
           >
             ←
           </button>
-          <div className="min-w-[9.5rem] text-center">
+          <div className="min-w-0 flex-1 text-center">
             <p className="text-base font-extrabold text-[#1a1a2e]">
               {formatarMesReferencia(ano, mes)}
             </p>
@@ -434,27 +434,27 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
           <button
             type="button"
             onClick={() => mudarPeriodo(proximo.ano, proximo.mes)}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
             aria-label="Próximo mês"
           >
             →
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           {dados?.caixaMes ? (
             <span
-              className={`rounded-full px-3 py-1 text-xs font-bold ${
+              className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold ${
                 dados.caixaMes.status === "aberto"
-                  ? "bg-[#e8f4ff] text-[#0066e6]"
-                  : "bg-[#e2e8f0] text-[#021849]"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  : "border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-950/50 dark:text-red-300"
               }`}
             >
               {dados.caixaMes.status === "aberto" ? "Mês aberto" : "Mês fechado"}
             </span>
           ) : (
             !carregando && (
-              <span className="rounded-full bg-[#f4f7fc] px-3 py-1 text-xs font-semibold text-[#5a6270]">
+              <span className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-1.5 text-xs font-bold text-red-700 dark:border-red-500/40 dark:bg-red-950/50 dark:text-red-300">
                 Não aberto
               </span>
             )
@@ -478,7 +478,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 type="button"
                 disabled={enviando}
                 onClick={reabrirMes}
-                className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
+                className="inline-flex min-h-11 items-center rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] disabled:opacity-50"
               >
                 Reabrir mês
               </button>
@@ -490,9 +490,9 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
       {dados?.permissoes.podeGerenciarAdm &&
         (pendenciasMeses.mesAnteriorAberto ||
           pendenciasMeses.mesAtualNaoAberto) && (
-          <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+          <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-center text-xs text-amber-950">
             {pendenciasMeses.mesAnteriorAberto && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col items-center justify-center gap-2">
                 <p>
                   <strong>Atenção ADM:</strong> o caixa de{" "}
                   <strong>
@@ -527,7 +527,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
               </div>
             )}
             {pendenciasMeses.mesAtualNaoAberto && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col items-center justify-center gap-2">
                 <p>
                   <strong>Mês atual não aberto:</strong> o caixa de{" "}
                   <strong>
