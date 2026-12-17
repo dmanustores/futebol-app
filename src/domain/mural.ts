@@ -41,6 +41,7 @@ const TIPOS_SUBSTITUIVEIS = new Set([
 
 const MARGEM_ANTES_ABERTURA_MS = 36 * 60 * 60 * 1000; // cobre quinta (véspera da abertura)
 const JANELA_POS_JOGO_RESUMO_MS = 36 * 60 * 60 * 1000; // mantém campeão na terça, limpa na quarta
+const SETE_DIAS_MS = 7 * 24 * 60 * 60 * 1000;
 
 function mesmoDiaCivilNoFuso(a: Date, b: Date, fuso: string): boolean {
   const pa = obterPartesNoFuso(a, fuso);
@@ -63,15 +64,31 @@ export function filtrarAvisosMural<T extends AvisoMuralBase>(
     fuso?: string;
     rodada: RodadaCalculada;
     statusJogoAtual?: string | null;
+    ultimoJogoEncerradoDataHora?: string | null;
   },
 ): T[] {
   const agora = opcoes.agora ?? new Date();
   const fuso = opcoes.fuso ?? "America/Sao_Paulo";
-  const { rodada, statusJogoAtual } = opcoes;
+  const { rodada, statusJogoAtual, ultimoJogoEncerradoDataHora } = opcoes;
 
   const agoraMs = agora.getTime();
   const inicioCicloMs =
     rodada.dataHoraAbertura.getTime() - MARGEM_ANTES_ABERTURA_MS;
+  const fimRodadaAnteriorMs =
+    rodada.dataHoraJogo.getTime() +
+    TOLERANCIA_ENCERRAMENTO_JOGO_MS -
+    SETE_DIAS_MS;
+  const fimUltimoEncerradoMs = ultimoJogoEncerradoDataHora
+    ? new Date(ultimoJogoEncerradoDataHora).getTime() +
+      TOLERANCIA_ENCERRAMENTO_JOGO_MS
+    : Number.NEGATIVE_INFINITY;
+  const inicioMinimoPreJogoMs = Math.max(
+    inicioCicloMs,
+    fimRodadaAnteriorMs,
+    Number.isFinite(fimUltimoEncerradoMs)
+      ? fimUltimoEncerradoMs
+      : Number.NEGATIVE_INFINITY,
+  );
 
   const ehDiaDoJogo = mesmoDiaCivilNoFuso(agora, rodada.dataHoraJogo, fuso);
   const ehDiaAbertura = mesmoDiaCivilNoFuso(
@@ -100,6 +117,10 @@ export function filtrarAvisosMural<T extends AvisoMuralBase>(
 
     if (aviso.tipo === "partidas_resumo") {
       if (agoraMs - criadoMs > JANELA_POS_JOGO_RESUMO_MS) {
+        return false;
+      }
+    } else if (TIPOS_PRE_JOGO.has(aviso.tipo)) {
+      if (criadoMs < inicioMinimoPreJogoMs) {
         return false;
       }
     } else if (criadoMs < inicioCicloMs) {

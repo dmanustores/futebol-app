@@ -137,7 +137,7 @@ function MuralAvisosConteudo({
   if (grupos.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+    <section className="flex flex-1 flex-col rounded-2xl border border-[#e2e8f0] bg-white p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
           Mural de avisos
@@ -189,7 +189,7 @@ function MuralAvisosConteudo({
         </div>
       )}
 
-      <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#081636]">
+      <div className="flex-1 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#081636] xl:max-h-[340px] xl:overflow-y-auto">
         {carregando ? (
           <AppLoader mensagem="Carregando avisos..." compacto />
         ) : avisos.length === 0 ? (

@@ -90,16 +90,14 @@ async function InicioConteudo() {
 
   return (
     <PageContainer variante="padrao" className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
-        <div className="space-y-6 xl:col-span-6">
-          {/* Hero Card de boas-vindas */}
+      {/* Hero Card de boas-vindas em largura total no topo */}
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
             <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
               Olá, {primeiroNome}!
             </h1>
-            <p className="max-w-md text-sm text-[#c5d5e9]">
+            <p className="max-w-2xl text-sm text-[#c5d5e9]">
               {fraseBoasVindas}
             </p>
           </div>
@@ -111,41 +109,43 @@ async function InicioConteudo() {
         </div>
       </section>
 
-      {/* Hub 2x2 estilo app nativo com gradientes sincronizado com o grupo ativo */}
-      <AcessoRapidoInicioClient
-        grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
-      />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-stretch">
+        <div className="flex flex-col gap-6 xl:col-span-6">
+          {/* Hub 2x2 estilo app nativo com gradientes sincronizado com o grupo ativo */}
+          <AcessoRapidoInicioClient
+            grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
+          />
 
-      {/* Notificações push bem acima para garantir que o jogador ative */}
-      <NotificacoesPushCard />
+          {/* Notificações push bem acima para garantir que o jogador ative */}
+          <NotificacoesPushCard />
 
-      {/* Card Sua Temporada filtrado pelo grupo ativo */}
-      <SuaTemporadaInicioClient
-        grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
-        statsPorGrupo={statsPorGrupo}
-        statsFallback={
-          statsFallback ??
-          statsPorGrupo[grupos[0]?.id ?? ""] ?? {
-            ano: new Date().getFullYear(),
-            apelido: primeiroNome,
-            posicao: "linha",
-            grupoId: null,
-            grupoNome: null,
-            rodadas: 0,
-            partidas: 0,
-            vitorias: 0,
-            empates: 0,
-            derrotas: 0,
-            gols: 0,
-            assistencias: 0,
-            aproveitamento: 0,
-            participacoesGol: 0,
-          }
-        }
-      />
+          {/* Card Sua Temporada filtrado pelo grupo ativo */}
+          <SuaTemporadaInicioClient
+            grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
+            statsPorGrupo={statsPorGrupo}
+            statsFallback={
+              statsFallback ??
+              statsPorGrupo[grupos[0]?.id ?? ""] ?? {
+                ano: new Date().getFullYear(),
+                apelido: primeiroNome,
+                posicao: "linha",
+                grupoId: null,
+                grupoNome: null,
+                rodadas: 0,
+                partidas: 0,
+                vitorias: 0,
+                empates: 0,
+                derrotas: 0,
+                gols: 0,
+                assistencias: 0,
+                aproveitamento: 0,
+                participacoesGol: 0,
+              }
+            }
+          />
         </div>
 
-        <div className="space-y-6 xl:col-span-6">
+        <div className="flex flex-col gap-6 xl:col-span-6">
           {/* Seus grupos (cards compactos expansíveis) */}
           <SeusGruposInicioClient
             isSuperadmin={usuario.is_superadmin}
@@ -186,9 +186,9 @@ async function InicioConteudo() {
             })}
           />
 
-      <MuralAvisosClient
-        grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
-      />
+          <MuralAvisosClient
+            grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
+          />
         </div>
       </div>
     </PageContainer>

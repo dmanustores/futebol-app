@@ -241,4 +241,69 @@ describe("Filtro do mural de avisos por ciclo e dia do jogo", () => {
     });
     assert.deepEqual(depoisDoJogo, []);
   });
+
+  it("oculta avisos pré-jogo da semana anterior mesmo com dias_abertura_lista=7 ou mudança de dia do jogo", () => {
+    // Cenário 1: abertura 7 dias antes (segunda 11h para segunda seguinte)
+    const config7Dias = {
+      dia_jogo: 1,
+      hora_jogo: "19:00",
+      dias_abertura_lista: 7,
+      hora_abertura: "11:00",
+    };
+    const tercaPosJogo = new Date("2026-12-08T10:00:00-03:00");
+    const rodada7Dias = calcularRodadaAtual(tercaPosJogo, config7Dias, FUSO);
+
+    const avisosSemanaPassada = [
+      {
+        id: "times-passado",
+        tipo: "times_confirmados",
+        texto: "Times sorteados!",
+        criado_em: "2026-12-07T16:35:00-03:00",
+      },
+    ];
+    assert.deepEqual(
+      filtrarAvisosMural(avisosSemanaPassada, {
+        agora: tercaPosJogo,
+        fuso: FUSO,
+        rodada: rodada7Dias,
+        statusJogoAtual: "aberto",
+      }),
+      [],
+    );
+
+    // Cenário 2: grupo mudou de domingo (13/12 encerrado) para quinta (17/12 aberto)
+    const configQuinta = {
+      dia_jogo: 4,
+      hora_jogo: "19:00",
+      dias_abertura_lista: 3,
+      hora_abertura: "11:00",
+    };
+    const quintaManha = new Date("2026-12-17T09:00:00-03:00");
+    const rodadaQuinta = calcularRodadaAtual(quintaManha, configQuinta, FUSO);
+
+    const avisosDomingo = [
+      {
+        id: "times-domingo",
+        tipo: "times_confirmados",
+        texto: "Times de domingo!",
+        criado_em: "2026-12-13T18:47:00-03:00",
+      },
+      {
+        id: "lista-quinta",
+        tipo: "lista_aberta",
+        texto: "Lista de quinta!",
+        criado_em: "2026-12-14T11:01:00-03:00",
+      },
+    ];
+    assert.deepEqual(
+      filtrarAvisosMural(avisosDomingo, {
+        agora: quintaManha,
+        fuso: FUSO,
+        rodada: rodadaQuinta,
+        statusJogoAtual: "aberto",
+        ultimoJogoEncerradoDataHora: "2026-12-13T22:00:00.000Z", // 13/12 19:00 BRT
+      }),
+      [],
+    );
+  });
 });

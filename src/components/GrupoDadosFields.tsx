@@ -545,7 +545,8 @@ export function GrupoDadosFields({
           const suplentesAtual = valores.vagas_suplentes ?? 5;
           return (
           <>
-        <div className="flex flex-col justify-end sm:col-span-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:col-span-2 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col justify-end sm:col-span-2 lg:col-span-1">
           <label
             htmlFor={`${idPrefixo}-quantidade-times`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
@@ -574,7 +575,7 @@ export function GrupoDadosFields({
           </select>
         </div>
 
-        <div className="flex flex-col justify-end">
+        <div className="flex min-w-0 flex-col justify-end lg:col-span-1">
           <label
             htmlFor={`${idPrefixo}-jogadores-linha`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
@@ -623,7 +624,7 @@ export function GrupoDadosFields({
           </select>
         </div>
 
-        <div className="flex flex-col justify-end">
+        <div className="flex min-w-0 flex-col justify-end lg:col-span-1">
           <label
             htmlFor={`${idPrefixo}-vagas-suplentes`}
             className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
@@ -649,6 +650,7 @@ export function GrupoDadosFields({
               = {titularesAtual + suplentesAtual} vagas
             </strong>
           </p>
+        </div>
         </div>
 
         <div className="min-w-0 sm:col-span-2">

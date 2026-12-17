@@ -671,7 +671,7 @@ export function MinhaInscricaoClient() {
       : null;
 
   return (
-    <PageContainer variante="padrao" className="space-y-5">
+    <PageContainer variante="estreito" className="space-y-5">
       <VoltarMaisTopo />
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
       <ConfirmDialog
@@ -701,26 +701,29 @@ export function MinhaInscricaoClient() {
           Nenhum jogo encontrado para este grupo.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-          {/* Hero do Jogo */}
-          <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm lg:col-span-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
-              Rodada atual
-            </p>
-            <p className="mt-1 text-lg font-extrabold capitalize tracking-tight text-white">
-              {formatarDataHoraFuso(jogo.data_hora, fuso)}
-            </p>
-            <p className="mt-1 text-xs text-[#c5d5e9]">
-              Valor:{" "}
-              <strong className="text-white">
+        <section className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xs">
+          {/* Cabeçalho azul integrado ao card único */}
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white sm:px-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
+                Rodada atual
+              </p>
+              <p className="mt-1 text-lg font-extrabold capitalize tracking-tight text-white">
+                {formatarDataHoraFuso(jogo.data_hora, fuso)}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-xl border border-[#38c6ff]/30 bg-[#071e52] px-3 py-1.5 font-extrabold text-white">
                 R$ {jogo.valor.toFixed(2).replace(".", ",")}
-              </strong>{" "}
-              · Vagas: {jogo.titulares}/{jogo.vagas_titulares ?? 15} titulares,{" "}
-              {jogo.suplentes}/{jogo.vagas_suplentes ?? 5} suplentes
-            </p>
-          </section>
+              </span>
+              <span className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 font-medium text-[#c5d5e9]">
+                {jogo.titulares}/{jogo.vagas_titulares ?? 15} titulares ·{" "}
+                {jogo.suplentes}/{jogo.vagas_suplentes ?? 5} suplentes
+              </span>
+            </div>
+          </div>
 
-          <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 lg:col-span-7">
+          <div className="space-y-4 p-5 sm:p-6">
             {!dados?.permissoes.podeInscrever ? (
               <p className="text-sm text-[#5a6270]">
                 Você está visualizando este grupo como Superadmin, sem cadastro de
@@ -1448,8 +1451,8 @@ export function MinhaInscricaoClient() {
                 </button>
               </div>
             )}
-          </section>
-        </div>
+          </div>
+        </section>
       )}
       <VoltarMaisRodape />
     </PageContainer>

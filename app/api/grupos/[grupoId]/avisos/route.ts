@@ -41,18 +41,30 @@ export async function GET(
   const fuso = grupoRes.data?.fuso || "America/Sao_Paulo";
   const rodada = calcularRodadaAtual(agora, grupoRes.data?.config, fuso);
 
-  const { data: jogoAtual } = await db
-    .from("jogos")
-    .select("status")
-    .eq("grupo_id", grupoId)
-    .eq("data_hora", rodada.dataHoraJogo.toISOString())
-    .maybeSingle();
+  const [jogoAtualRes, ultimoEncerradoRes] = await Promise.all([
+    db
+      .from("jogos")
+      .select("status")
+      .eq("grupo_id", grupoId)
+      .eq("data_hora", rodada.dataHoraJogo.toISOString())
+      .maybeSingle(),
+    db
+      .from("jogos")
+      .select("data_hora")
+      .eq("grupo_id", grupoId)
+      .in("status", ["encerrado", "cancelado"])
+      .lt("data_hora", rodada.dataHoraJogo.toISOString())
+      .order("data_hora", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   const avisosFiltrados = filtrarAvisosMural(avisosRes.data ?? [], {
     agora,
     fuso,
     rodada,
-    statusJogoAtual: jogoAtual?.status ?? null,
+    statusJogoAtual: jogoAtualRes.data?.status ?? null,
+    ultimoJogoEncerradoDataHora: ultimoEncerradoRes.data?.data_hora ?? null,
   });
 
   const baseUrl = obterBaseUrlRequisicao(request);

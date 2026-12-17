@@ -34,7 +34,7 @@ function SuaTemporadaConteudo({
     grupos.find((g) => g.id === grupoAtivoId)?.nome ?? statsTemporada.grupoNome;
 
   return (
-    <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
+    <section className="flex flex-1 flex-col justify-between rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-widest text-[#0066e6]">
