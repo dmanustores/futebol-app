@@ -1,7 +1,15 @@
 import { connection } from "next/server";
-import { ehLogSistemaOuSuperadmin } from "@/src/domain/logs";
+import {
+  ACOES_SISTEMA_OU_SUPERADMIN,
+  classificarCategoriaLog,
+  ehLogSistemaOuSuperadmin,
+} from "@/src/domain/logs";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+
+const ACOES_SISTEMA_SQL_LIST = `(${Array.from(ACOES_SISTEMA_OU_SUPERADMIN)
+  .map((a) => `"${a}"`)
+  .join(",")})`;
 
 /**
  * GET /api/grupos/[grupoId]/logs
@@ -63,8 +71,9 @@ export async function GET(
         "id, acao, entidade, entidade_id, antes, depois, criado_em, usuario_id, usuarios(nome)",
       )
       .eq("grupo_id", grupoId)
+      .not("acao", "in", ACOES_SISTEMA_SQL_LIST)
       .order("criado_em", { ascending: false })
-      .limit(250),
+      .limit(300),
   );
 
   const querySistema = ehSuperadmin
@@ -102,8 +111,13 @@ export async function GET(
     };
   };
 
-  const logs = (grupoRes.data ?? [])
-    .filter((item) => !ehLogSistemaOuSuperadmin(item))
+  const logsOperacionais = grupoRes.data ?? [];
+  const logsUsuarios = logsOperacionais
+    .filter((item) => classificarCategoriaLog(item) === "usuario")
+    .slice(0, 150)
+    .map(mapearLog);
+  const logsAdm = logsOperacionais
+    .filter((item) => classificarCategoriaLog(item) === "adm")
     .slice(0, 150)
     .map(mapearLog);
 
@@ -115,7 +129,8 @@ export async function GET(
     : [];
 
   return jsonOk({
-    logs,
+    logsUsuarios,
+    logsAdm,
     logsSistema,
     podeVerLogsSistema: ehSuperadmin,
   });

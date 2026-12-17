@@ -545,11 +545,11 @@ export function GrupoDadosFields({
           const suplentesAtual = valores.vagas_suplentes ?? 5;
           return (
           <>
-        <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:col-span-2 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col justify-end sm:col-span-2 lg:col-span-1">
+        <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col justify-start">
           <label
             htmlFor={`${idPrefixo}-quantidade-times`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
           >
             Quantidade de times
           </label>
@@ -575,10 +575,10 @@ export function GrupoDadosFields({
           </select>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-end lg:col-span-1">
+        <div className="flex min-w-0 flex-col justify-start">
           <label
             htmlFor={`${idPrefixo}-jogadores-linha`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
           >
             Formação por time ({qtdTimes} times: {letrasLabel})
           </label>
@@ -624,10 +624,10 @@ export function GrupoDadosFields({
           </select>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-end lg:col-span-1">
+        <div className="flex min-w-0 flex-col justify-start">
           <label
             htmlFor={`${idPrefixo}-vagas-suplentes`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
           >
             Vagas na fila de suplentes (0 = fechada)
           </label>
@@ -651,12 +651,11 @@ export function GrupoDadosFields({
             </strong>
           </p>
         </div>
-        </div>
 
-        <div className="min-w-0 sm:col-span-2">
+        <div className="flex min-w-0 flex-col justify-start">
           <label
             htmlFor={`${idPrefixo}-dias-abertura`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
           >
             Dias para liberar a lista
           </label>
@@ -670,7 +669,7 @@ export function GrupoDadosFields({
                 Math.max(3, Math.min(7, Number(e.target.value) || 3)),
               )
             }
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs"
+            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           >
             {[3, 4, 5, 6, 7].map((dias) => {
               const diaJogoBase = valores.dia_jogo ?? 1;
@@ -691,10 +690,10 @@ export function GrupoDadosFields({
           </p>
         </div>
 
-        <div className="flex flex-col justify-start">
+        <div className="flex min-w-0 flex-col justify-start">
           <label
             htmlFor={`${idPrefixo}-hora-fechamento`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
           >
             Fechamento da lista (dia do jogo)
           </label>
@@ -723,10 +722,10 @@ export function GrupoDadosFields({
           )}
         </div>
 
-        <div className="flex flex-col justify-start">
+        <div className="flex min-w-0 flex-col justify-start">
           <label
             htmlFor={`${idPrefixo}-hora-sorteio`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
           >
             Horário do sorteio automático (dia do jogo)
           </label>
@@ -754,6 +753,7 @@ export function GrupoDadosFields({
               {erroCampo("hora_sorteio")}
             </p>
           )}
+        </div>
         </div>
 
         <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270] sm:col-span-2">

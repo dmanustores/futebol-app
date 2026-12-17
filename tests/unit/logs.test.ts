@@ -1,9 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ehLogSistemaOuSuperadmin } from "../../src/domain/logs.ts";
+import {
+  classificarCategoriaLog,
+  ehLogSistemaOuSuperadmin,
+} from "../../src/domain/logs.ts";
 
 describe("Classificação de logs do grupo vs sistema/Superadmin", () => {
-  it("classifica ações exclusivas de Superadmin e sistema no card de atualizações do sistema", () => {
+  it("classifica ações exclusivas de Superadmin e rotinas automáticas como sistema", () => {
     assert.equal(
       ehLogSistemaOuSuperadmin({
         acao: "erro_sistema_atualizado",
@@ -46,9 +49,23 @@ describe("Classificação de logs do grupo vs sistema/Superadmin", () => {
       }),
       true,
     );
+    assert.equal(
+      ehLogSistemaOuSuperadmin({
+        acao: "comprovante_limpo_quarta",
+        entidade: "pagamentos",
+      }),
+      true,
+    );
+    assert.equal(
+      ehLogSistemaOuSuperadmin({
+        acao: "lista_aberta_automaticamente",
+        entidade: "jogos",
+      }),
+      true,
+    );
   });
 
-  it("mantém ações de jogador, ADM e fiscal do grupo no log normal", () => {
+  it("mantém ações de jogador, ADM e fiscal do grupo no log operacional", () => {
     assert.equal(
       ehLogSistemaOuSuperadmin({
         acao: "comprovante_enviado",
@@ -76,6 +93,51 @@ describe("Classificação de logs do grupo vs sistema/Superadmin", () => {
         entidade: "grupos",
       }),
       false,
+    );
+  });
+
+  it("separa corretamente em usuario, adm e sistema", () => {
+    assert.equal(
+      classificarCategoriaLog({
+        acao: "comprovante_enviado",
+        entidade: "pagamentos",
+      }),
+      "usuario",
+    );
+    assert.equal(
+      classificarCategoriaLog({
+        acao: "inscricao_cancelada",
+        entidade: "inscricoes",
+      }),
+      "usuario",
+    );
+    assert.equal(
+      classificarCategoriaLog({
+        acao: "pix_analise_ok",
+        entidade: "pagamentos_pix_fluxo",
+      }),
+      "usuario",
+    );
+    assert.equal(
+      classificarCategoriaLog({
+        acao: "sorteio_confirmado",
+        entidade: "sorteios",
+      }),
+      "adm",
+    );
+    assert.equal(
+      classificarCategoriaLog({
+        acao: "estrelas_atualizadas",
+        entidade: "membros",
+      }),
+      "adm",
+    );
+    assert.equal(
+      classificarCategoriaLog({
+        acao: "comprovante_limpo_quarta",
+        entidade: "pagamentos",
+      }),
+      "sistema",
     );
   });
 });

@@ -89,6 +89,10 @@ function formatarDetalhesLog(l: LogItem): string {
   return JSON.stringify(l.depois);
 }
 
+type AbaLogs = "usuarios" | "adm" | "sistema";
+
+const LIMITE_INICIAL_POR_ABA = 25;
+
 export function LogsGestaoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
@@ -100,10 +104,12 @@ export function LogsGestaoClient() {
     [gruposCtx],
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
-  const [logs, setLogs] = useState<LogItem[]>([]);
+  const [logsUsuarios, setLogsUsuarios] = useState<LogItem[]>([]);
+  const [logsAdm, setLogsAdm] = useState<LogItem[]>([]);
   const [logsSistema, setLogsSistema] = useState<LogItem[]>([]);
   const [podeVerLogsSistema, setPodeVerLogsSistema] = useState(false);
-  const [sistemaAberto, setSistemaAberto] = useState(true);
+  const [abaAtiva, setAbaAtiva] = useState<AbaLogs>("usuarios");
+  const [limiteVisivel, setLimiteVisivel] = useState(LIMITE_INICIAL_POR_ABA);
   const [acaoFiltro, setAcaoFiltro] = useState("");
   const [deFiltro, setDeFiltro] = useState("");
   const [ateFiltro, setAteFiltro] = useState("");
@@ -121,9 +127,11 @@ export function LogsGestaoClient() {
         const res = await fetch(`/api/grupos/${idGrupo}/logs${qs}`);
         const data = await res.json();
         if (res.ok) {
-          setLogs(data.logs ?? []);
+          setLogsUsuarios(data.logsUsuarios ?? []);
+          setLogsAdm(data.logsAdm ?? []);
           setLogsSistema(data.logsSistema ?? []);
           setPodeVerLogsSistema(Boolean(data.podeVerLogsSistema));
+          setLimiteVisivel(LIMITE_INICIAL_POR_ABA);
         }
       } finally {
         setCarregando(false);
@@ -143,6 +151,45 @@ export function LogsGestaoClient() {
       ativo = false;
     };
   }, [grupoId, buscar]);
+
+  const abaEfetiva: AbaLogs =
+    abaAtiva === "sistema" && !podeVerLogsSistema ? "usuarios" : abaAtiva;
+
+  const configAba = useMemo(() => {
+    if (abaEfetiva === "adm") {
+      return {
+        titulo: "Ações de ADM / Fiscal",
+        descricao:
+          "Aprovações, estrelas, sorteios, financeiro, partidas e configurações.",
+        itens: logsAdm,
+        vazio: "Nenhuma ação de ADM ou Fiscal encontrada para os filtros.",
+      };
+    }
+    if (abaEfetiva === "sistema") {
+      return {
+        titulo: "Sistema e Superadmin",
+        descricao:
+          "Rotinas automáticas do sistema e ações exclusivas de Superadmin.",
+        itens: logsSistema,
+        vazio: "Nenhum registro de sistema ou Superadmin encontrado.",
+      };
+    }
+    return {
+      titulo: "Ações de usuários",
+      descricao:
+        "Inscrições, envios de comprovante, convidados e ajustes de perfil.",
+      itens: logsUsuarios,
+      vazio: "Nenhuma ação de usuário encontrada para os filtros selecionados.",
+    };
+  }, [abaEfetiva, logsAdm, logsSistema, logsUsuarios]);
+
+  const itensVisiveis = configAba.itens.slice(0, limiteVisivel);
+  const restantes = Math.max(0, configAba.itens.length - itensVisiveis.length);
+
+  const selecionarAba = (aba: AbaLogs) => {
+    setAbaAtiva(aba);
+    setLimiteVisivel(LIMITE_INICIAL_POR_ABA);
+  };
 
   return (
     <div className="space-y-5">
@@ -218,72 +265,102 @@ export function LogsGestaoClient() {
         </button>
       </form>
 
+      <div
+        role="tablist"
+        aria-label="Categorias de logs"
+        className="flex flex-wrap gap-2"
+      >
+        {(
+          [
+            {
+              id: "usuarios" as const,
+              label: "Usuários",
+              total: logsUsuarios.length,
+            },
+            {
+              id: "adm" as const,
+              label: "ADM / Fiscal",
+              total: logsAdm.length,
+            },
+            ...(podeVerLogsSistema
+              ? [
+                  {
+                    id: "sistema" as const,
+                    label: "Sistema / Superadmin",
+                    total: logsSistema.length,
+                  },
+                ]
+              : []),
+          ] satisfies Array<{ id: AbaLogs; label: string; total: number }>
+        ).map((aba) => {
+          const ativa = abaEfetiva === aba.id;
+          return (
+            <button
+              key={aba.id}
+              type="button"
+              role="tab"
+              aria-selected={ativa}
+              onClick={() => selecionarAba(aba.id)}
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition sm:flex-initial ${
+                ativa
+                  ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
+                  : "border-[#e2e8f0] bg-white text-[#475569] hover:bg-[#f8fafc]"
+              }`}
+            >
+              <span>{aba.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  ativa
+                    ? "bg-white/20 text-white"
+                    : "bg-[#f1f5f9] text-[#475569]"
+                }`}
+              >
+                {aba.total}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <section className="rounded-2xl border border-[#e2e8f0] bg-white">
-        {podeVerLogsSistema && (
-          <div className="flex items-center justify-between gap-2 border-b border-[#e2e8f0] px-4 py-3">
-            <div>
-              <h2 className="text-sm font-extrabold text-[#1a1a2e]">
-                Logs do grupo
-              </h2>
-              <p className="text-xs text-[#5a6270]">
-                Ações de jogadores, gestão e partidas do grupo.
-              </p>
-            </div>
-            <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-bold text-[#475569]">
-              {logs.length}
-            </span>
+        <div className="flex items-center justify-between gap-2 border-b border-[#e2e8f0] px-4 py-3">
+          <div className="min-w-0">
+            <h2 className="text-sm font-extrabold text-[#1a1a2e]">
+              {configAba.titulo}
+            </h2>
+            <p className="text-xs text-[#5a6270]">{configAba.descricao}</p>
           </div>
-        )}
+          <span className="shrink-0 rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-bold text-[#475569]">
+            {configAba.itens.length}
+          </span>
+        </div>
+
         {carregando ? (
           <div className="p-5">
             <AppLoader mensagem="Carregando logs..." />
           </div>
         ) : (
-          <ListaLogsConteudo
-            itens={logs}
-            mensagemVazio="Nenhum registro encontrado para os filtros selecionados."
-          />
+          <>
+            <ListaLogsConteudo
+              itens={itensVisiveis}
+              mensagemVazio={configAba.vazio}
+            />
+            {restantes > 0 && (
+              <div className="border-t border-[#e2e8f0] p-3 text-center">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLimiteVisivel((v) => v + LIMITE_INICIAL_POR_ABA)
+                  }
+                  className="inline-flex h-9 items-center justify-center rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-4 text-xs font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
+                >
+                  Carregar mais ({restantes} restantes)
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
-
-      {podeVerLogsSistema && (
-        <section className="rounded-2xl border border-[#bfdbfe] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] px-4 py-3">
-            <div className="min-w-0">
-              <h2 className="text-sm font-extrabold text-[#1a1a2e]">
-                Atualizações do sistema
-              </h2>
-              <p className="text-xs text-[#5a6270]">
-                Comandos e ajustes de Superadmin e rotinas automáticas do sistema.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-bold text-[#0066e6]">
-                {logsSistema.length}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSistemaAberto((v) => !v)}
-                className="rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9]"
-              >
-                {sistemaAberto ? "Ocultar" : "Mostrar"}
-              </button>
-            </div>
-          </div>
-
-          {sistemaAberto &&
-            (carregando ? (
-              <div className="p-5">
-                <AppLoader mensagem="Carregando atualizações do sistema..." />
-              </div>
-            ) : (
-              <ListaLogsConteudo
-                itens={logsSistema}
-                mensagemVazio="Nenhuma atualização do sistema encontrada para os filtros selecionados."
-              />
-            ))}
-        </section>
-      )}
     </div>
   );
 }
