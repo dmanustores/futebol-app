@@ -124,3 +124,74 @@ export function calcularResumoFinanceiro(
     quantidadeContestados,
   };
 }
+
+export const STATUS_RODADAS_ANTERIORES_FINANCEIRO = [
+  "fechado",
+  "sorteado",
+  "encerrado",
+] as const;
+
+export const DIAS_RETENCAO_RODADAS_FINANCEIRO = 90;
+export const LIMITE_RODADAS_ANTERIORES_FINANCEIRO = 12;
+
+export interface RodadaFinanceiroItem {
+  id: string;
+  data_hora: string;
+  valor: number;
+  status: string;
+}
+
+const STATUS_VALIDOS_SET = new Set<string>(
+  STATUS_RODADAS_ANTERIORES_FINANCEIRO,
+);
+
+/**
+ * Filtra, ordena (mais recente primeiro) e limita até 12 rodadas dos últimos 90 dias
+ * com status fechado, sorteado ou encerrado, excluindo o jogo da rodada atual.
+ */
+export function selecionarRodadasAnterioresFinanceiro(
+  jogos: Array<{
+    id: string;
+    data_hora: string;
+    valor: number | string;
+    status: string;
+  }>,
+  params: {
+    agora?: Date;
+    dataHoraJogoAtualIso?: string | null;
+    jogoAtualId?: string | null;
+    limite?: number;
+  } = {},
+): RodadaFinanceiroItem[] {
+  const agoraMs = (params.agora ?? new Date()).getTime();
+  const limiteAntigoMs =
+    agoraMs - DIAS_RETENCAO_RODADAS_FINANCEIRO * 24 * 60 * 60 * 1000;
+  const limite = params.limite ?? LIMITE_RODADAS_ANTERIORES_FINANCEIRO;
+  const dataAtualMs = params.dataHoraJogoAtualIso
+    ? new Date(params.dataHoraJogoAtualIso).getTime()
+    : null;
+
+  return jogos
+    .filter((j) => {
+      if (!STATUS_VALIDOS_SET.has(j.status)) return false;
+      if (params.jogoAtualId && j.id === params.jogoAtualId) return false;
+      const ms = new Date(j.data_hora).getTime();
+      if (!Number.isFinite(ms)) return false;
+      if (ms < limiteAntigoMs) return false;
+      if (dataAtualMs !== null && Number.isFinite(dataAtualMs) && ms === dataAtualMs) {
+        return false;
+      }
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        new Date(b.data_hora).getTime() - new Date(a.data_hora).getTime(),
+    )
+    .slice(0, limite)
+    .map((j) => ({
+      id: j.id,
+      data_hora: j.data_hora,
+      valor: Number(j.valor),
+      status: j.status,
+    }));
+}

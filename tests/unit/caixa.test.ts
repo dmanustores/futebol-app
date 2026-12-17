@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  avaliarPendenciasMesesCaixa,
   calcularIntervaloMesNoFuso,
   calcularResumoCaixaMes,
   formatarMesReferencia,
@@ -58,5 +59,34 @@ describe("Regras do caixa mensal", () => {
     // 01/12/2026 00:00 BRT = 03:00 UTC; 01/01/2027 00:00 BRT = 03:00 UTC
     assert.equal(inicioIso, "2026-12-01T03:00:00.000Z");
     assert.equal(fimIso, "2027-01-01T03:00:00.000Z");
+  });
+
+  it("detecta mês anterior aberto e mês atual não aberto usando apenas mesesDisponiveis", () => {
+    const pendentes = avaliarPendenciasMesesCaixa({
+      mesesDisponiveis: [
+        { ano: 2026, mes: 11, status: "aberto" },
+      ],
+      anoAtual: 2026,
+      mesAtual: 12,
+    });
+
+    assert.deepEqual(pendentes, {
+      mesAnteriorAberto: { ano: 2026, mes: 11 },
+      mesAtualNaoAberto: { ano: 2026, mes: 12 },
+    });
+
+    const emDia = avaliarPendenciasMesesCaixa({
+      mesesDisponiveis: [
+        { ano: 2026, mes: 11, status: "fechado" },
+        { ano: 2026, mes: 12, status: "aberto" },
+      ],
+      anoAtual: 2026,
+      mesAtual: 12,
+    });
+
+    assert.deepEqual(emDia, {
+      mesAnteriorAberto: null,
+      mesAtualNaoAberto: null,
+    });
   });
 });

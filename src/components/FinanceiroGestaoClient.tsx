@@ -79,6 +79,20 @@ interface CreditosGrupoResponse {
   };
 }
 
+interface RodadaAnteriorItem {
+  id: string;
+  data_hora: string;
+  valor: number;
+  status: string;
+}
+
+function formatarStatusRodada(status: string): string {
+  if (status === "encerrado") return "Encerrada";
+  if (status === "fechado") return "Fechada";
+  if (status === "sorteado") return "Sorteada";
+  return status;
+}
+
 function urlEhPdf(url: string): boolean {
   try {
     return new URL(url).pathname.toLowerCase().endsWith(".pdf");
@@ -106,6 +120,15 @@ export function FinanceiroGestaoClient() {
   });
   const [fuso, setFuso] = useState("America/Sao_Paulo");
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
+  const [jogoAtualId, setJogoAtualId] = useState<string | null>(null);
+  const [rodadasAnteriores, setRodadasAnteriores] = useState<
+    RodadaAnteriorItem[]
+  >([]);
+  const [rodadaSelecionadaId, setRodadaSelecionadaId] =
+    useState<string>("atual");
+  const [dadosUltimaEncerrada, setDadosUltimaEncerrada] =
+    useState<FinanceiroResponse | null>(null);
+  const [carregandoRodada, setCarregandoRodada] = useState(false);
   const [creditosDados, setCreditosDados] =
     useState<CreditosGrupoResponse | null>(null);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
@@ -147,10 +170,13 @@ export function FinanceiroGestaoClient() {
 
   const carregar = useCallback(async (idGrupo: string) => {
     const seq = ++loadSeqRef.current;
+    setRodadaSelecionadaId("atual");
+    setDadosUltimaEncerrada(null);
     try {
-      const [resJogo, resCred] = await Promise.all([
+      const [resJogo, resCred, resRodadas] = await Promise.all([
         fetch(`/api/grupos/${idGrupo}/jogo-atual`),
         fetch(`/api/grupos/${idGrupo}/creditos`),
+        fetch(`/api/grupos/${idGrupo}/financeiro/rodadas`),
       ]);
       if (seq !== loadSeqRef.current) return;
 
@@ -163,12 +189,25 @@ export function FinanceiroGestaoClient() {
         setCreditosDados(null);
       }
 
+      let listaRodadas: RodadaAnteriorItem[] = [];
+      if (resRodadas.ok) {
+        const jsonRodadas = (await resRodadas.json()) as {
+          rodadas?: RodadaAnteriorItem[];
+        };
+        listaRodadas = jsonRodadas.rodadas ?? [];
+      }
+      if (seq === loadSeqRef.current) {
+        setRodadasAnteriores(listaRodadas);
+      }
+
       const jsonJogo = await resJogo.json();
       if (seq !== loadSeqRef.current) return;
       if (!resJogo.ok || !jsonJogo.jogo?.id) {
+        setJogoAtualId(null);
         setDados(null);
         return;
       }
+      setJogoAtualId(jsonJogo.jogo.id as string);
       setFuso(jsonJogo.grupo?.fuso || "America/Sao_Paulo");
 
       const resFin = await fetch(`/api/jogos/${jsonJogo.jogo.id}/financeiro`);
@@ -180,7 +219,28 @@ export function FinanceiroGestaoClient() {
         setToastMsg(jsonFin.erro || "Erro ao carregar financeiro.");
         return;
       }
-      setDados(jsonFin as FinanceiroResponse);
+      const finAtual = jsonFin as FinanceiroResponse;
+      setDados(finAtual);
+
+      const atualVazia =
+        finAtual.pagamentos.length === 0 &&
+        finAtual.resumo.quantidadePagosPix === 0 &&
+        finAtual.resumo.quantidadeLocal === 0 &&
+        finAtual.resumo.quantidadePendentes === 0 &&
+        finAtual.resumo.quantidadeContestados === 0;
+
+      const ultimaEncerrada = listaRodadas.find(
+        (r) => r.status === "encerrado",
+      );
+      if (atualVazia && ultimaEncerrada) {
+        const resUltima = await fetch(
+          `/api/jogos/${ultimaEncerrada.id}/financeiro`,
+        );
+        if (seq !== loadSeqRef.current) return;
+        if (resUltima.ok) {
+          setDadosUltimaEncerrada((await resUltima.json()) as FinanceiroResponse);
+        }
+      }
     } catch {
       if (seq === loadSeqRef.current) {
         setToastTipo("erro");
@@ -192,6 +252,38 @@ export function FinanceiroGestaoClient() {
       }
     }
   }, []);
+
+  const selecionarRodada = useCallback(
+    async (destino: string) => {
+      const alvoId = destino === "atual" ? jogoAtualId : destino;
+      if (!alvoId) return;
+      const seq = ++loadSeqRef.current;
+      setRodadaSelecionadaId(destino);
+      setCarregandoRodada(true);
+      try {
+        const resFin = await fetch(`/api/jogos/${alvoId}/financeiro`);
+        if (seq !== loadSeqRef.current) return;
+        const jsonFin = await resFin.json();
+        if (seq !== loadSeqRef.current) return;
+        if (!resFin.ok) {
+          setToastTipo("erro");
+          setToastMsg(jsonFin.erro || "Erro ao carregar rodada.");
+          return;
+        }
+        setDados(jsonFin as FinanceiroResponse);
+      } catch {
+        if (seq === loadSeqRef.current) {
+          setToastTipo("erro");
+          setToastMsg("Erro de conexão.");
+        }
+      } finally {
+        if (seq === loadSeqRef.current) {
+          setCarregandoRodada(false);
+        }
+      }
+    },
+    [jogoAtualId],
+  );
 
   useEffect(() => {
     if (!grupoId) return;
@@ -317,6 +409,16 @@ export function FinanceiroGestaoClient() {
       setAcaoId(null);
     }
   }
+
+  const modoSomenteLeitura = rodadaSelecionadaId !== "atual";
+  const rodadaAtualSemDados =
+    !modoSomenteLeitura &&
+    dados !== null &&
+    dados.pagamentos.length === 0 &&
+    dados.resumo.quantidadePagosPix === 0 &&
+    dados.resumo.quantidadeLocal === 0 &&
+    dados.resumo.quantidadePendentes === 0 &&
+    dados.resumo.quantidadeContestados === 0;
 
   const tituloPagina =
     secaoAtiva === "caixa"
@@ -591,7 +693,7 @@ export function FinanceiroGestaoClient() {
             </section>
           </div>
         )
-      ) : carregando ? (
+      ) : carregando || carregandoRodada ? (
         <AppLoader mensagem="Carregando pagamentos do jogo..." />
       ) : !dados ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
@@ -599,6 +701,144 @@ export function FinanceiroGestaoClient() {
         </div>
       ) : (
         <>
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <label
+                  htmlFor="financeiro-seletor-rodada"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
+                >
+                  Rodada selecionada
+                </label>
+                <p className="mt-0.5 text-xs text-[#5a6270]">
+                  Consulte a rodada atual ou visualize rodadas anteriores dos
+                  últimos 90 dias.
+                </p>
+              </div>
+              <select
+                id="financeiro-seletor-rodada"
+                value={rodadaSelecionadaId}
+                onChange={(e) => selecionarRodada(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:w-auto sm:min-w-[16rem]"
+              >
+                <option value="atual">
+                  Rodada atual (
+                  {formatarDataHoraFuso(
+                    dados.jogo.data_hora,
+                    fuso,
+                  )}
+                  )
+                </option>
+                {rodadasAnteriores.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {formatarDataHoraFuso(r.data_hora, fuso)} ·{" "}
+                    {formatarStatusRodada(r.status)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {modoSomenteLeitura && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                <span>
+                  <strong>Modo somente leitura:</strong> visualizando rodada
+                  anterior ({formatarStatusRodada(dados.jogo.status)}).
+                  Contestações e estornos ficam desabilitados.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => selecionarRodada("atual")}
+                  className="inline-flex min-h-9 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                >
+                  Voltar para rodada atual
+                </button>
+              </div>
+            )}
+          </section>
+
+          {rodadaAtualSemDados && (
+            <div className="space-y-3">
+              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+                <h2 className="text-sm font-extrabold text-[#1a1a2e]">
+                  Rodada atual ainda sem inscritos ou pagamentos
+                </h2>
+                <p className="mt-1 text-sm text-[#5a6270]">
+                  A semana já virou para o jogo de{" "}
+                  <strong>
+                    {formatarDataHoraFuso(dados.jogo.data_hora, fuso)}
+                  </strong>
+                  , por isso os valores desta partida começam zerados. Os
+                  pagamentos das semanas anteriores não foram apagados e
+                  continuam somados normalmente no{" "}
+                  <button
+                    type="button"
+                    onClick={() => setSecaoAtiva("caixa")}
+                    className="font-bold text-[#0066e6] underline"
+                  >
+                    Caixa do Mês
+                  </button>
+                  .
+                </p>
+              </section>
+
+              {dadosUltimaEncerrada && (
+                <section className="rounded-2xl border border-[#cbd5e1] bg-[#f8fafc] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
+                        Última rodada encerrada
+                      </p>
+                      <p className="mt-0.5 text-sm font-extrabold text-[#1a1a2e]">
+                        {formatarDataHoraFuso(
+                          dadosUltimaEncerrada.jogo.data_hora,
+                          fuso,
+                        )}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selecionarRodada(dadosUltimaEncerrada.jogo.id)
+                      }
+                      className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0a2a6b]"
+                    >
+                      Abrir última rodada
+                    </button>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                    <div className="rounded-xl border border-[#e2e8f0] bg-white p-2.5">
+                      <span className="block text-[#5a6270]">Pix</span>
+                      <strong className="text-sm text-[#0066e6]">
+                        {real(dadosUltimaEncerrada.resumo.totalPixArrecadado)}
+                      </strong>
+                      <span className="block text-[11px] text-[#5a6270]">
+                        {dadosUltimaEncerrada.resumo.quantidadePagosPix} pago(s)
+                      </span>
+                    </div>
+                    <div className="rounded-xl border border-[#e2e8f0] bg-white p-2.5">
+                      <span className="block text-[#5a6270]">No local</span>
+                      <strong className="text-sm text-[#021849]">
+                        {real(dadosUltimaEncerrada.resumo.totalLocalPrevisto)}
+                      </strong>
+                      <span className="block text-[11px] text-[#5a6270]">
+                        {dadosUltimaEncerrada.resumo.quantidadeLocal} titular(es)
+                      </span>
+                    </div>
+                    <div className="rounded-xl border border-[#e2e8f0] bg-white p-2.5">
+                      <span className="block text-[#5a6270]">Estornados</span>
+                      <strong className="text-sm text-[#1a1a2e]">
+                        {real(dadosUltimaEncerrada.resumo.totalEstornado)}
+                      </strong>
+                      <span className="block text-[11px] text-[#5a6270]">
+                        {dadosUltimaEncerrada.pagamentos.length} registro(s)
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
@@ -720,7 +960,8 @@ export function FinanceiroGestaoClient() {
                         </span>
                       )}
 
-                      {dados.permissoes.podeGerenciarAdm &&
+                      {!modoSomenteLeitura &&
+                        dados.permissoes.podeGerenciarAdm &&
                         !p.contestado &&
                         !p.estornado &&
                         (p.alerta_adm || p.pix_conjunto_ressalva) && (
@@ -734,27 +975,32 @@ export function FinanceiroGestaoClient() {
                           </button>
                         )}
 
-                      {dados.permissoes.podeGerenciarAdm && !p.contestado && !p.estornado && (
-                        <button
-                          type="button"
-                          disabled={acaoId === p.id}
-                          onClick={() => contestar(p)}
-                          className="inline-flex min-h-11 items-center rounded-xl border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
-                        >
-                          Contestar
-                        </button>
-                      )}
+                      {!modoSomenteLeitura &&
+                        dados.permissoes.podeGerenciarAdm &&
+                        !p.contestado &&
+                        !p.estornado && (
+                          <button
+                            type="button"
+                            disabled={acaoId === p.id}
+                            onClick={() => contestar(p)}
+                            className="inline-flex min-h-11 items-center rounded-xl border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Contestar
+                          </button>
+                        )}
 
-                      {dados.permissoes.podeGerenciarAdm && !p.estornado && (
-                        <button
-                          type="button"
-                          disabled={acaoId === p.id}
-                          onClick={() => estornar(p)}
-                          className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
-                        >
-                          Estornar
-                        </button>
-                      )}
+                      {!modoSomenteLeitura &&
+                        dados.permissoes.podeGerenciarAdm &&
+                        !p.estornado && (
+                          <button
+                            type="button"
+                            disabled={acaoId === p.id}
+                            onClick={() => estornar(p)}
+                            className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
+                          >
+                            Estornar
+                          </button>
+                        )}
                     </div>
                   </li>
                 ))}
@@ -868,7 +1114,8 @@ export function FinanceiroGestaoClient() {
                 Abrir original ↗
               </a>
               <div className="flex items-center gap-2">
-                {dados?.permissoes.podeGerenciarAdm &&
+                {!modoSomenteLeitura &&
+                  dados?.permissoes.podeGerenciarAdm &&
                   !comprovanteAberto.contestado &&
                   !comprovanteAberto.estornado &&
                   (comprovanteAberto.alerta_adm ||

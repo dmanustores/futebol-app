@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import {
+  avaliarPendenciasMesesCaixa,
   CATEGORIAS_ENTRADA,
   CATEGORIAS_SAIDA,
   formatarMesReferencia,
@@ -373,6 +374,14 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   const proximo = navegarMes(ano, mes, 1);
   const categoriasAtuais =
     tipoMov === "saida" ? CATEGORIAS_SAIDA : CATEGORIAS_ENTRADA;
+  const pendenciasMeses =
+    dados?.permissoes.podeGerenciarAdm
+      ? avaliarPendenciasMesesCaixa({
+          mesesDisponiveis: dados.mesesDisponiveis,
+          anoAtual: agora.getFullYear(),
+          mesAtual: agora.getMonth() + 1,
+        })
+      : { mesAnteriorAberto: null, mesAtualNaoAberto: null };
 
   return (
     <div className="space-y-5">
@@ -476,6 +485,83 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
             )}
         </div>
       </div>
+
+      {/* Avisos de fechamento / abertura para ADM */}
+      {dados?.permissoes.podeGerenciarAdm &&
+        (pendenciasMeses.mesAnteriorAberto ||
+          pendenciasMeses.mesAtualNaoAberto) && (
+          <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+            {pendenciasMeses.mesAnteriorAberto && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p>
+                  <strong>Atenção ADM:</strong> o caixa de{" "}
+                  <strong>
+                    {formatarMesReferencia(
+                      pendenciasMeses.mesAnteriorAberto.ano,
+                      pendenciasMeses.mesAnteriorAberto.mes,
+                    )}
+                  </strong>{" "}
+                  ainda está aberto. Feche o mês anterior para consolidar o
+                  saldo final.
+                </p>
+                {(ano !== pendenciasMeses.mesAnteriorAberto.ano ||
+                  mes !== pendenciasMeses.mesAnteriorAberto.mes) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      mudarPeriodo(
+                        pendenciasMeses.mesAnteriorAberto!.ano,
+                        pendenciasMeses.mesAnteriorAberto!.mes,
+                      )
+                    }
+                    className="inline-flex min-h-9 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                  >
+                    Ir para{" "}
+                    {String(pendenciasMeses.mesAnteriorAberto.mes).padStart(
+                      2,
+                      "0",
+                    )}
+                    /{pendenciasMeses.mesAnteriorAberto.ano}
+                  </button>
+                )}
+              </div>
+            )}
+            {pendenciasMeses.mesAtualNaoAberto && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p>
+                  <strong>Mês atual não aberto:</strong> o caixa de{" "}
+                  <strong>
+                    {formatarMesReferencia(
+                      pendenciasMeses.mesAtualNaoAberto.ano,
+                      pendenciasMeses.mesAtualNaoAberto.mes,
+                    )}
+                  </strong>{" "}
+                  ainda não foi aberto pelo ADM.
+                </p>
+                {(ano !== pendenciasMeses.mesAtualNaoAberto.ano ||
+                  mes !== pendenciasMeses.mesAtualNaoAberto.mes) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      mudarPeriodo(
+                        pendenciasMeses.mesAtualNaoAberto!.ano,
+                        pendenciasMeses.mesAtualNaoAberto!.mes,
+                      )
+                    }
+                    className="inline-flex min-h-9 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                  >
+                    Ir para{" "}
+                    {String(pendenciasMeses.mesAtualNaoAberto.mes).padStart(
+                      2,
+                      "0",
+                    )}
+                    /{pendenciasMeses.mesAtualNaoAberto.ano}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Histórico rápido de meses existentes */}
       {dados && dados.mesesDisponiveis.length > 0 && (

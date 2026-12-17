@@ -1,6 +1,6 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 16/12/2026  
+**Última atualização:** 17/12/2026  
 **Último commit de referência:** `21b9ca0` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 116/116 testes aprovados em 25 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 128/128 testes aprovados em 28 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
@@ -141,6 +141,12 @@
   - `src/server/tick.ts`: manutenção periódica (`executarManutencaoGrupo`) agendada em segundo plano via `after()` quando `executarTickGrupo` é chamado por rotas de leitura (mantendo execução síncrona somente quando `forcarManutencao` está ativo em `/api/tick`), evitando bloqueio de resposta em cold starts serverless.
 
 ---
+
+- **Consulta de rodadas anteriores no Financeiro e avisos de Caixa Mensal (`app/api/grupos/[grupoId]/financeiro/rodadas/route.ts`, `src/domain/pagamento.ts`, `src/domain/caixa.ts`, `src/components/FinanceiroGestaoClient.tsx`, `src/components/CaixaMensalClient.tsx`, `tests/unit/financeiro-rodadas.test.ts`, `tests/unit/caixa.test.ts`):** `[CONCLUÍDO]`
+  - Criada rota `GET /api/grupos/[grupoId]/financeiro/rodadas` (permissão `tela.financeiro`) listando até 12 jogos dos últimos 90 dias com status `fechado`, `sorteado` ou `encerrado`, excluindo o `jogo-atual`.
+  - Em `FinanceiroGestaoClient.tsx`, adicionado seletor de rodada (padrão `jogo-atual`) com carregamento de `/api/jogos/{id}/financeiro` em modo somente leitura para rodadas anteriores (ocultando `Aprovar`, `Contestar` e `Estornar`), além de estado vazio explicativo quando a rodada atual está zerada e card de resumo da última rodada encerrada com botão para abri-la.
+  - Em `CaixaMensalClient.tsx`, adicionado aviso ao ADM quando o mês anterior ainda está aberto ou quando o mês atual ainda não foi aberto, usando exclusivamente `mesesDisponiveis`.
+  - Validações: `npx tsc --noEmit` (0 erros), `npx eslint app src tests` (0 erros; 2 avisos pré-existentes em `SorteioGestaoClient.tsx`) e `npm test` (128/128 testes aprovados em 28 suítes).
 
 ## Alterações de Interface Validadas Localmente (Aguardando Commit / Push) `[CONCLUÍDO]`
 

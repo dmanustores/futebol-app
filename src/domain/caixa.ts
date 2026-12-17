@@ -143,3 +143,38 @@ export function calcularResumoCaixaMes(params: {
     saldoAtual,
   };
 }
+
+export interface PendenciasMesesCaixa {
+  mesAnteriorAberto: { ano: number; mes: number } | null;
+  mesAtualNaoAberto: { ano: number; mes: number } | null;
+}
+
+/**
+ * Avalia, usando apenas a lista de meses disponíveis no caixa, se o mês anterior
+ * ainda está aberto ou se o mês corrente ainda não foi aberto pelo ADM.
+ */
+export function avaliarPendenciasMesesCaixa(params: {
+  mesesDisponiveis: Array<{
+    ano: number;
+    mes: number;
+    status: "aberto" | "fechado";
+  }>;
+  anoAtual: number;
+  mesAtual: number;
+}): PendenciasMesesCaixa {
+  const { mesesDisponiveis, anoAtual, mesAtual } = params;
+  const anterior = navegarMes(anoAtual, mesAtual, -1);
+
+  const registroAnterior = mesesDisponiveis.find(
+    (m) => m.ano === anterior.ano && m.mes === anterior.mes,
+  );
+  const registroAtual = mesesDisponiveis.find(
+    (m) => m.ano === anoAtual && m.mes === mesAtual,
+  );
+
+  return {
+    mesAnteriorAberto:
+      registroAnterior?.status === "aberto" ? anterior : null,
+    mesAtualNaoAberto: !registroAtual ? { ano: anoAtual, mes: mesAtual } : null,
+  };
+}
