@@ -68,7 +68,7 @@ export async function POST(
     sessaoRes.dados,
     membro,
     permissoesGrupo,
-    "sort.gerar",
+    "sorteio.gerenciar",
   );
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;

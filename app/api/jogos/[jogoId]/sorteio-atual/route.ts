@@ -8,7 +8,12 @@ import {
   calcularCotaSorteiosAutomaticos,
   extrairConfigSorteio,
 } from "@/src/domain/sorteio/tipos";
+import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
+import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
 import {
   exigirSessao,
@@ -105,13 +110,31 @@ export async function GET(
   };
   const nomesTimes = extrairNomesTimesJogo(jogo.nomes_times);
 
-  const podeGestao =
-    auth.dados.usuario.is_superadmin ||
-    Boolean(auth.dados.membro?.papel_adm) ||
-    Boolean(auth.dados.membro?.papel_fiscal);
+  const permissoesGrupo = resolverPermissoesGrupo(
+    (grupo?.config as Record<string, unknown> | null | undefined)?.permissoes,
+  );
+  const ctxPerm = {
+    isSuperadmin: auth.dados.usuario.is_superadmin,
+    modoJogadorSimulado: ehModoJogadorSimulado(auth.dados.usuario),
+    papelAdm: Boolean(auth.dados.membro?.papel_adm),
+    papelFiscal: Boolean(auth.dados.membro?.papel_fiscal),
+    permissoes: permissoesGrupo,
+  };
 
-  const podeLiberarIncompleto =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  const podeGestao = temPermissaoGestao(ctxPerm, "sorteio.gerenciar");
+  const podeGerarSorteio = podeGestao;
+  const podeConfirmarOuExtras = podeGestao;
+  const podeEstrelasConvidado = temPermissaoGestao(
+    ctxPerm,
+    "sort.estrelas_jogo",
+  );
+  const podeEditarColetes = temPermissaoGestao(ctxPerm, "col.gerenciar");
+  const podeExcluirColetes = podeEditarColetes;
+  const podeLiberarIncompleto = podeGestao;
+
+  const admVerTela = Boolean(permissoesGrupo.adm["sorteio.gerenciar"]);
+  const fiscalVerTela =
+    admVerTela && Boolean(permissoesGrupo.fiscal["sorteio.gerenciar"]);
 
   if (!podeGestao) {
     const { data: ultimo } = await db
@@ -340,7 +363,19 @@ export async function GET(
     qtdAutomaticos: cota.qtdAutomaticos,
     sorteiosAutoExtrasLiberados: cota.extrasLiberados,
     limiteAutomaticos: cota.limiteAtual,
-    permissoes: { podeGestao, podeLiberarIncompleto },
+    permissoes: {
+      podeGestao,
+      podeLiberarIncompleto,
+      podeGerarSorteio,
+      podeConfirmarOuExtras,
+      podeEstrelasConvidado,
+      podeEditarColetes,
+      podeExcluirColetes,
+      visibilidadeTela: {
+        adm: admVerTela,
+        fiscal: fiscalVerTela,
+      },
+    },
     partidaIniciada,
     titulares: titularesLista,
     suplentesConvidados,

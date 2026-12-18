@@ -23,6 +23,7 @@ import {
 import { iniciarPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
 import {
+  construirContextoPermissaoGrupo,
   exigirSessao,
   jsonErro,
   jsonOk,
@@ -31,6 +32,10 @@ import {
   verificarPermissaoAcaoMembro,
   verificarPermissaoMembro,
 } from "@/src/server/guards";
+import {
+  temPermissaoGestao,
+  temVisibilidadeJogador,
+} from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
 import { encerrarPartidasExpiradasDoJogo } from "@/src/server/partidas";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -75,8 +80,9 @@ export async function GET(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const [membro, sorteioRes, partidasInitRes] = await Promise.all([
+  const [membro, permissoesGrupo, sorteioRes, partidasInitRes] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
     db
       .from("sorteios")
       .select("id, status")
@@ -95,6 +101,15 @@ export async function GET(
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "membro");
   if (!auth.ok) return auth.resposta;
 
+  const ctxPerm = construirContextoPermissaoGrupo(
+    auth.dados.usuario,
+    auth.dados.membro,
+    permissoesGrupo,
+  );
+  if (!temVisibilidadeJogador(ctxPerm, "jog.partidas")) {
+    return jsonErro("Recurso desabilitado nas configurações do grupo.", 403, "oculto_grupo");
+  }
+
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const configObj =
     grupo?.config &&
@@ -107,12 +122,8 @@ export async function GET(
   const coletesCores = extrairCoresColetes(grupo?.config);
   const nomesTimes = extrairNomesTimesJogo(jogo.nomes_times);
 
-  const podeControlar =
-    auth.dados.usuario.is_superadmin ||
-    Boolean(auth.dados.membro?.papel_adm) ||
-    Boolean(auth.dados.membro?.papel_fiscal);
-  const podeReabrirDia =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  const podeControlar = temPermissaoGestao(ctxPerm, "part.operar");
+  const podeReabrirDia = podeControlar;
   const podeUsarVoz = podeControlar && planoPermiteGolPorVoz(planoGrupo);
 
   const sorteio = sorteioRes.data;

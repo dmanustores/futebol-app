@@ -2,8 +2,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   aplicarCascataHierarquia,
+  aplicarPresetFiscal,
   criarPermissoesPadrao,
   resolverPermissoesGrupo,
+  temAlgumaPermissaoGestao,
   temPermissaoGestao,
   temVisibilidadeJogador,
 } from "../../src/domain/permissoes.ts";
@@ -11,14 +13,39 @@ import {
 describe("Domínio de Permissões e Acessos", () => {
   it("retorna padrões esperados quando config.permissoes não existe", () => {
     const perms = resolverPermissoesGrupo(undefined);
-    assert.equal(perms.adm["cfg.dados"], true);
+    assert.equal(perms.adm["cfg.grupo"], true);
     assert.equal(perms.adm["fin.contestar_estornar"], true);
-    assert.equal(perms.fiscal["cfg.dados"], false);
+    assert.equal(perms.fiscal["cfg.grupo"], false);
     assert.equal(perms.fiscal["cfg.convidados"], true);
-    assert.equal(perms.fiscal["sort.gerar"], true);
+    assert.equal(perms.fiscal["sorteio.gerenciar"], true);
+    assert.equal(perms.fiscal["lista.controle"], true);
+    assert.equal(perms.fiscal["lista.inscritos"], false);
     assert.equal(perms.jogador["jog.ranking"], true);
     // Garante que a regra de estrelas para jogador não existe
     assert.equal("jog.estrelas_times" in perms.jogador, false);
+  });
+
+  it("migra chaves legadas salvas no banco sem perder configuração existente", () => {
+    const legado = resolverPermissoesGrupo({
+      fiscal: {
+        "tela.pendentes": false,
+        "pend.gerenciar": true,
+        "tela.sorteio": true,
+        "sort.gerar": false,
+        "sort.extras_confirmar": false,
+        "col.editar": false,
+        "col.excluir": false,
+        "cfg.dados": true,
+        "lista.liberar": false,
+        "lista.fechar": false,
+        "lista.promover": false,
+      },
+    });
+    assert.equal(legado.fiscal["pend.gerenciar"], false);
+    assert.equal(legado.fiscal["sorteio.gerenciar"], false);
+    assert.equal(legado.fiscal["col.gerenciar"], false);
+    assert.equal(legado.fiscal["cfg.grupo"], true);
+    assert.equal(legado.fiscal["lista.controle"], false);
   });
 
   it("aplica cascata: ADM não pode habilitar no Fiscal algo desativado no ADM pelo Superadmin", () => {
@@ -34,14 +61,14 @@ describe("Domínio de Permissões e Acessos", () => {
       aposSuperadmin,
       {
         adm: { "fin.contestar_estornar": true }, // ADM não pode alterar ADM
-        fiscal: { "fin.contestar_estornar": true, "lista.promover": false },
+        fiscal: { "fin.contestar_estornar": true, "lista.controle": false },
       },
       "adm",
     );
 
     assert.equal(tentativaAdm.adm["fin.contestar_estornar"], false);
     assert.equal(tentativaAdm.fiscal["fin.contestar_estornar"], false);
-    assert.equal(tentativaAdm.fiscal["lista.promover"], false);
+    assert.equal(tentativaAdm.fiscal["lista.controle"], false);
   });
 
   it("permite Fiscal editar apenas visibilidade do Jogador quando cfg.editar_jogador está ativo", () => {
@@ -61,17 +88,32 @@ describe("Domínio de Permissões e Acessos", () => {
     const editadoPorFiscal = aplicarCascataHierarquia(
       liberadoParaFiscal,
       {
-        fiscal: { "cfg.dados": true }, // Fiscal não pode alterar regras de Fiscal
+        fiscal: { "cfg.grupo": true }, // Fiscal não pode alterar regras de Fiscal
         jogador: { "jog.ranking": false },
       },
       "fiscal",
     );
 
-    assert.equal(editadoPorFiscal.fiscal["cfg.dados"], false);
+    assert.equal(editadoPorFiscal.fiscal["cfg.grupo"], false);
     assert.equal(editadoPorFiscal.jogador["jog.ranking"], false);
   });
 
-  it("respeita modoJogadorSimulado e cascata em temPermissaoGestao / temVisibilidadeJogador", () => {
+  it("aplica perfis rápidos do Fiscal respeitando o teto do ADM", () => {
+    const adm = criarPermissoesPadrao().adm;
+    adm["part.operar"] = false;
+    const soCampo = aplicarPresetFiscal(adm, "so_campo");
+    assert.equal(soCampo["lista.controle"], true);
+    assert.equal(soCampo["sorteio.gerenciar"], true);
+    assert.equal(soCampo["part.operar"], false);
+    assert.equal(soCampo["tela.financeiro"], false);
+
+    const leitura = aplicarPresetFiscal(adm, "somente_leitura");
+    assert.equal(leitura["tela.financeiro"], true);
+    assert.equal(leitura["tela.logs"], true);
+    assert.equal(leitura["lista.controle"], false);
+  });
+
+  it("respeita modoJogadorSimulado, temAlgumaPermissaoGestao e cascata", () => {
     const perms = criarPermissoesPadrao();
     perms.adm["fin.caixa"] = false;
     perms.fiscal["fin.caixa"] = true; // mesmo se fiscal tiver true salvo, cascata com adm=false bloqueia
@@ -98,6 +140,21 @@ describe("Domínio de Permissões e Acessos", () => {
         { papelFiscal: true, permissoes: perms },
         "fin.caixa",
       ),
+      false,
+    );
+
+    assert.equal(
+      temAlgumaPermissaoGestao({ papelFiscal: true, permissoes: perms }),
+      true,
+    );
+    const fiscalZero = aplicarPresetFiscal(perms.adm, "somente_leitura");
+    fiscalZero["tela.financeiro"] = false;
+    fiscalZero["tela.logs"] = false;
+    assert.equal(
+      temAlgumaPermissaoGestao({
+        papelFiscal: true,
+        permissoes: { ...perms, fiscal: fiscalZero },
+      }),
       false,
     );
 

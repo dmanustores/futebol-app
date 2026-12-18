@@ -18,10 +18,11 @@ import {
   Trophy,
   User,
 } from "lucide-react";
-import { useGrupos } from "@/src/components/GruposProvider";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import {
   GrupoSeletorTopo,
   limparGrupoSalvo,
+  useGrupoSalvo,
   type GrupoResumoNav,
 } from "@/src/components/GrupoSeletorTopo";
 import { resolverPermissoesGrupo, temVisibilidadeJogador } from "@/src/domain/permissoes";
@@ -144,7 +145,10 @@ export function AppNav({
   const { total: totalPendentes, abrirModal: abrirModalPendentes } =
     usePendentesNotificacao();
   const { grupos: gruposCtx } = useGrupos();
-  const grupoRef = gruposCtx[0];
+  const grupoSalvo = useGrupoSalvo();
+  const grupoAtivoId = resolverGrupoId(gruposCtx, grupoSalvo);
+  const grupoRef =
+    gruposCtx.find((g) => g.id === grupoAtivoId) ?? gruposCtx[0];
   const permsRef = resolverPermissoesGrupo(grupoRef?.config?.permissoes);
   const ctxVisibilidade = {
     isSuperadmin,

@@ -16,11 +16,15 @@ import {
   type NomesTimesJogo,
 } from "@/src/domain/coletes";
 import type { LinhaClassificacao, TimeLetra } from "@/src/domain/partidas";
+import { resolverPermissoesGrupo, temVisibilidadeJogador } from "@/src/domain/permissoes";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 
 interface GrupoItem {
   id: string;
   nome: string;
+  papel_adm?: boolean;
+  papel_fiscal?: boolean;
+  config?: { permissoes?: unknown };
 }
 
 interface RodadaResumo {
@@ -170,6 +174,17 @@ export function HistoricoClient({
   const grupos = gruposCtx as GrupoItem[];
   const [grupoIdLocal] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const grupoId = grupoIdExterno ?? grupoIdLocal;
+  const grupoAtualObj = grupos.find((g) => g.id === grupoId) ?? null;
+  const historicoLiberado =
+    !grupoAtualObj ||
+    temVisibilidadeJogador(
+      {
+        papelAdm: Boolean(grupoAtualObj.papel_adm),
+        papelFiscal: Boolean(grupoAtualObj.papel_fiscal),
+        permissoes: resolverPermissoesGrupo(grupoAtualObj.config?.permissoes),
+      },
+      "jog.historico",
+    );
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
   const [jogoSelecionadoId, setJogoSelecionadoId] = useState<string | null>(
     null,
@@ -182,7 +197,8 @@ export function HistoricoClient({
   const rodadaControllerRef = useRef<AbortController | null>(null);
 
   const carregando =
-    carregandoGrupos || (Boolean(grupoId) && grupoCarregadoId !== grupoId);
+    carregandoGrupos ||
+    (Boolean(grupoId) && historicoLiberado && grupoCarregadoId !== grupoId);
 
   const carregarHistorico = useCallback(
     async (
@@ -232,7 +248,7 @@ export function HistoricoClient({
   );
 
   useEffect(() => {
-    if (!grupoId) return;
+    if (!grupoId || !historicoLiberado) return;
     rodadaControllerRef.current?.abort();
     const controller = new AbortController();
     (async () => {
@@ -242,7 +258,7 @@ export function HistoricoClient({
       controller.abort();
       rodadaControllerRef.current?.abort();
     };
-  }, [grupoId, carregarHistorico]);
+  }, [grupoId, historicoLiberado, carregarHistorico]);
 
   function selecionarRodada(idJogo: string) {
     if (!grupoId || idJogo === jogoSelecionadoId) return;
@@ -281,7 +297,16 @@ export function HistoricoClient({
         </div>
       )}
 
-      {carregando ? (
+      {!historicoLiberado ? (
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-center shadow-sm">
+          <p className="text-sm font-semibold text-[#1a1a2e]">
+            Histórico desabilitado neste grupo
+          </p>
+          <p className="mt-1 text-xs text-[#5a6270]">
+            A administração ocultou o histórico de rodadas anteriores para os jogadores deste grupo.
+          </p>
+        </div>
+      ) : carregando ? (
         <AppLoader mensagem="Carregando histórico..." />
       ) : erro ? (
         <div className="rounded-2xl border border-red-200 bg-white p-5 text-sm text-red-700 shadow-sm">

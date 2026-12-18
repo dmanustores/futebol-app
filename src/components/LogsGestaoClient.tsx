@@ -6,12 +6,15 @@ import { AppLoader } from "@/src/components/AppLoader";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
+import type { GrupoConfigDados } from "@/src/schemas/grupos";
 
 interface GrupoItem {
   id: string;
   nome: string;
   papel_adm: boolean;
   papel_fiscal: boolean;
+  config?: GrupoConfigDados;
 }
 
 interface LogItem {
@@ -100,7 +103,16 @@ export function LogsGestaoClient() {
   const { grupos: gruposCtx } = useGrupos();
   const grupos = useMemo(
     () =>
-      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+      (gruposCtx as GrupoItem[]).filter((g) =>
+        temPermissaoGestao(
+          {
+            papelAdm: Boolean(g.papel_adm),
+            papelFiscal: Boolean(g.papel_fiscal),
+            permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+          },
+          "tela.logs",
+        ),
+      ),
     [gruposCtx],
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);

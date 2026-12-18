@@ -4,7 +4,13 @@ import {
   dentroPrazoPresenca,
 } from "@/src/domain/presenca";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  construirContextoPermissaoGrupo,
+  exigirPermissaoAcao,
+  jsonErro,
+  jsonOk,
+} from "@/src/server/guards";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 
 /**
  * GET /api/grupos/[grupoId]/presenca
@@ -112,8 +118,14 @@ export async function GET(
 
   const membrosAtivos = membrosAtivosRes.data;
 
-  const podeGerenciarAdm =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  const podeGerenciarAdm = temPermissaoGestao(
+    construirContextoPermissaoGrupo(
+      auth.dados.usuario,
+      auth.dados.membro,
+      auth.dados.permissoes,
+    ),
+    "mem.advertencias",
+  );
 
   return jsonOk({
     grupo: { id: grupo.id, nome: grupo.nome, fuso },

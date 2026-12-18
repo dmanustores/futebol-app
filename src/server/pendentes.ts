@@ -4,6 +4,10 @@ import {
   ehModoJogadorSimulado,
   type UsuarioSessao,
 } from "@/src/server/auth/sessao";
+import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
 
 export interface PendenteResumo {
   id: string;
@@ -41,7 +45,7 @@ export async function listarPendentesDoUsuario(
   if (!usuario.is_superadmin) {
     const { data: meusGrupos, error: erroGrupos } = await db
       .from("membros")
-      .select("grupo_id")
+      .select("grupo_id, papel_adm, papel_fiscal, grupos!inner(config)")
       .eq("usuario_id", usuario.id)
       .eq("status", "ativo")
       .or("papel_adm.eq.true,papel_fiscal.eq.true");
@@ -50,7 +54,27 @@ export async function listarPendentesDoUsuario(
       return [];
     }
 
-    grupoIdsPermitidos = meusGrupos.map((m) => m.grupo_id);
+    grupoIdsPermitidos = meusGrupos
+      .filter((m) => {
+        const g = Array.isArray(m.grupos) ? m.grupos[0] : m.grupos;
+        const cfgObj =
+          g?.config && typeof g.config === "object" && !Array.isArray(g.config)
+            ? (g.config as Record<string, unknown>)
+            : {};
+        return temPermissaoGestao(
+          {
+            papelAdm: Boolean(m.papel_adm),
+            papelFiscal: Boolean(m.papel_fiscal),
+            permissoes: resolverPermissoesGrupo(cfgObj.permissoes),
+          },
+          "pend.gerenciar",
+        );
+      })
+      .map((m) => m.grupo_id);
+
+    if (grupoIdsPermitidos.length === 0) {
+      return [];
+    }
   }
 
   let query = db

@@ -12,7 +12,7 @@ import {
   type RegistroRodadaEntrada,
 } from "@/src/domain/ranking";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirVisibilidadeJogador, jsonErro, jsonOk } from "@/src/server/guards";
 
 const periodoSchema = z
   .enum(["temporada", "semestre", "mes", "ultima_rodada", "total"])
@@ -259,7 +259,7 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "membro");
+  const auth = await exigirVisibilidadeJogador(grupoId, "jog.ranking");
   if (!auth.ok) return auth.resposta;
 
   const url = new URL(request.url);

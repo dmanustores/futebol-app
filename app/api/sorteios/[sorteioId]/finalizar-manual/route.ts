@@ -30,7 +30,7 @@ export async function POST(
 
   const jogo = Array.isArray(sorteio.jogos) ? sorteio.jogos[0] : sorteio.jogos;
   const [auth, travaPartida] = await Promise.all([
-    exigirPermissaoAcao(jogo.grupo_id, "sort.gerar"),
+    exigirPermissaoAcao(jogo.grupo_id, "sorteio.gerenciar"),
     exigirNenhumaPartidaIniciada(sorteio.jogo_id),
   ]);
   if (!auth.ok) return auth.resposta;

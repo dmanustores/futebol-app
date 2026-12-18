@@ -1,6 +1,11 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
+import {
+  resolverPermissoesGrupo,
+  temAlgumaPermissaoGestao,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
 import { listarGruposDoUsuario } from "@/src/server/grupos-usuario";
 import { listarPendentesDoUsuario } from "@/src/server/pendentes";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -31,16 +36,39 @@ async function AppShell({ children }: { children: React.ReactNode }) {
       : listarPendentesDoUsuario(sessao.usuario).catch(() => []),
   ]);
 
+  const modoJogador = ehModoJogadorSimulado(sessao.usuario);
   const podeGestao =
     sessao.usuario.is_superadmin ||
-    gruposUsuario.some((g) => g.papel_adm || g.papel_fiscal);
+    gruposUsuario.some((g) =>
+      temAlgumaPermissaoGestao({
+        isSuperadmin: sessao.usuario.is_superadmin,
+        modoJogadorSimulado: modoJogador,
+        papelAdm: Boolean(g.papel_adm),
+        papelFiscal: Boolean(g.papel_fiscal),
+        permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+      }),
+    );
+  const podeVerAlgumPendente =
+    sessao.usuario.is_superadmin ||
+    gruposUsuario.some((g) =>
+      temPermissaoGestao(
+        {
+          isSuperadmin: sessao.usuario.is_superadmin,
+          modoJogadorSimulado: modoJogador,
+          papelAdm: Boolean(g.papel_adm),
+          papelFiscal: Boolean(g.papel_fiscal),
+          permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+        },
+        "pend.gerenciar",
+      ),
+    );
 
   const gruposNav = gruposUsuario.map((g) => ({
     id: g.id,
     nome: g.nome,
   }));
 
-  const pendentesIniciais = podeGestao ? pendentesBrutos : [];
+  const pendentesIniciais = podeVerAlgumPendente ? pendentesBrutos : [];
 
   return (
     <GruposProvider gruposIniciais={gruposUsuario}>

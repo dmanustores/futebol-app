@@ -1,8 +1,9 @@
 import { connection } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { filtrarAvisosMural } from "@/src/domain/mural";
+import { temVisibilidadeJogador } from "@/src/domain/permissoes";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirVisibilidadeJogador, jsonErro, jsonOk } from "@/src/server/guards";
 import {
   caminhoDestinoAviso,
   gerarLinkWhatsapp,
@@ -16,8 +17,13 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "membro");
+  const auth = await exigirVisibilidadeJogador(grupoId, "jog.mural_carta");
   if (!auth.ok) return auth.resposta;
+
+  const podeCompartilharWpp = temVisibilidadeJogador(
+    auth.dados.ctxPerm,
+    "jog.compartilhar_wpp",
+  );
 
   const db = getDb();
   const agora = new Date();
@@ -70,13 +76,16 @@ export async function GET(
   const baseUrl = obterBaseUrlRequisicao(request);
 
   return jsonOk({
+    podeCompartilharWpp,
     avisos: avisosFiltrados.map((a) => {
       const caminhoDestino = caminhoDestinoAviso(a.tipo, grupoId);
       const urlDestino = baseUrl ? `${baseUrl}${caminhoDestino}` : undefined;
       return {
         ...a,
         caminhoDestino,
-        whatsappUrl: gerarLinkWhatsapp(a.texto, urlDestino),
+        whatsappUrl: podeCompartilharWpp
+          ? gerarLinkWhatsapp(a.texto, urlDestino)
+          : null,
       };
     }),
   });

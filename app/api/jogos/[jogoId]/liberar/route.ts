@@ -23,7 +23,7 @@ export async function POST(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoAcao(jogo.grupo_id, "lista.liberar");
+  const auth = await exigirPermissaoAcao(jogo.grupo_id, "lista.controle");
   if (!auth.ok) return auth.resposta;
 
   if (jogo.status === "aberto") {

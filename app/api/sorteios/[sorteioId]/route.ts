@@ -1,6 +1,13 @@
 import { connection } from "next/server";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
+import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoGrupo,
+  jsonErro,
+  jsonOk,
+  obterPermissoesDoGrupo,
+} from "@/src/server/guards";
 import { avaliarSorteioCompleto } from "@/src/server/sorteio";
 
 export async function GET(
@@ -23,10 +30,17 @@ export async function GET(
   const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
   if (!auth.ok) return auth.resposta;
 
-  const podeGestao =
-    auth.dados.usuario.is_superadmin ||
-    Boolean(auth.dados.membro?.papel_adm) ||
-    Boolean(auth.dados.membro?.papel_fiscal);
+  const permissoesGrupo = await obterPermissoesDoGrupo(jogo.grupo_id);
+  const podeGestao = temPermissaoGestao(
+    {
+      isSuperadmin: auth.dados.usuario.is_superadmin,
+      modoJogadorSimulado: ehModoJogadorSimulado(auth.dados.usuario),
+      papelAdm: Boolean(auth.dados.membro?.papel_adm),
+      papelFiscal: Boolean(auth.dados.membro?.papel_fiscal),
+      permissoes: permissoesGrupo,
+    },
+    "sorteio.gerenciar",
+  );
 
   if (!podeGestao && s.status !== "confirmado" && s.status !== "desatualizado") {
     return jsonErro("sem_permissao", 403);

@@ -48,8 +48,8 @@ export async function GET(
     papelFiscal: Boolean(membro?.papel_fiscal),
     permissoes: permissoesGrupo,
   };
-  const podeGerenciar = temPermissaoGestao(ctxPerm, "col.editar");
-  const podeExcluir = temPermissaoGestao(ctxPerm, "col.excluir");
+  const podeGerenciar = temPermissaoGestao(ctxPerm, "col.gerenciar");
+  const podeExcluir = podeGerenciar;
 
   const { data: grupo, error } = await getDb()
     .from("grupos")
@@ -75,7 +75,7 @@ export async function POST(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoAcao(grupoId, "col.editar");
+  const auth = await exigirPermissaoAcao(grupoId, "col.gerenciar");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;
@@ -153,7 +153,7 @@ export async function PATCH(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoAcao(grupoId, "col.editar");
+  const auth = await exigirPermissaoAcao(grupoId, "col.gerenciar");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;
@@ -242,7 +242,7 @@ export async function DELETE(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoAcao(grupoId, "col.excluir");
+  const auth = await exigirPermissaoAcao(grupoId, "col.gerenciar");
   if (!auth.ok) return auth.resposta;
 
   let body: unknown;

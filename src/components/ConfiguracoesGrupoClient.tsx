@@ -47,7 +47,7 @@ import {
   type SubsecaoBot,
 } from "@/src/components/WhatsappBotConfigCard";
 import { PermissoesGrupoCard } from "@/src/components/PermissoesGrupoCard";
-import { resolverPermissoesGrupo } from "@/src/domain/permissoes";
+import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
 
 interface GrupoItem {
   id: string;
@@ -137,21 +137,27 @@ export function ConfiguracoesGrupoClient() {
   const permsGrupo = resolverPermissoesGrupo(grupoAtualObj?.config?.permissoes);
   const podeVerCardPermissoes =
     Boolean(grupoAtualObj?.papel_adm) ||
-    (Boolean(grupoAtualObj?.papel_fiscal) &&
-      permsGrupo.adm["cfg.editar_jogador"] &&
-      permsGrupo.fiscal["cfg.editar_jogador"]) ||
-    podeEditar;
+    temPermissaoGestao(
+      {
+        papelAdm: Boolean(grupoAtualObj?.papel_adm),
+        papelFiscal: Boolean(grupoAtualObj?.papel_fiscal),
+        permissoes: permsGrupo,
+      },
+      "cfg.editar_jogador",
+    );
 
   const secaoEfetiva: SecaoConfig | null =
     secaoAtiva === "dados" && !podeEditarDados
       ? null
-      : secaoAtiva === "partida" && !podeEditarPartida
+      : secaoAtiva === "lista" && !podeEditarLista && !podeConfigurarConvidados
         ? null
-        : secaoAtiva === "bot" && !podeEditarBot
+        : secaoAtiva === "partida" && !podeEditarPartida
           ? null
-          : secaoAtiva === "permissoes" && !podeVerCardPermissoes
+          : secaoAtiva === "bot" && !podeEditarBot
             ? null
-            : secaoAtiva;
+            : secaoAtiva === "permissoes" && !podeVerCardPermissoes
+              ? null
+              : secaoAtiva;
   const dentroSubsecaoBot = secaoEfetiva === "bot" && subsecaoBot !== null;
 
   useEffect(() => {

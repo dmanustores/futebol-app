@@ -4,7 +4,7 @@ import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
 import { calcularClassificacaoDia, type TimeLetra } from "@/src/domain/partidas";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirVisibilidadeJogador, jsonErro, jsonOk } from "@/src/server/guards";
 
 /**
  * GET /api/grupos/[grupoId]/historico
@@ -20,7 +20,7 @@ export async function GET(
   const { grupoId } = await context.params;
   const jogoIdQuery = new URL(request.url).searchParams.get("jogoId");
 
-  const auth = await exigirPermissaoGrupo(grupoId, "membro");
+  const auth = await exigirVisibilidadeJogador(grupoId, "jog.historico");
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();

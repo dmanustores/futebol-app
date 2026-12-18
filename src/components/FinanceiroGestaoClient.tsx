@@ -14,12 +14,15 @@ import { useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
+import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
+import type { GrupoConfigDados } from "@/src/schemas/grupos";
 
 interface GrupoItem {
   id: string;
   nome: string;
   papel_adm: boolean;
   papel_fiscal: boolean;
+  config?: GrupoConfigDados;
 }
 
 interface PagamentoItem {
@@ -55,7 +58,12 @@ interface FinanceiroResponse {
     quantidadeContestados: number;
   };
   pagamentos: PagamentoItem[];
-  permissoes: { podeGerenciarAdm: boolean };
+  permissoes: {
+    podeGerenciarAdm: boolean;
+    podeAprovarPix?: boolean;
+    podeContestarEstornar?: boolean;
+    podeGerenciarCaixa?: boolean;
+  };
 }
 
 interface CreditoGrupoItem {
@@ -110,7 +118,16 @@ export function FinanceiroGestaoClient() {
   const { grupos: gruposCtx } = useGrupos();
   const grupos = useMemo(
     () =>
-      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+      (gruposCtx as GrupoItem[]).filter((g) =>
+        temPermissaoGestao(
+          {
+            papelAdm: Boolean(g.papel_adm),
+            papelFiscal: Boolean(g.papel_fiscal),
+            permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+          },
+          "tela.financeiro",
+        ),
+      ),
     [gruposCtx],
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
@@ -982,7 +999,8 @@ export function FinanceiroGestaoClient() {
                       )}
 
                       {!modoSomenteLeitura &&
-                        dados.permissoes.podeGerenciarAdm &&
+                        (dados.permissoes.podeAprovarPix ??
+                          dados.permissoes.podeGerenciarAdm) &&
                         !p.contestado &&
                         !p.estornado &&
                         (p.alerta_adm || p.pix_conjunto_ressalva) && (
@@ -997,7 +1015,8 @@ export function FinanceiroGestaoClient() {
                         )}
 
                       {!modoSomenteLeitura &&
-                        dados.permissoes.podeGerenciarAdm &&
+                        (dados.permissoes.podeContestarEstornar ??
+                          dados.permissoes.podeGerenciarAdm) &&
                         !p.contestado &&
                         !p.estornado && (
                           <button
@@ -1010,7 +1029,9 @@ export function FinanceiroGestaoClient() {
                           </button>
                         )}
 
-                      {dados.permissoes.podeGerenciarAdm && !p.estornado && (
+                      {(dados.permissoes.podeContestarEstornar ??
+                        dados.permissoes.podeGerenciarAdm) &&
+                        !p.estornado && (
                         <button
                           type="button"
                           disabled={acaoId === p.id}
@@ -1134,7 +1155,8 @@ export function FinanceiroGestaoClient() {
               </a>
               <div className="flex items-center gap-2">
                 {!modoSomenteLeitura &&
-                  dados?.permissoes.podeGerenciarAdm &&
+                  (dados?.permissoes.podeAprovarPix ??
+                    dados?.permissoes.podeGerenciarAdm) &&
                   !comprovanteAberto.contestado &&
                   !comprovanteAberto.estornado &&
                   (comprovanteAberto.alerta_adm ||

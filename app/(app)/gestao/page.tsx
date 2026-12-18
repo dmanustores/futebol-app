@@ -12,8 +12,8 @@ import {
 } from "@/src/domain/permissoes";
 
 const MAPA_CHAVE_ABA: Record<string, ChavePermissaoGestao | "configuracoes"> = {
-  "/gestao/pendentes": "tela.pendentes",
-  "/gestao/sorteio": "tela.sorteio",
+  "/gestao/pendentes": "pend.gerenciar",
+  "/gestao/sorteio": "sorteio.gerenciar",
   "/gestao/configuracoes": "configuracoes",
   "/gestao/membros": "tela.membros",
   "/gestao/presenca": "tela.presenca",
@@ -37,10 +37,8 @@ export default function GestaoHubPage() {
       };
       if (chave === "configuracoes") {
         return (
-          temPermissaoGestao(ctx, "cfg.dados") ||
-          temPermissaoGestao(ctx, "cfg.lista") ||
+          temPermissaoGestao(ctx, "cfg.grupo") ||
           temPermissaoGestao(ctx, "cfg.convidados") ||
-          temPermissaoGestao(ctx, "cfg.partida") ||
           temPermissaoGestao(ctx, "cfg.bot") ||
           temPermissaoGestao(ctx, "cfg.editar_jogador")
         );

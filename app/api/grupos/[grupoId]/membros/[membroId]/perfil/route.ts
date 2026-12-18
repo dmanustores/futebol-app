@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirVisibilidadeJogador, jsonErro, jsonOk } from "@/src/server/guards";
 import { obterPerfilColegaGrupo } from "@/src/server/temporada";
 
 /**
@@ -14,7 +14,7 @@ export async function GET(
   await connection();
   const { grupoId, membroId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "membro");
+  const auth = await exigirVisibilidadeJogador(grupoId, "jog.ranking");
   if (!auth.ok) return auth.resposta;
 
   const resultado = await obterPerfilColegaGrupo(grupoId, membroId);

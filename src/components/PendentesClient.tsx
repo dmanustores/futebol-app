@@ -8,6 +8,8 @@ import { BotaoReportarErro } from "@/src/components/BotaoReportarErro";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
+import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
+import type { GrupoConfigDados } from "@/src/schemas/grupos";
 
 interface GrupoItem {
   id: string;
@@ -15,6 +17,7 @@ interface GrupoItem {
   codigo_convite?: string;
   papel_adm: boolean;
   papel_fiscal: boolean;
+  config?: GrupoConfigDados;
 }
 
 interface PendenteItem {
@@ -39,7 +42,16 @@ export function PendentesClient() {
   const { grupos: gruposCtx } = useGrupos();
   const gruposIniciais = useMemo(
     () =>
-      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+      (gruposCtx as GrupoItem[]).filter((g) =>
+        temPermissaoGestao(
+          {
+            papelAdm: Boolean(g.papel_adm),
+            papelFiscal: Boolean(g.papel_fiscal),
+            permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+          },
+          "pend.gerenciar",
+        ),
+      ),
     [gruposCtx],
   );
   const [gruposExtras, setGruposExtras] = useState<GrupoItem[] | null>(null);
@@ -48,6 +60,7 @@ export function PendentesClient() {
     setGruposExtras((prev) => updater(prev ?? gruposIniciais));
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [pendentes, setPendentes] = useState<PendenteItem[]>([]);
+  const [podeRenovarConvite, setPodeRenovarConvite] = useState(false);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -66,6 +79,7 @@ export function PendentesClient() {
         } else {
           setErro(null);
           setPendentes(data.pendentes ?? []);
+          setPodeRenovarConvite(Boolean(data.permissoes?.podeRenovarConvite));
         }
       })
       .catch(() => {
@@ -250,14 +264,16 @@ export function PendentesClient() {
               >
                 Copiar link
               </button>
-              <button
-                type="button"
-                disabled={renovando}
-                onClick={renovarConvite}
-                className="min-h-11 rounded-xl border border-[#d5dbe6] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] transition hover:bg-[#f1f5f9] disabled:opacity-60 dark:border-[#3c506f] dark:bg-[#0a2a6b]/80 dark:text-[#c5d5e9] dark:hover:bg-[#0a2a6b] dark:hover:text-white"
-              >
-                {renovando ? "Renovando..." : "Renovar código"}
-              </button>
+              {podeRenovarConvite && (
+                <button
+                  type="button"
+                  disabled={renovando}
+                  onClick={renovarConvite}
+                  className="min-h-11 rounded-xl border border-[#d5dbe6] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] transition hover:bg-[#f1f5f9] disabled:opacity-60 dark:border-[#3c506f] dark:bg-[#0a2a6b]/80 dark:text-[#c5d5e9] dark:hover:bg-[#0a2a6b] dark:hover:text-white"
+                >
+                  {renovando ? "Renovando..." : "Renovar código"}
+                </button>
+              )}
             </div>
           </div>
         </section>

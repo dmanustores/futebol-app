@@ -39,7 +39,7 @@ export async function PATCH(
   if (erroBusca) return jsonErro("falha_banco", 500);
   if (!alvo) return jsonErro("membro_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoAcao(alvo.grupo_id, "mem.papeis");
+  const auth = await exigirPermissaoAcao(alvo.grupo_id, "mem.admin");
   if (!auth.ok) return auth.resposta;
 
   const novoAdm = parsed.data.papel_adm ?? alvo.papel_adm;

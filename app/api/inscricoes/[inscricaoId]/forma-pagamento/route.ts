@@ -6,11 +6,14 @@ import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
 import {
+  construirContextoPermissaoGrupo,
   exigirSessao,
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
+  obterPermissoesDoGrupo,
 } from "@/src/server/guards";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
 
 /**
@@ -70,14 +73,17 @@ export async function PATCH(
   const ehDono = membro.usuario_id === auth.dados.id;
   let ehAdm = auth.dados.is_superadmin;
   if (!ehAdm && !ehModoJogadorSimulado(auth.dados)) {
-    const membroSolicitante = await obterMembroDoGrupo(
-      membro.grupo_id,
-      auth.dados.id,
-    );
-    ehAdm = Boolean(
-      membroSolicitante &&
-        membroSolicitante.status === "ativo" &&
-        membroSolicitante.papel_adm,
+    const [membroSolicitante, permissoesGrupo] = await Promise.all([
+      obterMembroDoGrupo(membro.grupo_id, auth.dados.id),
+      obterPermissoesDoGrupo(membro.grupo_id),
+    ]);
+    ehAdm = temPermissaoGestao(
+      construirContextoPermissaoGrupo(
+        auth.dados,
+        membroSolicitante,
+        permissoesGrupo,
+      ),
+      "lista.inscritos",
     );
   }
 

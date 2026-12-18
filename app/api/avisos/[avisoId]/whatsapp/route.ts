@@ -1,6 +1,7 @@
 import { connection } from "next/server";
+import { temVisibilidadeJogador } from "@/src/domain/permissoes";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import { exigirVisibilidadeJogador, jsonErro, jsonOk } from "@/src/server/guards";
 import {
   caminhoDestinoAviso,
   gerarLinkWhatsapp,
@@ -24,8 +25,11 @@ export async function GET(
   if (error) return jsonErro("falha_banco", 500);
   if (!aviso) return jsonErro("aviso_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(aviso.grupo_id, "membro");
+  const auth = await exigirVisibilidadeJogador(aviso.grupo_id, "jog.mural_carta");
   if (!auth.ok) return auth.resposta;
+  if (!temVisibilidadeJogador(auth.dados.ctxPerm, "jog.compartilhar_wpp")) {
+    return jsonErro("Recurso desabilitado nas configurações do grupo.", 403, "oculto_grupo");
+  }
 
   const baseUrl = obterBaseUrlRequisicao(request);
   const caminhoDestino = caminhoDestinoAviso(aviso.tipo, aviso.grupo_id);

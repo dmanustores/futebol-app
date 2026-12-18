@@ -3,7 +3,14 @@ import { podeJogadorCancelar } from "@/src/domain/inscricao";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  construirContextoPermissaoGrupo,
+  exigirPermissaoGrupo,
+  jsonErro,
+  jsonOk,
+  obterPermissoesDoGrupo,
+} from "@/src/server/guards";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
 import {
   executarPromocoesERemocoesJogo,
@@ -50,8 +57,17 @@ export async function DELETE(
   if (erroJogo) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const auth = await exigirPermissaoGrupo(jogo.grupo_id, "membro");
+  const [auth, permissoesGrupo] = await Promise.all([
+    exigirPermissaoGrupo(jogo.grupo_id, "membro"),
+    obterPermissoesDoGrupo(jogo.grupo_id),
+  ]);
   if (!auth.ok) return auth.resposta;
+
+  const ctxPerm = construirContextoPermissaoGrupo(
+    auth.dados.usuario,
+    auth.dados.membro,
+    permissoesGrupo,
+  );
 
   const { data: inscricao, error: erroBusca } = await db
     .from("inscricoes")
@@ -71,8 +87,8 @@ export async function DELETE(
     );
   }
 
-  const ehAdm =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  const ehAdm = temPermissaoGestao(ctxPerm, "lista.inscritos");
+  const podeEstornar = temPermissaoGestao(ctxPerm, "fin.contestar_estornar");
   const ehMeuConvidado =
     Boolean(inscricao.eh_convidado) &&
     Boolean(auth.dados.membro?.id) &&
@@ -115,9 +131,9 @@ export async function DELETE(
       inscricao.status_pagamento === "pago");
 
   if (temPixPago) {
-    if (!ehAdm) {
+    if (!ehAdm || !podeEstornar) {
       return jsonErro(
-        "Esta inscrição já possui Pix pago. Solicite ao ADM para estornar e remover.",
+        "Esta inscrição já possui Pix pago. Solicite a quem possui permissão de estorno no Financeiro.",
         409,
         "estorno_obrigatorio",
       );

@@ -15,7 +15,7 @@ import { resolverGrupoId } from "@/src/components/GruposProvider";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 interface Props {
-  grupos: Array<{ id: string; nome: string }>;
+  grupos: Array<{ id: string; nome: string; mostrarPartidas?: boolean }>;
 }
 
 function AcessoRapidoConteudo({ grupos }: Props) {
@@ -24,6 +24,8 @@ function AcessoRapidoConteudo({ grupos }: Props) {
   const grupoIdQuery = searchParams.get("grupoId") ?? "";
 
   const grupoAtivoId = resolverGrupoId(grupos, grupoIdQuery, grupoSalvo);
+  const grupoAtivo = grupos.find((g) => g.id === grupoAtivoId) ?? grupos[0];
+  const mostrarPartidas = grupoAtivo?.mostrarPartidas ?? true;
   const query = grupoAtivoId ? `?grupoId=${encodeURIComponent(grupoAtivoId)}` : "";
 
   return (
@@ -118,32 +120,34 @@ function AcessoRapidoConteudo({ grupos }: Props) {
           </div>
         </Link>
 
-        <Link
-          href={`/partidas${query}`}
-          className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d3b66] via-[#0f5288] to-[#1474b8] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
-        >
-          <div className="flex items-center justify-between">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-              <Clock3
-                size={ICON_SIZE.md}
+        {mostrarPartidas && (
+          <Link
+            href={`/partidas${query}`}
+            className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d3b66] via-[#0f5288] to-[#1474b8] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+                <Clock3
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              </span>
+              <ArrowRight
+                size={ICON_SIZE.sm}
                 strokeWidth={ICON_STROKE}
+                className="text-white/80 transition group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
-            </span>
-            <ArrowRight
-              size={ICON_SIZE.sm}
-              strokeWidth={ICON_STROKE}
-              className="text-white/80 transition group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="mt-3">
-            <p className="text-sm font-extrabold tracking-tight text-white">
-              Partidas ao vivo
-            </p>
-            <p className="mt-0.5 text-xs text-white/85">Placar e histórico</p>
-          </div>
-        </Link>
+            </div>
+            <div className="mt-3">
+              <p className="text-sm font-extrabold tracking-tight text-white">
+                Partidas ao vivo
+              </p>
+              <p className="mt-0.5 text-xs text-white/85">Placar e histórico</p>
+            </div>
+          </Link>
+        )}
       </div>
     </section>
   );

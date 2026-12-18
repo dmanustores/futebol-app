@@ -84,7 +84,7 @@ export async function POST(
     sessaoRes.dados,
     membroEncontrado,
     permissoesGrupo,
-    "lista.promover",
+    "lista.controle",
   );
   if (!auth.ok) return auth.resposta;
 

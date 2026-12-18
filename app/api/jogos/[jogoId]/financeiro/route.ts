@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { calcularResumoFinanceiro } from "@/src/domain/pagamento";
 import { getDb } from "@/src/server/db";
 import {
+  construirContextoPermissaoGrupo,
   exigirSessao,
   jsonErro,
   jsonOk,
@@ -9,6 +10,7 @@ import {
   obterPermissoesDoGrupo,
   verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { criarUrlsVisualizacaoComprovantes } from "@/src/server/storage";
 import { executarTickGrupo } from "@/src/server/tick";
 
@@ -154,8 +156,18 @@ export async function GET(
     Number(jogo.valor),
   );
 
-  const podeGerenciarAdm =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  const ctxPerm = construirContextoPermissaoGrupo(
+    auth.dados.usuario,
+    auth.dados.membro,
+    permissoesGrupo,
+  );
+  const podeAprovarPix = temPermissaoGestao(ctxPerm, "fin.aprovar_pix");
+  const podeContestarEstornar = temPermissaoGestao(
+    ctxPerm,
+    "fin.contestar_estornar",
+  );
+  const podeGerenciarCaixa = temPermissaoGestao(ctxPerm, "fin.caixa");
+  const podeGerenciarAdm = podeAprovarPix || podeContestarEstornar;
 
   return jsonOk({
     jogo: {
@@ -166,6 +178,9 @@ export async function GET(
     pagamentos,
     permissoes: {
       podeGerenciarAdm,
+      podeAprovarPix,
+      podeContestarEstornar,
+      podeGerenciarCaixa,
     },
   });
 }

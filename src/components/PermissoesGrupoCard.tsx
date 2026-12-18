@@ -8,9 +8,12 @@ import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
   CATALOGO_PERMISSOES_GESTAO,
   CATALOGO_PERMISSOES_JOGADOR,
+  PRESETS_FISCAL,
+  aplicarPresetFiscal,
   criarPermissoesPadrao,
   type ChavePermissaoGestao,
   type ChavePermissaoJogador,
+  type IdPresetFiscal,
   type PermissoesGrupoConfig,
 } from "@/src/domain/permissoes";
 
@@ -34,11 +37,10 @@ export function PermissoesGrupoCard({ grupoId, onSucesso, onErro }: Props) {
   const [podeEditarJogador, setPodeEditarJogador] = useState(false);
   const [aba, setAba] = useState<AbaPermissao>("fiscal");
   const [abertos, setAbertos] = useState<Record<string, boolean>>({
-    telas: true,
     lista: true,
+    sorteio_partidas: true,
     financeiro: false,
-    membros: false,
-    sorteio_partidas: false,
+    membros_presenca: false,
     config: false,
     jog_nav: true,
     jog_inicio: true,
@@ -97,6 +99,13 @@ export function PermissoesGrupoCard({ grupoId, onSucesso, onErro }: Props) {
         ...prev[abaEfetiva],
         [key]: !prev[abaEfetiva][key],
       },
+    }));
+  }
+
+  function aplicarPerfilFiscalRapido(presetId: IdPresetFiscal) {
+    setPermissoes((prev) => ({
+      ...prev,
+      fiscal: aplicarPresetFiscal(prev.adm, presetId),
     }));
   }
 
@@ -191,6 +200,30 @@ export function PermissoesGrupoCard({ grupoId, onSucesso, onErro }: Props) {
 
       {abaEfetiva !== "jogador" ? (
         <div className="space-y-2.5">
+          {abaEfetiva === "fiscal" && (
+            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5 dark:border-[#1c3259] dark:bg-[#07152e]">
+              <p className="text-[11px] font-bold tracking-wider text-[#0066e6] uppercase dark:text-[#7fb3ff]">
+                Perfis rápidos para Fiscal (1 toque)
+              </p>
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {PRESETS_FISCAL.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => aplicarPerfilFiscalRapido(preset.id)}
+                    className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-left transition hover:border-[#0066e6]/50 hover:bg-[#e8f4ff]/50 dark:border-[#1c3259] dark:bg-[#0a1c3d] dark:hover:border-[#38c6ff]/50"
+                  >
+                    <p className="text-xs font-bold text-[#1a1a2e] dark:text-white">
+                      {preset.label}
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-[#5a6270] dark:text-[#94a3b8]">
+                      {preset.descricao}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {CATALOGO_PERMISSOES_GESTAO.map((grupo) => {
             const aberto = Boolean(abertos[grupo.id]);
             const ativosCount = grupo.itens.filter((it) =>

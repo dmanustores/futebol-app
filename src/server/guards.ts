@@ -11,7 +11,10 @@ import { agendarRegistroErroApi } from "@/src/server/radar-erros";
 import {
   resolverPermissoesGrupo,
   temPermissaoGestao,
+  temVisibilidadeJogador,
   type ChavePermissaoGestao,
+  type ChavePermissaoJogador,
+  type ContextoPermissaoGrupo,
   type PermissoesGrupoConfig,
 } from "@/src/domain/permissoes";
 
@@ -169,6 +172,26 @@ export const obterPermissoesDoGrupo = cache(
   },
 );
 
+export function construirContextoPermissaoGrupo(
+  usuario: UsuarioSessao,
+  membroTipado: MembroGrupo | null,
+  permissoes: PermissoesGrupoConfig,
+): ContextoPermissaoGrupo {
+  const modoJogador = ehModoJogadorSimulado(usuario);
+  const membroEfetivo =
+    modoJogador && membroTipado
+      ? { ...membroTipado, papel_adm: false, papel_fiscal: false }
+      : membroTipado;
+
+  return {
+    isSuperadmin: usuario.is_superadmin,
+    modoJogadorSimulado: modoJogador,
+    papelAdm: Boolean(membroEfetivo?.papel_adm),
+    papelFiscal: Boolean(membroEfetivo?.papel_fiscal),
+    permissoes,
+  };
+}
+
 export function verificarPermissaoAcaoMembro(
   usuario: UsuarioSessao,
   membroTipado: MembroGrupo | null,
@@ -193,13 +216,7 @@ export function verificarPermissaoAcaoMembro(
     : membroTipado;
 
   const permitido = temPermissaoGestao(
-    {
-      isSuperadmin: usuario.is_superadmin,
-      modoJogadorSimulado: modoJogador,
-      papelAdm: membroEfetivo.papel_adm,
-      papelFiscal: membroEfetivo.papel_fiscal,
-      permissoes,
-    },
+    construirContextoPermissaoGrupo(usuario, membroEfetivo, permissoes),
     chave,
   );
 
@@ -230,4 +247,110 @@ export async function exigirPermissaoAcao(
   ]);
 
   return verificarPermissaoAcaoMembro(usuario, membroTipado, permissoes, chave);
+}
+
+export async function exigirPermissaoAlgumaAcao(
+  grupoId: string,
+  chaves: ChavePermissaoGestao[],
+): Promise<
+  ResultadoGuard<{
+    usuario: UsuarioSessao;
+    membro: MembroGrupo | null;
+    permissoes: PermissoesGrupoConfig;
+    ctxPerm: ContextoPermissaoGrupo;
+  }>
+> {
+  const res = await exigirSessao();
+  if (!res.ok) return res;
+
+  const usuario = res.dados;
+  const [membroTipado, permissoes] = await Promise.all([
+    obterMembroDoGrupo(grupoId, usuario.id),
+    obterPermissoesDoGrupo(grupoId),
+  ]);
+
+  if (usuario.is_superadmin && !ehModoJogadorSimulado(usuario)) {
+    return {
+      ok: true,
+      dados: {
+        usuario,
+        membro: membroTipado,
+        permissoes,
+        ctxPerm: construirContextoPermissaoGrupo(usuario, membroTipado, permissoes),
+      },
+    };
+  }
+
+  if (!membroTipado || membroTipado.status !== "ativo") {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  const ctxPerm = construirContextoPermissaoGrupo(usuario, membroTipado, permissoes);
+  if (!chaves.some((c) => temPermissaoGestao(ctxPerm, c))) {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  const membroEfetivo = ctxPerm.modoJogadorSimulado
+    ? { ...membroTipado, papel_adm: false, papel_fiscal: false }
+    : membroTipado;
+
+  return {
+    ok: true,
+    dados: { usuario, membro: membroEfetivo, permissoes, ctxPerm },
+  };
+}
+
+export async function exigirVisibilidadeJogador(
+  grupoId: string,
+  chave: ChavePermissaoJogador,
+): Promise<
+  ResultadoGuard<{
+    usuario: UsuarioSessao;
+    membro: MembroGrupo | null;
+    permissoes: PermissoesGrupoConfig;
+    ctxPerm: ContextoPermissaoGrupo;
+  }>
+> {
+  const res = await exigirSessao();
+  if (!res.ok) return res;
+
+  const usuario = res.dados;
+  const [membroTipado, permissoes] = await Promise.all([
+    obterMembroDoGrupo(grupoId, usuario.id),
+    obterPermissoesDoGrupo(grupoId),
+  ]);
+
+  const modoJogador = ehModoJogadorSimulado(usuario);
+  if (usuario.is_superadmin && !modoJogador) {
+    return {
+      ok: true,
+      dados: {
+        usuario,
+        membro: membroTipado,
+        permissoes,
+        ctxPerm: construirContextoPermissaoGrupo(usuario, membroTipado, permissoes),
+      },
+    };
+  }
+
+  if (!membroTipado || membroTipado.status !== "ativo") {
+    return { ok: false, resposta: jsonErro("sem_permissao", 403) };
+  }
+
+  const ctxPerm = construirContextoPermissaoGrupo(usuario, membroTipado, permissoes);
+  if (!temVisibilidadeJogador(ctxPerm, chave)) {
+    return {
+      ok: false,
+      resposta: jsonErro("Recurso desabilitado nas configurações do grupo.", 403, "oculto_grupo"),
+    };
+  }
+
+  const membroEfetivo = modoJogador
+    ? { ...membroTipado, papel_adm: false, papel_fiscal: false }
+    : membroTipado;
+
+  return {
+    ok: true,
+    dados: { usuario, membro: membroEfetivo, permissoes, ctxPerm },
+  };
 }

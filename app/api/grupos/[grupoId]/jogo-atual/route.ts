@@ -5,10 +5,20 @@ import {
   podeJogadorCancelar,
 } from "@/src/domain/inscricao";
 import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
+import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+  temVisibilidadeJogador,
+} from "@/src/domain/permissoes";
 import { ehMesmoDiaNoFuso } from "@/src/domain/tempo";
 import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  construirContextoPermissaoGrupo as construirCtxPermissao,
+  exigirPermissaoGrupo,
+  jsonErro,
+  jsonOk,
+} from "@/src/server/guards";
 import { executarTickGrupo } from "@/src/server/tick";
 
 export async function GET(
@@ -35,17 +45,45 @@ export async function GET(
   const configGrupo = extrairConfigGrupo(grupo.config);
   const limites = calcularLimitesListaGrupo(configGrupo);
   const membro = auth.dados.membro;
-  const podeLiberar =
-    auth.dados.usuario.is_superadmin ||
-    Boolean(membro?.papel_adm) ||
-    Boolean(membro?.papel_fiscal);
+  const cfgObj =
+    grupo.config &&
+    typeof grupo.config === "object" &&
+    !Array.isArray(grupo.config)
+      ? (grupo.config as Record<string, unknown>)
+      : {};
+  const permissoesGrupo = resolverPermissoesGrupo(cfgObj.permissoes);
+  const ctxPerm = construirCtxPermissao(
+    auth.dados.usuario,
+    membro,
+    permissoesGrupo,
+  );
+  const podeLiberar = temPermissaoGestao(ctxPerm, "lista.controle");
+  const podePromover = podeLiberar;
+  const podeGerenciarInscritos = temPermissaoGestao(ctxPerm, "lista.inscritos");
+  const podeAprovarPix = temPermissaoGestao(ctxPerm, "fin.aprovar_pix");
+  const podeCancelarJogoPerm = temPermissaoGestao(ctxPerm, "jogo.cancelar");
+  const podeConfigurarConvidados =
+    temPermissaoGestao(ctxPerm, "cfg.grupo") ||
+    temPermissaoGestao(ctxPerm, "cfg.convidados");
+  const podeVerSorteio = temPermissaoGestao(ctxPerm, "sorteio.gerenciar");
+  const podeVerCodigoConvite = temPermissaoGestao(ctxPerm, "cfg.grupo") || temPermissaoGestao(ctxPerm, "pend.gerenciar");
+  const podeVerPixValor = temVisibilidadeJogador(ctxPerm, "jog.pix_valor");
+  const podeVerStatusPgtoLista = temVisibilidadeJogador(
+    ctxPerm,
+    "jog.status_pgto_lista",
+  );
+  const podeCompartilharWpp = temVisibilidadeJogador(
+    ctxPerm,
+    "jog.compartilhar_wpp",
+  );
+  const podeVerHistorico = temVisibilidadeJogador(ctxPerm, "jog.historico");
 
   const grupoPayload = {
     id: grupo.id,
     nome: grupo.nome,
     fuso,
-    codigo_convite: podeLiberar ? (grupo.codigo_convite ?? undefined) : undefined,
-    chave_pix: configGrupo.chave_pix,
+    codigo_convite: podeVerCodigoConvite ? (grupo.codigo_convite ?? undefined) : undefined,
+    chave_pix: incluirLista && !podeVerPixValor ? undefined : configGrupo.chave_pix,
     formas_pagamento_aceitas: configGrupo.formas_pagamento_aceitas,
     local_nome: configGrupo.local_nome,
     local_url: configGrupo.local_url,
@@ -80,8 +118,7 @@ export async function GET(
 
   const db = getDb();
   const jogo = tick.jogo;
-  const podeRemoverAdm =
-    auth.dados.usuario.is_superadmin || Boolean(membro?.papel_adm);
+  const podeRemoverAdm = podeGerenciarInscritos;
 
   if (incluirLista) {
     const [inscricoesRes, creditosRes] = await Promise.all([
@@ -175,6 +212,34 @@ export async function GET(
         ) ?? null)
       : null;
 
+    const sanitizarItem = <
+      T extends {
+        membro_id: string;
+        eh_convidado: boolean;
+        forma_pagamento: string | null;
+        status_pagamento: string | null;
+        prazo_pagamento: string | null;
+      },
+    >(
+      item: T,
+    ) => {
+      const ehProprio =
+        Boolean(membro?.id) &&
+        !item.eh_convidado &&
+        item.membro_id === membro?.id;
+      if (podeVerStatusPgtoLista || ehProprio) return item;
+      return {
+        ...item,
+        forma_pagamento: null,
+        status_pagamento: null,
+        prazo_pagamento: null,
+      };
+    };
+
+    const titularesListaSeguros = titularesLista.map(sanitizarItem);
+    const suplentesListaSeguros = suplentesLista.map(sanitizarItem);
+    const naoPagosListaSeguros = naoPagosLista.map(sanitizarItem);
+
     const meusConvidadosAtivos = membro
       ? todas.filter(
           (i) =>
@@ -211,7 +276,7 @@ export async function GET(
       grupo: grupoPayload,
       jogo: {
         ...jogo,
-        valor: Number(jogo.valor),
+        valor: podeVerPixValor ? Number(jogo.valor) : 0,
         abertura_prevista: rodada.dataHoraAbertura.toISOString(),
         prazo_pagamento_padrao: rodada.dataHoraPrazoPagamento.toISOString(),
         titulares: titularesLista.length,
@@ -233,8 +298,13 @@ export async function GET(
       ultimoPagamento: null,
       permissoes: {
         podeLiberar,
+        podePromover,
+        podeGerenciarInscritos,
+        podeAprovarPix,
+        podeVerSorteio,
+        podeVerEmergenciaCancelar: podeCancelarJogoPerm,
         podeCancelarJogo:
-          podeRemoverAdm &&
+          podeCancelarJogoPerm &&
           ["aberto", "fechado", "sorteado"].includes(jogo.status) &&
           ehMesmoDiaNoFuso(agora, new Date(jogo.data_hora), fuso) &&
           titularesLista.length + suplentesLista.length > 0,
@@ -244,7 +314,11 @@ export async function GET(
           Boolean(membro && membro.status === "ativo"),
         podeCancelar,
         podeTrocarForma,
-        podeConfigurarConvidados: podeLiberar,
+        podeConfigurarConvidados,
+        podeVerPixValor,
+        podeVerStatusPgtoLista,
+        podeCompartilharWpp,
+        podeVerHistorico,
       },
       convidadosInfo: {
         ativo: configGrupo.convidados_ativo ?? true,
@@ -255,11 +329,12 @@ export async function GET(
           podeJogadorCancelar(agora, rodada.dataHoraPrazoPagamento),
       },
       lista: {
-        titulares: titularesLista,
-        suplentes: suplentesLista,
-        naoPagos: naoPagosLista,
+        titulares: titularesListaSeguros,
+        suplentes: suplentesListaSeguros,
+        naoPagos: naoPagosListaSeguros,
         permissoes: {
           podeRemoverAdm,
+          podeAprovarPix,
         },
       },
     });
@@ -284,17 +359,25 @@ export async function GET(
     const convPor = Array.isArray(i.convidado_por)
       ? i.convidado_por[0]
       : i.convidado_por;
+    const ehProprio =
+      Boolean(membro?.id) && !i.eh_convidado && i.membro_id === membro?.id;
     return {
       id: i.id,
       apelido: i.eh_convidado
         ? (i.convidado_nome ?? "Convidado")
         : (m?.apelido ?? "Jogador"),
-      forma_pagamento: i.forma_pagamento as "pix" | "dinheiro" | "cartao",
-      status_pagamento: i.status_pagamento as
-        | "pendente"
-        | "pago"
-        | "local"
-        | "contestado",
+      forma_pagamento:
+        podeVerStatusPgtoLista || ehProprio
+          ? (i.forma_pagamento as "pix" | "dinheiro" | "cartao")
+          : null,
+      status_pagamento:
+        podeVerStatusPgtoLista || ehProprio
+          ? (i.status_pagamento as
+              | "pendente"
+              | "pago"
+              | "local"
+              | "contestado")
+          : null,
       eh_convidado: Boolean(i.eh_convidado),
       convidado_por_membro_id: i.convidado_por_membro_id ?? null,
       convidado_por_apelido: convPor?.apelido ?? null,
@@ -382,8 +465,13 @@ export async function GET(
     ultimoPagamento,
     permissoes: {
       podeLiberar,
+      podePromover,
+      podeGerenciarInscritos,
+      podeAprovarPix,
+      podeVerSorteio,
+      podeVerEmergenciaCancelar: podeCancelarJogoPerm,
       podeCancelarJogo:
-        podeRemoverAdm &&
+        podeCancelarJogoPerm &&
         ["aberto", "fechado", "sorteado"].includes(jogo.status) &&
         ehMesmoDiaNoFuso(agora, new Date(jogo.data_hora), fuso) &&
         titulares + suplentes > 0,
@@ -391,6 +479,10 @@ export async function GET(
       podeInscrever: Boolean(membro && membro.status === "ativo"),
       podeCancelar,
       podeTrocarForma,
+      podeVerPixValor,
+      podeVerStatusPgtoLista,
+      podeCompartilharWpp,
+      podeVerHistorico,
     },
     lista: {
       titulares: titularesResumo,

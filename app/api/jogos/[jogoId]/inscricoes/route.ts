@@ -8,12 +8,15 @@ import {
 import { criarInscricaoSchema } from "@/src/schemas/jogos";
 import { getDb } from "@/src/server/db";
 import {
+  construirContextoPermissaoGrupo,
   exigirSessao,
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
+  obterPermissoesDoGrupo,
   verificarPermissaoMembro,
 } from "@/src/server/guards";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
 import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -77,8 +80,9 @@ export async function POST(
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
   const agora = new Date();
-  const [membroEncontrado, tick] = await Promise.all([
+  const [membroEncontrado, permissoesGrupo, tick] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
     executarTickGrupo(jogo.grupo_id, agora),
   ]);
 
@@ -89,8 +93,12 @@ export async function POST(
   );
   if (!auth.ok) return auth.resposta;
 
-  const ehAdm =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
+  const ctxPerm = construirContextoPermissaoGrupo(
+    auth.dados.usuario,
+    auth.dados.membro,
+    permissoesGrupo,
+  );
+  const ehAdm = temPermissaoGestao(ctxPerm, "lista.inscritos");
 
   let membroAlvoId: string;
   let inscricaoPorAdm = false;

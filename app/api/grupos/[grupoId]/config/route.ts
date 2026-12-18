@@ -105,17 +105,18 @@ export async function GET(
     papelFiscal: Boolean(membro?.papel_fiscal),
     permissoes: permissoesGrupo,
   };
-  const podeEditarDados = temPermissaoGestao(ctxPerm, "cfg.dados");
-  const podeEditarLista = temPermissaoGestao(ctxPerm, "cfg.lista");
-  const podeEditarPartida = temPermissaoGestao(ctxPerm, "cfg.partida");
+  const podeGrupo = temPermissaoGestao(ctxPerm, "cfg.grupo");
+  const podeEditarDados = podeGrupo;
+  const podeEditarLista = podeGrupo;
+  const podeEditarPartida = podeGrupo;
   const podeEditarBot = temPermissaoGestao(ctxPerm, "cfg.bot");
   const podeEditar =
     podeEditarDados || podeEditarLista || podeEditarPartida || podeEditarBot;
   const podeConfigurarConvidados =
     podeEditarLista || temPermissaoGestao(ctxPerm, "cfg.convidados");
-  const podeGerenciarColetes = temPermissaoGestao(ctxPerm, "col.editar");
-  const podeExcluirColetes = temPermissaoGestao(ctxPerm, "col.excluir");
-  const podeRenovarConvite = temPermissaoGestao(ctxPerm, "cfg.convite");
+  const podeGerenciarColetes = temPermissaoGestao(ctxPerm, "col.gerenciar");
+  const podeExcluirColetes = podeGerenciarColetes;
+  const podeRenovarConvite = podeGrupo;
 
   const db = getDb();
   const [grupoRes, partidaAtivaRes] = await Promise.all([
@@ -178,12 +179,13 @@ export async function PATCH(
   const permissoesGrupo = await obterPermissoesDoGrupo(grupoId);
   const { usuario, membro } = auth.dados;
 
-  const checarSecao = (chave: "cfg.dados" | "cfg.lista" | "cfg.partida" | "cfg.bot") =>
+  const checarSecao = (chave: "cfg.grupo" | "cfg.bot") =>
     verificarPermissaoAcaoMembro(usuario, membro, permissoesGrupo, chave).ok;
 
-  const podeDados = checarSecao("cfg.dados");
-  const podeLista = checarSecao("cfg.lista");
-  const podePartida = checarSecao("cfg.partida");
+  const podeGrupo = checarSecao("cfg.grupo");
+  const podeDados = podeGrupo;
+  const podeLista = podeGrupo;
+  const podePartida = podeGrupo;
   const podeBot = checarSecao("cfg.bot");
 
   if (!podeDados && !podeLista && !podePartida && !podeBot) {

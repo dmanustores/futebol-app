@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Repeat, Trash2 } from "lucide-react";
+import { Check, CheckCheck, Repeat, Trash2 } from "lucide-react";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -83,10 +83,19 @@ interface JogoAtualResponse {
   } | null;
   permissoes: {
     podeLiberar: boolean;
+    podePromover?: boolean;
+    podeGerenciarInscritos?: boolean;
+    podeAprovarPix?: boolean;
+    podeVerSorteio?: boolean;
+    podeVerEmergenciaCancelar?: boolean;
     podeCancelarJogo?: boolean;
     podeReabrirJogo?: boolean;
     podeInscrever: boolean;
     podeConfigurarConvidados?: boolean;
+    podeVerPixValor?: boolean;
+    podeVerStatusPgtoLista?: boolean;
+    podeCompartilharWpp?: boolean;
+    podeVerHistorico?: boolean;
   };
   convidadosInfo?: {
     ativo: boolean;
@@ -100,6 +109,7 @@ interface JogoAtualResponse {
     naoPagos: LinhaInscricao[];
     permissoes?: {
       podeRemoverAdm?: boolean;
+      podeAprovarPix?: boolean;
     };
   };
 }
@@ -109,8 +119,8 @@ interface LinhaInscricao {
   ordem: number;
   tipo: "titular" | "suplente";
   posicao: "linha" | "goleiro";
-  forma_pagamento: "pix" | "dinheiro" | "cartao";
-  status_pagamento: "pendente" | "pago" | "local" | "contestado";
+  forma_pagamento: "pix" | "dinheiro" | "cartao" | null;
+  status_pagamento: "pendente" | "pago" | "local" | "contestado" | null;
   prazo_pagamento?: string | null;
   com_advertencia?: boolean;
   eh_convidado?: boolean;
@@ -122,7 +132,7 @@ interface LinhaInscricao {
 }
 
 const BADGE_PAGAMENTO: Record<
-  LinhaInscricao["status_pagamento"],
+  Exclude<LinhaInscricao["status_pagamento"], null>,
   { texto: string; classe: string }
 > = {
   pago: {
@@ -173,6 +183,7 @@ export function ListaJogoClient() {
     | { tipo: "remover_adm"; item: LinhaInscricao }
     | { tipo: "aprovar_pix"; item: LinhaInscricao }
     | { tipo: "promover_suplente"; item: LinhaInscricao }
+    | { tipo: "promover_todos_suplentes"; quantidade: number; totalFila: number }
     | { tipo: "fechar_lista" }
     | { tipo: "reabrir_lista" }
     | { tipo: "cancelar_jogo" }
@@ -586,6 +597,88 @@ export function ListaJogoClient() {
       setConfirmacaoPendente(null);
       setToastTipo("erro");
       setToastMsg("Erro de conexão ao promover suplente.");
+    } finally {
+      setCancelandoJogo(false);
+    }
+  }
+
+  async function executarPromoverTodosSuplentes() {
+    if (!dadosJogo?.jogo || dadosJogo.grupo.id !== grupoId) return;
+    setCancelandoJogo(true);
+    try {
+      const res = await fetch(
+        `/api/jogos/${dadosJogo.jogo.id}/suplentes/promover-todos`,
+        {
+          method: "POST",
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setConfirmacaoPendente(null);
+        setToastTipo("erro");
+        setToastMsg(
+          data.erro || "Não foi possível promover os suplentes.",
+        );
+        return;
+      }
+
+      const atualizadas = (data.inscricoes ?? []) as Array<{
+        id: string;
+        ordem: number;
+        prazo_pagamento?: string | null;
+      }>;
+      const mapaAtualizadas = new Map(atualizadas.map((i) => [i.id, i]));
+      const promovidosItens: LinhaInscricao[] = [];
+
+      setSuplentes((prev) =>
+        prev.filter((s) => {
+          const att = mapaAtualizadas.get(s.id);
+          if (!att) return true;
+          promovidosItens.push({
+            ...s,
+            tipo: "titular",
+            ordem: Number(att.ordem ?? s.ordem),
+            prazo_pagamento:
+              (att.prazo_pagamento as string | null | undefined) ??
+              s.prazo_pagamento ??
+              null,
+          });
+          return false;
+        }),
+      );
+
+      if (promovidosItens.length > 0) {
+        setTitulares((prev) =>
+          [...prev, ...promovidosItens].sort((a, b) => a.ordem - b.ordem),
+        );
+        setDadosJogo((prev) => {
+          if (!prev?.minhaInscricao) return prev;
+          const minhaAtt = mapaAtualizadas.get(prev.minhaInscricao.id);
+          if (!minhaAtt) return prev;
+          return {
+            ...prev,
+            minhaInscricao: {
+              ...prev.minhaInscricao,
+              tipo: "titular",
+              ordem: Number(minhaAtt.ordem ?? prev.minhaInscricao.ordem),
+            },
+          };
+        });
+      }
+
+      const total = Number(data.totalPromovidos ?? atualizadas.length);
+      setConfirmacaoPendente(null);
+      setToastTipo("sucesso");
+      setToastMsg(
+        total === 1
+          ? "1 suplente promovido para os titulares!"
+          : `${total} suplentes promovidos para os titulares!`,
+      );
+      void carregarTudo(grupoId);
+    } catch {
+      setConfirmacaoPendente(null);
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão ao promover suplentes.");
     } finally {
       setCancelandoJogo(false);
     }
@@ -1043,25 +1136,31 @@ export function ListaJogoClient() {
 
   async function copiarListaWhatsApp() {
     if (!jogo || !dadosJogo) return;
+    const podeVerPixValor = dadosJogo.permissoes.podeVerPixValor ?? true;
+    const podeVerStatusPgto =
+      dadosJogo.permissoes.podeVerStatusPgtoLista ?? true;
     const linhas: string[] = [
       `⚽ *${dadosJogo.grupo.nome}*`,
       `📅 ${formatarDataHoraFuso(jogo.data_hora, fuso)}`,
       ...(localNome ? [`📍 ${localNome}`] : []),
       ...(mapaUrl ? [`🗺️ Mapa: ${mapaUrl}`] : []),
-      `💰 Valor: R$ ${jogo.valor.toFixed(2).replace(".", ",")}`,
+      ...(podeVerPixValor
+        ? [`💰 Valor: R$ ${jogo.valor.toFixed(2).replace(".", ",")}`]
+        : []),
       "",
       `*TITULARES (${titulares.length}/15):*`,
       ...(titulares.length === 0
         ? ["_Nenhum inscrito ainda_"]
         : titulares.map((t, i) => {
-            const iconePag =
-              t.status_pagamento === "pago"
-                ? "✅"
+            const iconePag = !podeVerStatusPgto
+              ? ""
+              : t.status_pagamento === "pago"
+                ? " ✅"
                 : t.status_pagamento === "local"
-                  ? "💵"
-                  : "⏳";
+                  ? " 💵"
+                  : " ⏳";
             const pos = t.posicao === "goleiro" ? " (Goleiro)" : "";
-            return `${i + 1}. ${t.apelido}${pos} ${iconePag}`;
+            return `${i + 1}. ${t.apelido}${pos}${iconePag}`;
           })),
     ];
 
@@ -1073,7 +1172,7 @@ export function ListaJogoClient() {
       });
     }
 
-    if (pixPendentes.length > 0) {
+    if (podeVerStatusPgto && pixPendentes.length > 0) {
       linhas.push(
         "",
         `⏳ *Pix pendente (${pixPendentes.length}):* ${pixPendentes
@@ -1098,13 +1197,22 @@ export function ListaJogoClient() {
     <PageContainer variante="padrao" className="space-y-5">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
       <ConfirmDialog
-        aberto={confirmacaoPendente !== null}
+        aberto={
+          confirmacaoPendente !== null &&
+          (!dadosJogo?.grupo.id || dadosJogo.grupo.id === grupoId)
+        }
         titulo={
           confirmacaoPendente?.tipo === "aprovar_pix"
             ? `Aprovar Pix de ${confirmacaoPendente.item.apelido}?`
             : confirmacaoPendente?.tipo === "promover_suplente"
               ? `Promover ${confirmacaoPendente.item.apelido} para titular?`
-              : confirmacaoPendente?.tipo === "fechar_lista"
+              : confirmacaoPendente?.tipo === "promover_todos_suplentes"
+                ? confirmacaoPendente.quantidade < confirmacaoPendente.totalFila
+                  ? `Promover os ${confirmacaoPendente.quantidade} primeiros suplentes?`
+                  : confirmacaoPendente.quantidade === 1
+                    ? "Promover o suplente da fila?"
+                    : `Promover todos os ${confirmacaoPendente.quantidade} suplentes?`
+                : confirmacaoPendente?.tipo === "fechar_lista"
                 ? "Fechar a lista manualmente?"
                 : confirmacaoPendente?.tipo === "reabrir_lista"
                   ? "Reabrir a lista manualmente?"
@@ -1126,7 +1234,11 @@ export function ListaJogoClient() {
             ? "Use quando o jogador já pagou mas não conseguiu enviar o comprovante pelo app. O pagamento será marcado como Pago (Pix) e contabilizado no Financeiro e Caixa Mensal."
             : confirmacaoPendente?.tipo === "promover_suplente"
               ? "O suplente sobe imediatamente para a lista de titulares (mesmo antes das 16h) com prazo de pagamento atualizado."
-              : confirmacaoPendente?.tipo === "fechar_lista"
+              : confirmacaoPendente?.tipo === "promover_todos_suplentes"
+                ? confirmacaoPendente.quantidade < confirmacaoPendente.totalFila
+                  ? `Grupo ${dadosJogo?.grupo.nome ?? "atual"}: os ${confirmacaoPendente.quantidade} primeiros suplentes na ordem oficial da fila subirão imediatamente para os titulares (preenchendo todas as vagas disponíveis).`
+                  : `Grupo ${dadosJogo?.grupo.nome ?? "atual"}: ${confirmacaoPendente.quantidade === 1 ? "o suplente subirá" : `todos os ${confirmacaoPendente.quantidade} suplentes subirão`} imediatamente para a lista de titulares na ordem oficial da fila (mesmo antes do prazo).`
+                : confirmacaoPendente?.tipo === "fechar_lista"
                 ? titulares.length >= vagasTitulares
                   ? `A lista de titulares já está completa (${titulares.length}/${vagasTitulares}). Ao fechar manualmente, novas inscrições na fila de espera ficarão bloqueadas. Você pode reabrir a qualquer momento clicando no card 'Lista fechada'.`
                   : `Ainda ${vagasTitulares - titulares.length === 1 ? "resta 1 vaga" : `restam ${vagasTitulares - titulares.length} vagas`} nos titulares (${titulares.length}/${vagasTitulares}). Ao fechar manualmente, novas inscrições ficarão bloqueadas. Você pode reabrir a qualquer momento clicando no card 'Lista fechada'.`
@@ -1153,7 +1265,9 @@ export function ListaJogoClient() {
             ? "Aprovar pagamento"
             : confirmacaoPendente?.tipo === "promover_suplente"
               ? "Confirmar promoção"
-              : confirmacaoPendente?.tipo === "fechar_lista"
+              : confirmacaoPendente?.tipo === "promover_todos_suplentes"
+                ? "Aprovar todos"
+                : confirmacaoPendente?.tipo === "fechar_lista"
                 ? "Fechar lista"
                 : confirmacaoPendente?.tipo === "reabrir_lista"
                   ? "Reabrir lista"
@@ -1174,6 +1288,7 @@ export function ListaJogoClient() {
           confirmacaoPendente?.tipo === "reabrir_jogo" ||
           confirmacaoPendente?.tipo === "aprovar_pix" ||
           confirmacaoPendente?.tipo === "promover_suplente" ||
+          confirmacaoPendente?.tipo === "promover_todos_suplentes" ||
           confirmacaoPendente?.tipo === "reabrir_lista"
             ? "primario"
             : "destrutivo"
@@ -1205,6 +1320,9 @@ export function ListaJogoClient() {
           if (confirmacaoPendente.tipo === "promover_suplente") {
             return executarPromoverSuplente(confirmacaoPendente.item);
           }
+          if (confirmacaoPendente.tipo === "promover_todos_suplentes") {
+            return executarPromoverTodosSuplentes();
+          }
           if (confirmacaoPendente.tipo === "fechar_lista") {
             return executarAlternarFechamentoLista("fechar");
           }
@@ -1232,16 +1350,18 @@ export function ListaJogoClient() {
           Lista do jogo
         </h1>
 
-        <Link
-          href={
-            grupoId
-              ? `/partidas?aba=historico&grupoId=${grupoId}`
-              : "/partidas?aba=historico"
-          }
-          className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
-        >
-          Rodadas anteriores
-        </Link>
+        {(dadosJogo?.permissoes.podeVerHistorico ?? true) && (
+          <Link
+            href={
+              grupoId
+                ? `/partidas?aba=historico&grupoId=${grupoId}`
+                : "/partidas?aba=historico"
+            }
+            className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#5a6270] transition hover:border-[#cbd5e1] hover:text-[#1a1a2e]"
+          >
+            Rodadas anteriores
+          </Link>
+        )}
       </div>
 
       {carregando ? (
@@ -1287,15 +1407,17 @@ export function ListaJogoClient() {
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={copiarListaWhatsApp}
-                  title="Enviar lista no WhatsApp"
-                  aria-label="Enviar lista no WhatsApp"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
-                >
-                  <WhatsappIcon className="h-7 w-7" />
-                </button>
+                {(dadosJogo?.permissoes.podeCompartilharWpp ?? true) && (
+                  <button
+                    type="button"
+                    onClick={copiarListaWhatsApp}
+                    title="Enviar lista no WhatsApp"
+                    aria-label="Enviar lista no WhatsApp"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
+                  >
+                    <WhatsappIcon className="h-7 w-7" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1364,38 +1486,44 @@ export function ListaJogoClient() {
             )}
 
             {/* Linha compacta de informações: Valor + Local (com ícones de mapa) */}
-            <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-[#e2e8f0] pt-3 text-xs text-[#475569] dark:border-white/10 dark:text-[#c5d5e9]">
-              <span className="shrink-0 font-bold text-[#0f172a] dark:text-white">
-                R$ {jogo.valor.toFixed(2).replace(".", ",")}
-              </span>
-              {temLocal && (
-                <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 font-semibold text-[#334155] dark:text-[#dbeafe]">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-3.5 w-3.5 shrink-0 text-[#0066e6] dark:text-[#38c6ff]"
-                    aria-hidden="true"
-                  >
-                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  <span className="min-w-0 truncate text-right">
-                    {localNome || "Localização"}
+            {((dadosJogo?.permissoes.podeVerPixValor ?? true) || temLocal) && (
+              <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-[#e2e8f0] pt-3 text-xs text-[#475569] dark:border-white/10 dark:text-[#c5d5e9]">
+                {(dadosJogo?.permissoes.podeVerPixValor ?? true) ? (
+                  <span className="shrink-0 font-bold text-[#0f172a] dark:text-white">
+                    R$ {jogo.valor.toFixed(2).replace(".", ",")}
                   </span>
-                  <MapaLinksIcones
-                    variant="light"
-                    localUrl={dadosJogo?.grupo.local_url}
-                    localLat={localLat}
-                    localLng={localLng}
-                    localNome={localNome}
-                  />
-                </div>
-              )}
-            </div>
+                ) : (
+                  <span />
+                )}
+                {temLocal && (
+                  <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 font-semibold text-[#334155] dark:text-[#dbeafe]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-3.5 w-3.5 shrink-0 text-[#0066e6] dark:text-[#38c6ff]"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    <span className="min-w-0 truncate text-right">
+                      {localNome || "Localização"}
+                    </span>
+                    <MapaLinksIcones
+                      variant="light"
+                      localUrl={dadosJogo?.grupo.local_url}
+                      localLat={localLat}
+                      localLng={localLng}
+                      localNome={localNome}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Ação principal com hierarquia clara por estado do jogador */}
             <div className="mt-4">
@@ -1730,7 +1858,17 @@ export function ListaJogoClient() {
               <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Pix pendente
               </p>
-              {jogo.status === "agendado" || titulares.length === 0 ? (
+              {!(dadosJogo?.permissoes.podeVerStatusPgtoLista ?? true) &&
+              !(dadosJogo?.permissoes.podeAprovarPix ?? false) ? (
+                <>
+                  <p className="mt-1.5 text-base font-extrabold text-[#5a6270]">
+                    —
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5a6270]">
+                    Oculto pelo grupo
+                  </p>
+                </>
+              ) : jogo.status === "agendado" || titulares.length === 0 ? (
                 <>
                   <p className="mt-1.5 text-base font-extrabold text-[#5a6270]">
                     —
@@ -1776,7 +1914,7 @@ export function ListaJogoClient() {
                     goleiro(s)
                   </span>
                 </div>
-                {dadosJogo?.permissoes.podeLiberar &&
+                {dadosJogo?.permissoes.podeVerSorteio &&
                   ["aberto", "fechado", "sorteado"].includes(jogo.status) && (
                   <Link
                     href={`/gestao/sorteio?grupoId=${grupoId}`}
@@ -1867,8 +2005,10 @@ export function ListaJogoClient() {
                             })
                             .map((m) => (
                               <option key={m.id} value={m.id}>
-                                {m.apelido} ({m.usuario.nome}) ·{" "}
-                                {m.posicao === "goleiro" ? "Goleiro" : "Linha"}
+                                {m.usuario.nome && m.usuario.nome !== m.apelido
+                                  ? `${m.apelido} (${m.usuario.nome})`
+                                  : m.apelido}{" "}
+                                · {m.posicao === "goleiro" ? "Goleiro" : "Linha"}
                               </option>
                             ))}
                         </select>
@@ -1942,19 +2082,25 @@ export function ListaJogoClient() {
             ) : (
               <ul className="space-y-2">
                 {titulares.map((item, idx) => {
-                  const badge = item.pago_com_credito
-                    ? {
-                        texto: "Crédito",
-                        classe: "bg-emerald-100 text-emerald-800",
-                      }
-                    : BADGE_PAGAMENTO[item.status_pagamento];
-                  const isGoleiro = item.posicao === "goleiro";
                   const ehMinhaInscricao = Boolean(
                     dadosJogo?.minhaInscricao?.id &&
                       item.id === dadosJogo.minhaInscricao.id,
                   );
+                  const podeVerStatusItem =
+                    (dadosJogo?.permissoes.podeVerStatusPgtoLista ?? true) ||
+                    ehMinhaInscricao ||
+                    Boolean(dadosJogo?.permissoes.podeAprovarPix);
+                  const badge = !podeVerStatusItem || !item.status_pagamento
+                    ? null
+                    : item.pago_com_credito
+                      ? {
+                          texto: "Crédito",
+                          classe: "bg-emerald-100 text-emerald-800",
+                        }
+                      : BADGE_PAGAMENTO[item.status_pagamento];
+                  const isGoleiro = item.posicao === "goleiro";
                   const admPodeAprovarPix =
-                    podeRemoverAdm &&
+                    Boolean(dadosJogo?.permissoes.podeAprovarPix) &&
                     (item.status_pagamento === "pendente" ||
                       item.status_pagamento === "contestado");
                   const podePagarAgora =
@@ -2023,7 +2169,7 @@ export function ListaJogoClient() {
                           )}
                         </div>
                         <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
-                        {podePagarAgora ? (
+                        {podePagarAgora && badge && item.status_pagamento ? (
                           <Link
                             href={`/minha-inscricao?grupoId=${grupoId}`}
                             title="Clique para enviar seu comprovante de pagamento"
@@ -2036,7 +2182,7 @@ export function ListaJogoClient() {
                             <IconeStatusPagamento status={item.status_pagamento} />
                             <span>{badge.texto}</span>
                           </Link>
-                        ) : admPodeAprovarPix ? (
+                        ) : admPodeAprovarPix && badge && item.status_pagamento ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -2055,13 +2201,13 @@ export function ListaJogoClient() {
                             <IconeStatusPagamento status={item.status_pagamento} />
                             <span>{badge.texto}</span>
                           </button>
-                        ) : (
+                        ) : badge && item.status_pagamento ? (
                           <StatusPagamentoBadge
                             status={item.status_pagamento}
                             textoCustom={badge.texto}
                             className="h-7 border-0 sm:h-8 sm:min-w-[6.5rem]"
                           />
-                        )}
+                        ) : null}
                         {podeRemoverAdm &&
                           !item.eh_convidado &&
                           item.status_pagamento !== "pago" && (() => {
@@ -2174,28 +2320,86 @@ export function ListaJogoClient() {
                 )}
               </div>
 
-              {jogo.status === "aberto" &&
-                dadosJogo?.permissoes.podeInscrever &&
-                (dadosJogo.convidadosInfo?.ativo ?? true) &&
-                suplentes.length < vagasSuplentes &&
-                titulares.length + suplentes.length <
-                  vagasTitulares + vagasSuplentes &&
-                (dadosJogo.convidadosInfo?.limitePorMembro === null ||
-                  dadosJogo.convidadosInfo?.limitePorMembro === undefined ||
-                  (dadosJogo.convidadosInfo?.meusConvidadosNoJogo ?? 0) <
-                    dadosJogo.convidadosInfo.limitePorMembro) && (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setMostrarFormConvidado((v) => !v)}
-                      className="inline-flex min-h-9 items-center rounded-lg bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
-                    >
-                      {mostrarFormConvidado
-                        ? "Fechar"
-                        : "+ Adicionar convidado"}
-                    </button>
+              {(() => {
+                const podeAdicionarConvidado =
+                  jogo.status === "aberto" &&
+                  Boolean(dadosJogo?.permissoes.podeInscrever) &&
+                  (dadosJogo?.convidadosInfo?.ativo ?? true) &&
+                  suplentes.length < vagasSuplentes &&
+                  titulares.length + suplentes.length <
+                    vagasTitulares + vagasSuplentes &&
+                  (dadosJogo?.convidadosInfo?.limitePorMembro === null ||
+                    dadosJogo?.convidadosInfo?.limitePorMembro === undefined ||
+                    (dadosJogo?.convidadosInfo?.meusConvidadosNoJogo ?? 0) <
+                      dadosJogo.convidadosInfo.limitePorMembro);
+
+                const podePromoverSuplentes =
+                  Boolean(
+                    dadosJogo?.permissoes.podePromover ??
+                      dadosJogo?.permissoes.podeLiberar,
+                  ) &&
+                  ["aberto", "fechado"].includes(jogo.status) &&
+                  titulares.length < vagasTitulares;
+
+                const qtdPromoverLote = Math.min(
+                  suplentes.length,
+                  Math.max(0, vagasTitulares - titulares.length),
+                );
+                const mostrarPromoverTodos =
+                  podePromoverSuplentes && qtdPromoverLote > 0;
+
+                if (!podeAdicionarConvidado && !mostrarPromoverTodos) {
+                  return null;
+                }
+
+                const labelPromoverTodos =
+                  qtdPromoverLote < suplentes.length
+                    ? `Promover os ${qtdPromoverLote} primeiros suplentes`
+                    : qtdPromoverLote === 1
+                      ? "Promover suplente da fila"
+                      : `Aprovar todos os ${qtdPromoverLote} suplentes`;
+
+                return (
+                  <div className="flex items-center justify-between gap-2">
+                    {podeAdicionarConvidado ? (
+                      <button
+                        type="button"
+                        onClick={() => setMostrarFormConvidado((v) => !v)}
+                        className="inline-flex min-h-9 items-center rounded-lg bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                      >
+                        {mostrarFormConvidado
+                          ? "Fechar"
+                          : "+ Adicionar convidado"}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+
+                    {mostrarPromoverTodos && (
+                      <button
+                        type="button"
+                        disabled={cancelandoJogo}
+                        aria-label={labelPromoverTodos}
+                        title={labelPromoverTodos}
+                        onClick={() =>
+                          setConfirmacaoPendente({
+                            tipo: "promover_todos_suplentes",
+                            quantidade: qtdPromoverLote,
+                            totalFila: suplentes.length,
+                          })
+                        }
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                      >
+                        <CheckCheck
+                          size={ICON_SIZE.sm}
+                          strokeWidth={ICON_STROKE}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )}
                   </div>
-                )}
+                );
+              })()}
             </div>
 
             {/* Painel rápido ADM/Fiscal minimalista para regras de suplentes e convidados */}
@@ -2447,7 +2651,8 @@ export function ListaJogoClient() {
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          {dadosJogo?.permissoes.podeLiberar &&
+                          {(dadosJogo?.permissoes.podePromover ??
+                            dadosJogo?.permissoes.podeLiberar) &&
                             ["aberto", "fechado"].includes(jogo.status) &&
                             titulares.length < vagasTitulares && (
                               <button
@@ -2561,9 +2766,9 @@ export function ListaJogoClient() {
             </section>
           )}
 
-          {/* Emergências (ADM/Superadmin) ou Garantia de crédito (Jogador) */}
+          {/* Emergências (permissão jogo.cancelar) ou Garantia de crédito (Jogador) */}
           {["aberto", "fechado", "sorteado"].includes(jogo.status) &&
-            (podeRemoverAdm ? (
+            (dadosJogo?.permissoes.podeVerEmergenciaCancelar ? (
               <section className="rounded-2xl border border-red-200 bg-white p-4 sm:p-5">
                 <div className="flex flex-col gap-3">
                   <div>

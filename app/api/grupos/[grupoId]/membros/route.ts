@@ -1,13 +1,16 @@
 import { connection } from "next/server";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoAlgumaAcao,
+  jsonErro,
+  jsonOk,
+} from "@/src/server/guards";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 
 /**
  * GET /api/grupos/[grupoId]/membros
- * Regra do PRD (3 e 11.4):
- * - Qualquer membro ativo do grupo pode listar membros.
- * - Estrelas são retornadas SOMENTE para fiscal, ADM ou superadmin.
- * - Jogador comum nunca recebe o campo `estrelas`.
+ * - Exige `tela.membros` (visão completa de Gestão) ou `lista.inscritos` (apenas dropdown de inscrição).
+ * - Sem `tela.membros`, nunca expõe telefone, nome completo, estrelas ou flags administrativas.
  */
 export async function GET(
   _request: Request,
@@ -16,17 +19,17 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoGrupo(grupoId, "membro");
+  const auth = await exigirPermissaoAlgumaAcao(grupoId, [
+    "tela.membros",
+    "lista.inscritos",
+  ]);
   if (!auth.ok) return auth.resposta;
 
-  const { usuario, membro: solicitante } = auth.dados;
-  const podeVerEstrelas =
-    usuario.is_superadmin ||
-    Boolean(solicitante?.papel_adm) ||
-    Boolean(solicitante?.papel_fiscal);
-
-  const podeEditar =
-    usuario.is_superadmin || Boolean(solicitante?.papel_adm);
+  const { ctxPerm } = auth.dados;
+  const podeVerTelaMembros = temPermissaoGestao(ctxPerm, "tela.membros");
+  const podeVerEstrelas = podeVerTelaMembros;
+  const podeEditar = temPermissaoGestao(ctxPerm, "mem.editar");
+  const podeAdmin = temPermissaoGestao(ctxPerm, "mem.admin");
 
   const { data, error } = await getDb()
     .from("membros")
@@ -41,6 +44,23 @@ export async function GET(
 
   const membros = (data ?? []).map((item) => {
     const u = Array.isArray(item.usuarios) ? item.usuarios[0] : item.usuarios;
+    if (!podeVerTelaMembros) {
+      return {
+        id: item.id,
+        usuario_id: item.usuario_id,
+        apelido: item.apelido,
+        posicao: item.posicao,
+        papel_adm: false,
+        papel_fiscal: false,
+        status: item.status,
+        criado_em: item.criado_em,
+        usuario: {
+          id: u.id,
+          nome: item.apelido,
+        },
+      };
+    }
+
     const base = {
       id: item.id,
       usuario_id: item.usuario_id,
@@ -50,31 +70,24 @@ export async function GET(
       papel_fiscal: item.papel_adm ? false : item.papel_fiscal,
       status: item.status,
       criado_em: item.criado_em,
-      usuario: podeVerEstrelas
-        ? {
-            id: u.id,
-            nome: u.nome,
-            telefone: u.telefone,
-          }
-        : {
-            id: u.id,
-          },
+      usuario: {
+        id: u.id,
+        nome: u.nome,
+        telefone: u.telefone,
+      },
+      estrelas: item.posicao === "goleiro" ? null : item.estrelas,
     };
 
-    if (podeVerEstrelas) {
-      return {
-        ...base,
-        estrelas: item.posicao === "goleiro" ? null : item.estrelas,
-      };
-    }
     return base;
   });
 
   return jsonOk({
     membros,
     permissoes: {
+      podeVerTelaMembros,
       podeVerEstrelas,
       podeEditar,
+      podeAdmin,
     },
   });
 }

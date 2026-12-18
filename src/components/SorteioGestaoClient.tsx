@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Eye,
   Lock,
   Shirt,
   Shuffle,
@@ -21,7 +22,10 @@ import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { CoresColetesCard } from "@/src/components/CoresColetesCard";
 import { EscolherSorteioManualModal } from "@/src/components/EscolherSorteioManualModal";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
-import { useGrupos } from "@/src/components/GruposProvider";
+import {
+  useGrupos,
+  type GrupoContextoItem,
+} from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
@@ -30,14 +34,11 @@ import {
   obterNomeTime,
   type NomesTimesJogo,
 } from "@/src/domain/coletes";
+import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
 import { obterTimesAtivos, type TimeLetra } from "@/src/domain/sorteio/tipos";
-
-interface GrupoItem {
-  id: string;
-  nome: string;
-  papel_adm: boolean;
-  papel_fiscal: boolean;
-}
 
 interface TitularItem {
   inscricaoId: string;
@@ -113,7 +114,19 @@ interface SorteioGestaoResponse {
   limiteAutomaticos?: number;
   titulares: TitularItem[];
   suplentesConvidados?: SuplenteConvidadoItem[];
-  permissoes: { podeGestao: boolean; podeLiberarIncompleto: boolean };
+  permissoes?: {
+    podeGestao: boolean;
+    podeLiberarIncompleto: boolean;
+    podeGerarSorteio?: boolean;
+    podeConfirmarOuExtras?: boolean;
+    podeEstrelasConvidado?: boolean;
+    podeEditarColetes?: boolean;
+    podeExcluirColetes?: boolean;
+    visibilidadeTela?: {
+      adm: boolean;
+      fiscal: boolean;
+    };
+  };
   partidaIniciada?: boolean;
   sorteios?: SorteioResumoItem[];
   detalhesPorSorteio?: Record<string, DetalheSorteioGestaoCache>;
@@ -159,7 +172,17 @@ export function SorteioGestaoClient() {
   const { grupos: gruposCtx } = useGrupos();
   const grupos = useMemo(
     () =>
-      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+      (gruposCtx as GrupoContextoItem[]).filter((g) => {
+        const perms = resolverPermissoesGrupo(g.config?.permissoes);
+        return temPermissaoGestao(
+          {
+            papelAdm: Boolean(g.papel_adm),
+            papelFiscal: Boolean(g.papel_fiscal),
+            permissoes: perms,
+          },
+          "sorteio.gerenciar",
+        );
+      }),
     [gruposCtx],
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
@@ -656,11 +679,34 @@ export function SorteioGestaoClient() {
     (t) => t.estrelas === null,
   ).length;
   const partidaIniciada = Boolean(dados?.partidaIniciada);
+  const permsApi = dados?.permissoes;
+  const podeGestaoTela = Boolean(permsApi?.podeGestao);
+  const podeGerarSorteio = Boolean(permsApi?.podeGerarSorteio ?? podeGestaoTela);
+  const podeConfirmarOuExtras = Boolean(
+    permsApi?.podeConfirmarOuExtras ?? podeGestaoTela,
+  );
+  const podeEstrelasConvidado = Boolean(
+    permsApi?.podeEstrelasConvidado ?? podeGestaoTela,
+  );
+  const podeEditarColetes = Boolean(
+    permsApi?.podeEditarColetes ?? podeGestaoTela,
+  );
+  const podeExcluirColetes = Boolean(
+    permsApi?.podeExcluirColetes ?? permsApi?.podeLiberarIncompleto,
+  );
+  const labelVisibilidadeSorteio = permsApi?.visibilidadeTela
+    ? permsApi.visibilidadeTela.adm && permsApi.visibilidadeTela.fiscal
+      ? "ADM · Fiscal"
+      : permsApi.visibilidadeTela.adm
+        ? "ADM"
+        : "Superadmin"
+    : "ADM · Fiscal";
   const alocadosMap = new Map(
     (dados?.alocacoes ?? []).map((a) => [a.inscricaoId, a]),
   );
   const modoEdicaoManual = Boolean(
     !partidaIniciada &&
+      podeGerarSorteio &&
       dados?.sorteio &&
       dados.sorteio.tipo === "manual" &&
       dados.sorteio.status !== "confirmado",
@@ -901,6 +947,10 @@ export function SorteioGestaoClient() {
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
           Nenhum jogo encontrado.
         </div>
+      ) : !podeGestaoTela ? (
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+          Você não tem permissão para acessar a tela de sorteio neste grupo.
+        </div>
       ) : (
         <>
           {modoEdicaoManual && dados.sorteio ? (
@@ -995,7 +1045,7 @@ export function SorteioGestaoClient() {
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex min-w-0 items-center gap-2">
-                                    {!partidaIniciada && (
+                                    {!partidaIniciada && podeGerarSorteio && (
                                       <button
                                         type="button"
                                         disabled={processando}
@@ -1018,7 +1068,7 @@ export function SorteioGestaoClient() {
                                         : ""}
                                     </span>
                                   </div>
-                                  {partidaIniciada ? (
+                                  {partidaIniciada || !podeGerarSorteio ? (
                                     <span
                                       className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
                                         j.papel === "goleiro"
@@ -1140,7 +1190,8 @@ export function SorteioGestaoClient() {
             className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4"
           >
             <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
-              {!cotaAutomaticoEsgotada ? (
+              {podeGerarSorteio &&
+                (!cotaAutomaticoEsgotada ? (
                 <button
                   type="button"
                   disabled={
@@ -1178,7 +1229,7 @@ export function SorteioGestaoClient() {
                     </>
                   )}
                 </button>
-              ) : podeOptarMaisDois ? (
+              ) : podeOptarMaisDois && podeConfirmarOuExtras ? (
                 <button
                   type="button"
                   disabled={processando}
@@ -1189,10 +1240,11 @@ export function SorteioGestaoClient() {
                 </button>
               ) : (
                 <span className="col-span-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#f1f5f9] px-3.5 py-2 text-xs font-bold text-[#5a6270] sm:w-auto">
-                  Automático esgotado (4/4)
+                  Automático esgotado ({limiteAutomaticos}/{limiteAutomaticos})
                 </span>
-              )}
+              ))}
 
+              {podeGerarSorteio && (
               <button
                 type="button"
                 disabled={processando || participantesSelecionados.length === 0}
@@ -1203,6 +1255,7 @@ export function SorteioGestaoClient() {
                   ? `Montagem manual (${participantesSelecionados.length}/${vagasTitulares})`
                   : "Montagem manual"}
               </button>
+              )}
 
               <button
                 type="button"
@@ -1297,31 +1350,44 @@ export function SorteioGestaoClient() {
           {!partidaIniciada && coletesAberto && grupoId && (
             <CoresColetesCard
               grupoId={grupoId}
-              podeGerenciar={dados.permissoes.podeGestao}
-              podeExcluir={dados.permissoes.podeLiberarIncompleto}
+              podeGerenciar={podeEditarColetes}
+              podeExcluir={podeExcluirColetes}
             />
           )}
 
           {!partidaIniciada && titulares.length > 0 && (
             <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-[#1a1a2e]">
                     Participantes do sorteio ({participantesSelecionados.length}/{titulares.length})
                   </h2>
+                  <span
+                    title="Papéis com acesso a esta tela pelas permissões do grupo"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a6270]"
+                  >
+                    <Eye
+                      size={12}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                    />
+                    <span>{labelVisibilidadeSorteio}</span>
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-[#5a6270]">
                     Desmarque quem faltou ou desistiu na hora para sortear apenas os presentes.
                   </p>
+                  {podeGerarSorteio && excluidosIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={restaurarParticipantesSorteio}
+                      className="inline-flex min-h-9 items-center rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-xs font-bold text-[#0066e6] transition hover:bg-[#e8f4ff]"
+                    >
+                      Restaurar todos
+                    </button>
+                  )}
                 </div>
-                {excluidosIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={restaurarParticipantesSorteio}
-                    className="inline-flex min-h-9 items-center rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-xs font-bold text-[#0066e6] transition hover:bg-[#e8f4ff]"
-                  >
-                    Restaurar todos
-                  </button>
-                )}
               </div>
 
               <ul className="divide-y divide-[#f1f5f9]">
@@ -1334,7 +1400,7 @@ export function SorteioGestaoClient() {
                     <li key={t.inscricaoId}>
                       <button
                         type="button"
-                        disabled={processando}
+                        disabled={processando || !podeGerarSorteio}
                         aria-pressed={marcado}
                         onClick={() =>
                           alternarParticipanteSorteio(t.inscricaoId)
@@ -1395,6 +1461,7 @@ export function SorteioGestaoClient() {
 
           {/* Estrelas de convidados pendentes (apenas quando faltar definir) */}
           {!partidaIniciada &&
+            podeEstrelasConvidado &&
             (convidadosLinhaTitularesSemEstrelas.length > 0 ||
               convidadosLinhaSuplentesSemEstrelas.length > 0) && (
             <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50/70 p-4">
@@ -1717,8 +1784,9 @@ export function SorteioGestaoClient() {
                   </div>
                 )}
 
-                {!partidaIniciada && (
+                {!partidaIniciada && (podeConfirmarOuExtras || podeGerarSorteio) && (
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  {podeConfirmarOuExtras && (
                   <button
                     type="button"
                     disabled={
@@ -1733,8 +1801,11 @@ export function SorteioGestaoClient() {
                       ? "✓ Sorteio aprovado"
                       : "Aprovar sorteio"}
                   </button>
+                  )}
 
-                  {dados.sorteio.status !== "confirmado" && !cotaAutomaticoEsgotada && (
+                  {podeGerarSorteio &&
+                    dados.sorteio.status !== "confirmado" &&
+                    !cotaAutomaticoEsgotada && (
                     <button
                       type="button"
                       disabled={
@@ -1804,7 +1875,7 @@ export function SorteioGestaoClient() {
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex min-w-0 items-center gap-2">
-                                    {!partidaIniciada && (
+                                    {!partidaIniciada && podeGerarSorteio && (
                                       <button
                                         type="button"
                                         disabled={processando}
@@ -1827,7 +1898,7 @@ export function SorteioGestaoClient() {
                                         : ""}
                                     </span>
                                   </div>
-                                  {partidaIniciada ? (
+                                  {partidaIniciada || !podeGerarSorteio ? (
                                     <span
                                       className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
                                         j.papel === "goleiro"

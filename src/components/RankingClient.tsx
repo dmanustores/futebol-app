@@ -34,11 +34,15 @@ import { ColegaPerfilModal } from "@/src/components/ColegaPerfilModal";
 import { PageContainer } from "@/src/components/PageContainer";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { VoltarMaisRodape, VoltarMaisTopo } from "@/src/components/VoltarMais";
+import { resolverPermissoesGrupo, temVisibilidadeJogador } from "@/src/domain/permissoes";
 import { compartilharOuBaixarImagem } from "@/src/lib/compartilhar-imagem";
 
 interface GrupoItem {
   id: string;
   nome: string;
+  papel_adm?: boolean;
+  papel_fiscal?: boolean;
+  config?: { permissoes?: unknown };
 }
 
 interface RankingV2Response {
@@ -144,10 +148,23 @@ export function RankingClient() {
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
+  const grupoAtualObj = grupos.find((g) => g.id === grupoId) ?? null;
+  const rankingLiberado =
+    !grupoAtualObj ||
+    temVisibilidadeJogador(
+      {
+        papelAdm: Boolean(grupoAtualObj.papel_adm),
+        papelFiscal: Boolean(grupoAtualObj.papel_fiscal),
+        permissoes: resolverPermissoesGrupo(grupoAtualObj.config?.permissoes),
+      },
+      "jog.ranking",
+    );
   const [periodo, setPeriodo] = useState<PeriodoRanking>("temporada");
   const [aba, setAba] = useState<AbaRanking>("gols");
   const [dados, setDados] = useState<RankingV2Response | null>(null);
-  const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
+  const [carregando, setCarregando] = useState(
+    () => gruposCtx.length > 0 && rankingLiberado,
+  );
   const [erro, setErro] = useState<string | null>(null);
   const [colegaSelecionadoId, setColegaSelecionadoId] = useState<string | null>(
     null,
@@ -195,13 +212,13 @@ export function RankingClient() {
   );
 
   useEffect(() => {
-    if (!grupoId) return;
+    if (!grupoId || !rankingLiberado) return;
     const controller = new AbortController();
     (async () => {
       await carregar(grupoId, periodo, controller.signal);
     })();
     return () => controller.abort();
-  }, [grupoId, periodo, carregar]);
+  }, [grupoId, periodo, rankingLiberado, carregar]);
 
   const resultadoAba = useMemo(() => {
     if (!dados) {
@@ -275,7 +292,18 @@ export function RankingClient() {
         </p>
       </div>
 
-      {/* Seletor de período */}
+      {!rankingLiberado ? (
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-center shadow-xs dark:border-[#1e3a6e] dark:bg-[#0d1e3d]">
+          <p className="text-base font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+            Ranking desabilitado neste grupo
+          </p>
+          <p className="mt-1 text-xs text-[#5a6270] dark:text-[#9fb3d1]">
+            A administração ocultou a aba de Ranking para os jogadores deste grupo.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Seletor de período */}
       <div
         className="grid grid-cols-2 gap-2 sm:grid-cols-5"
         role="group"
@@ -636,6 +664,8 @@ export function RankingClient() {
               </div>
             </div>
           )}
+        </>
+      )}
         </>
       )}
 

@@ -16,7 +16,7 @@ export async function POST(
   if (!s) return jsonErro("sorteio_nao_encontrado", 404);
 
   const jogo = Array.isArray(s.jogos) ? s.jogos[0] : s.jogos;
-  const auth = await exigirPermissaoAcao(jogo.grupo_id, "sort.gerar");
+  const auth = await exigirPermissaoAcao(jogo.grupo_id, "sorteio.gerenciar");
   if (!auth.ok) return auth.resposta;
 
   const avaliacao = await avaliarSorteioCompleto(sorteioId);

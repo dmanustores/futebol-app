@@ -8,7 +8,7 @@ export async function POST(
   context: { params: Promise<{ grupoId: string }> },
 ) {
   const { grupoId } = await context.params;
-  const auth = await exigirPermissaoAcao(grupoId, "cfg.convite");
+  const auth = await exigirPermissaoAcao(grupoId, "cfg.grupo");
   if (!auth.ok) return auth.resposta;
 
   const novoCodigo = gerarCodigoConvite();

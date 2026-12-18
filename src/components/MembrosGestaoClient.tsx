@@ -9,12 +9,15 @@ import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
+import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
+import type { GrupoConfigDados } from "@/src/schemas/grupos";
 
 interface GrupoItem {
   id: string;
   nome: string;
   papel_adm: boolean;
   papel_fiscal: boolean;
+  config?: GrupoConfigDados;
 }
 
 interface MembroItem {
@@ -39,12 +42,22 @@ export function MembrosGestaoClient() {
   const { grupos: gruposCtx } = useGrupos();
   const grupos = useMemo(
     () =>
-      (gruposCtx as GrupoItem[]).filter((g) => g.papel_adm || g.papel_fiscal),
+      (gruposCtx as GrupoItem[]).filter((g) =>
+        temPermissaoGestao(
+          {
+            papelAdm: Boolean(g.papel_adm),
+            papelFiscal: Boolean(g.papel_fiscal),
+            permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+          },
+          "tela.membros",
+        ),
+      ),
     [gruposCtx],
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [membros, setMembros] = useState<MembroItem[]>([]);
   const [podeEditar, setPodeEditar] = useState(false);
+  const [podeAdmin, setPodeAdmin] = useState(false);
   const [podeVerEstrelas, setPodeVerEstrelas] = useState(false);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [salvandoIds, setSalvandoIds] = useState<Record<string, boolean>>({});
@@ -126,6 +139,7 @@ export function MembrosGestaoClient() {
           setMembros(data.membros ?? []);
           setPodeVerEstrelas(Boolean(data.permissoes?.podeVerEstrelas));
           setPodeEditar(Boolean(data.permissoes?.podeEditar));
+          setPodeAdmin(Boolean(data.permissoes?.podeAdmin));
         }
       })
       .catch(() => {
@@ -760,24 +774,28 @@ export function MembrosGestaoClient() {
                       />
                       {m.posicao === "goleiro" ? "Goleiro" : "Linha"}
                     </span>
-                    {podeEditar && editandoMembroId !== m.id && (
+                    {(podeEditar || podeAdmin) && editandoMembroId !== m.id && (
                       <>
-                        <button
-                          type="button"
-                          disabled={Boolean(salvandoIds[m.id])}
-                          onClick={() => iniciarEdicaoDados(m)}
-                          className="tap-target text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
-                        >
-                          Editar dados
-                        </button>
-                        <button
-                          type="button"
-                          disabled={Boolean(salvandoIds[m.id])}
-                          onClick={() => setMembroInativar(m)}
-                          className="tap-target text-xs font-semibold text-red-600 hover:underline disabled:opacity-60"
-                        >
-                          Inativar
-                        </button>
+                        {podeEditar && (
+                          <button
+                            type="button"
+                            disabled={Boolean(salvandoIds[m.id])}
+                            onClick={() => iniciarEdicaoDados(m)}
+                            className="tap-target text-xs font-bold text-[#0066e6] hover:underline disabled:opacity-60"
+                          >
+                            Editar dados
+                          </button>
+                        )}
+                        {podeAdmin && (
+                          <button
+                            type="button"
+                            disabled={Boolean(salvandoIds[m.id])}
+                            onClick={() => setMembroInativar(m)}
+                            className="tap-target text-xs font-semibold text-red-600 hover:underline disabled:opacity-60"
+                          >
+                            Inativar
+                          </button>
+                        )}
                       </>
                     )}
                   </div>
@@ -820,7 +838,7 @@ export function MembrosGestaoClient() {
                       />
                     ))}
 
-                  {podeEditar && (
+                  {podeAdmin && (
                     <div
                       role="group"
                       aria-label={`Ações de ${m.apelido}`}

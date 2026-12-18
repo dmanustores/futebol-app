@@ -31,7 +31,7 @@ export async function PATCH(
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
   const [auth, partidaRes] = await Promise.all([
-    exigirPermissaoAcao(jogo.grupo_id, "col.editar"),
+    exigirPermissaoAcao(jogo.grupo_id, "col.gerenciar"),
     db
       .from("partidas")
       .select("id")

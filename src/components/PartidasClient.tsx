@@ -53,10 +53,17 @@ import { BrasaoTime } from "@/src/components/BrasaoTime";
 import { HistoricoClient } from "@/src/components/HistoricoClient";
 import { PageContainer } from "@/src/components/PageContainer";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
+import {
+  resolverPermissoesGrupo,
+  temVisibilidadeJogador,
+} from "@/src/domain/permissoes";
 
 interface GrupoItem {
   id: string;
   nome: string;
+  papel_adm?: boolean;
+  papel_fiscal?: boolean;
+  config?: { permissoes?: unknown };
 }
 
 interface JogadorTime {
@@ -189,6 +196,24 @@ export function PartidasClient() {
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
+  const grupoAtualObj = grupos.find((g) => g.id === grupoId) ?? null;
+  const ctxVis = grupoAtualObj
+    ? {
+        papelAdm: Boolean(grupoAtualObj.papel_adm),
+        papelFiscal: Boolean(grupoAtualObj.papel_fiscal),
+        permissoes: resolverPermissoesGrupo(grupoAtualObj.config?.permissoes),
+      }
+    : null;
+  const podeVerPartidasHoje =
+    !ctxVis || temVisibilidadeJogador(ctxVis, "jog.partidas");
+  const podeVerHistorico =
+    !ctxVis || temVisibilidadeJogador(ctxVis, "jog.historico");
+  const abaEfetiva =
+    !podeVerPartidasHoje && podeVerHistorico
+      ? "historico"
+      : abaAtiva === "historico" && !podeVerHistorico
+        ? "hoje"
+        : abaAtiva;
   const [jogoId, setJogoId] = useState<string | null>(null);
   const [dados, setDados] = useState<PartidasResponse | null>(null);
   const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
@@ -343,7 +368,7 @@ export function PartidasClient() {
   );
 
   useEffect(() => {
-    if (!grupoId) return;
+    if (!grupoId || !podeVerPartidasHoje) return;
     let ativo = true;
     (async () => {
       await carregar(grupoId);
@@ -352,7 +377,7 @@ export function PartidasClient() {
     return () => {
       ativo = false;
     };
-  }, [grupoId, carregar]);
+  }, [grupoId, podeVerPartidasHoje, carregar]);
 
   // Mantém a tela acesa automaticamente (Android e iOS 16.4+) enquanto a partida estiver em andamento
   const emAndamento = dados?.partidaAtiva?.status === "em_andamento";
@@ -1053,9 +1078,9 @@ export function PartidasClient() {
         <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
           <div className="min-w-0">
             <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-              {abaAtiva === "hoje" ? "Partidas do dia" : "Histórico de partidas"}
+              {abaEfetiva === "hoje" ? "Partidas do dia" : "Histórico de partidas"}
             </h1>
-            {dados && abaAtiva === "hoje" ? (
+            {dados && abaEfetiva === "hoje" ? (
               <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
                 Tempo de partida:{" "}
                 {partidaAtiva
@@ -1066,14 +1091,14 @@ export function PartidasClient() {
                   ? ` ou ${dados.configPartidas.limite_gols} gols`
                   : ""}
               </p>
-            ) : abaAtiva === "historico" ? (
+            ) : abaEfetiva === "historico" ? (
               <p className="mt-0.5 text-xs font-medium text-[#5a6270] sm:text-sm">
                 Jogos em andamento e rodadas encerradas dos últimos 90 dias
               </p>
             ) : null}
           </div>
 
-          {abaAtiva === "hoje" && dados && (
+          {abaEfetiva === "hoje" && dados && (
             <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
               <button
                 type="button"
@@ -1153,65 +1178,78 @@ export function PartidasClient() {
       </div>
 
       {/* Abas Hoje / Histórico */}
-      {(() => {
+      {(podeVerPartidasHoje || podeVerHistorico) && (() => {
         const temNovidadeHistorico =
-          abaAtiva === "hoje" && encerradas.length > qtdHistoricoVisto;
+          abaEfetiva === "hoje" && encerradas.length > qtdHistoricoVisto;
         const abrirAbaHistorico = () => {
           setQtdHistoricoVisto(encerradas.length);
           setAbaAtiva("historico");
         };
         return (
           <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-sm sm:inline-grid sm:w-auto sm:min-w-[19rem]">
-            <button
-              type="button"
-              onClick={() => setAbaAtiva("hoje")}
-              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
-                abaAtiva === "hoje"
-                  ? "bg-[#0066e6] text-white shadow-sm"
-                  : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
-              }`}
-            >
-              <Timer size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />
-              <span>Hoje</span>
-            </button>
-            <button
-              type="button"
-              onClick={abrirAbaHistorico}
-              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
-                abaAtiva === "historico"
-                  ? "bg-[#0066e6] text-white shadow-sm"
-                  : temNovidadeHistorico
-                    ? "bg-[#e8f4ff]/70 text-[#021849] ring-1 ring-[#0066e6]/30 hover:bg-[#e8f4ff] dark:bg-[#0066e6]/15 dark:text-[#7cc4ff] dark:ring-[#38bdf8]/35"
+            {podeVerPartidasHoje && (
+              <button
+                type="button"
+                onClick={() => setAbaAtiva("hoje")}
+                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
+                  abaEfetiva === "hoje"
+                    ? "bg-[#0066e6] text-white shadow-sm"
                     : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
-              }`}
-            >
-              <History size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />
-              <span>Histórico</span>
-              {encerradas.length > 0 && (
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none tabular-nums ${
-                    abaAtiva === "historico"
-                      ? "bg-white/20 text-white"
-                      : temNovidadeHistorico
-                        ? "bg-[#0066e6] text-white"
-                        : "bg-[#e2e8f0] text-[#475569] dark:bg-white/10 dark:text-slate-300"
-                  }`}
-                >
-                  {temNovidadeHistorico && (
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 animate-pulse rounded-full bg-white motion-reduce:animate-none"
-                    />
-                  )}
-                  {encerradas.length}
-                </span>
-              )}
-            </button>
+                }`}
+              >
+                <Timer size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <span>Hoje</span>
+              </button>
+            )}
+            {podeVerHistorico && (
+              <button
+                type="button"
+                onClick={abrirAbaHistorico}
+                className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
+                  abaEfetiva === "historico"
+                    ? "bg-[#0066e6] text-white shadow-sm"
+                    : temNovidadeHistorico
+                      ? "bg-[#e8f4ff]/70 text-[#021849] ring-1 ring-[#0066e6]/30 hover:bg-[#e8f4ff] dark:bg-[#0066e6]/15 dark:text-[#7cc4ff] dark:ring-[#38bdf8]/35"
+                      : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
+                }`}
+              >
+                <History size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <span>Histórico</span>
+                {encerradas.length > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none tabular-nums ${
+                      abaEfetiva === "historico"
+                        ? "bg-white/20 text-white"
+                        : temNovidadeHistorico
+                          ? "bg-[#0066e6] text-white"
+                          : "bg-[#e2e8f0] text-[#475569] dark:bg-white/10 dark:text-slate-300"
+                    }`}
+                  >
+                    {temNovidadeHistorico && (
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-white motion-reduce:animate-none"
+                      />
+                    )}
+                    {encerradas.length}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
         );
       })()}
 
-      {abaAtiva === "historico" ? (
+      {!podeVerPartidasHoje && !podeVerHistorico ? (
+        <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-center shadow-sm">
+          <p className="text-sm font-semibold text-[#1a1a2e]">
+            Partidas e histórico desabilitados neste grupo
+          </p>
+          <p className="mt-1 text-xs text-[#5a6270]">
+            A administração ocultou a visualização de partidas e histórico para os jogadores deste grupo.
+          </p>
+        </div>
+      ) : abaEfetiva === "historico" ? (
         <div className="space-y-4 sm:space-y-5">
           {dados &&
             (encerradas.length > 0 || dados.partidasDiaEncerradas) && (
@@ -1298,18 +1336,20 @@ export function PartidasClient() {
           <p className="text-sm font-medium text-[#5a6270]">
             Nenhum jogo encontrado para hoje.
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setQtdHistoricoVisto(encerradas.length);
-              setAbaAtiva("historico");
-            }}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
-          >
-            <History size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-            <span>Ver histórico de partidas</span>
-            <ArrowRight size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-          </button>
+          {podeVerHistorico && (
+            <button
+              type="button"
+              onClick={() => {
+                setQtdHistoricoVisto(encerradas.length);
+                setAbaAtiva("historico");
+              }}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+            >
+              <History size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              <span>Ver histórico de partidas</span>
+              <ArrowRight size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -1721,18 +1761,20 @@ export function PartidasClient() {
                   </a>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQtdHistoricoVisto(encerradas.length);
-                    setAbaAtiva("historico");
-                  }}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
-                >
-                  <History size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                  <span>Ver histórico de partidas</span>
-                  <ArrowRight size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                </button>
+                {podeVerHistorico && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQtdHistoricoVisto(encerradas.length);
+                      setAbaAtiva("historico");
+                    }}
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+                  >
+                    <History size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                    <span>Ver histórico de partidas</span>
+                    <ArrowRight size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  </button>
+                )}
 
                 {dados.permissoes.podeReabrirDia && (
                   <button

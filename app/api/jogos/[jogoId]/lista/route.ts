@@ -3,12 +3,18 @@ import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import {
+  construirContextoPermissaoGrupo,
   exigirSessao,
   jsonErro,
   jsonOk,
   obterMembroDoGrupo,
+  obterPermissoesDoGrupo,
   verificarPermissaoMembro,
 } from "@/src/server/guards";
+import {
+  temPermissaoGestao,
+  temVisibilidadeJogador,
+} from "@/src/domain/permissoes";
 import { executarTickGrupo } from "@/src/server/tick";
 
 /**
@@ -38,13 +44,30 @@ export async function GET(
   if (error) return jsonErro("falha_banco", 500, undefined, error);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const [membro, tick] = await Promise.all([
+  const [membro, permissoesGrupo, tick] = await Promise.all([
     obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
+    obterPermissoesDoGrupo(jogo.grupo_id),
     executarTickGrupo(jogo.grupo_id),
   ]);
 
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "membro");
   if (!auth.ok) return auth.resposta;
+
+  const ctxPerm = construirContextoPermissaoGrupo(
+    auth.dados.usuario,
+    auth.dados.membro,
+    permissoesGrupo,
+  );
+  const podeRemoverAdm = temPermissaoGestao(ctxPerm, "lista.inscritos");
+  const podeVerPixValor = temVisibilidadeJogador(ctxPerm, "jog.pix_valor");
+  const podeVerStatusPgtoLista = temVisibilidadeJogador(
+    ctxPerm,
+    "jog.status_pgto_lista",
+  );
+  const podeCompartilharWpp = temVisibilidadeJogador(
+    ctxPerm,
+    "jog.compartilhar_wpp",
+  );
 
   // Reaproveita o jogo atualizado do tick sem fazer nova consulta quando for o mesmo jogo
   const jogoAtualizado =
@@ -110,31 +133,52 @@ export async function GET(
     };
   };
 
+  const meuMembroId = auth.dados.membro?.id ?? null;
+  const sanitizarItemLista = <
+    T extends {
+      membro_id: string;
+      eh_convidado: boolean;
+      forma_pagamento: string | null;
+      status_pagamento: string | null;
+      prazo_pagamento: string | null;
+    },
+  >(
+    item: T,
+  ) => {
+    const ehProprio =
+      Boolean(meuMembroId) && !item.eh_convidado && item.membro_id === meuMembroId;
+    if (podeVerStatusPgtoLista || ehProprio) return item;
+    return {
+      ...item,
+      forma_pagamento: null,
+      status_pagamento: null,
+      prazo_pagamento: null,
+    };
+  };
+
   const todas = (inscricoes ?? []).map(formatar);
-  const titulares = todas.filter(
-    (i) => i.situacao === "ativa" && i.tipo === "titular",
-  );
+  const titulares = todas
+    .filter((i) => i.situacao === "ativa" && i.tipo === "titular")
+    .map(sanitizarItemLista);
   const suplentes = ordenarFilaSuplentes(
     todas.filter((i) => i.situacao === "ativa" && i.tipo === "suplente"),
-  );
-  const naoPagos = todas.filter((i) => i.situacao === "removida_nao_pago");
+  ).map(sanitizarItemLista);
+  const naoPagos = todas
+    .filter((i) => i.situacao === "removida_nao_pago")
+    .map(sanitizarItemLista);
 
-  const meuMembroId = auth.dados.membro?.id ?? null;
   const minhaInscricao = meuMembroId
     ? (todas.find(
         (i) => i.situacao === "ativa" && i.membro_id === meuMembroId,
       ) ?? null)
     : null;
 
-  const podeRemoverAdm =
-    auth.dados.usuario.is_superadmin || Boolean(auth.dados.membro?.papel_adm);
-
   const limites = calcularLimitesListaGrupo(tick.grupo?.config);
 
   return jsonOk({
     jogo: {
       ...(jogoAtualizado ?? jogo),
-      valor: Number((jogoAtualizado ?? jogo).valor),
+      valor: podeVerPixValor ? Number((jogoAtualizado ?? jogo).valor) : 0,
     },
     limites,
     titulares,
@@ -143,6 +187,9 @@ export async function GET(
     minhaInscricao,
     permissoes: {
       podeRemoverAdm,
+      podeVerPixValor,
+      podeVerStatusPgtoLista,
+      podeCompartilharWpp,
     },
   });
 }

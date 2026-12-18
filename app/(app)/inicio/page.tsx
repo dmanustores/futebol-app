@@ -9,7 +9,12 @@ import {
 } from "@/src/schemas/grupos";
 import { selecionarFraseBoasVindas } from "@/src/domain/mensagens-catalogo";
 import { obterSaldoPublicoGrupo } from "@/src/server/caixa";
-import { obterSessao } from "@/src/server/auth/sessao";
+import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
+import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+  temVisibilidadeJogador,
+} from "@/src/domain/permissoes";
 import { listarGruposDoUsuario } from "@/src/server/grupos-usuario";
 import {
   obterEstatisticasTemporadaPorGrupo,
@@ -33,6 +38,7 @@ async function InicioConteudo() {
   if (!sessao) return null;
 
   const usuario = sessao.usuario;
+  const modoJogadorSimulado = ehModoJogadorSimulado(usuario);
   const gruposUsuario = await listarGruposDoUsuario(usuario).catch(() => []);
 
   const gruposBase: {
@@ -40,6 +46,8 @@ async function InicioConteudo() {
     nome: string;
     fuso: string;
     papel: string;
+    papelAdm: boolean;
+    papelFiscal: boolean;
     config: GrupoConfigDados;
   }[] = gruposUsuario.map((g) => {
     const papeis = usuario.is_superadmin
@@ -54,6 +62,8 @@ async function InicioConteudo() {
       nome: g.nome,
       fuso: g.fuso,
       papel: papeis.join(" · "),
+      papelAdm: Boolean(g.papel_adm),
+      papelFiscal: Boolean(g.papel_fiscal),
       config: extrairConfigGrupo(g.config),
     };
   });
@@ -114,7 +124,22 @@ async function InicioConteudo() {
         <div className="flex flex-col gap-6 xl:col-span-6">
           {/* Hub 2x2 estilo app nativo com gradientes sincronizado com o grupo ativo */}
           <AcessoRapidoInicioClient
-            grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
+            grupos={grupos.map((g) => {
+              const ctxPerm = {
+                isSuperadmin: usuario.is_superadmin,
+                modoJogadorSimulado,
+                papelAdm: g.papelAdm,
+                papelFiscal: g.papelFiscal,
+                permissoes: resolverPermissoesGrupo(g.config.permissoes),
+              };
+              return {
+                id: g.id,
+                nome: g.nome,
+                mostrarPartidas:
+                  temVisibilidadeJogador(ctxPerm, "jog.partidas") ||
+                  temVisibilidadeJogador(ctxPerm, "jog.historico"),
+              };
+            })}
           />
 
           {/* Notificações push bem acima para garantir que o jogador ative */}
@@ -151,6 +176,17 @@ async function InicioConteudo() {
           <SeusGruposInicioClient
             isSuperadmin={usuario.is_superadmin}
             grupos={grupos.map((g): GrupoInicioResumo => {
+              const ctxPerm = {
+                isSuperadmin: usuario.is_superadmin,
+                modoJogadorSimulado,
+                papelAdm: g.papelAdm,
+                papelFiscal: g.papelFiscal,
+                permissoes: resolverPermissoesGrupo(g.config.permissoes),
+              };
+              const podeVerPixValor = temVisibilidadeJogador(
+                ctxPerm,
+                "jog.pix_valor",
+              );
               const diaTexto = formatarDiaSemana(g.config.dia_jogo);
               const horarioTexto = [
                 diaTexto,
@@ -167,7 +203,7 @@ async function InicioConteudo() {
                 localUrl: g.config.local_url ?? "",
                 localLat: g.config.local_lat ?? null,
                 localLng: g.config.local_lng ?? null,
-                chavePix: g.config.chave_pix ?? "",
+                chavePix: podeVerPixValor ? (g.config.chave_pix ?? "") : "",
                 saldoCaixaTexto: g.saldoCaixa
                   ? formatarReal(g.saldoCaixa.saldoAtual)
                   : null,
@@ -178,17 +214,34 @@ async function InicioConteudo() {
                   ? formatarMesReferencia(g.saldoCaixa.ano, g.saldoCaixa.mes)
                   : null,
                 podeConfigurar:
-                  usuario.is_superadmin || g.papel.includes("ADM"),
-                podeVerPendentes:
-                  usuario.is_superadmin ||
-                  g.papel.includes("ADM") ||
-                  g.papel.includes("FISCAL"),
+                  temPermissaoGestao(ctxPerm, "cfg.grupo") ||
+                  temPermissaoGestao(ctxPerm, "cfg.convidados") ||
+                  temPermissaoGestao(ctxPerm, "cfg.bot") ||
+                  temPermissaoGestao(ctxPerm, "cfg.editar_jogador"),
+                podeVerPendentes: temPermissaoGestao(ctxPerm, "pend.gerenciar"),
               };
             })}
           />
 
           <MuralAvisosClient
-            grupos={grupos.map((g) => ({ id: g.id, nome: g.nome }))}
+            grupos={grupos.map((g) => {
+              const ctxPerm = {
+                isSuperadmin: usuario.is_superadmin,
+                modoJogadorSimulado,
+                papelAdm: g.papelAdm,
+                papelFiscal: g.papelFiscal,
+                permissoes: resolverPermissoesGrupo(g.config.permissoes),
+              };
+              return {
+                id: g.id,
+                nome: g.nome,
+                podeVerMural: temVisibilidadeJogador(ctxPerm, "jog.mural_carta"),
+                podeCompartilharWpp: temVisibilidadeJogador(
+                  ctxPerm,
+                  "jog.compartilhar_wpp",
+                ),
+              };
+            })}
           />
         </div>
       </div>

@@ -44,7 +44,7 @@ export async function POST(
   if (!avaliacao) return jsonErro("sorteio_nao_encontrado", 404);
 
   const [auth, travaPartida] = await Promise.all([
-    exigirPermissaoAcao(avaliacao.sorteio.grupo_id, "sort.extras_confirmar"),
+    exigirPermissaoAcao(avaliacao.sorteio.grupo_id, "sorteio.gerenciar"),
     exigirNenhumaPartidaIniciada(avaliacao.sorteio.jogo_id),
   ]);
   if (!auth.ok) return auth.resposta;

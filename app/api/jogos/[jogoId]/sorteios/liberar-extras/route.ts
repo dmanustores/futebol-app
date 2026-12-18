@@ -46,7 +46,7 @@ export async function POST(
     sessaoRes.dados,
     membro,
     permissoesGrupo,
-    "sort.extras_confirmar",
+    "sorteio.gerenciar",
   );
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;

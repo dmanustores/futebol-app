@@ -2,6 +2,10 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
 import { listarGruposDoUsuario } from "@/src/server/grupos-usuario";
+import {
+  resolverPermissoesGrupo,
+  temAlgumaPermissaoGestao,
+} from "@/src/domain/permissoes";
 import { AppLoader } from "@/src/components/AppLoader";
 import {
   GestaoNavProvider,
@@ -20,7 +24,13 @@ async function GestaoGuard({ children }: { children: React.ReactNode }) {
 
   if (!sessao.usuario.is_superadmin) {
     const grupos = await listarGruposDoUsuario(sessao.usuario).catch(() => []);
-    const permitido = grupos.some((g) => g.papel_adm || g.papel_fiscal);
+    const permitido = grupos.some((g) =>
+      temAlgumaPermissaoGestao({
+        papelAdm: Boolean(g.papel_adm),
+        papelFiscal: Boolean(g.papel_fiscal),
+        permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+      }),
+    );
     if (!permitido) {
       redirect("/inicio");
     }

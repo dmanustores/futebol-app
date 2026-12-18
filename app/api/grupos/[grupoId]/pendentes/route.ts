@@ -1,6 +1,12 @@
 import { connection } from "next/server";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  construirContextoPermissaoGrupo,
+  exigirPermissaoAcao,
+  jsonErro,
+  jsonOk,
+} from "@/src/server/guards";
+import { temPermissaoGestao } from "@/src/domain/permissoes";
 
 export async function GET(
   _request: Request,
@@ -9,8 +15,15 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoAcao(grupoId, "tela.pendentes");
+  const auth = await exigirPermissaoAcao(grupoId, "pend.gerenciar");
   if (!auth.ok) return auth.resposta;
+
+  const ctxPerm = construirContextoPermissaoGrupo(
+    auth.dados.usuario,
+    auth.dados.membro,
+    auth.dados.permissoes,
+  );
+  const podeRenovarConvite = temPermissaoGestao(ctxPerm, "cfg.grupo");
 
   const { data, error } = await getDb()
     .from("membros")
@@ -41,5 +54,10 @@ export async function GET(
     };
   });
 
-  return jsonOk({ pendentes });
+  return jsonOk({
+    pendentes,
+    permissoes: {
+      podeRenovarConvite,
+    },
+  });
 }

@@ -17,7 +17,14 @@ interface AvisoItem {
   texto: string;
   criado_em: string;
   caminhoDestino?: string;
-  whatsappUrl: string;
+  whatsappUrl: string | null;
+}
+
+interface GrupoMuralItem {
+  id: string;
+  nome: string;
+  podeVerMural?: boolean;
+  podeCompartilharWpp?: boolean;
 }
 
 interface NovidadeAtiva {
@@ -28,7 +35,8 @@ interface NovidadeAtiva {
   criado_em: string;
 }
 
-function montarWhatsappNoCliente(aviso: AvisoItem): string {
+function montarWhatsappNoCliente(aviso: AvisoItem): string | null {
+  if (!aviso.whatsappUrl) return null;
   if (typeof window === "undefined" || !aviso.caminhoDestino) {
     return aviso.whatsappUrl;
   }
@@ -88,18 +96,20 @@ function renderizarTextoAviso(texto: string) {
 function MuralAvisosConteudo({
   grupos,
 }: {
-  grupos: Array<{ id: string; nome: string }>;
+  grupos: GrupoMuralItem[];
 }) {
   const searchParams = useSearchParams();
   const grupoSalvo = useGrupoSalvo();
   const grupoIdQuery = searchParams.get("grupoId") ?? "";
   const grupoId = resolverGrupoId(grupos, grupoIdQuery, grupoSalvo);
   const grupoAtivo = grupos.find((g) => g.id === grupoId) ?? grupos[0] ?? null;
+  const podeVerMural = grupoAtivo?.podeVerMural ?? true;
+  const podeCompartilharWpp = grupoAtivo?.podeCompartilharWpp ?? true;
 
   const [avisos, setAvisos] = useState<AvisoItem[]>([]);
   const [novidades, setNovidades] = useState<NovidadeAtiva[]>([]);
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string | null>(null);
-  const carregando = Boolean(grupoId) && grupoCarregadoId !== grupoId;
+  const carregando = Boolean(grupoId) && podeVerMural && grupoCarregadoId !== grupoId;
 
   useEffect(() => {
     let ativo = true;
@@ -118,13 +128,16 @@ function MuralAvisosConteudo({
   }, []);
 
   useEffect(() => {
-    if (!grupoId) return;
+    if (!grupoId || !podeVerMural) return;
     let ativo = true;
     fetch(`/api/grupos/${grupoId}/avisos`)
-      .then((r) => r.json())
-      .then((data) => {
+      .then(async (r) => {
+        const data = await r.json();
+        return { ok: r.ok, data };
+      })
+      .then(({ ok, data }) => {
         if (!ativo) return;
-        setAvisos(data.avisos ?? []);
+        setAvisos(ok ? (data.avisos ?? []) : []);
       })
       .finally(() => {
         if (ativo) setGrupoCarregadoId(grupoId);
@@ -132,9 +145,9 @@ function MuralAvisosConteudo({
     return () => {
       ativo = false;
     };
-  }, [grupoId]);
+  }, [grupoId, podeVerMural]);
 
-  if (grupos.length === 0) return null;
+  if (grupos.length === 0 || (!podeVerMural && novidades.length === 0)) return null;
 
   return (
     <section className="flex flex-1 flex-col rounded-2xl border border-[#e2e8f0] bg-white p-5">
@@ -189,40 +202,49 @@ function MuralAvisosConteudo({
         </div>
       )}
 
-      <div className="flex-1 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#081636] xl:max-h-[340px] xl:overflow-y-auto">
-        {carregando ? (
-          <AppLoader mensagem="Carregando avisos..." compacto />
-        ) : avisos.length === 0 ? (
-          <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-xs text-[#5a6270] dark:bg-[#0d2147]/50 dark:text-[#9fb3d1]">
-            Nenhum aviso ativo para o jogo atual.
-          </p>
-        ) : (
-          <ul className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a6e]">
-            {avisos.slice(0, 10).map((a) => (
-              <li key={a.id} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-[#1a1a2e] dark:text-[#f1f5f9]">
-                    {renderizarTextoAviso(a.texto)}
-                  </p>
-                  <a
-                    href={montarWhatsappNoCliente(a)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Compartilhar no WhatsApp"
-                    aria-label="Compartilhar aviso no WhatsApp"
-                    className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
-                  >
-                    <WhatsappIcon className="h-7 w-7" />
-                  </a>
-                </div>
-                <p className="mt-1.5 text-xs capitalize text-[#5a6270] dark:text-[#9fb3d1]">
-                  {formatarDataHoraFuso(a.criado_em)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {podeVerMural && (
+        <div className="flex-1 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#081636] xl:max-h-[340px] xl:overflow-y-auto">
+          {carregando ? (
+            <AppLoader mensagem="Carregando avisos..." compacto />
+          ) : avisos.length === 0 ? (
+            <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-xs text-[#5a6270] dark:bg-[#0d2147]/50 dark:text-[#9fb3d1]">
+              Nenhum aviso ativo para o jogo atual.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a6e]">
+              {avisos.slice(0, 10).map((a) => {
+                const whatsappHref = podeCompartilharWpp
+                  ? montarWhatsappNoCliente(a)
+                  : null;
+                return (
+                  <li key={a.id} className="py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-[#1a1a2e] dark:text-[#f1f5f9]">
+                        {renderizarTextoAviso(a.texto)}
+                      </p>
+                      {whatsappHref && (
+                        <a
+                          href={whatsappHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Compartilhar no WhatsApp"
+                          aria-label="Compartilhar aviso no WhatsApp"
+                          className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
+                        >
+                          <WhatsappIcon className="h-7 w-7" />
+                        </a>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-xs capitalize text-[#5a6270] dark:text-[#9fb3d1]">
+                      {formatarDataHoraFuso(a.criado_em)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -230,7 +252,7 @@ function MuralAvisosConteudo({
 export function MuralAvisosClient({
   grupos,
 }: {
-  grupos: Array<{ id: string; nome: string }>;
+  grupos: GrupoMuralItem[];
 }) {
   if (grupos.length === 0) return null;
   return (

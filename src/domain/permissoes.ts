@@ -1,38 +1,25 @@
 export type ChavePermissaoGestao =
-  | "tela.gestao"
-  | "tela.pendentes"
-  | "tela.sorteio"
-  | "tela.membros"
-  | "tela.presenca"
-  | "tela.financeiro"
-  | "tela.logs"
-  | "lista.liberar"
-  | "lista.fechar"
-  | "lista.inscrever_outro"
-  | "lista.remover_outro"
-  | "lista.promover"
-  | "lista.trocar_pgto"
+  | "pend.gerenciar"
+  | "lista.controle"
+  | "lista.inscritos"
   | "jogo.cancelar"
+  | "tela.financeiro"
   | "fin.aprovar_pix"
   | "fin.contestar_estornar"
   | "fin.caixa"
-  | "pend.gerenciar"
+  | "tela.membros"
   | "mem.editar"
-  | "mem.papeis"
-  | "mem.senha_inativar"
+  | "mem.admin"
+  | "tela.presenca"
   | "mem.advertencias"
-  | "sort.gerar"
-  | "sort.extras_confirmar"
+  | "sorteio.gerenciar"
   | "sort.estrelas_jogo"
-  | "col.editar"
-  | "col.excluir"
+  | "col.gerenciar"
   | "part.operar"
-  | "cfg.dados"
-  | "cfg.lista"
+  | "tela.logs"
+  | "cfg.grupo"
   | "cfg.convidados"
-  | "cfg.partida"
   | "cfg.bot"
-  | "cfg.convite"
   | "cfg.editar_jogador";
 
 export type ChavePermissaoJogador =
@@ -80,73 +67,54 @@ export interface GrupoCatalogoJogador {
 
 export const CATALOGO_PERMISSOES_GESTAO: GrupoCatalogoGestao[] = [
   {
-    id: "telas",
-    titulo: "Telas de Gestão",
-    itens: [
-      { key: "tela.gestao", label: "Acessar Painel de Gestão (/gestao)", padraoAdm: true, padraoFiscal: true },
-      { key: "tela.pendentes", label: "Acessar Pendentes (/gestao/pendentes)", padraoAdm: true, padraoFiscal: true },
-      { key: "tela.sorteio", label: "Acessar Sorteio (/gestao/sorteio)", padraoAdm: true, padraoFiscal: true },
-      { key: "tela.membros", label: "Acessar Membros (/gestao/membros)", padraoAdm: true, padraoFiscal: false },
-      { key: "tela.presenca", label: "Acessar Presença (/gestao/presenca)", padraoAdm: true, padraoFiscal: true },
-      { key: "tela.financeiro", label: "Acessar Financeiro (/gestao/financeiro)", padraoAdm: true, padraoFiscal: true },
-      { key: "tela.logs", label: "Acessar Logs (/gestao/logs)", padraoAdm: true, padraoFiscal: true },
-    ],
-  },
-  {
     id: "lista",
-    titulo: "Lista e Jogo",
+    titulo: "Lista e Pendentes",
     itens: [
-      { key: "lista.liberar", label: "Liberar lista manualmente antes do horário", padraoAdm: true, padraoFiscal: true },
-      { key: "lista.fechar", label: "Fechar ou reabrir lista manualmente", padraoAdm: true, padraoFiscal: true },
-      { key: "lista.inscrever_outro", label: "Inscrever membro manualmente na lista", padraoAdm: true, padraoFiscal: false },
-      { key: "lista.remover_outro", label: "Remover outro jogador da lista", padraoAdm: true, padraoFiscal: false },
-      { key: "lista.promover", label: "Promover suplente manualmente na lista", padraoAdm: true, padraoFiscal: true },
-      { key: "lista.trocar_pgto", label: "Alterar forma de pagamento de terceiros", padraoAdm: true, padraoFiscal: false },
+      { key: "pend.gerenciar", label: "Pendentes: visualizar e aprovar/recusar cadastros", padraoAdm: true, padraoFiscal: true },
+      { key: "lista.controle", label: "Abrir, fechar, reabrir lista e promover suplentes", padraoAdm: true, padraoFiscal: true },
+      { key: "lista.inscritos", label: "Inscrever, remover jogadores e trocar pagamento", padraoAdm: true, padraoFiscal: false },
       { key: "jogo.cancelar", label: "Cancelar jogo do dia (emergência)", padraoAdm: true, padraoFiscal: false },
-    ],
-  },
-  {
-    id: "financeiro",
-    titulo: "Financeiro e Caixa",
-    itens: [
-      { key: "fin.aprovar_pix", label: "Aprovar Pix manualmente (lista e alerta)", padraoAdm: true, padraoFiscal: false },
-      { key: "fin.contestar_estornar", label: "Contestar ou estornar pagamento", padraoAdm: true, padraoFiscal: false },
-      { key: "fin.caixa", label: "Movimentar, fechar e reabrir Caixa Mensal", padraoAdm: true, padraoFiscal: false },
-    ],
-  },
-  {
-    id: "membros",
-    titulo: "Membros e Pendentes",
-    itens: [
-      { key: "pend.gerenciar", label: "Aprovar, recusar ou adiar pendentes", padraoAdm: true, padraoFiscal: true },
-      { key: "mem.editar", label: "Editar dados, apelido, posição e estrelas", padraoAdm: true, padraoFiscal: false },
-      { key: "mem.papeis", label: "Alterar papéis (promover/rebaixar ADM/Fiscal)", padraoAdm: true, padraoFiscal: false },
-      { key: "mem.senha_inativar", label: "Resetar senha ou inativar membro", padraoAdm: true, padraoFiscal: false },
-      { key: "mem.advertencias", label: "Aplicar e revogar advertências", padraoAdm: true, padraoFiscal: false },
     ],
   },
   {
     id: "sorteio_partidas",
     titulo: "Sorteio, Coletes e Partidas",
     itens: [
-      { key: "sort.gerar", label: "Gerar sorteio automático e montagem manual", padraoAdm: true, padraoFiscal: true },
-      { key: "sort.extras_confirmar", label: "Liberar +2 sorteios extras e confirmar times", padraoAdm: true, padraoFiscal: true },
+      { key: "sorteio.gerenciar", label: "Acessar Sorteio, sortear/ajustar manual, +2 extras e confirmar", padraoAdm: true, padraoFiscal: true },
       { key: "sort.estrelas_jogo", label: "Ajustar estrelas pontuais na inscrição", padraoAdm: true, padraoFiscal: true },
-      { key: "col.editar", label: "Criar e editar cores de coletes", padraoAdm: true, padraoFiscal: true },
-      { key: "col.excluir", label: "Excluir cores de coletes", padraoAdm: true, padraoFiscal: false },
-      { key: "part.operar", label: "Iniciar, pausar, registrar gols e encerrar dia", padraoAdm: true, padraoFiscal: true },
+      { key: "col.gerenciar", label: "Criar, editar e excluir cores de coletes", padraoAdm: true, padraoFiscal: true },
+      { key: "part.operar", label: "Iniciar, pausar, registrar gols, encerrar e reabrir dia", padraoAdm: true, padraoFiscal: true },
+    ],
+  },
+  {
+    id: "financeiro",
+    titulo: "Financeiro e Caixa",
+    itens: [
+      { key: "tela.financeiro", label: "Acessar Financeiro e rodadas (/gestao/financeiro)", padraoAdm: true, padraoFiscal: true },
+      { key: "fin.aprovar_pix", label: "Aprovar Pix manualmente (lista e alerta)", padraoAdm: true, padraoFiscal: false },
+      { key: "fin.contestar_estornar", label: "Contestar ou estornar pagamento", padraoAdm: true, padraoFiscal: false },
+      { key: "fin.caixa", label: "Movimentar, fechar e reabrir Caixa Mensal", padraoAdm: true, padraoFiscal: false },
+    ],
+  },
+  {
+    id: "membros_presenca",
+    titulo: "Membros, Presença e Logs",
+    itens: [
+      { key: "tela.membros", label: "Acessar Membros (/gestao/membros — vê telefones e estrelas)", padraoAdm: true, padraoFiscal: false },
+      { key: "mem.editar", label: "Editar dados, apelido, posição e estrelas", padraoAdm: true, padraoFiscal: false },
+      { key: "mem.admin", label: "Alterar papéis ADM/Fiscal, resetar senha e inativar", padraoAdm: true, padraoFiscal: false },
+      { key: "tela.presenca", label: "Acessar Presença e marcar faltas (/gestao/presenca)", padraoAdm: true, padraoFiscal: true },
+      { key: "mem.advertencias", label: "Aplicar e revogar advertências", padraoAdm: true, padraoFiscal: false },
+      { key: "tela.logs", label: "Acessar Logs de auditoria (/gestao/logs)", padraoAdm: true, padraoFiscal: true },
     ],
   },
   {
     id: "config",
     titulo: "Configurações do Grupo",
     itens: [
-      { key: "cfg.dados", label: "Editar Dados do Grupo (Pix, local, horário)", padraoAdm: true, padraoFiscal: false },
-      { key: "cfg.lista", label: "Editar regras de Lista e Convidados (geral)", padraoAdm: true, padraoFiscal: false },
+      { key: "cfg.grupo", label: "Editar Dados do Grupo, Lista, Partida e Convite", padraoAdm: true, padraoFiscal: false },
       { key: "cfg.convidados", label: "Ajustar apenas regra de convidados", padraoAdm: true, padraoFiscal: true },
-      { key: "cfg.partida", label: "Editar Regras da Partida", padraoAdm: true, padraoFiscal: false },
       { key: "cfg.bot", label: "Configurar Bot WhatsApp", padraoAdm: true, padraoFiscal: false },
-      { key: "cfg.convite", label: "Renovar link de convite do grupo", padraoAdm: true, padraoFiscal: false },
       { key: "cfg.editar_jogador", label: "Configurar o que o Jogador pode ver", padraoAdm: true, padraoFiscal: false },
     ],
   },
@@ -166,13 +134,75 @@ export const CATALOGO_PERMISSOES_JOGADOR: GrupoCatalogoJogador[] = [
     id: "jog_inicio",
     titulo: "Tela Início e Lista",
     itens: [
-      { key: "jog.mural_carta", label: "Ver Mural de Avisos e Carta do Jogador", padrao: true },
-      { key: "jog.pix_valor", label: "Ver chave Pix e valor do jogo no Início", padrao: true },
+      { key: "jog.mural_carta", label: "Ver Mural de Avisos no Início", padrao: true },
+      { key: "jog.pix_valor", label: "Ver chave Pix e valor do jogo no Início e Lista", padrao: true },
       { key: "jog.status_pgto_lista", label: "Ver status de pagamento dos colegas na Lista", padrao: true },
       { key: "jog.compartilhar_wpp", label: "Ver botão de compartilhar lista no WhatsApp", padrao: true },
     ],
   },
 ];
+
+export type IdPresetFiscal = "operacao_dia" | "so_campo" | "somente_leitura";
+
+export interface PresetFiscalDefinicao {
+  id: IdPresetFiscal;
+  label: string;
+  descricao: string;
+  chavesAtivas: ChavePermissaoGestao[];
+}
+
+export const PRESETS_FISCAL: PresetFiscalDefinicao[] = [
+  {
+    id: "operacao_dia",
+    label: "Operação do dia (Padrão)",
+    descricao: "Lista, Sorteio, Partidas, Presença, Pendentes, Convidados, Financeiro e Logs",
+    chavesAtivas: [
+      "pend.gerenciar",
+      "lista.controle",
+      "sorteio.gerenciar",
+      "sort.estrelas_jogo",
+      "col.gerenciar",
+      "part.operar",
+      "tela.financeiro",
+      "tela.presenca",
+      "tela.logs",
+      "cfg.convidados",
+    ],
+  },
+  {
+    id: "so_campo",
+    label: "Só Campo",
+    descricao: "Lista (abrir/fechar/promover), Convidados, Sorteio, Coletes e Partidas",
+    chavesAtivas: [
+      "lista.controle",
+      "sorteio.gerenciar",
+      "col.gerenciar",
+      "part.operar",
+      "cfg.convidados",
+    ],
+  },
+  {
+    id: "somente_leitura",
+    label: "Apenas Leitura",
+    descricao: "Visualizar Financeiro e Logs sem alterar lista, sorteio ou membros",
+    chavesAtivas: ["tela.financeiro", "tela.logs"],
+  },
+];
+
+export function aplicarPresetFiscal(
+  permissoesAdm: MapaPermissoesGestao,
+  presetId: IdPresetFiscal,
+): MapaPermissoesGestao {
+  const preset = PRESETS_FISCAL.find((p) => p.id === presetId) ?? PRESETS_FISCAL[0];
+  const ativas = new Set(preset.chavesAtivas);
+  const mapa = {} as MapaPermissoesGestao;
+  for (const grupo of CATALOGO_PERMISSOES_GESTAO) {
+    for (const item of grupo.itens) {
+      mapa[item.key] = ativas.has(item.key) && Boolean(permissoesAdm[item.key]);
+    }
+  }
+  return mapa;
+}
 
 function criarMapaPadraoGestao(papel: "adm" | "fiscal"): MapaPermissoesGestao {
   const mapa = {} as MapaPermissoesGestao;
@@ -204,8 +234,66 @@ export function criarPermissoesPadrao(): PermissoesGrupoConfig {
 
 export const PERMISSOES_PADRAO: PermissoesGrupoConfig = criarPermissoesPadrao();
 
+const TODAS_CHAVES_GESTAO: ChavePermissaoGestao[] = CATALOGO_PERMISSOES_GESTAO.flatMap(
+  (g) => g.itens.map((i) => i.key),
+);
+
+function resolverValorGestaoComLegado(
+  rawMap: Record<string, unknown>,
+  chave: ChavePermissaoGestao,
+  padrao: boolean,
+): boolean {
+  if (typeof rawMap[chave] === "boolean") {
+    if (
+      chave === "pend.gerenciar" &&
+      rawMap["sorteio.gerenciar"] === undefined &&
+      typeof rawMap["tela.pendentes"] === "boolean"
+    ) {
+      return Boolean(rawMap["pend.gerenciar"]) && Boolean(rawMap["tela.pendentes"]);
+    }
+    return rawMap[chave] as boolean;
+  }
+
+  const algumDe = (chaves: string[]): boolean | undefined => {
+    const presentes = chaves.filter((k) => typeof rawMap[k] === "boolean");
+    if (presentes.length === 0) return undefined;
+    return presentes.some((k) => rawMap[k] === true);
+  };
+
+  switch (chave) {
+    case "pend.gerenciar":
+      return algumDe(["pend.gerenciar", "tela.pendentes"]) ?? padrao;
+    case "lista.controle":
+      return algumDe(["lista.liberar", "lista.fechar", "lista.promover"]) ?? padrao;
+    case "lista.inscritos":
+      return (
+        algumDe(["lista.inscrever_outro", "lista.remover_outro", "lista.trocar_pgto"]) ??
+        padrao
+      );
+    case "mem.admin":
+      return algumDe(["mem.papeis", "mem.senha_inativar"]) ?? padrao;
+    case "sorteio.gerenciar": {
+      if (rawMap["tela.sorteio"] === false) return false;
+      const acao = algumDe(["sort.gerar", "sort.extras_confirmar"]);
+      if (acao !== undefined) return acao;
+      return typeof rawMap["tela.sorteio"] === "boolean"
+        ? (rawMap["tela.sorteio"] as boolean)
+        : padrao;
+    }
+    case "col.gerenciar":
+      return algumDe(["col.editar", "col.excluir"]) ?? padrao;
+    case "cfg.grupo":
+      return (
+        algumDe(["cfg.dados", "cfg.lista", "cfg.partida", "cfg.convite"]) ?? padrao
+      );
+    default:
+      return padrao;
+  }
+}
+
 /**
- * Mescla permissões salvas no JSONB do grupo com os valores padrão atuais.
+ * Mescla permissões salvas no JSONB do grupo com os valores padrão atuais,
+ * migrando chaves legadas quando o grupo ainda tiver o formato antigo.
  */
 export function resolverPermissoesGrupo(raw: unknown): PermissoesGrupoConfig {
   const padrao = criarPermissoesPadrao();
@@ -227,13 +315,17 @@ export function resolverPermissoesGrupo(raw: unknown): PermissoesGrupoConfig {
       ? (obj.jogador as Record<string, unknown>)
       : {};
 
-  for (const chave of Object.keys(padrao.adm) as ChavePermissaoGestao[]) {
-    if (typeof admRaw[chave] === "boolean") {
-      padrao.adm[chave] = admRaw[chave] as boolean;
-    }
-    if (typeof fiscalRaw[chave] === "boolean") {
-      padrao.fiscal[chave] = fiscalRaw[chave] as boolean;
-    }
+  for (const chave of TODAS_CHAVES_GESTAO) {
+    padrao.adm[chave] = resolverValorGestaoComLegado(
+      admRaw,
+      chave,
+      padrao.adm[chave],
+    );
+    padrao.fiscal[chave] = resolverValorGestaoComLegado(
+      fiscalRaw,
+      chave,
+      padrao.fiscal[chave],
+    );
   }
 
   for (const chave of Object.keys(padrao.jogador) as ChavePermissaoJogador[]) {
@@ -269,7 +361,7 @@ export function aplicarCascataHierarquia(
   };
 
   if (papelEditor === "superadmin" && entrada.adm) {
-    for (const chave of Object.keys(proximo.adm) as ChavePermissaoGestao[]) {
+    for (const chave of TODAS_CHAVES_GESTAO) {
       if (typeof entrada.adm[chave] === "boolean") {
         proximo.adm[chave] = entrada.adm[chave] as boolean;
       }
@@ -277,7 +369,7 @@ export function aplicarCascataHierarquia(
   }
 
   if ((papelEditor === "superadmin" || papelEditor === "adm") && entrada.fiscal) {
-    for (const chave of Object.keys(proximo.fiscal) as ChavePermissaoGestao[]) {
+    for (const chave of TODAS_CHAVES_GESTAO) {
       if (typeof entrada.fiscal[chave] === "boolean") {
         const valor = entrada.fiscal[chave] as boolean;
         proximo.fiscal[chave] = papelEditor === "adm" ? valor && proximo.adm[chave] : valor;
@@ -303,14 +395,16 @@ export function aplicarCascataHierarquia(
   return proximo;
 }
 
+export interface ContextoPermissaoGrupo {
+  isSuperadmin?: boolean;
+  modoJogadorSimulado?: boolean;
+  papelAdm?: boolean;
+  papelFiscal?: boolean;
+  permissoes: PermissoesGrupoConfig;
+}
+
 export function temPermissaoGestao(
-  opcoes: {
-    isSuperadmin?: boolean;
-    modoJogadorSimulado?: boolean;
-    papelAdm?: boolean;
-    papelFiscal?: boolean;
-    permissoes: PermissoesGrupoConfig;
-  },
+  opcoes: ContextoPermissaoGrupo,
   chave: ChavePermissaoGestao,
 ): boolean {
   if (opcoes.modoJogadorSimulado) {
@@ -328,14 +422,20 @@ export function temPermissaoGestao(
   return false;
 }
 
+export function temAlgumaPermissaoGestao(
+  opcoes: ContextoPermissaoGrupo,
+): boolean {
+  if (opcoes.modoJogadorSimulado) {
+    return false;
+  }
+  if (opcoes.isSuperadmin) {
+    return true;
+  }
+  return TODAS_CHAVES_GESTAO.some((chave) => temPermissaoGestao(opcoes, chave));
+}
+
 export function temVisibilidadeJogador(
-  opcoes: {
-    isSuperadmin?: boolean;
-    modoJogadorSimulado?: boolean;
-    papelAdm?: boolean;
-    papelFiscal?: boolean;
-    permissoes: PermissoesGrupoConfig;
-  },
+  opcoes: ContextoPermissaoGrupo,
   chave: ChavePermissaoJogador,
 ): boolean {
   if (!opcoes.modoJogadorSimulado && (opcoes.isSuperadmin || opcoes.papelAdm || opcoes.papelFiscal)) {
