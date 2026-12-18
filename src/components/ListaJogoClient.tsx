@@ -224,7 +224,7 @@ export function ListaJogoClient() {
   const fecharToast = useCallback(() => setToastMsg(null), []);
 
   const carregarTudo = useCallback(
-    async (id: string, signal?: AbortSignal) => {
+    async (id: string, signal?: AbortSignal, opcoes?: { silencioso?: boolean }) => {
       try {
         const resJogo = await fetch(
           `/api/grupos/${id}/jogo-atual?incluirLista=1`,
@@ -235,8 +235,10 @@ export function ListaJogoClient() {
         };
         if (signal?.aborted) return;
         if (!resJogo.ok) {
-          setToastTipo("erro");
-          setToastMsg(jsonJogo.erro || "Não foi possível carregar o jogo.");
+          if (!opcoes?.silencioso) {
+            setToastTipo("erro");
+            setToastMsg(jsonJogo.erro || "Não foi possível carregar o jogo.");
+          }
           return;
         }
         setDadosJogo(jsonJogo);
@@ -254,10 +256,12 @@ export function ListaJogoClient() {
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setToastTipo("erro");
-        setToastMsg("Erro de conexão.");
+        if (!opcoes?.silencioso) {
+          setToastTipo("erro");
+          setToastMsg("Erro de conexão.");
+        }
       } finally {
-        if (!signal?.aborted) {
+        if (!signal?.aborted && !opcoes?.silencioso) {
           setCarregando(false);
         }
       }
@@ -283,6 +287,59 @@ export function ListaJogoClient() {
       controller.abort();
     };
   }, [grupoId, carregarTudo]);
+
+  // Atualização silenciosa em segundo plano (somente com aba visível e jogo ativo)
+  // + atualização imediata ao voltar para a aba/app (PC ou PWA mobile), sem pesar no servidor
+  const statusJogoAtual = dadosJogo?.jogo?.status ?? null;
+  const pausarAutoAtualizacao =
+    confirmacaoPendente !== null ||
+    mostrarFormConvidado ||
+    mostrarFormInscreverMembro ||
+    mostrarRegraConvidados ||
+    processandoPresenca ||
+    cancelandoJogo ||
+    liberando;
+
+  useEffect(() => {
+    if (!grupoId) return;
+    if (statusJogoAtual === "encerrado" || statusJogoAtual === "cancelado") {
+      return;
+    }
+
+    let ultimaAtualizacaoMs = Date.now();
+    let controllerAtual: AbortController | null = null;
+
+    const atualizarSilencioso = (forcarPorFoco = false) => {
+      if (document.visibilityState !== "visible") return;
+      if (pausarAutoAtualizacao) return;
+      const agoraMs = Date.now();
+      // Evita disparos duplicados quando focus + visibilitychange ocorrem juntos
+      if (forcarPorFoco && agoraMs - ultimaAtualizacaoMs < 5_000) return;
+
+      ultimaAtualizacaoMs = agoraMs;
+      controllerAtual?.abort();
+      controllerAtual = new AbortController();
+      void carregarTudo(grupoId, controllerAtual.signal, { silencioso: true });
+    };
+
+    const intervalo = window.setInterval(() => {
+      atualizarSilencioso(false);
+    }, 25_000);
+
+    const aoFocarOuVoltar = () => {
+      atualizarSilencioso(true);
+    };
+
+    document.addEventListener("visibilitychange", aoFocarOuVoltar);
+    window.addEventListener("focus", aoFocarOuVoltar);
+
+    return () => {
+      window.clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", aoFocarOuVoltar);
+      window.removeEventListener("focus", aoFocarOuVoltar);
+      controllerAtual?.abort();
+    };
+  }, [grupoId, statusJogoAtual, pausarAutoAtualizacao, carregarTudo]);
 
   async function confirmarVouDireto() {
     if (!dadosJogo?.jogo?.id || processandoPresenca) return;
