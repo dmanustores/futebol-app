@@ -926,7 +926,7 @@ async function consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo) {
     const url = new URL("https://api.open-meteo.com/v1/forecast");
     url.searchParams.set("latitude", String(lat));
     url.searchParams.set("longitude", String(lng));
-    url.searchParams.set("current", "temperature_2m");
+    url.searchParams.set("current", "temperature_2m,weather_code");
     url.searchParams.set(
       "hourly",
       "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m",
@@ -974,12 +974,18 @@ async function consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo) {
 
     const tempAgoraBruto = Number(json?.current?.temperature_2m);
     const tempAgora = Number.isFinite(tempAgoraBruto) ? tempAgoraBruto : null;
+    const weatherCodeAgora = Number(json?.current?.weather_code);
+    const descAgora = Number.isFinite(weatherCodeAgora)
+      ? descreverCodigoClima(weatherCodeAgora)
+      : null;
 
     return {
       foraDoAlcance: false,
       dados: {
         temp,
         tempAgora,
+        iconeAgora: descAgora?.icone ?? null,
+        textoAgora: descAgora?.texto ?? null,
         probChuva,
         chuvaMm,
         ventoKmh,
@@ -1199,22 +1205,33 @@ async function responderClima(supabase, grupo, cfg) {
     ? `${Math.round(clima.temp)}°C`
     : "--";
 
+  const dataHoraJogo = formatarDataHora(jogo.data_hora, fuso);
+  const linhasAgora = [];
+  if (clima.textoAgora) {
+    linhasAgora.push(`${clima.iconeAgora || "🌤️"} Tempo: *${clima.textoAgora}*`);
+  }
+  if (tempAgoraTxt) {
+    linhasAgora.push(`🌡️ Temperatura: *${tempAgoraTxt}*`);
+  }
+
   const linhas = [
     `🌦️ *Previsão do tempo — ${grupo.nome}*`,
-    `📅 ${formatarDataHora(jogo.data_hora, fuso)}`,
     ...(localNome ? [`🏟️ Local: *${localNome}*`] : []),
-    "",
-    `${clima.icone} Condição pro jogo: *${clima.texto}*`,
-    ...(tempAgoraTxt
+    ...(linhasAgora.length > 0
       ? [
-          boleiro
-            ? `🌡️ Agora no campo: *${tempAgoraTxt}*`
-            : `🌡️ Temperatura agora: *${tempAgoraTxt}*`,
+          "",
+          boleiro ? "📍 *Agora no campo:*" : "📍 *Agora:*",
+          ...linhasAgora,
         ]
       : []),
+    "",
     boleiro
-      ? `⚽ Na hora do apito (${horaLocal}): *${tempJogoTxt}*`
-      : `⏰ Previsão para as ${horaLocal}: *${tempJogoTxt}*`,
+      ? `⚽ *Pro jogo (${dataHoraJogo}):*`
+      : `📅 *Previsão pro jogo (${dataHoraJogo}):*`,
+    `${clima.icone} Condição: *${clima.texto}*`,
+    boleiro
+      ? `🌡️ Na hora do apito (${horaLocal}): *${tempJogoTxt}*`
+      : `⏰ Temperatura (${horaLocal}): *${tempJogoTxt}*`,
     linhaChuva,
     `💨 Vento: *${Number.isFinite(clima.ventoKmh) ? `${Math.round(clima.ventoKmh)} km/h` : "--"}*`,
   ];
