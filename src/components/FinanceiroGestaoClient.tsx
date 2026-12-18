@@ -37,6 +37,8 @@ interface PagamentoItem {
   motivo_contestacao: string | null;
   estornado: boolean;
   motivo_estorno: string | null;
+  credito_gerado?: boolean;
+  credito_status?: "disponivel" | "utilizado" | null;
   apelido: string;
   nome: string;
 }
@@ -613,19 +615,19 @@ export function FinanceiroGestaoClient() {
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-emerald-200 bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+              <div className="rounded-2xl border border-emerald-300 bg-white p-4 dark:border-emerald-500/50 dark:bg-[#0d1c36]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                   Disponíveis ({creditosDados.resumo.quantidadeDisponivel})
                 </p>
-                <p className="mt-1 text-xl font-extrabold text-emerald-700">
+                <p className="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">
                   {real(creditosDados.resumo.totalDisponivel)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+              <div className="rounded-2xl border border-[#93c5fd] bg-white p-4 dark:border-sky-500/50 dark:bg-[#0d1c36]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#0066e6] dark:text-sky-300">
                   Já utilizados ({creditosDados.resumo.quantidadeUtilizado})
                 </p>
-                <p className="mt-1 text-xl font-extrabold text-[#1a1a2e]">
+                <p className="mt-1 text-xl font-extrabold text-[#0066e6] dark:text-sky-300">
                   {real(creditosDados.resumo.totalUtilizado)}
                 </p>
               </div>
@@ -660,8 +662,8 @@ export function FinanceiroGestaoClient() {
                             : ""}
                         </p>
                         {c.status === "utilizado" && c.utilizado_em && (
-                          <p className="text-[11px] text-[#5a6270]">
-                            Abatido em{" "}
+                          <p className="mt-1 inline-flex items-center gap-1 rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0052bd] dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300">
+                            ✓ Abatido em{" "}
                             {c.utilizado_jogo_data
                               ? formatarDataHoraFuso(c.utilizado_jogo_data, fuso)
                               : formatarDataHoraFuso(c.utilizado_em, fuso)}
@@ -673,10 +675,12 @@ export function FinanceiroGestaoClient() {
                           {real(c.valor)}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                             c.status === "disponivel"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-zinc-100 text-zinc-700"
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-500/20 dark:text-emerald-200"
+                              : c.status === "utilizado"
+                                ? "border-[#93c5fd] bg-[#e8f4ff] text-[#0052bd] dark:border-sky-500/50 dark:bg-sky-500/20 dark:text-sky-200"
+                                : "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/50 dark:bg-amber-500/20 dark:text-amber-200"
                           }`}
                         >
                           {c.status === "disponivel"
@@ -936,9 +940,26 @@ export function FinanceiroGestaoClient() {
                         </p>
                       )}
                       {p.estornado && (
-                        <p className="text-xs font-semibold text-amber-700">
-                          Estornado: {p.motivo_estorno}
-                        </p>
+                        <div className="mt-1 space-y-1">
+                          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                            {p.credito_gerado
+                              ? `Estornado com crédito: ${p.motivo_estorno}`
+                              : `Estornado: ${p.motivo_estorno}`}
+                          </p>
+                          {p.credito_gerado && (
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                                p.credito_status === "utilizado"
+                                  ? "border-[#93c5fd] bg-[#e8f4ff] text-[#0052bd] dark:border-sky-500/50 dark:bg-sky-500/20 dark:text-sky-200"
+                                  : "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-600/60 dark:bg-emerald-950/50 dark:text-emerald-200"
+                              }`}
+                            >
+                              {p.credito_status === "utilizado"
+                                ? "Crédito já utilizado"
+                                : "Crédito disponível para o próximo jogo"}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
 

@@ -21,11 +21,15 @@ import {
   type WhatsappEventosAtivosConfig,
   type WhatsappMensagensConfig,
 } from "@/src/schemas/grupos";
+import { executarEnvioWhatsappComRetry } from "@/src/domain/whatsapp-envio";
 import { getDb } from "@/src/server/db";
 import { getEnv } from "@/src/server/env";
+import { registrarLog } from "@/src/server/logs";
+import { registrarErroSistema } from "@/src/server/radar-erros";
 import {
   botWhatsappEstaConfigurado,
   enviarMensagemGrupoBotWhatsapp,
+  reconectarBotWhatsapp,
 } from "@/src/server/whatsapp-bot";
 
 export function obterBaseUrlRequisicao(request?: Request): string {
@@ -312,14 +316,70 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
           params.tipo !== "teste",
         );
 
-        await enviarMensagemGrupoBotWhatsapp({
-          instancia: params.grupoId,
-          grupoJid: cfg.whatsapp_grupo_jid,
-          texto: textoGrupo,
+        const grupoJid = cfg.whatsapp_grupo_jid;
+        const resultadoEnvio = await executarEnvioWhatsappComRetry({
+          enviar: () =>
+            enviarMensagemGrupoBotWhatsapp({
+              instancia: params.grupoId,
+              grupoJid,
+              texto: textoGrupo,
+            }),
+          reconectar: () => reconectarBotWhatsapp(params.grupoId),
         });
+
+        if (!resultadoEnvio.ok) {
+          const erroMsg =
+            resultadoEnvio.erro ?? "Falha desconhecida no envio WhatsApp.";
+          console.error("Falha ao disparar aviso no grupo do WhatsApp:", {
+            grupoId: params.grupoId,
+            tipo: params.tipo,
+            tentativas: resultadoEnvio.tentativas,
+            erro: erroMsg,
+          });
+          await Promise.allSettled([
+            registrarLog({
+              grupoId: params.grupoId,
+              acao: "WHATSAPP_AVISO_FALHA",
+              entidade: "avisos",
+              depois: {
+                tipo: params.tipo,
+                erro: erroMsg,
+                tentativas: resultadoEnvio.tentativas,
+              },
+            }),
+            registrarErroSistema({
+              origem: "api_500",
+              nivel: "erro",
+              codigo: "WHATSAPP_ENVIO_FALHA",
+              mensagem: `Falha ao enviar aviso "${params.tipo}" no WhatsApp: ${erroMsg}`,
+              detalheTecnico: JSON.stringify({
+                grupoId: params.grupoId,
+                tipo: params.tipo,
+                tentativas: resultadoEnvio.tentativas,
+                erro: erroMsg,
+              }),
+              rota: "/api/cron/tick",
+              ultimoGrupoId: params.grupoId,
+            }),
+          ]);
+        }
       }
     } catch (err) {
+      const erroTexto = err instanceof Error ? err.message : String(err);
       console.error("Falha ao disparar aviso no grupo do WhatsApp:", err);
+      await registrarErroSistema({
+        origem: "api_500",
+        nivel: "erro",
+        codigo: "WHATSAPP_ENVIO_EXCECAO",
+        mensagem: `Exceção ao enviar aviso "${params.tipo}" no WhatsApp: ${erroTexto}`,
+        detalheTecnico: JSON.stringify({
+          grupoId: params.grupoId,
+          tipo: params.tipo,
+          erro: erroTexto,
+        }),
+        rota: "/api/cron/tick",
+        ultimoGrupoId: params.grupoId,
+      });
     }
   }
 

@@ -727,6 +727,46 @@ const CACHE_CLIMA_TTL_MS = 10 * 60 * 1000;
 const cacheClima = new Map();
 const CACHE_ESTACAO_METAR_TTL_MS = 24 * 60 * 60 * 1000;
 const cacheEstacaoMetar = new Map();
+const contagemClimaDia = new Map();
+
+const AVISO_FIXO_CLIMA_BASE =
+  "⚠️ _Lembrete, isso é apenas previsão, nosso compromisso são com os jogos e não com o clima, se liga Jogadô!_";
+
+const AVISOS_FIXOS_CLIMA_SISTEMA = [
+  AVISO_FIXO_CLIMA_BASE,
+  "⚠️ _Vish, os boleiros acham que sou a Maju do Tempo, tão de sacanagem no vestiário! Previsão é só palpite, o jogo tá de pé!_",
+  "⚠️ _De novo olhando o tempo? Aqui não tem jornal não, boleiro — chova ou faça sol, o apito tá marcado!_",
+  "⚠️ _Já consultaram a previsão hoje mais do que o placar! Lembra: clima muda, nosso compromisso com a pelada não._",
+  "⚠️ _Calma, meteorologista de vestiário! Isso é só previsão — separa a chuteira que o compromisso é com o jogo!_",
+];
+
+export function resetarContagemClimaDia() {
+  contagemClimaDia.clear();
+  for (const chave of Array.from(ultimaFraseComando.keys())) {
+    if (chave.endsWith(":clima_aviso_fixo")) {
+      ultimaFraseComando.delete(chave);
+    }
+  }
+}
+
+export function obterAvisoFixoClima(
+  grupoId,
+  fuso = "America/Sao_Paulo",
+  agora = new Date(),
+) {
+  const { dataLocal } = obterPartesIsoNoFuso(agora.toISOString(), fuso);
+  const registro = contagemClimaDia.get(grupoId);
+  const total = registro?.data === dataLocal ? registro.total + 1 : 1;
+  contagemClimaDia.set(grupoId, { data: dataLocal, total });
+
+  const chaveRodizio = `${grupoId}:clima_aviso_fixo`;
+  if (total === 1) {
+    ultimaFraseComando.set(chaveRodizio, AVISO_FIXO_CLIMA_BASE);
+    return AVISO_FIXO_CLIMA_BASE;
+  }
+
+  return sortearFraseComando(chaveRodizio, AVISOS_FIXOS_CLIMA_SISTEMA);
+}
 
 function classificarCategoriaClima(temp, chuvaMm, probChuva, ehTemporal, ehGaroa) {
   if (ehTemporal) return "temporal";
@@ -1246,10 +1286,7 @@ async function responderClima(supabase, grupo, cfg) {
     );
   }
 
-  linhas.push(
-    "",
-    "⚠️ _Lembrete, isso é apenas previsão, nosso compromisso são com os jogos e não com o clima, se liga Jogadô!_",
-  );
+  linhas.push("", obterAvisoFixoClima(grupo.id, fuso));
 
   return linhas.join("\n");
 }

@@ -54,7 +54,7 @@ export async function GET(
   );
   if (!auth.ok) return auth.resposta;
 
-  const [inscricoesRes, pagamentosRes] = await Promise.all([
+  const [inscricoesRes, pagamentosRes, creditosRes] = await Promise.all([
     db
       .from("inscricoes")
       .select("id, tipo, situacao, status_pagamento")
@@ -66,10 +66,24 @@ export async function GET(
       )
       .eq("inscricoes.jogo_id", jogoId)
       .order("criado_em", { ascending: false }),
+    db
+      .from("creditos_membros")
+      .select("origem_inscricao_id, status")
+      .eq("origem_jogo_id", jogoId)
+      .neq("status", "estornado"),
   ]);
 
   const inscricoes = inscricoesRes.data;
   const pagamentosRows = pagamentosRes.data ?? [];
+  const creditoPorInscricao = new Map<string, "disponivel" | "utilizado">();
+  for (const c of creditosRes.data ?? []) {
+    if (
+      c.origem_inscricao_id &&
+      (c.status === "disponivel" || c.status === "utilizado")
+    ) {
+      creditoPorInscricao.set(c.origem_inscricao_id, c.status);
+    }
+  }
 
   const urlsPorPath = await criarUrlsVisualizacaoComprovantes(
     pagamentosRows
@@ -100,6 +114,10 @@ export async function GET(
       ? (urlsPorPath.get(p.comprovante_path) ?? null)
       : null;
 
+    const creditoStatus = p.estornado
+      ? (creditoPorInscricao.get(p.inscricao_id) ?? null)
+      : null;
+
     return {
       id: p.id,
       inscricao_id: p.inscricao_id,
@@ -116,6 +134,8 @@ export async function GET(
       motivo_contestacao: p.motivo_contestacao,
       estornado: Boolean(p.estornado),
       motivo_estorno: p.motivo_estorno,
+      credito_gerado: Boolean(creditoStatus),
+      credito_status: creditoStatus,
       criado_em: p.criado_em,
       apelido: apelidoPag,
       nome: nomePag,

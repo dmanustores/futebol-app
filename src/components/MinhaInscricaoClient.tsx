@@ -76,6 +76,7 @@ interface JogoAtualResponse {
     prazo_pagamento: string | null;
     promovido_em?: string | null;
     com_advertencia?: boolean;
+    pago_com_credito?: boolean;
   } | null;
   ultimoPagamento?: {
     id: string;
@@ -681,7 +682,15 @@ export function MinhaInscricaoClient() {
       <ConfirmDialog
         aberto={confirmarCancelarAberto}
         titulo="Cancelar sua inscrição?"
-        descricao="Sua vaga será liberada imediatamente para a fila de espera."
+        descricao={
+          dados?.minhaInscricao?.status_pagamento === "pago" &&
+          !dados.minhaInscricao.pago_com_credito
+            ? "Você já pagou via Pix. Ao cancelar, sua vaga será liberada imediatamente, mas o estorno ou crédito não é automático — fale com o ADM do grupo para combinar."
+            : dados?.minhaInscricao?.status_pagamento === "pago" &&
+                dados.minhaInscricao.pago_com_credito
+              ? "Sua vaga será liberada imediatamente para a fila de espera e o crédito utilizado voltará a ficar disponível."
+              : "Sua vaga será liberada imediatamente para a fila de espera."
+        }
         labelConfirmar="Sim, cancelar inscrição"
         variante="destrutivo"
         processando={enviando}
@@ -1403,6 +1412,15 @@ export function MinhaInscricaoClient() {
                             : "Confirmar pagamento Pix"}
                       </button>
                     </form>
+                  )}
+
+                {dados.permissoes.podeCancelar &&
+                  dados.minhaInscricao?.status_pagamento === "pago" &&
+                  !dados.minhaInscricao.pago_com_credito && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100">
+                      Você já pagou via Pix. Ao cancelar, o estorno ou crédito não é
+                      automático — fale com o ADM para combinar.
+                    </div>
                   )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
