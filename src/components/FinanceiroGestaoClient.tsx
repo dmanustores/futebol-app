@@ -741,9 +741,9 @@ export function FinanceiroGestaoClient() {
             {modoSomenteLeitura && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
                 <span>
-                  <strong>Modo somente leitura:</strong> visualizando rodada
-                  anterior ({formatarStatusRodada(dados.jogo.status)}).
-                  Contestações e estornos ficam desabilitados.
+                  <strong>Rodada anterior ({formatarStatusRodada(dados.jogo.status)}):</strong>{" "}
+                  contestações ficam desabilitadas; você ainda pode registrar
+                  estorno com opção de crédito.
                 </span>
                 <button
                   type="button"
@@ -989,18 +989,16 @@ export function FinanceiroGestaoClient() {
                           </button>
                         )}
 
-                      {!modoSomenteLeitura &&
-                        dados.permissoes.podeGerenciarAdm &&
-                        !p.estornado && (
-                          <button
-                            type="button"
-                            disabled={acaoId === p.id}
-                            onClick={() => estornar(p)}
-                            className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
-                          >
-                            Estornar
-                          </button>
-                        )}
+                      {dados.permissoes.podeGerenciarAdm && !p.estornado && (
+                        <button
+                          type="button"
+                          disabled={acaoId === p.id}
+                          onClick={() => estornar(p)}
+                          className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
+                        >
+                          Estornar
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
