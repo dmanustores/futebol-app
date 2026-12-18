@@ -671,7 +671,7 @@ export function MinhaInscricaoClient() {
       : null;
 
   return (
-    <PageContainer variante="estreito" className="space-y-5">
+    <PageContainer variante="padrao" className="space-y-5">
       <VoltarMaisTopo />
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
       <ConfirmDialog

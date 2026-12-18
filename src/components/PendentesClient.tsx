@@ -7,7 +7,6 @@ import { AppLoader } from "@/src/components/AppLoader";
 import { BotaoReportarErro } from "@/src/components/BotaoReportarErro";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
-import { PageContainer } from "@/src/components/PageContainer";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 
 interface GrupoItem {
@@ -224,7 +223,7 @@ export function PendentesClient() {
   }
 
   return (
-    <PageContainer variante="padrao" className="space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
           Cadastros pendentes
@@ -401,6 +400,6 @@ export function PendentesClient() {
           </ul>
         </section>
       )}
-    </PageContainer>
+    </div>
   );
 }
