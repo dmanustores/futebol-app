@@ -361,7 +361,7 @@ export async function marcarSorteioDesatualizadoSeConfirmado(
           texto:
             "⚠️ O sorteio ficou desatualizado após alteração na lista de titulares. Fiscal ou ADM precisa revisar os times.",
           tituloPush: "Sorteio desatualizado",
-          urlPush: "/gestao/sorteio",
+          urlPush: `/gestao/sorteio?grupoId=${grupoId}`,
           destinatariosUsuarioIds: fiscaisAdms,
         }),
       ),

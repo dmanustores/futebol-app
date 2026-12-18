@@ -66,7 +66,7 @@ export async function POST(
     tipo: "lista_aberta",
     texto: "⚽ A lista da partida foi liberada! Acesse o app para garantir sua vaga.",
     tituloPush: "Lista aberta!",
-    urlPush: "/minha-inscricao",
+    urlPush: `/minha-inscricao?grupoId=${jogo.grupo_id}`,
   });
 
   return jsonOk({ ok: true, status: "aberto" });

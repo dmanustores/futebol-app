@@ -168,7 +168,7 @@ export async function POST(
         tipo: "times_confirmados",
         texto: `🏆 Times confirmados para a partida!\n${blocoTimes}`,
         tituloPush: "Times sorteados!",
-        urlPush: "/times",
+        urlPush: `/times?grupoId=${avaliacao.sorteio.grupo_id}`,
         variaveisTemplate: {
           times: blocoTimes,
         },

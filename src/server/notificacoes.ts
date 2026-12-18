@@ -2,6 +2,7 @@ import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
 import {
   BOT_MENSAGENS_BOLEIRAS,
+  formatarTituloPushComGrupo,
   MENSAGENS_PLANO_SEMANAL,
   planoPermiteBotWhatsapp,
   planoPermiteEditarMensagensBot,
@@ -324,7 +325,7 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
 
   if (!configurarVapid()) return;
 
-  let tituloPushFinal = params.tituloPush || "Lista de Futebol";
+  let tituloPushFinal = params.tituloPush || "Peneira FC";
   let corpoPushFinal = textoResolvido;
 
   if (usaBoleiro && params.tipo in PUSH_MENSAGENS_BOLEIRAS) {
@@ -335,6 +336,8 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
     tituloPushFinal = renderizarMensagemWhatsapp(tplPush.titulo, varsBase);
     corpoPushFinal = renderizarMensagemWhatsapp(tplPush.corpo, varsBase);
   }
+
+  tituloPushFinal = formatarTituloPushComGrupo(tituloPushFinal, grupo?.nome);
 
   try {
     let usuarioIds = params.destinatariosUsuarioIds;
@@ -359,7 +362,7 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
     const payload = JSON.stringify({
       title: tituloPushFinal,
       body: corpoPushFinal.slice(0, 180),
-      url: params.urlPush || "/inicio",
+      url: params.urlPush || `/inicio?grupoId=${params.grupoId}`,
     });
 
     const expiradas: string[] = [];

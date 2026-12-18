@@ -568,3 +568,22 @@ export const PIX_MENSAGENS = {
       ? "Cartão amarelo! Envia um novo comprovante abaixo pra voltar pro jogo."
       : "Envie um novo comprovante abaixo para regularizar.",
 } as const;
+
+/**
+ * Garante que o título da notificação Web Push identifique o grupo de origem,
+ * evitando ambiguidade para quem participa de mais de um grupo no app.
+ */
+export function formatarTituloPushComGrupo(
+  tituloBase: string,
+  nomeGrupo?: string | null,
+): string {
+  const titulo = tituloBase.trim() || "Peneira FC";
+  const grupo = nomeGrupo?.trim();
+  if (!grupo) return titulo;
+
+  if (titulo.toLowerCase().includes(grupo.toLowerCase())) {
+    return titulo;
+  }
+
+  return `${titulo} · ${grupo}`;
+}
