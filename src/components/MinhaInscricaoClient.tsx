@@ -159,6 +159,8 @@ export function MinhaInscricaoClient() {
   const [codigoTransacao, setCodigoTransacao] = useState("");
   const [dataHoraPix, setDataHoraPix] = useState(() => dataHoraLocalAtual());
   const [mostrarCamposManuais, setMostrarCamposManuais] = useState(false);
+  const [alertaComprovanteIncompleto, setAlertaComprovanteIncompleto] =
+    useState(false);
   const [enviandoComprovante, setEnviandoComprovante] = useState(false);
   const [pagarParaOutros, setPagarParaOutros] = useState(false);
   const [inscricoesAdicionaisIds, setInscricoesAdicionaisIds] = useState<string[]>(
@@ -386,6 +388,7 @@ export function MinhaInscricaoClient() {
     setErroArquivo(null);
     setResumoAnalise(null);
     setTokenValidacao(null);
+    setAlertaComprovanteIncompleto(false);
 
     if (!novoArquivo || !dados?.minhaInscricao?.id) return;
 
@@ -468,6 +471,7 @@ export function MinhaInscricaoClient() {
           aviso: typeof json.aviso === "string" ? json.aviso : null,
         });
         setMostrarCamposManuais(!preencheuCodigo);
+        setAlertaComprovanteIncompleto(!preencheuCodigo);
       }
     } catch (err) {
       const msgErro =
@@ -684,6 +688,69 @@ export function MinhaInscricaoClient() {
         onCancelar={() => setConfirmarCancelarAberto(false)}
         onConfirmar={executarCancelarInscricao}
       />
+
+      {alertaComprovanteIncompleto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-comprovante-incompleto"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]">
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-lg font-extrabold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"
+              >
+                !
+              </span>
+              <div className="min-w-0">
+                <h2
+                  id="titulo-comprovante-incompleto"
+                  className="text-base font-extrabold text-[#1a1a2e] dark:text-white"
+                >
+                  Comprovante sem o código do Pix
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
+                  A imagem mostrou os dados iniciais, mas{" "}
+                  <strong>faltou o Código da transação Pix</strong> (32
+                  caracteres que começam com <strong>E</strong>). Isso acontece
+                  quando você envia um <strong>print da tela</strong> e a parte
+                  de baixo fica cortada.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100">
+              <p className="font-extrabold">Como enviar do jeito certo:</p>
+              <ol className="list-decimal space-y-1.5 pl-4 leading-relaxed">
+                <li>
+                  No app do seu banco, toque em{" "}
+                  <strong>Enviar / Compartilhar / Salvar comprovante</strong>{" "}
+                  (em <strong>PDF</strong> ou <strong>imagem completa</strong>{" "}
+                  — <strong>não tire print da tela</strong>).
+                </li>
+                <li>
+                  Clique em <strong>OK</strong> abaixo, toque em{" "}
+                  <strong>Trocar</strong> e envie o arquivo salvo.
+                </li>
+              </ol>
+              <p className="pt-1 text-[11px] text-amber-900/90 dark:text-amber-200/90">
+                Se preferir, copie o código <strong>E...</strong> no final do
+                comprovante do banco e cole manualmente no campo abaixo.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAlertaComprovanteIncompleto(false)}
+              className="h-11 w-full rounded-xl bg-[#0066e6] px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99]"
+            >
+              OK, entendi
+            </button>
+          </div>
+        </div>
+      )}
 
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
@@ -995,11 +1062,14 @@ export function MinhaInscricaoClient() {
                               )}
 
                             {!resumoAnalise.preencheuCodigo && (
-                              <p className="font-medium text-emerald-800 dark:text-emerald-200">
-                                Não foi possível ler o ID da transação na
-                                imagem. Cole o código (32 caracteres, começa com
-                                E) abaixo.
-                              </p>
+                              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-600/60 dark:bg-amber-950/50 dark:text-amber-200">
+                                Faltou o código da transação (
+                                <strong>E...</strong>) na imagem. Toque em{" "}
+                                <strong>Trocar</strong> e envie o comprovante{" "}
+                                <strong>salvo/compartilhado em PDF ou imagem completa</strong>{" "}
+                                (não use print cortado), ou cole o código de 32
+                                caracteres abaixo.
+                              </div>
                             )}
 
                             {resumoAnalise.aviso && (
@@ -1032,7 +1102,8 @@ export function MinhaInscricaoClient() {
                                   : "Toque para enviar o comprovante Pix"}
                               </p>
                               <p className="mt-0.5 text-[11px] leading-snug text-[#475569] dark:text-[#94a3b8]">
-                                JPG, PNG ou PDF até 2 MB · leitura automática
+                                Salve/compartilhe o comprovante completo (PDF ou
+                                imagem até 2 MB) · evite print cortado
                               </p>
                               {arquivo && !erroArquivo && (
                                 <span className="mt-1 inline-block max-w-full truncate rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#1a1a2e] shadow-xs dark:bg-[#162a4a] dark:text-white">
