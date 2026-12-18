@@ -723,8 +723,10 @@ async function resolverCoordenadasGrupo(supabase, grupo, cfg) {
   return encontradas;
 }
 
-const CACHE_CLIMA_TTL_MS = 20 * 60 * 1000;
+const CACHE_CLIMA_TTL_MS = 10 * 60 * 1000;
 const cacheClima = new Map();
+const CACHE_ESTACAO_METAR_TTL_MS = 24 * 60 * 60 * 1000;
+const cacheEstacaoMetar = new Map();
 
 function classificarCategoriaClima(temp, chuvaMm, probChuva, ehTemporal, ehGaroa) {
   if (ehTemporal) return "temporal";
@@ -764,13 +766,51 @@ function descreverSimboloMetNorway(symbolCode, chuvaMm) {
   return { icone: "🌤️", texto: "Tempo variável", temporal: false, garoa: false };
 }
 
+async function buscarEstacoesMetarProximas(lat, lng) {
+  const chave = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const emCache = cacheEstacaoMetar.get(chave);
+  if (emCache && Date.now() - emCache.ts < CACHE_ESTACAO_METAR_TTL_MS) {
+    return emCache.ids;
+  }
+
+  const minLat = (lat - 0.6).toFixed(3);
+  const maxLat = (lat + 0.6).toFixed(3);
+  const minLon = (lng - 0.6).toFixed(3);
+  const maxLon = (lng + 0.6).toFixed(3);
+  const url = `https://aviationweather.gov/api/data/stationinfo?bbox=${minLat},${minLon},${maxLat},${maxLon}&format=json`;
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
+    },
+    signal: AbortSignal.timeout(3_500),
+  });
+  if (!res.ok) return [];
+  const lista = await res.json();
+  if (!Array.isArray(lista)) return [];
+
+  const ids = lista
+    .map((est) => {
+      const id = typeof est?.icaoId === "string" ? est.icaoId.trim() : "";
+      const eLat = Number(est?.lat);
+      const eLon = Number(est?.lon);
+      if (!id || !Number.isFinite(eLat) || !Number.isFinite(eLon)) return null;
+      return { id, dist: (eLat - lat) ** 2 + (eLon - lng) ** 2 };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, 3)
+    .map((item) => item.id);
+
+  cacheEstacaoMetar.set(chave, { ts: Date.now(), ids });
+  return ids;
+}
+
 async function consultarMetarAgora(lat, lng) {
   try {
-    const minLat = (lat - 0.45).toFixed(3);
-    const maxLat = (lat + 0.45).toFixed(3);
-    const minLon = (lng - 0.45).toFixed(3);
-    const maxLon = (lng + 0.45).toFixed(3);
-    const url = `https://aviationweather.gov/api/data/metar?bbox=${minLat},${minLon},${maxLat},${maxLon}&format=json`;
+    const ids = await buscarEstacoesMetarProximas(lat, lng);
+    if (ids.length === 0) return null;
+
+    const url = `https://aviationweather.gov/api/data/metar?ids=${encodeURIComponent(ids.join(","))}&format=json`;
     const res = await fetch(url, {
       headers: {
         "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
@@ -852,14 +892,14 @@ async function consultarMetNorway(lat, lng, jogoDataHoraIso) {
     const tempAgora = Number.isFinite(tempAgoraBruto) ? tempAgoraBruto : null;
 
     const instant = melhor.data?.instant?.details ?? {};
-    const prox =
-      melhor.data?.next_1_hours ||
-      melhor.data?.next_6_hours ||
-      melhor.data?.next_12_hours ||
-      {};
+    const prox1h = melhor.data?.next_1_hours;
+    const prox6h = melhor.data?.next_6_hours;
+    const prox = prox1h || prox6h || melhor.data?.next_12_hours || {};
+    const divisorHoras = prox1h ? 1 : prox6h ? 6 : 12;
     const temp = Number(instant.air_temperature);
     const ventoKmh = Number(instant.wind_speed ?? 0) * 3.6;
-    const chuvaMm = Number(prox?.details?.precipitation_amount ?? 0);
+    const chuvaMmBruta = Number(prox?.details?.precipitation_amount ?? 0);
+    const chuvaMm = divisorHoras === 1 ? chuvaMmBruta : Number((chuvaMmBruta / divisorHoras).toFixed(1));
     const desc = descreverSimboloMetNorway(prox?.summary?.symbol_code, chuvaMm);
 
     const ehTemporal = desc.temporal || chuvaMm >= 3;
@@ -925,8 +965,7 @@ async function consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo) {
     const ehTemporal =
       weatherCode >= 95 ||
       [63, 65, 81, 82].includes(weatherCode) ||
-      chuvaMm >= 3 ||
-      probChuva >= 70;
+      chuvaMm >= 3;
     const ehGaroa =
       !ehTemporal &&
       ([51, 53, 55, 56, 57, 61, 66, 67, 80].includes(weatherCode) ||
@@ -1071,18 +1110,17 @@ async function responderClima(supabase, grupo, cfg) {
 
   let foraDoAlcance = false;
   if (!clima) {
-    // Dispara estação real (METAR) em paralelo com o modelo primário (MET Norway)
-    const [metarTemp, metClima] = await Promise.all([
+    // 1. Dispara estação real (METAR) em paralelo com Open-Meteo (horário até 15 dias + chance de chuva)
+    const [metarTemp, om] = await Promise.all([
       consultarMetarAgora(lat, lng),
-      consultarMetNorway(lat, lng, jogo.data_hora),
+      consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo),
     ]);
-    clima = metClima;
+    foraDoAlcance = om.foraDoAlcance;
+    clima = om.dados;
 
-    // 2. Fallback: Open-Meteo (cobre até 15 dias)
-    if (!clima) {
-      const om = await consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo);
-      foraDoAlcance = om.foraDoAlcance;
-      clima = om.dados;
+    // 2. Fallback: MET Norway
+    if (!clima && !foraDoAlcance) {
+      clima = await consultarMetNorway(lat, lng, jogo.data_hora);
     }
 
     // 3. Fallback: wttr.in (cobre próximos 3 dias)
@@ -1190,6 +1228,11 @@ async function responderClima(supabase, grupo, cfg) {
       ),
     );
   }
+
+  linhas.push(
+    "",
+    "⚠️ _Lembrete, isso é apenas previsão, nosso compromisso são com os jogos e não com o clima, se liga Jogadô!_",
+  );
 
   return linhas.join("\n");
 }
