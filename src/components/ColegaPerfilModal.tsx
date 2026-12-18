@@ -108,12 +108,12 @@ export function ColegaPerfilModal({
         className="w-full max-w-md overflow-hidden rounded-t-3xl border border-[#e2e8f0] bg-white shadow-2xl sm:rounded-3xl dark:border-[#1e3a6e] dark:bg-[#0d1e3d]"
       >
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 py-4 text-white">
+        <div className="flex items-center justify-between gap-3 border-b border-[#e2e8f0] bg-gradient-to-r from-[#f8fbff] to-[#eef5ff] px-5 py-4 text-[#0f172a] dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[#38c6ff]">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[#0066e6] dark:text-[#38c6ff]">
               Perfil do jogador
             </p>
-            <h2 className="break-words text-lg font-extrabold text-white">
+            <h2 className="break-words text-lg font-extrabold text-[#0f172a] dark:text-white">
               {perfil ? perfil.apelido : "Carregando..."}
             </h2>
           </div>
@@ -122,7 +122,7 @@ export function ColegaPerfilModal({
             type="button"
             onClick={onFechar}
             aria-label="Fechar perfil"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d5dbe6] bg-white text-[#475569] transition-colors hover:bg-[#f1f5f9] dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
           >
             <X size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
           </button>

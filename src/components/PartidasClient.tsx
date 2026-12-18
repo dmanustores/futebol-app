@@ -1167,7 +1167,7 @@ export function PartidasClient() {
               onClick={() => setAbaAtiva("hoje")}
               className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
                 abaAtiva === "hoje"
-                  ? "bg-[#021849] text-white shadow-sm"
+                  ? "bg-[#0066e6] text-white shadow-sm"
                   : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
               }`}
             >
@@ -1179,7 +1179,7 @@ export function PartidasClient() {
               onClick={abrirAbaHistorico}
               className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
                 abaAtiva === "historico"
-                  ? "bg-[#021849] text-white shadow-sm"
+                  ? "bg-[#0066e6] text-white shadow-sm"
                   : temNovidadeHistorico
                     ? "bg-[#e8f4ff]/70 text-[#021849] ring-1 ring-[#0066e6]/30 hover:bg-[#e8f4ff] dark:bg-[#0066e6]/15 dark:text-[#7cc4ff] dark:ring-[#38bdf8]/35"
                     : "text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e]"
@@ -1545,7 +1545,7 @@ export function PartidasClient() {
                       <Mic size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                       <span>{ouvindoVoz ? "Ouvindo..." : "Gol por voz"}</span>
                       {!dados.permissoes.podeUsarVoz && (
-                        <span className="rounded-md bg-[#021849] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+                        <span className="rounded-md bg-[#0066e6] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
                           Pro
                         </span>
                       )}
@@ -1589,7 +1589,7 @@ export function PartidasClient() {
                           onClick={() =>
                             acaoPartida("encerrar", partidaAtiva.time_casa)
                           }
-                          className="min-h-11 truncate rounded-xl bg-[#021849] px-3 text-xs font-bold text-white hover:bg-[#0a2a6b] sm:ml-auto"
+                          className="min-h-11 truncate rounded-xl bg-[#0066e6] px-3 text-xs font-bold text-white hover:bg-[#0052bd] sm:ml-auto"
                         >
                           Sai{" "}
                           {obterNomeCurtoTime(
@@ -1603,7 +1603,7 @@ export function PartidasClient() {
                           onClick={() =>
                             acaoPartida("encerrar", partidaAtiva.time_visitante)
                           }
-                          className="min-h-11 truncate rounded-xl bg-[#021849] px-3 text-xs font-bold text-white hover:bg-[#0a2a6b]"
+                          className="min-h-11 truncate rounded-xl bg-[#0066e6] px-3 text-xs font-bold text-white hover:bg-[#0052bd]"
                         >
                           Sai{" "}
                           {obterNomeCurtoTime(
@@ -1617,7 +1617,7 @@ export function PartidasClient() {
                         type="button"
                         disabled={processando}
                         onClick={() => acaoPartida("encerrar")}
-                        className="col-span-2 min-h-11 rounded-xl bg-[#021849] px-4 text-xs font-bold text-white transition hover:bg-[#0a2a6b] dark:border dark:border-[#38c6ff]/35 dark:bg-[#143066] dark:hover:bg-[#1c4085] sm:ml-auto"
+                        className="col-span-2 min-h-11 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white transition hover:bg-[#0052bd] dark:border dark:border-[#38c6ff]/35 dark:bg-[#143066] dark:hover:bg-[#1c4085] sm:ml-auto"
                       >
                         Encerrar partida
                       </button>

@@ -487,7 +487,7 @@ export function InstalarAppBanner({
               <button
                 type="button"
                 onClick={() => setModalManualAberto(false)}
-                className="mt-5 h-11 w-full rounded-xl bg-[#021849] text-xs font-bold text-white"
+                className="mt-5 h-11 w-full rounded-xl bg-[#0066e6] text-xs font-bold text-white transition hover:bg-[#0052bd]"
               >
                 Entendi
               </button>
@@ -532,7 +532,7 @@ export function InstalarAppBanner({
             <button
               type="button"
               onClick={() => setModalManualAberto(true)}
-              className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-[#021849] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b]"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
             >
               Como instalar
             </button>

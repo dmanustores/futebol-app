@@ -144,10 +144,10 @@ function GrupoSeletorConteudo({
 
   if (variant === "sidebar") {
     return (
-      <div className="mb-3 rounded-xl border border-[#3c506f]/60 bg-[#0a2a6b]/55 p-2">
+      <div className="mb-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2 dark:border-[#3c506f]/60 dark:bg-[#0a2a6b]/55">
         <label
           htmlFor="seletor-grupo-sidebar"
-          className="mb-1 block px-1 text-[0.6875rem] font-bold uppercase tracking-widest text-[#8ca5c4]/90"
+          className="mb-1 block px-1 text-[0.6875rem] font-bold uppercase tracking-widest text-[#5a6270] dark:text-[#8ca5c4]/90"
         >
           Grupo ativo
         </label>
@@ -155,7 +155,7 @@ function GrupoSeletorConteudo({
           id="seletor-grupo-sidebar"
           value={grupoAtual.id}
           onChange={(e) => selecionarGrupo(e.target.value)}
-          className="w-full rounded-lg border border-[#3c506f]/80 bg-[#021849] px-2.5 py-1.5 text-xs font-bold text-white outline-none transition focus:border-[#38c6ff]"
+          className="w-full rounded-lg border border-[#d5dbe6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#0f172a] outline-none transition focus:border-[#0066e6] dark:border-[#3c506f]/80 dark:bg-[#021849] dark:text-white dark:focus:border-[#38c6ff]"
         >
           {grupos.map((g) => (
             <option key={g.id} value={g.id}>
@@ -173,13 +173,13 @@ function GrupoSeletorConteudo({
         type="button"
         onClick={() => setAberto(true)}
         aria-label={`Trocar grupo ativo (${grupoAtual.nome})`}
-        className="inline-flex min-h-11 max-w-[8.25rem] items-center gap-1 rounded-full border border-[#38c6ff]/40 bg-[#0a2a6b] px-2.5 py-1.5 text-xs font-bold text-white shadow-xs transition active:scale-95"
+        className="inline-flex min-h-11 max-w-[8.25rem] items-center gap-1 rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-1.5 text-xs font-bold text-[#0052bd] shadow-xs transition active:scale-95 dark:border-[#38c6ff]/40 dark:bg-[#0a2a6b] dark:text-white"
       >
         <span className="truncate">{grupoAtual.nome}</span>
         <ChevronDown
           size={ICON_SIZE.sm}
           strokeWidth={ICON_STROKE}
-          className="h-3.5 w-3.5 shrink-0 text-[#38c6ff]"
+          className="h-3.5 w-3.5 shrink-0 text-[#0066e6] dark:text-[#38c6ff]"
           aria-hidden="true"
         />
       </button>

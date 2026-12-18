@@ -486,51 +486,94 @@ export function NotificacoesPushCard() {
       "PushManager" in window &&
       "Notification" in window;
 
-    Promise.all([
-      detectarAmbiente(),
-      fetch("/api/push/inscrever")
+    async function carregarEstadoPush() {
+      const [amb, subLocal] = await Promise.all([
+        detectarAmbiente(),
+        suportado
+          ? (async () => {
+              try {
+                const reg =
+                  (await navigator.serviceWorker.getRegistration("/sw.js")) ??
+                  (await navigator.serviceWorker.getRegistration());
+                return (await reg?.pushManager.getSubscription()) ?? null;
+              } catch {
+                return null;
+              }
+            })()
+          : Promise.resolve(null),
+      ]);
+
+      const permissaoConcedida =
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted";
+      const temInscricaoLocal = Boolean(suportado && subLocal && permissaoConcedida);
+
+      const urlConsulta = temInscricaoLocal && subLocal
+        ? `/api/push/inscrever?endpoint=${encodeURIComponent(subLocal.endpoint)}`
+        : "/api/push/inscrever";
+
+      const data = await fetch(urlConsulta)
         .then((r) => r.json())
-        .catch(() => ({})),
-    ])
-      .then(([amb, data]) => {
-        if (!ativo) return;
-        const estaConfigurado = Boolean(data.configurado);
-        const estaInscrito = Boolean(data.inscrito);
-        const iosNaoInstalado = amb.so === "ios" && !amb.standalone;
+        .catch(() => ({}));
 
-        setAmbiente(amb);
-        setSuportaPush(suportado);
-        setConfigurado(estaConfigurado);
-        setPublicKey(data.publicKey ?? null);
-        setInscrito(estaInscrito);
+      if (!ativo) return;
+      const estaConfigurado = Boolean(data.configurado);
+      let estaInscrito = temInscricaoLocal && Boolean(data.inscrito);
 
-        if (iosNaoInstalado) {
-          setMotivoAjuda("ios_nao_instalado");
-        } else if (!suportado) {
-          setMotivoAjuda("sem_suporte");
-        } else if (
-          typeof Notification !== "undefined" &&
-          Notification.permission === "denied"
-        ) {
-          setMotivoAjuda("permissao_negada");
-        }
-
-        // Exibe alerta/lembrete no máximo 3 vezes (1 por sessão) enquanto não ativar o push;
-        // após a 3ª vez, para de abrir o alerta e mantém somente o banner fixo.
-        if (estaConfigurado && !estaInscrito && (suportado || iosNaoInstalado)) {
-          const contagem = lerContadorAvisosPush();
-          if (contagem < MAX_AVISOS_PUSH && !jaAvisouPushNestaSessao()) {
-            const proximo = contagem + 1;
-            salvarContadorAvisosPush(proximo);
-            marcarAvisoPushNestaSessao();
-            setNumeroAvisoAtual(proximo);
-            setModalLembreteAberto(true);
+      if (temInscricaoLocal && estaConfigurado && !estaInscrito && subLocal) {
+        const subJson = subLocal.toJSON();
+        if (subJson.endpoint && subJson.keys?.p256dh && subJson.keys?.auth) {
+          const resSync = await fetch("/api/push/inscrever", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              endpoint: subJson.endpoint,
+              keys: subJson.keys,
+            }),
+          }).catch(() => null);
+          if (resSync?.ok) {
+            estaInscrito = true;
           }
         }
-      })
-      .finally(() => {
-        if (ativo) setCarregando(false);
-      });
+      }
+
+      if (!ativo) return;
+      const iosNaoInstalado = amb.so === "ios" && !amb.standalone;
+
+      setAmbiente(amb);
+      setSuportaPush(suportado);
+      setConfigurado(estaConfigurado);
+      setPublicKey(data.publicKey ?? null);
+      setInscrito(estaInscrito);
+
+      if (iosNaoInstalado) {
+        setMotivoAjuda("ios_nao_instalado");
+      } else if (!suportado) {
+        setMotivoAjuda("sem_suporte");
+      } else if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "denied"
+      ) {
+        setMotivoAjuda("permissao_negada");
+      }
+
+      // Exibe alerta/lembrete no máximo 3 vezes (1 por sessão) enquanto não ativar o push;
+      // após a 3ª vez, para de abrir o alerta e mantém somente o banner fixo.
+      if (estaConfigurado && !estaInscrito && (suportado || iosNaoInstalado)) {
+        const contagem = lerContadorAvisosPush();
+        if (contagem < MAX_AVISOS_PUSH && !jaAvisouPushNestaSessao()) {
+          const proximo = contagem + 1;
+          salvarContadorAvisosPush(proximo);
+          marcarAvisoPushNestaSessao();
+          setNumeroAvisoAtual(proximo);
+          setModalLembreteAberto(true);
+        }
+      }
+    }
+
+    carregarEstadoPush().finally(() => {
+      if (ativo) setCarregando(false);
+    });
 
     return () => {
       ativo = false;
@@ -638,18 +681,18 @@ export function NotificacoesPushCard() {
             tabIndex={-1}
             className="relative z-10 flex max-h-[86vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#e2e8f0] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl"
           >
-            <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 py-4 text-white">
+            <div className="flex items-start justify-between gap-3 border-b border-[#e2e8f0] bg-gradient-to-r from-[#f8fbff] to-[#eef5ff] px-5 py-4 text-[#0f172a] dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
               <div>
-                <span className="inline-flex items-center rounded-full border border-[#38c6ff]/40 bg-[#0066e6]/30 px-2.5 py-0.5 text-xs font-bold text-[#38c6ff]">
+                <span className="inline-flex items-center rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-bold text-[#0052bd] dark:border-[#38c6ff]/40 dark:bg-[#0066e6]/30 dark:text-[#38c6ff]">
                   Aviso {numeroAvisoAtual} de {MAX_AVISOS_PUSH}
                 </span>
                 <h2
                   id="titulo-lembrete-push"
-                  className="mt-1.5 text-lg font-extrabold tracking-tight text-white"
+                  className="mt-1.5 text-lg font-extrabold tracking-tight text-[#0f172a] dark:text-white"
                 >
                   Ative as notificações da partida
                 </h2>
-                <p className="mt-0.5 text-xs text-[#c5d5e9]">
+                <p className="mt-0.5 text-xs text-[#475569] dark:text-[#c5d5e9]">
                   Receba alertas instantâneos de lista aberta, vaga liberada,
                   aprovações e times sorteados.
                 </p>
@@ -658,7 +701,7 @@ export function NotificacoesPushCard() {
                 type="button"
                 onClick={() => setModalLembreteAberto(false)}
                 aria-label="Fechar"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d5dbe6] bg-white text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#0f172a] dark:border-white/15 dark:bg-white/10 dark:text-white/80 dark:hover:bg-white/20 dark:hover:text-white"
               >
                 <svg
                   className="h-4 w-4"

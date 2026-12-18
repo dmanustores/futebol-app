@@ -299,7 +299,7 @@ export function RankingClient() {
                 ultimo ? "col-span-2 sm:col-span-1" : ""
               } ${
                 ativo
-                  ? "bg-[#021849] text-white dark:bg-[#0066e6]"
+                  ? "bg-[#0066e6] text-white shadow-xs"
                   : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f8fafc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0d1e3d] dark:text-[#9fb3d1] dark:hover:text-[#f1f5f9]"
               }`}
             >
@@ -386,15 +386,15 @@ export function RankingClient() {
         </div>
       ) : (
         <>
-          {/* Hero com Pódio Top 3 (azul da marca, sem dourado/âmbar) */}
+          {/* Hero com Pódio Top 3 */}
           {podio.length > 0 && (
-            <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-xs">
+            <section className="rounded-2xl border border-[#d5dbe6] bg-gradient-to-br from-white via-[#f8fbff] to-[#eaf2ff] p-5 text-[#0f172a] shadow-xs dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#38c6ff]">
+                  <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#0066e6] dark:text-[#38c6ff]">
                     Top 3 · {abaMeta.label}
                   </p>
-                  <p className="font-mono text-xs text-[#c5d5e9]">
+                  <p className="font-mono text-xs text-[#475569] dark:text-[#c5d5e9]">
                     {dados.totalRodadasGrupo}{" "}
                     {dados.totalRodadasGrupo === 1 ? "rodada" : "rodadas"}
                     {abaMeta.exigeMinimoTaxa
@@ -421,7 +421,7 @@ export function RankingClient() {
                         setGerandoImagem(false);
                       }
                     }}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition-colors hover:bg-white/20 disabled:opacity-60"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#d5dbe6] bg-white px-3.5 py-2 text-xs font-extrabold text-[#0f172a] transition-colors hover:bg-[#f1f5f9] disabled:opacity-60 dark:border-white/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
                   >
                     <ImageDown
                       size={ICON_SIZE.sm}
@@ -450,13 +450,13 @@ export function RankingClient() {
                       key={item.membroId}
                       type="button"
                       onClick={() => setColegaSelecionadoId(item.membroId)}
-                      className={`flex min-h-11 flex-col items-center justify-between rounded-2xl border p-3.5 text-center transition-colors hover:bg-white/15 ${
+                      className={`flex min-h-11 flex-col items-center justify-between rounded-2xl border p-3.5 text-center transition-colors ${
                         ehLider
-                          ? "border-[#38c6ff]/60 bg-[#0066e6]/30 ring-1 ring-[#38c6ff]/30"
-                          : "border-white/15 bg-white/8"
+                          ? "border-[#93c5fd] bg-[#e8f4ff] ring-1 ring-[#bfdbfe] hover:bg-[#dbeafe] dark:border-[#38c6ff]/60 dark:bg-[#0066e6]/30 dark:ring-[#38c6ff]/30 dark:hover:bg-white/15"
+                          : "border-[#d5dbe6] bg-white hover:bg-[#f8fafc] dark:border-white/15 dark:bg-white/8 dark:hover:bg-white/15"
                       }`}
                     >
-                      <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#38c6ff]">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0066e6] dark:text-[#38c6ff]">
                         {ehLider ? (
                           <Trophy
                             size={ICON_SIZE.sm}
@@ -472,13 +472,13 @@ export function RankingClient() {
                         )}
                         <span className="font-mono">{item.posicaoRanking}º</span>
                       </div>
-                      <p className="mt-2 break-words text-sm font-extrabold text-white underline-offset-2 hover:underline">
+                      <p className="mt-2 break-words text-sm font-extrabold text-[#0f172a] underline-offset-2 hover:underline dark:text-white">
                         {item.apelido}
                       </p>
-                      <p className="mt-1 font-mono text-2xl leading-none font-black text-[#38c6ff]">
+                      <p className="mt-1 font-mono text-2xl leading-none font-black text-[#0066e6] dark:text-[#38c6ff]">
                         {formatarValorPrincipal(item.valorPrincipal, aba)}
                       </p>
-                      <p className="mt-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-[#c5d5e9]">
+                      <p className="mt-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-[#5a6270] dark:text-[#c5d5e9]">
                         {item.valorPrincipal === 1
                           ? abaMeta.unidadeSingular
                           : abaMeta.unidadePlural}
@@ -543,7 +543,7 @@ export function RankingClient() {
                               </span>
                             )}
                             {ehMeu && (
-                              <span className="rounded-full bg-[#021849] px-2 py-0.5 text-[10px] font-bold text-[#38c6ff] dark:bg-[#38c6ff]/20">
+                              <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6] dark:bg-[#38c6ff]/20 dark:text-[#38c6ff]">
                                 Você
                               </span>
                             )}
@@ -610,7 +610,7 @@ export function RankingClient() {
 
           {/* Minha posição fixa no rodapé da lista */}
           {minhaLinha && (
-            <div className="sticky bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-10 rounded-2xl border border-[#0066e6]/40 bg-[#021849] px-4 py-3 text-white shadow-lg lg:static">
+            <div className="sticky bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-10 rounded-2xl border border-[#bfdbfe] bg-white/95 px-4 py-3 text-[#0f172a] shadow-lg backdrop-blur-xs dark:border-[#0066e6]/40 dark:bg-[#021849] dark:text-white lg:static">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0066e6] font-mono text-xs font-extrabold text-white">
@@ -619,10 +619,10 @@ export function RankingClient() {
                       : "—"}
                   </span>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#38c6ff]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#0066e6] dark:text-[#38c6ff]">
                       Sua posição · {abaMeta.label}
                     </p>
-                    <p className="text-sm font-extrabold text-white">
+                    <p className="text-sm font-extrabold text-[#0f172a] dark:text-white">
                       {minhaLinha.apelido}
                       {minhaLinha.posicaoRanking === 0
                         ? ` (mín. ${resultadoAba.minimoRodadas} rod.)`

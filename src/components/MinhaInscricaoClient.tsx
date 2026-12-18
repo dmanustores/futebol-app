@@ -701,22 +701,22 @@ export function MinhaInscricaoClient() {
           Nenhum jogo encontrado para este grupo.
         </div>
       ) : (
-        <section className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xs">
-          {/* Cabeçalho azul integrado ao card único */}
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white sm:px-6">
+        <section className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xs dark:border-[#1e3a6e] dark:bg-[#0c1d3a]">
+          {/* Cabeçalho integrado ao card único */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e2e8f0] bg-gradient-to-r from-[#f8fbff] to-[#eef5ff] p-5 text-[#0f172a] dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white sm:px-6">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#0066e6] dark:text-[#38c6ff]">
                 Rodada atual
               </p>
-              <p className="mt-1 text-lg font-extrabold capitalize tracking-tight text-white">
+              <p className="mt-1 text-lg font-extrabold capitalize tracking-tight text-[#0f172a] dark:text-white">
                 {formatarDataHoraFuso(jogo.data_hora, fuso)}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-xl border border-[#38c6ff]/30 bg-[#071e52] px-3 py-1.5 font-extrabold text-white">
+              <span className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 font-extrabold text-[#0052bd] dark:border-[#38c6ff]/30 dark:bg-[#071e52] dark:text-white">
                 R$ {jogo.valor.toFixed(2).replace(".", ",")}
               </span>
-              <span className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 font-medium text-[#c5d5e9]">
+              <span className="rounded-xl border border-[#d5dbe6] bg-white px-3 py-1.5 font-medium text-[#475569] dark:border-white/15 dark:bg-white/10 dark:text-[#c5d5e9]">
                 {jogo.titulares}/{jogo.vagas_titulares ?? 15} titulares ·{" "}
                 {jogo.suplentes}/{jogo.vagas_suplentes ?? 5} suplentes
               </span>

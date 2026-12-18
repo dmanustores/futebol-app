@@ -404,8 +404,8 @@ export function FeedbacksSuperadminClient() {
     <div className="space-y-5">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
-      <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-white">
+      <section className="rounded-2xl border border-[#d5dbe6] bg-gradient-to-br from-white via-[#f8fbff] to-[#eaf2ff] p-5 text-[#0f172a] shadow-sm dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
+        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-[#0f172a] dark:text-white">
           <MessageSquare
             size={ICON_SIZE.lg}
             strokeWidth={ICON_STROKE}
@@ -413,13 +413,13 @@ export function FeedbacksSuperadminClient() {
           />
           <span>Feedbacks</span>
         </h1>
-        <p className="mt-1 text-xs text-[#c5d5e9]">
+        <p className="mt-1 text-xs text-[#475569] dark:text-[#c5d5e9]">
           Acompanhe erros, sugestões e dúvidas enviados pelo app (até 100 mais
           recentes).
         </p>
 
         <div className="mt-4 flex items-center justify-between gap-3">
-          <span className="inline-flex min-h-9 items-center rounded-full border border-[#38c6ff]/35 bg-[#0066e6]/30 px-3.5 py-1 text-xs font-bold text-[#38c6ff]">
+          <span className="inline-flex min-h-9 items-center rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-1 text-xs font-bold text-[#0052bd] dark:border-[#38c6ff]/35 dark:bg-[#0066e6]/30 dark:text-[#38c6ff]">
             {abaAtiva === "relatos"
               ? `${novosCount} ${novosCount === 1 ? "novo" : "novos"}`
               : abaAtiva === "radar"

@@ -384,7 +384,7 @@ export function AppNav({
   return (
     <>
       {/* Barra lateral no computador (ativada em >=1024px para manter tablet retrato em layout expandido) */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-[#021849] px-4 py-3.5 text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#e2e8f0] bg-white px-4 py-3.5 text-[#0f172a] dark:border-[#1e3a6e] dark:bg-[#021849] dark:text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
         <Link
           href="/inicio"
           onClick={() => aoClicarNav("/inicio")}
@@ -392,10 +392,10 @@ export function AppNav({
         >
           <BrandBadge />
           <div className="min-w-0">
-            <p className="truncate text-base font-extrabold tracking-tight text-white">
+            <p className="truncate text-base font-extrabold tracking-tight text-[#0f172a] dark:text-white">
               Peneira FC
             </p>
-            <p className="truncate text-xs font-medium text-[#38c6ff]">
+            <p className="truncate text-xs font-medium text-[#0066e6] dark:text-[#38c6ff]">
               {grupos.length === 1 ? grupos[0].nome : "Seu jogo organizado"}
             </p>
           </div>
@@ -405,7 +405,7 @@ export function AppNav({
 
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
           <div>
-            <p className="mb-1 px-3 text-xs font-bold uppercase tracking-widest text-[#9fb3d1]">
+            <p className="mb-1 px-3 text-xs font-bold uppercase tracking-widest text-[#5a6270] dark:text-[#9fb3d1]">
               Dia de jogo
             </p>
             <nav className="flex flex-col gap-0.5">
@@ -419,13 +419,15 @@ export function AppNav({
                     className={`flex min-h-[2.375rem] items-center gap-3 rounded-xl px-3 py-1.5 text-sm font-medium transition ${
                       ativo
                         ? "bg-[#0066e6] font-semibold text-white shadow-sm"
-                        : "text-[#c5d5e9] hover:bg-[#0a2a6b] hover:text-white"
+                        : "text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a] dark:text-[#c5d5e9] dark:hover:bg-[#0a2a6b] dark:hover:text-white"
                     }`}
                   >
                     <NavIcon
                       name={item.icon}
                       className={`h-4.5 w-4.5 shrink-0 ${
-                        ativo ? "text-[#38c6ff]" : "text-[#8ca5c4]"
+                        ativo
+                          ? "text-white dark:text-[#38c6ff]"
+                          : "text-[#64748b] dark:text-[#8ca5c4]"
                       }`}
                     />
                     <span>{item.label}</span>
@@ -437,14 +439,14 @@ export function AppNav({
 
           {itensAdminDesktop.length > 0 && (
             <div>
-              <p className="mb-1 px-3 text-xs font-bold uppercase tracking-widest text-[#9fb3d1]">
+              <p className="mb-1 px-3 text-xs font-bold uppercase tracking-widest text-[#5a6270] dark:text-[#9fb3d1]">
                 Administração
               </p>
               {podeGestao && totalPendentes > 0 && (
                 <button
                   type="button"
                   onClick={abrirModalPendentes}
-                  className="mb-1.5 flex w-full items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-2 text-left transition hover:bg-amber-500/25"
+                  className="mb-1.5 flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-left transition hover:bg-amber-100 dark:border-amber-400/50 dark:bg-amber-500/15 dark:hover:bg-amber-500/25"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-[#021849]">
@@ -454,10 +456,10 @@ export function AppNav({
                       <Bell className="h-3.5 w-3.5" strokeWidth={ICON_STROKE} aria-hidden="true" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-xs font-extrabold text-amber-200">
+                      <span className="block truncate text-xs font-extrabold text-amber-900 dark:text-amber-200">
                         Aprovar pendentes
                       </span>
-                      <span className="block truncate text-xs text-amber-100/90">
+                      <span className="block truncate text-xs text-amber-700 dark:text-amber-100/90">
                         {totalPendentes === 1
                           ? "1 aguardando"
                           : `${totalPendentes} aguardando`}
@@ -482,14 +484,16 @@ export function AppNav({
                       className={`flex min-h-[2.375rem] items-center justify-between gap-3 rounded-xl px-3 py-1.5 text-sm font-medium transition ${
                         ativo
                           ? "bg-[#0066e6] font-semibold text-white shadow-sm"
-                          : "text-[#c5d5e9] hover:bg-[#0a2a6b] hover:text-white"
+                          : "text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a] dark:text-[#c5d5e9] dark:hover:bg-[#0a2a6b] dark:hover:text-white"
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-3">
                         <NavIcon
                           name={item.icon}
                           className={`h-4.5 w-4.5 shrink-0 ${
-                            ativo ? "text-[#38c6ff]" : "text-[#8ca5c4]"
+                            ativo
+                              ? "text-white dark:text-[#38c6ff]"
+                              : "text-[#64748b] dark:text-[#8ca5c4]"
                           }`}
                         />
                         <span className="truncate">{item.label}</span>
@@ -509,11 +513,11 @@ export function AppNav({
 
         {/* Alternador de modo para contas Superadmin */}
         {podeAlternarModo && (
-          <div className="mt-2.5 rounded-xl border border-[#3c506f]/60 bg-[#0a2a6b]/55 p-2">
-            <p className="mb-1 px-1 text-[0.6875rem] font-bold uppercase tracking-widest text-[#9fb3d1]">
+          <div className="mt-2.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2 dark:border-[#3c506f]/60 dark:bg-[#0a2a6b]/55">
+            <p className="mb-1 px-1 text-[0.6875rem] font-bold uppercase tracking-widest text-[#5a6270] dark:text-[#9fb3d1]">
               Modo de acesso
             </p>
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#021849]/75 p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#e2e8f0]/70 p-1 dark:bg-[#021849]/75">
               <button
                 type="button"
                 disabled={alternandoModo}
@@ -521,7 +525,7 @@ export function AppNav({
                 className={`min-h-9 rounded-md px-2 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                   modoVisualizacao === "jogador"
                     ? "bg-[#0066e6] text-white shadow-sm"
-                    : "text-[#c5d5e9] hover:text-white"
+                    : "text-[#475569] hover:text-[#0f172a] dark:text-[#c5d5e9] dark:hover:text-white"
                 }`}
               >
                 Jogador
@@ -533,7 +537,7 @@ export function AppNav({
                 className={`min-h-9 rounded-md px-2 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                   modoVisualizacao === "superadmin"
                     ? "bg-[#0066e6] text-white shadow-sm"
-                    : "text-[#c5d5e9] hover:text-white"
+                    : "text-[#475569] hover:text-[#0f172a] dark:text-[#c5d5e9] dark:hover:text-white"
                 }`}
               >
                 Superadmin
@@ -546,24 +550,24 @@ export function AppNav({
         <ThemeToggle variant="sidebar" />
 
         {/* Rodapé da sidebar: Perfil clicável + botão Sair discreto */}
-        <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-[#3c506f]/60 bg-[#0a2a6b]/70 p-2">
+        <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2 dark:border-[#3c506f]/60 dark:bg-[#0a2a6b]/70">
           <Link
             href="/perfil"
             onClick={() => aoClicarNav("/perfil")}
             className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition ${
               isAtivo("/perfil")
-                ? "bg-[#0066e6]/40 ring-1 ring-[#38c6ff]/40"
-                : "hover:bg-[#021849]/50"
+                ? "bg-[#e8f4ff] ring-1 ring-[#bfdbfe] dark:bg-[#0066e6]/40 dark:ring-[#38c6ff]/40"
+                : "hover:bg-[#eef1f6] dark:hover:bg-[#021849]/50"
             }`}
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-xs font-bold text-white ring-1 ring-[#38c6ff]/40">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-xs font-bold text-white ring-1 ring-[#bfdbfe] dark:ring-[#38c6ff]/40">
               {inicialUsuario}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-white">
+              <p className="truncate text-xs font-bold text-[#0f172a] dark:text-white">
                 {nomeUsuario}
               </p>
-              <p className="text-xs text-[#38c6ff]">Meu perfil</p>
+              <p className="text-xs text-[#0066e6] dark:text-[#38c6ff]">Meu perfil</p>
             </div>
           </Link>
           <button
@@ -572,7 +576,7 @@ export function AppNav({
             onClick={sair}
             title="Sair da conta"
             aria-label="Sair da conta"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#3c506f] bg-[#021849]/60 text-[#c5d5e9] transition hover:bg-[#021849] hover:text-white disabled:opacity-50"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#d5dbe6] bg-white text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#0f172a] disabled:opacity-50 dark:border-[#3c506f] dark:bg-[#021849]/60 dark:text-[#c5d5e9] dark:hover:bg-[#021849] dark:hover:text-white"
           >
             <NavIcon name="sair" className="h-4 w-4" />
           </button>
@@ -580,7 +584,7 @@ export function AppNav({
       </aside>
 
       {/* Cabeçalho fixo no celular/tablet (<1024px) */}
-      <header className="fixed inset-x-0 top-0 z-30 box-content flex h-14 items-center justify-between bg-[#021849] px-4 pt-[env(safe-area-inset-top)] text-white shadow-sm dark:border-b dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_4px_20px_rgba(0,0,0,0.55)] lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-30 box-content flex h-14 items-center justify-between border-b border-[#e2e8f0] bg-white px-4 pt-[env(safe-area-inset-top)] text-[#0f172a] shadow-xs dark:border-[#24437a] dark:bg-[#071633] dark:text-white dark:shadow-[0_4px_20px_rgba(0,0,0,0.55)] lg:hidden">
         <Link
           href="/inicio"
           onClick={() => aoClicarNav("/inicio")}
@@ -588,10 +592,10 @@ export function AppNav({
         >
           <BrandBadge />
           <div className="min-w-0">
-            <span className="block truncate text-sm font-extrabold tracking-tight text-white">
+            <span className="block truncate text-sm font-extrabold tracking-tight text-[#0f172a] dark:text-white">
               Peneira FC
             </span>
-            <span className="block truncate text-xs text-[#38c6ff]">
+            <span className="block truncate text-xs font-medium text-[#0066e6] dark:text-[#38c6ff]">
               {grupos.length === 1 ? grupos[0].nome : "Seu jogo organizado"}
             </span>
           </div>
@@ -606,10 +610,10 @@ export function AppNav({
                 abrirModalPendentes();
               }}
               aria-label={`Abrir ${totalPendentes} aprovações pendentes`}
-              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-amber-300/60 bg-amber-400/20 text-amber-200 transition active:scale-95"
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-amber-700 transition active:scale-95 dark:border-amber-300/60 dark:bg-amber-400/20 dark:text-amber-200"
             >
               <Bell className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
-              <span className="absolute top-0 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-[#0a2a6b]">
+              <span className="absolute top-0 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-white dark:ring-[#0a2a6b]">
                 {totalPendentes}
               </span>
             </button>
@@ -618,7 +622,7 @@ export function AppNav({
             href="/perfil"
             onClick={() => aoClicarNav("/perfil")}
             aria-label="Abrir meu perfil"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-sm font-bold text-white ring-2 ring-[#38c6ff]/40 transition active:scale-95"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-sm font-bold text-white ring-2 ring-[#bfdbfe] transition active:scale-95 dark:ring-[#38c6ff]/40"
           >
             {inicialUsuario}
           </Link>
@@ -681,7 +685,7 @@ export function AppNav({
                     onClick={() => alternarModo("superadmin")}
                     className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       modoVisualizacao === "superadmin"
-                        ? "bg-[#021849] text-white shadow-sm ring-1 ring-white/20 dark:bg-[#0066e6] dark:text-white dark:ring-[#38c6ff]/50"
+                        ? "bg-[#0066e6] text-white shadow-sm dark:ring-1 dark:ring-[#38c6ff]/50"
                         : "text-[#5a6270] dark:text-[#cbd5e1]"
                     }`}
                   >

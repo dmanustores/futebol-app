@@ -372,12 +372,12 @@ export function MapaLocalizadorModal({
         tabIndex={-1}
         className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xl"
       >
-        <div className="flex items-center justify-between bg-gradient-to-r from-[#021849] to-[#0a2a6b] px-5 py-4 text-white">
+        <div className="flex items-center justify-between border-b border-[#e2e8f0] bg-gradient-to-r from-[#f8fbff] to-[#eef5ff] px-5 py-4 text-[#0f172a] dark:border-[#1e3a6e] dark:from-[#021849] dark:to-[#0a2a6b] dark:text-white">
           <div>
-            <h3 className="text-base font-extrabold tracking-tight text-white">
+            <h3 className="text-base font-extrabold tracking-tight text-[#0f172a] dark:text-white">
               Apontar localização do jogo
             </h3>
-            <p className="text-xs text-[#c5d5e9]">
+            <p className="text-xs text-[#475569] dark:text-[#c5d5e9]">
               Busque o endereço ou clique/arraste o pino no mapa. O link do
               Google Maps é gerado automaticamente.
             </p>
@@ -386,7 +386,7 @@ export function MapaLocalizadorModal({
             type="button"
             aria-label="Fechar seletor de localização"
             onClick={onFechar}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#c5d5e9] transition hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#475569] transition hover:bg-[#e2e8f0]/60 hover:text-[#0f172a] dark:text-[#c5d5e9] dark:hover:bg-white/10 dark:hover:text-white"
           >
             <X size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
           </button>
@@ -458,7 +458,7 @@ export function MapaLocalizadorModal({
                 onClick={() => alternarEstiloMapa("mapa")}
                 className={`px-3 py-1 text-xs font-bold transition ${
                   estiloMapa === "mapa"
-                    ? "bg-[#021849] text-white"
+                    ? "bg-[#0066e6] text-white"
                     : "text-[#5a6270] hover:bg-[#f4f7fc]"
                 }`}
               >
@@ -469,7 +469,7 @@ export function MapaLocalizadorModal({
                 onClick={() => alternarEstiloMapa("satelite")}
                 className={`px-3 py-1 text-xs font-bold transition ${
                   estiloMapa === "satelite"
-                    ? "bg-[#021849] text-white"
+                    ? "bg-[#0066e6] text-white"
                     : "text-[#5a6270] hover:bg-[#f4f7fc]"
                 }`}
               >

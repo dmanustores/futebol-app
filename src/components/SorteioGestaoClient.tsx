@@ -1183,7 +1183,7 @@ export function SorteioGestaoClient() {
                   type="button"
                   disabled={processando}
                   onClick={() => void liberarMaisDoisSorteios()}
-                  className="col-span-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#021849] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50 sm:w-auto"
+                  className="col-span-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50 sm:w-auto"
                 >
                   Liberar +2 sorteios
                 </button>

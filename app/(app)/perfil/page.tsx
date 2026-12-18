@@ -178,19 +178,19 @@ async function PerfilConteudo() {
       <div className="grid grid-cols-1 gap-5 min-[1440px]:grid-cols-12 min-[1440px]:items-start">
         <div className="space-y-5 min-[1440px]:col-span-5">
           {/* Hero do Perfil */}
-          <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-xs">
+          <section className="rounded-2xl border border-[#d5dbe6] bg-gradient-to-br from-white via-[#f8fbff] to-[#eaf2ff] p-5 text-[#0f172a] shadow-xs dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
             <div className="flex items-center gap-4">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0066e6] text-xl font-extrabold text-white ring-2 ring-[#38c6ff]/40">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0066e6] text-xl font-extrabold text-white ring-2 ring-[#bfdbfe] dark:ring-[#38c6ff]/40">
                 {inicial}
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#0066e6] dark:text-[#38c6ff]">
                   Meu perfil
                 </p>
-                <h1 className="break-words text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                <h1 className="break-words text-xl font-extrabold tracking-tight text-[#0f172a] dark:text-white sm:text-2xl">
                   {usuario.nome}
                 </h1>
-                <p className="font-mono text-xs text-[#c5d5e9]">
+                <p className="font-mono text-xs text-[#475569] dark:text-[#c5d5e9]">
                   {formatarTelefone(usuario.telefone)}
                   {usuario.email ? ` · ${usuario.email}` : ""}
                 </p>

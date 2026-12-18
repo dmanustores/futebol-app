@@ -234,12 +234,12 @@ export function PendentesClient() {
       </div>
 
       {grupoAtual?.codigo_convite && (
-        <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
+        <section className="rounded-2xl border border-[#d5dbe6] bg-gradient-to-br from-white via-[#f8fbff] to-[#eaf2ff] p-5 text-[#0f172a] shadow-sm dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#0066e6] dark:text-[#38c6ff]">
             Link de convite — {grupoAtual.nome}
           </p>
           <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <code className="w-full truncate rounded-xl border border-[#3c506f] bg-[#021849]/60 px-3.5 py-2 text-xs text-[#c5d5e9] sm:flex-1">
+            <code className="w-full truncate rounded-xl border border-[#d5dbe6] bg-white px-3.5 py-2 text-xs text-[#334155] dark:border-[#3c506f] dark:bg-[#021849]/60 dark:text-[#c5d5e9] sm:flex-1">
               /cadastro/{grupoAtual.codigo_convite}
             </code>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
@@ -254,7 +254,7 @@ export function PendentesClient() {
                 type="button"
                 disabled={renovando}
                 onClick={renovarConvite}
-                className="min-h-11 rounded-xl border border-[#3c506f] bg-[#0a2a6b]/80 px-3.5 py-2 text-xs font-semibold text-[#c5d5e9] transition hover:bg-[#0a2a6b] hover:text-white disabled:opacity-60"
+                className="min-h-11 rounded-xl border border-[#d5dbe6] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] transition hover:bg-[#f1f5f9] disabled:opacity-60 dark:border-[#3c506f] dark:bg-[#0a2a6b]/80 dark:text-[#c5d5e9] dark:hover:bg-[#0a2a6b] dark:hover:text-white"
               >
                 {renovando ? "Renovando..." : "Renovar código"}
               </button>

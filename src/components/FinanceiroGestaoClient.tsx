@@ -800,7 +800,7 @@ export function FinanceiroGestaoClient() {
                       onClick={() =>
                         selecionarRodada(dadosUltimaEncerrada.jogo.id)
                       }
-                      className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0a2a6b]"
+                      className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd]"
                     >
                       Abrir última rodada
                     </button>
@@ -1132,7 +1132,7 @@ export function FinanceiroGestaoClient() {
                 <button
                   type="button"
                   onClick={() => setComprovanteAberto(null)}
-                  className="inline-flex min-h-11 items-center rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0a2a6b]"
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd]"
                 >
                   Fechar
                 </button>

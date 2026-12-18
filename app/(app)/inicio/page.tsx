@@ -26,6 +26,7 @@ import {
 } from "@/src/components/SeusGruposInicioClient";
 import { SuaTemporadaInicioClient } from "@/src/components/SuaTemporadaInicioClient";
 import { formatarMoedaReal as formatarReal } from "@/src/domain/moeda";
+import { SURFACE_TOKENS } from "@/src/components/uiTokens";
 
 async function InicioConteudo() {
   const sessao = await obterSessao();
@@ -91,18 +92,18 @@ async function InicioConteudo() {
   return (
     <PageContainer variante="padrao" className="space-y-6">
       {/* Hero Card de boas-vindas em largura total no topo */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm sm:p-6">
+      <section className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 ${SURFACE_TOKENS.hero}`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#0f172a] dark:text-white sm:text-3xl">
               Olá, {primeiroNome}!
             </h1>
-            <p className="max-w-2xl text-sm text-[#c5d5e9]">
+            <p className={`max-w-2xl text-sm ${SURFACE_TOKENS.heroSubtitle}`}>
               {fraseBoasVindas}
             </p>
           </div>
           {grupoPrincipal && (
-            <span className="rounded-full border border-[#38c6ff]/30 bg-[#0066e6]/30 px-3 py-1 text-xs font-semibold text-[#38c6ff]">
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${SURFACE_TOKENS.heroBadge}`}>
               {grupoPrincipal.papel}
             </span>
           )}

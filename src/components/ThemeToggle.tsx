@@ -58,9 +58,9 @@ export function ThemeToggle({
 
   if (variant === "sidebar") {
     return (
-      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#3c506f]/60 bg-[#0a2a6b]/55 px-3 py-2">
+      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 dark:border-[#3c506f]/60 dark:bg-[#0a2a6b]/55">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#021849]/80 text-[#38c6ff]">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#e8f4ff] text-[#0066e6] dark:bg-[#021849]/80 dark:text-[#38c6ff]">
             {isDark ? (
               <Moon size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
             ) : (
@@ -68,8 +68,8 @@ export function ThemeToggle({
             )}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-xs font-bold text-white">Aparência</p>
-            <p className="truncate text-xs text-[#c5d5e9]">
+            <p className="truncate text-xs font-bold text-[#0f172a] dark:text-white">Aparência</p>
+            <p className="truncate text-xs text-[#5a6270] dark:text-[#c5d5e9]">
               {isDark ? "Modo escuro" : "Modo claro"}
             </p>
           </div>
@@ -86,7 +86,7 @@ export function ThemeToggle({
   return (
     <div className="mb-3 flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 dark:border-[#1e3a6e] dark:bg-[#0f2554]">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#021849] text-[#38c6ff] shadow-xs dark:bg-[#0066e6] dark:text-white">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6] shadow-xs dark:bg-[#0066e6] dark:text-white">
           {isDark ? (
             <Moon size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
           ) : (

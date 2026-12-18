@@ -347,10 +347,10 @@ export function PendentesNotificacaoProvider({
             tabIndex={-1}
             className="relative z-10 flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#e2e8f0] bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl"
           >
-            {/* Cabeçalho chamativo */}
-            <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 py-4 text-white">
+            {/* Cabeçalho */}
+            <div className="flex items-start justify-between gap-3 border-b border-[#e2e8f0] bg-gradient-to-r from-[#f8fbff] to-[#eef5ff] px-5 py-4 text-[#0f172a] dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
               <div className="flex items-start gap-3">
-                <span className="relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40">
+                <span className="relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 ring-1 ring-amber-300 dark:bg-amber-400/20 dark:text-amber-300 dark:ring-amber-300/40">
                   <svg
                     className="h-5 w-5"
                     viewBox="0 0 24 24"
@@ -364,18 +364,18 @@ export function PendentesNotificacaoProvider({
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
                   {pendentes.length > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-[#021849]">
+                    <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-white dark:ring-[#021849]">
                       {pendentes.length}
                     </span>
                   )}
                 </span>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                     Ação necessária
                   </p>
                   <h2
                     id="titulo-modal-aprovacao"
-                    className="text-lg font-extrabold tracking-tight text-white"
+                    className="text-lg font-extrabold tracking-tight text-[#0f172a] dark:text-white"
                   >
                     {pendentes.length === 1
                       ? "1 cadastro aguardando aprovação"
@@ -383,7 +383,7 @@ export function PendentesNotificacaoProvider({
                         ? `${pendentes.length} cadastros aguardando aprovação`
                         : "Tudo aprovado!"}
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#c5d5e9]">
+                  <p className="mt-0.5 text-xs text-[#475569] dark:text-[#c5d5e9]">
                     Aprove ou recuse diretamente por aqui para liberar o acesso.
                   </p>
                 </div>
@@ -393,7 +393,7 @@ export function PendentesNotificacaoProvider({
                 type="button"
                 onClick={fecharModal}
                 aria-label="Fechar"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d5dbe6] bg-white text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#0f172a] dark:border-white/15 dark:bg-white/10 dark:text-white/80 dark:hover:bg-white/20 dark:hover:text-white"
               >
                 <svg
                   className="h-4 w-4"

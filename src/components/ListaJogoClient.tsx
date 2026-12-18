@@ -17,7 +17,11 @@ import {
   StatusPagamentoBadge,
 } from "@/src/components/StatusPagamentoBadge";
 import { Toast } from "@/src/components/Toast";
-import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import {
+  ICON_SIZE,
+  ICON_STROKE,
+  SURFACE_TOKENS,
+} from "@/src/components/uiTokens";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 
 interface GrupoItem {
@@ -1192,10 +1196,10 @@ export function ListaJogoClient() {
       ) : (
         <>
           {/* Card Hero minimalista do jogo */}
-          <section className="rounded-2xl bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-5 text-white shadow-sm">
+          <section className={`rounded-2xl p-5 ${SURFACE_TOKENS.hero}`}>
             {/* Cabeçalho: Linha 1 (Grupo + Ícones alinhados) + Linha 2 (Data/Hora + Contador em largura total) */}
             <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 truncate text-2xl font-extrabold leading-tight tracking-tight text-white">
+              <p className="min-w-0 truncate text-2xl font-extrabold leading-tight tracking-tight text-[#0f172a] dark:text-white">
                 {dadosJogo?.grupo.nome || "Próxima rodada"}
               </p>
 
@@ -1206,7 +1210,7 @@ export function ListaJogoClient() {
                     onClick={copiarLinkConviteGrupo}
                     title="Copiar link de convite do grupo"
                     aria-label="Copiar link de convite do grupo"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.07] text-[#c5d5e9] transition hover:bg-white/15 hover:text-white"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d5dbe6] bg-white text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#0f172a] dark:border-white/15 dark:bg-white/[0.07] dark:text-[#c5d5e9] dark:hover:bg-white/15 dark:hover:text-white"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -1240,17 +1244,17 @@ export function ListaJogoClient() {
 
             {infoDataJogo ? (
               <div className="mt-1.5 flex items-center justify-between gap-2">
-                <p className="text-sm font-bold text-[#c5d5e9]">
+                <p className="text-sm font-bold text-[#475569] dark:text-[#c5d5e9]">
                   {infoDataJogo.diaData} - {infoDataJogo.hora}
                 </p>
                 {infoDataJogo.contador && (
-                  <span className="shrink-0 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#dbeafe]">
+                  <span className="shrink-0 rounded-full border border-[#d5dbe6] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#334155] dark:border-white/15 dark:bg-white/10 dark:text-[#dbeafe]">
                     {infoDataJogo.contador}
                   </span>
                 )}
               </div>
             ) : (
-              <p className="mt-1.5 text-sm font-bold capitalize text-[#c5d5e9]">
+              <p className="mt-1.5 text-sm font-bold capitalize text-[#475569] dark:text-[#c5d5e9]">
                 {formatarDataHoraFuso(jogo.data_hora, fuso)}
               </p>
             )}
@@ -1259,7 +1263,7 @@ export function ListaJogoClient() {
             {(prazoCompacto || statusInfo) && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 {prazoCompacto ? (
-                  <span className="rounded-full border border-[#38c6ff]/35 bg-[#38c6ff]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#dbeafe]">
+                  <span className="rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0052bd] dark:border-[#38c6ff]/35 dark:bg-[#38c6ff]/15 dark:text-[#dbeafe]">
                     {prazoCompacto}
                   </span>
                 ) : (
@@ -1303,12 +1307,12 @@ export function ListaJogoClient() {
             )}
 
             {/* Linha compacta de informações: Valor + Local (com ícones de mapa) */}
-            <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs text-[#c5d5e9]">
-              <span className="shrink-0 font-bold text-white">
+            <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-[#e2e8f0] pt-3 text-xs text-[#475569] dark:border-white/10 dark:text-[#c5d5e9]">
+              <span className="shrink-0 font-bold text-[#0f172a] dark:text-white">
                 R$ {jogo.valor.toFixed(2).replace(".", ",")}
               </span>
               {temLocal && (
-                <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 font-semibold text-[#dbeafe]">
+                <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 font-semibold text-[#334155] dark:text-[#dbeafe]">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -1316,7 +1320,7 @@ export function ListaJogoClient() {
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="h-3.5 w-3.5 shrink-0 text-[#38c6ff]"
+                    className="h-3.5 w-3.5 shrink-0 text-[#0066e6] dark:text-[#38c6ff]"
                     aria-hidden="true"
                   >
                     <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
@@ -1326,7 +1330,7 @@ export function ListaJogoClient() {
                     {localNome || "Localização"}
                   </span>
                   <MapaLinksIcones
-                    variant="dark"
+                    variant="light"
                     localUrl={dadosJogo?.grupo.local_url}
                     localLat={localLat}
                     localLng={localLng}
@@ -1339,11 +1343,11 @@ export function ListaJogoClient() {
             {/* Ação principal com hierarquia clara por estado do jogador */}
             <div className="mt-4">
               {jogo.status === "cancelado" && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300/40 bg-red-500/20 px-3.5 py-2.5 text-xs text-red-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900 dark:border-red-300/40 dark:bg-red-500/20 dark:text-red-100">
                   <div>
                     <p className="font-extrabold">Partida cancelada</p>
                     {jogo.motivo_cancelamento && (
-                      <p className="mt-0.5 text-red-100/90">
+                      <p className="mt-0.5 text-red-800 dark:text-red-100/90">
                         Motivo: {jogo.motivo_cancelamento}
                       </p>
                     )}
@@ -1354,7 +1358,7 @@ export function ListaJogoClient() {
                       onClick={() =>
                         setConfirmacaoPendente({ tipo: "reabrir_jogo" })
                       }
-                      className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/25"
+                      className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-100 dark:border-white/30 dark:bg-white/15 dark:text-white dark:hover:bg-white/25"
                     >
                       Reabrir partida (Superadmin)
                     </button>
@@ -1378,8 +1382,8 @@ export function ListaJogoClient() {
                 jogo.status === "aberto" && (
                   <div className="space-y-2.5">
                     {dadosJogo.meuCreditoDisponivel ? (
-                      <div className="rounded-xl border border-emerald-300/40 bg-emerald-500/20 px-3.5 py-2 text-xs text-emerald-100">
-                        <strong className="font-extrabold text-emerald-200">
+                      <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900 dark:border-emerald-300/40 dark:bg-emerald-500/20 dark:text-emerald-100">
+                        <strong className="font-extrabold text-emerald-800 dark:text-emerald-200">
                           Crédito disponível (R${" "}
                           {dadosJogo.meuCreditoDisponivel.proximoValor
                             .toFixed(2)
@@ -1410,10 +1414,10 @@ export function ListaJogoClient() {
                         if (opcoes.length === 1) {
                           return (
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-semibold text-[#c5d5e9]">
+                              <span className="text-[11px] font-semibold text-[#475569] dark:text-[#c5d5e9]">
                                 Forma de pagamento
                               </span>
-                              <span className="rounded-lg bg-[#021849]/70 px-2.5 py-1 text-xs font-bold text-white">
+                              <span className="rounded-lg border border-[#d5dbe6] bg-white px-2.5 py-1 text-xs font-bold text-[#0f172a] dark:border-transparent dark:bg-[#021849]/70 dark:text-white">
                                 {opcoes[0].label}
                               </span>
                             </div>
@@ -1422,10 +1426,10 @@ export function ListaJogoClient() {
 
                         return (
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-semibold text-[#c5d5e9]">
+                            <span className="text-[11px] font-semibold text-[#475569] dark:text-[#c5d5e9]">
                               Forma de pagamento
                             </span>
-                            <div className="inline-flex rounded-lg bg-[#021849]/70 p-0.5 text-xs">
+                            <div className="inline-flex rounded-lg border border-[#d5dbe6] bg-white p-0.5 text-xs dark:border-transparent dark:bg-[#021849]/70">
                               {opcoes.map((fp) => (
                                 <button
                                   key={fp.id}
@@ -1434,7 +1438,7 @@ export function ListaJogoClient() {
                                   className={`rounded-md px-2.5 py-1 font-bold transition ${
                                     formaAtual === fp.id
                                       ? "bg-[#0066e6] text-white shadow-xs"
-                                      : "text-[#c5d5e9] hover:text-white"
+                                      : "text-[#475569] hover:text-[#0f172a] dark:text-[#c5d5e9] dark:hover:text-white"
                                   }`}
                                 >
                                   {fp.label}
@@ -1484,7 +1488,7 @@ export function ListaJogoClient() {
                           type="button"
                           disabled={processandoPresenca}
                           onClick={cancelarNaoVouDireto}
-                          className="text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
+                          className="text-xs font-semibold text-[#5a6270] transition hover:text-red-600 disabled:opacity-50 dark:text-[#c5d5e9]/80 dark:hover:text-red-300"
                         >
                           {processandoPresenca
                             ? "Cancelando..."
@@ -1497,14 +1501,14 @@ export function ListaJogoClient() {
 
               {dadosJogo?.minhaInscricao &&
                 dadosJogo.minhaInscricao.status_pagamento === "pago" && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-2">
-                    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-extrabold text-emerald-300">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 dark:border-emerald-400/30 dark:bg-emerald-500/15">
+                    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
                       <span>
                         {dadosJogo.minhaInscricao.pago_com_credito
                           ? "Pago (Crédito) ✓"
                           : "Pago ✓"}
                       </span>
-                      <span className="text-xs font-medium text-emerald-100/80">
+                      <span className="text-xs font-medium text-emerald-700/80 dark:text-emerald-100/80">
                         · Presença confirmada
                       </span>
                     </span>
@@ -1514,7 +1518,7 @@ export function ListaJogoClient() {
                           type="button"
                           disabled={processandoPresenca}
                           onClick={cancelarNaoVouDireto}
-                          className="tap-target shrink-0 text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
+                          className="tap-target shrink-0 text-xs font-semibold text-[#5a6270] transition hover:text-red-600 disabled:opacity-50 dark:text-[#c5d5e9]/80 dark:hover:text-red-300"
                         >
                           {processandoPresenca ? "Cancelando..." : "Não vou"}
                         </button>
@@ -1524,7 +1528,7 @@ export function ListaJogoClient() {
                         href={`/minha-inscricao?grupoId=${grupoId}`}
                         aria-label="Ver comprovante"
                         title="Ver comprovante"
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-400/15 text-[#dbeafe] transition hover:bg-emerald-400/25 hover:text-white"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-300/30 dark:bg-emerald-400/15 dark:text-[#dbeafe] dark:hover:bg-emerald-400/25 dark:hover:text-white"
                       >
                         <svg
                           viewBox="0 0 24 24"
@@ -1548,14 +1552,14 @@ export function ListaJogoClient() {
 
               {dadosJogo?.minhaInscricao &&
                 dadosJogo.minhaInscricao.status_pagamento === "local" && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5">
-                    <span className="text-xs font-bold text-[#dbeafe]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d5dbe6] bg-white px-3.5 py-2.5 dark:border-white/15 dark:bg-white/[0.08]">
+                    <span className="text-xs font-bold text-[#0f172a] dark:text-[#dbeafe]">
                       ✓ Presença confirmada · Pagamento no local
                     </span>
                     <div className="flex items-center gap-3">
                       <Link
                         href={`/minha-inscricao?grupoId=${grupoId}`}
-                        className="tap-target text-xs font-semibold text-[#38c6ff] hover:underline"
+                        className="tap-target text-xs font-semibold text-[#0066e6] hover:underline dark:text-[#38c6ff]"
                       >
                         Pagar via Pix
                       </Link>
@@ -1564,7 +1568,7 @@ export function ListaJogoClient() {
                           type="button"
                           disabled={processandoPresenca}
                           onClick={cancelarNaoVouDireto}
-                          className="text-xs font-semibold text-[#c5d5e9]/80 transition hover:text-red-300 disabled:opacity-50"
+                          className="text-xs font-semibold text-[#5a6270] transition hover:text-red-600 disabled:opacity-50 dark:text-[#c5d5e9]/80 dark:hover:text-red-300"
                         >
                           {processandoPresenca ? "Cancelando..." : "Não vou"}
                         </button>
@@ -1911,7 +1915,7 @@ export function ListaJogoClient() {
                           <span
                             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                               isGoleiro
-                                ? "bg-[#021849] text-white"
+                                ? "bg-[#0066e6] text-white"
                                 : "bg-white text-[#021849] ring-1 ring-[#e2e8f0]"
                             }`}
                           >
@@ -1945,7 +1949,7 @@ export function ListaJogoClient() {
                           <span
                             className={`inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold sm:h-8 ${
                               isGoleiro
-                                ? "bg-[#021849] text-white dark:bg-[#0066e6]"
+                                ? "bg-[#0066e6] text-white"
                                 : "bg-[#e2e8f0]/80 text-[#334155] dark:bg-[#163161] dark:text-[#cbd5e1]"
                             }`}
                           >
@@ -2437,7 +2441,7 @@ export function ListaJogoClient() {
                           <span
                             className={`inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold sm:h-8 ${
                               item.posicao === "goleiro"
-                                ? "bg-[#021849] text-white dark:bg-[#0066e6]"
+                                ? "bg-[#0066e6] text-white"
                                 : "bg-[#e2e8f0]/80 text-[#334155] dark:bg-[#163161] dark:text-[#cbd5e1]"
                             }`}
                           >

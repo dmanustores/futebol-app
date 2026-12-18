@@ -16,7 +16,7 @@ const removerPushSchema = z.object({
   endpoint: z.url("Endpoint inválido."),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await exigirSessao();
   if (!auth.ok) return auth.resposta;
@@ -31,10 +31,19 @@ export async function GET() {
     publicKey = null;
   }
 
-  const { count } = await getDb()
+  const { searchParams } = new URL(request.url);
+  const endpoint = searchParams.get("endpoint")?.trim() || null;
+
+  let query = getDb()
     .from("push_subscriptions")
     .select("id", { count: "exact", head: true })
     .eq("usuario_id", auth.dados.id);
+
+  if (endpoint) {
+    query = query.eq("endpoint", endpoint);
+  }
+
+  const { count } = await query;
 
   return jsonOk({
     configurado: Boolean(publicKey),

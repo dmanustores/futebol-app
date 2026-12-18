@@ -439,8 +439,8 @@ export function TimesClient() {
     { header: string; badge: string; label: string }
   > = {
     A: {
-      header: "bg-[#021849] text-white",
-      badge: "bg-white/15 text-[#38c6ff]",
+      header: "bg-[#1e3a8a] text-white dark:bg-[#021849]",
+      badge: "bg-white/15 text-[#dbeafe] dark:text-[#38c6ff]",
       label: "Time A",
     },
     B: {
@@ -695,7 +695,7 @@ export function TimesClient() {
                       type="button"
                       disabled={processandoAcao}
                       onClick={() => void liberarMaisDoisSorteios()}
-                      className="inline-flex min-h-10 items-center rounded-xl bg-[#021849] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0a2a6b] disabled:opacity-50"
+                      className="inline-flex min-h-10 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
                     >
                       Liberar +2 sorteios
                     </button>

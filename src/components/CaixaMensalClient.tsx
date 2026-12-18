@@ -466,7 +466,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 type="button"
                 disabled={enviando}
                 onClick={() => setConfirmandoFechamento((v) => !v)}
-                className="inline-flex min-h-11 items-center rounded-xl border border-[#021849] bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
+                className="inline-flex min-h-11 items-center rounded-xl border border-[#0066e6] bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
               >
                 Fechar mês
               </button>
@@ -578,7 +578,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                 onClick={() => mudarPeriodo(m.ano, m.mes)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   ativo
-                    ? "bg-[#021849] text-white"
+                    ? "bg-[#0066e6] text-white"
                     : "border border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc]"
                 }`}
               >
@@ -721,7 +721,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                   type="button"
                   disabled={enviando}
                   onClick={fecharMes}
-                  className="rounded-xl bg-[#021849] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#06204f] disabled:opacity-50"
+                  className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
                 >
                   {enviando ? "Fechando..." : "Confirmar fechamento"}
                 </button>

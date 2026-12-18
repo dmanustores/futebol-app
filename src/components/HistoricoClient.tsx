@@ -103,8 +103,8 @@ const ESTILO_TIME: Record<
   { header: string; badge: string; label: string }
 > = {
   A: {
-    header: "bg-[#021849] text-white",
-    badge: "bg-white/15 text-[#38c6ff]",
+    header: "bg-[#1e3a8a] text-white dark:bg-[#021849]",
+    badge: "bg-white/15 text-[#dbeafe] dark:text-[#38c6ff]",
     label: "Time A",
   },
   B: {
@@ -315,7 +315,7 @@ export function HistoricoClient({
                     onClick={() => selecionarRodada(r.id)}
                     className={`shrink-0 rounded-xl border px-3.5 py-2.5 text-left transition ${
                       selecionada
-                        ? "border-[#021849] bg-[#021849] text-white shadow-sm"
+                        ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
                         : "border-[#e2e8f0] bg-[#f8fafc] text-[#1a1a2e] hover:border-[#94a3b8] hover:bg-white"
                     }`}
                   >
