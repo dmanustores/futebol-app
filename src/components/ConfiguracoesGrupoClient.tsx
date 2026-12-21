@@ -787,30 +787,31 @@ export function ConfiguracoesGrupoClient() {
                       disabled={salvando}
                       idPrefixo="gestao-config-financeiro"
                       secao="financeiro"
-                    />
-
-                    <MercadoPagoConfigCard
-                      grupoId={grupoId}
-                      disabled={salvando}
-                      mpPixAtivo={Boolean(form.mp_pix_ativo)}
-                      mpCartaoAtivo={Boolean(form.mp_cartao_ativo)}
-                      mpTaxaModo={form.mp_taxa_modo ?? "absorver"}
-                      onChangeMpPixAtivo={(v) =>
-                        setForm((prev) => ({ ...prev, mp_pix_ativo: v }))
+                      mercadoPagoSlot={
+                        <MercadoPagoConfigCard
+                          grupoId={grupoId}
+                          disabled={salvando}
+                          mpPixAtivo={Boolean(form.mp_pix_ativo)}
+                          mpCartaoAtivo={Boolean(form.mp_cartao_ativo)}
+                          mpTaxaModo={form.mp_taxa_modo ?? "absorver"}
+                          onChangeMpPixAtivo={(v) =>
+                            setForm((prev) => ({ ...prev, mp_pix_ativo: v }))
+                          }
+                          onChangeMpCartaoAtivo={(v) =>
+                            setForm((prev) => ({ ...prev, mp_cartao_ativo: v }))
+                          }
+                          onChangeMpTaxaModo={(m) =>
+                            setForm((prev) => ({ ...prev, mp_taxa_modo: m }))
+                          }
+                          onFeedback={(fb) => {
+                            if (fb.tipo === "ok") {
+                              setMensagem(fb.texto);
+                            } else {
+                              setErro(fb.texto);
+                            }
+                          }}
+                        />
                       }
-                      onChangeMpCartaoAtivo={(v) =>
-                        setForm((prev) => ({ ...prev, mp_cartao_ativo: v }))
-                      }
-                      onChangeMpTaxaModo={(m) =>
-                        setForm((prev) => ({ ...prev, mp_taxa_modo: m }))
-                      }
-                      onFeedback={(fb) => {
-                        if (fb.tipo === "ok") {
-                          setMensagem(fb.texto);
-                        } else {
-                          setErro(fb.texto);
-                        }
-                      }}
                     />
 
                     <button

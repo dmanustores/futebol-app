@@ -4,6 +4,10 @@ import {
   extrairValoresReaisPagamentoMp,
   ratearValorEmPartes,
 } from "@/src/domain/mercadopago";
+import {
+  derivarChaveHmacMp,
+  verificarAssinaturaWebhookMp,
+} from "@/src/lib/mercadopago-assinatura";
 import { getDb } from "@/src/server/db";
 import { getEnv } from "@/src/server/env";
 import { registrarLog } from "@/src/server/logs";
@@ -19,9 +23,9 @@ export function mercadopagoEstaConfigurado(): boolean {
   return Boolean(env.MP_CLIENT_ID && env.MP_CLIENT_SECRET);
 }
 
-function obterChaveHmacMp(): string {
+function obterChaveHmacMp(): Buffer {
   const env = getEnv();
-  return env.AUTH_HMAC_SECRET || env.CRON_SECRET;
+  return derivarChaveHmacMp(env.AUTH_HMAC_SECRET || env.CRON_SECRET);
 }
 
 function obterRedirectUriMp(): string {
@@ -307,24 +311,18 @@ export function validarAssinaturaWebhookMp(params: {
   dataId: string;
 }): boolean {
   const secret = getEnv().MP_WEBHOOK_SECRET;
-  if (!secret) return true;
-  if (!params.xSignature || !params.xRequestId || !params.dataId) return false;
-
-  const partes = Object.fromEntries(
-    params.xSignature.split(",").map((kv) => {
-      const [k, v] = kv.trim().split("=");
-      return [k, v];
-    }),
-  );
-  const ts = partes.ts;
-  const v1 = partes.v1;
-  if (!ts || !v1) return false;
-
-  const manifest = `id:${params.dataId};request-id:${params.xRequestId};ts:${ts};`;
-  const esperado = createHmac("sha256", secret).update(manifest).digest("hex");
-  const a = Buffer.from(v1, "utf8");
-  const b = Buffer.from(esperado, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!secret?.trim()) {
+    console.warn(
+      "[SEGURANCA] Webhook Mercado Pago rejeitado: MP_WEBHOOK_SECRET não configurado.",
+    );
+    return false;
+  }
+  return verificarAssinaturaWebhookMp({
+    secret,
+    xSignature: params.xSignature,
+    xRequestId: params.xRequestId,
+    dataId: params.dataId,
+  });
 }
 
 export async function confirmarPagamentoMpNoBanco(

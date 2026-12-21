@@ -111,69 +111,19 @@ export function MercadoPagoConfigCard({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1c3259] dark:bg-[#07152e]">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
-            <CreditCard size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} />
+    <div className="space-y-2.5 border-t border-[#e2e8f0] pt-3.5 dark:border-[#1c3259]">
+      <div className="flex items-start gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+          <CreditCard size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} />
+        </span>
+        <div>
+          <span className="block text-xs font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+            Online com baixa automática (Mercado Pago · Opcional)
           </span>
-          <div>
-            <h3 className="text-sm font-extrabold text-[#1a1a2e] dark:text-[#f1f5f9]">
-              Mercado Pago (Opcional · Baixa Automática)
-            </h3>
-            <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
-              Conecte a conta MP do grupo para confirmar Pix na hora sem comprovante.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs dark:border-[#1e3a6e] dark:bg-[#0b1e42]">
-        {carregando ? (
-          <p className="text-[#5a6270] dark:text-[#9fb3d1]">
-            Verificando conexão com Mercado Pago...
+          <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+            Confirma na hora sem envio de comprovante. Escolha as opções e conecte a conta do grupo abaixo.
           </p>
-        ) : conectado && conta ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
-              <CheckCircle2 size={16} />
-              <div>
-                <p className="font-bold">
-                  Conectado: {conta.mp_nickname || conta.mp_email || `ID ${conta.mp_user_id}`}
-                </p>
-                {conta.mp_email && (
-                  <p className="text-[11px] opacity-80">{conta.mp_email}</p>
-                )}
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={processando || disabled}
-              onClick={desconectar}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300"
-            >
-              <Link2Off size={14} />
-              Desconectar
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <p className="text-[#5a6270] dark:text-[#9fb3d1]">
-              {servidorConfigurado
-                ? "Nenhuma conta Mercado Pago conectada neste grupo."
-                : "Aguardando configuração de MP_CLIENT_ID / MP_CLIENT_SECRET no servidor para liberar o login."}
-            </p>
-            <button
-              type="button"
-              disabled={!servidorConfigurado || processando || disabled}
-              onClick={conectar}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#009ee3] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#0086c3] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <ExternalLink size={14} />
-              {processando ? "Redirecionando..." : "Conectar Mercado Pago"}
-            </button>
-          </div>
-        )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -265,6 +215,54 @@ export function MercadoPagoConfigCard({
           </div>
         </div>
       )}
-    </section>
+
+      <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs dark:border-[#1e3a6e] dark:bg-[#0b1e42]">
+        {carregando ? (
+          <p className="text-[#5a6270] dark:text-[#9fb3d1]">
+            Verificando conexão com Mercado Pago...
+          </p>
+        ) : conectado && conta ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+              <CheckCircle2 size={16} />
+              <div>
+                <p className="font-bold">
+                  Conectado: {conta.mp_nickname || conta.mp_email || `ID ${conta.mp_user_id}`}
+                </p>
+                {conta.mp_email && (
+                  <p className="text-[11px] opacity-80">{conta.mp_email}</p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={processando || disabled}
+              onClick={desconectar}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300"
+            >
+              <Link2Off size={14} />
+              Desconectar
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <p className="text-[#5a6270] dark:text-[#9fb3d1]">
+              {servidorConfigurado
+                ? "Conecte uma conta Mercado Pago neste grupo para liberar as opções acima."
+                : "Aguardando configuração de MP_CLIENT_ID / MP_CLIENT_SECRET no servidor para liberar o login."}
+            </p>
+            <button
+              type="button"
+              disabled={!servidorConfigurado || processando || disabled}
+              onClick={conectar}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#009ee3] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#0086c3] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ExternalLink size={14} />
+              {processando ? "Redirecionando..." : "Conectar Mercado Pago"}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

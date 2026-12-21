@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MapPin } from "lucide-react";
 import { AcordeaoConfig } from "@/src/components/AcordeaoConfig";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
@@ -124,6 +124,7 @@ interface GrupoDadosFieldsProps {
   disabled?: boolean;
   idPrefixo: string;
   secao?: SecaoCamposGrupo;
+  mercadoPagoSlot?: ReactNode;
 }
 
 export function GrupoDadosFields({
@@ -132,6 +133,7 @@ export function GrupoDadosFields({
   disabled = false,
   idPrefixo,
   secao = "todos",
+  mercadoPagoSlot,
 }: GrupoDadosFieldsProps) {
   const [mapaAberto, setMapaAberto] = useState(false);
   const [acordeoes, setAcordeoes] = useState<Record<string, boolean>>({});
@@ -442,9 +444,12 @@ export function GrupoDadosFields({
   const blocoDadosFinanceiros = (
     <>
       <div className="sm:col-span-2">
-        <span className="mb-1.5 block text-xs font-semibold text-[#1a1a2e]">
+        <span className="block text-xs font-semibold text-[#1a1a2e]">
           Formas de pagamento aceitas pelo grupo *
         </span>
+        <p className="mb-2 text-[11px] text-[#5a6270]">
+          Sem taxa no app (comprovação manual ou acerto no local).
+        </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {(
             [
@@ -508,12 +513,16 @@ export function GrupoDadosFields({
         </div>
       </div>
 
-      <div className="sm:col-span-2">
+      {mercadoPagoSlot && (
+        <div className="sm:col-span-2">{mercadoPagoSlot}</div>
+      )}
+
+      <div className={`sm:col-span-2 ${mercadoPagoSlot ? "border-t border-[#e2e8f0] pt-3.5 dark:border-[#1c3259]" : ""}`}>
         <label
           htmlFor={`${idPrefixo}-chave-pix`}
           className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
         >
-          Chave Pix
+          Chave Pix (para Pix manual)
         </label>
         <input
           id={`${idPrefixo}-chave-pix`}
