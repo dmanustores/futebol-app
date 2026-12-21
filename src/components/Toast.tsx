@@ -66,7 +66,7 @@ export function Toast({
     <div
       role={tipo === "erro" ? "alert" : "status"}
       aria-live={tipo === "erro" ? "assertive" : "polite"}
-      className={`pointer-events-auto fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto inline-flex w-fit max-w-md items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-semibold leading-snug lg:inset-x-auto lg:right-6 lg:bottom-6 ${estilos}`}
+      className={`pointer-events-auto fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 mx-auto inline-flex w-fit max-w-md items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-semibold leading-snug lg:inset-x-auto lg:right-6 lg:bottom-6 ${estilos}`}
     >
       {tipo === "erro" ? (
         <AlertCircle size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0" aria-hidden="true" />

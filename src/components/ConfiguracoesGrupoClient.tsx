@@ -329,7 +329,9 @@ export function ConfiguracoesGrupoClient() {
     if (!grupoId || !podeEditar) return;
 
     const validacaoHorarios = validarRegrasHorariosGrupo({
-      aceitaPix: (form.formas_pagamento_aceitas ?? ["pix"]).includes("pix"),
+      aceitaPix:
+        Boolean(form.mp_pix_ativo) ||
+        (form.formas_pagamento_aceitas ?? ["pix"]).includes("pix"),
       horaPrazoPagamento: form.hora_prazo_pagamento,
       horaFechamentoLista: form.hora_fechamento_lista,
       horaSorteio: form.hora_sorteio,
@@ -774,6 +776,7 @@ export function ConfiguracoesGrupoClient() {
                       disabled={salvando}
                       idPrefixo="gestao-config-financeiro"
                       secao="financeiro"
+                      mpPixAtivo={Boolean(form.mp_pix_ativo)}
                       mercadoPagoSlot={
                         <MercadoPagoConfigCard
                           grupoId={grupoId}
@@ -782,7 +785,22 @@ export function ConfiguracoesGrupoClient() {
                           mpCartaoAtivo={Boolean(form.mp_cartao_ativo)}
                           mpTaxaModo={form.mp_taxa_modo ?? "absorver"}
                           onChangeMpPixAtivo={(v) =>
-                            setForm((prev) => ({ ...prev, mp_pix_ativo: v }))
+                            setForm((prev) => {
+                              const atuais = prev.formas_pagamento_aceitas ?? [
+                                "pix",
+                                "dinheiro",
+                                "cartao",
+                              ];
+                              const formas =
+                                v && !atuais.includes("pix")
+                                  ? (["pix", ...atuais] as typeof atuais)
+                                  : atuais;
+                              return {
+                                ...prev,
+                                mp_pix_ativo: v,
+                                formas_pagamento_aceitas: formas,
+                              };
+                            })
                           }
                           onChangeMpCartaoAtivo={(v) =>
                             setForm((prev) => ({ ...prev, mp_cartao_ativo: v }))

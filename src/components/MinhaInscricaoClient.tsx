@@ -1095,8 +1095,9 @@ export function MinhaInscricaoClient() {
                     />
                   )}
 
-                {/* Formulário de envio de comprovante Pix */}
-                {inscricao.forma_pagamento === "pix" &&
+                {/* Formulário de envio de comprovante Pix (apenas quando MP Pix automático não está ativo) */}
+                {!dados.grupo.mp_pix_ativo &&
+                  inscricao.forma_pagamento === "pix" &&
                   (inscricao.status_pagamento === "pendente" ||
                     inscricao.status_pagamento === "contestado") && (
                     <form

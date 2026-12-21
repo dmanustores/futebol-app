@@ -514,7 +514,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                         pendenciasMeses.mesAnteriorAberto!.mes,
                       )
                     }
-                    className="inline-flex min-h-9 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                    className="inline-flex min-h-11 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100 lg:min-h-9"
                   >
                     Ir para{" "}
                     {String(pendenciasMeses.mesAnteriorAberto.mes).padStart(
@@ -548,7 +548,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                         pendenciasMeses.mesAtualNaoAberto!.mes,
                       )
                     }
-                    className="inline-flex min-h-9 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                    className="inline-flex min-h-11 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100 lg:min-h-9"
                   >
                     Ir para{" "}
                     {String(pendenciasMeses.mesAtualNaoAberto.mes).padStart(

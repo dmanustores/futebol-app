@@ -330,7 +330,7 @@ export function HistoricoClient({
             <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#5a6270]">
               Rodadas encerradas ({rodadas.length})
             </p>
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
               {rodadas.map((r) => {
                 const selecionada = r.id === jogoSelecionadoId;
                 return (
@@ -338,7 +338,7 @@ export function HistoricoClient({
                     key={r.id}
                     type="button"
                     onClick={() => selecionarRodada(r.id)}
-                    className={`shrink-0 rounded-xl border px-3.5 py-2.5 text-left transition ${
+                    className={`min-h-11 shrink-0 snap-start rounded-xl border px-3.5 py-2.5 text-left transition lg:shrink ${
                       selecionada
                         ? "border-[#0066e6] bg-[#0066e6] text-white shadow-sm"
                         : "border-[#e2e8f0] bg-[#f8fafc] text-[#1a1a2e] hover:border-[#94a3b8] hover:bg-white"
@@ -361,8 +361,8 @@ export function HistoricoClient({
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[0.6875rem] font-semibold ${
                             selecionada
-                              ? "bg-[#0066e6] text-white"
-                              : "bg-emerald-100 text-emerald-800"
+                              ? "bg-white/20 text-white"
+                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200"
                           }`}
                         >
                           Sorteado

@@ -116,14 +116,13 @@ body {
   inset: -0.75rem -0.5rem;
 }
 
-/* Respeita usuários que preferem movimento reduzido */
+/* Respeita usuários que preferem movimento reduzido sem destruir feedbacks de estado */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }
@@ -137,7 +136,8 @@ body {
   scrollbar-width: none;
 }
 
-/* ===== MODO ESCURO - ADAPTAÇÃO GLOBAL COESA ===== */
+/* ===== MODO ESCURO - FALLBACKS EM @layer base PARA NÃO SOBRESCREVER dark:* ===== */
+@layer base {
 .dark .bg-\[\#f4f7fc\],
 .dark .bg-\[\#f2f4f8\] {
   background-color: #030a14;
@@ -403,6 +403,7 @@ html:not(.dark) .border-\[\#f1f5f9\],
 html:not(.dark) .divide-\[\#f1f5f9\] > :not(:last-child),
 html:not(.dark) .divide-\[\#e2e8f0\] > :not(:last-child) {
   border-color: #dde4ec;
+}
 }
 
 /* Payment screen theme (Regra 2) */

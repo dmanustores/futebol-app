@@ -825,7 +825,7 @@ export function FinanceiroGestaoClient() {
                 <button
                   type="button"
                   onClick={() => selecionarRodada("atual")}
-                  className="inline-flex min-h-9 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100 lg:min-h-9"
                 >
                   Voltar para rodada atual
                 </button>
@@ -1050,7 +1050,7 @@ export function FinanceiroGestaoClient() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-nowrap items-center gap-1.5 sm:flex-wrap sm:gap-2">
                       {p.comprovante_url ? (
                         <button
                           type="button"
@@ -1058,12 +1058,13 @@ export function FinanceiroGestaoClient() {
                             setErroImagemComprovante(false);
                             setComprovanteAberto(p);
                           }}
-                          className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2 text-xs font-semibold text-[#021849] transition hover:bg-[#f1f5f9]"
+                          className="inline-flex min-h-9 flex-auto items-center justify-center whitespace-nowrap rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2 py-1.5 text-[11px] font-semibold text-[#021849] transition hover:bg-[#f1f5f9] sm:min-h-10 sm:flex-none sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-xs"
                         >
-                          Ver comprovante
+                          <span className="sm:hidden">Comprovante</span>
+                          <span className="hidden sm:inline">Ver comprovante</span>
                         </button>
                       ) : (
-                        <span className="rounded-lg bg-[#f4f7fc] px-2.5 py-1 text-xs font-medium text-[#5a6270]">
+                        <span className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg bg-[#f4f7fc] px-2 py-1 text-[11px] font-medium text-[#5a6270] sm:px-2.5 sm:text-xs">
                           Arquivo limpo
                         </span>
                       )}
@@ -1078,7 +1079,7 @@ export function FinanceiroGestaoClient() {
                             type="button"
                             disabled={acaoId === p.id}
                             onClick={() => aprovarAlerta(p)}
-                            className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
+                            className="inline-flex min-h-9 flex-auto items-center justify-center whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50 sm:min-h-10 sm:flex-none sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-xs"
                           >
                             {acaoId === p.id ? "Aprovando..." : "Aprovar"}
                           </button>
@@ -1093,7 +1094,7 @@ export function FinanceiroGestaoClient() {
                             type="button"
                             disabled={acaoId === p.id}
                             onClick={() => contestar(p)}
-                            className="inline-flex min-h-11 items-center rounded-xl border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                            className="inline-flex min-h-9 flex-auto items-center justify-center whitespace-nowrap rounded-lg border border-red-200 px-2 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 sm:min-h-10 sm:flex-none sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-xs"
                           >
                             Contestar
                           </button>
@@ -1106,7 +1107,7 @@ export function FinanceiroGestaoClient() {
                           type="button"
                           disabled={acaoId === p.id}
                           onClick={() => estornar(p)}
-                          className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
+                          className="inline-flex min-h-9 flex-auto items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 px-2 py-1.5 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-50 sm:min-h-10 sm:flex-none sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-xs"
                         >
                           Estornar
                         </button>

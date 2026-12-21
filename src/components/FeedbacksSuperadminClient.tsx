@@ -436,7 +436,7 @@ export function FeedbacksSuperadminClient() {
             onClick={recarregarLista}
             disabled={abaAtiva === "radar" ? radarCarregando : carregando}
             aria-label="Atualizar lista de feedbacks"
-            className="tap-target inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#38c6ff]/35 bg-[#0066e6]/30 px-3.5 py-1 text-xs font-bold text-[#38c6ff] transition-colors hover:bg-[#0066e6]/45 disabled:opacity-50"
+            className="tap-target inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-1 text-xs font-bold text-[#0052bd] transition-colors hover:bg-[#d6ebff] disabled:opacity-50 dark:border-[#38c6ff]/35 dark:bg-[#0066e6]/30 dark:text-[#38c6ff] dark:hover:bg-[#0066e6]/45"
           >
             <RefreshCw
               size={ICON_SIZE.sm}

@@ -275,8 +275,8 @@ export default function SuperadminNovidadesPage() {
                     <label
                       className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
                         marcado
-                          ? "border-[#0066e6] bg-[#ffffff] shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
-                          : "border-[#e2e8f0] bg-[#ffffff]/70 opacity-80 hover:opacity-100 dark:border-[#1e3a6e] dark:bg-[#071633]/70"
+                          ? "border-[#0066e6] bg-white shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
+                          : "border-[#e2e8f0] bg-white/80 hover:bg-white dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:hover:bg-[#0b1f47]"
                       }`}
                     >
                       <input
@@ -285,23 +285,23 @@ export default function SuperadminNovidadesPage() {
                         onChange={() => alternarItemSugestao(item.id)}
                         className="mt-1 h-4 w-4 accent-[#0066e6]"
                       />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-semibold text-[#021849]">
-                            {item.tituloUsuario}
-                          </span>
-                          <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0066e6]">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-sm font-semibold text-[#021849] dark:text-[#f0f4f9]">
+                          {item.tituloUsuario}
+                        </p>
+                        <p className="text-xs leading-relaxed text-[#475569] dark:text-[#9fb3d1]">
+                          {item.descricaoUsuario}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-xs font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
                             {item.caminhoMenu}
                           </span>
-                          <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#475569]">
+                          <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold uppercase text-[#475569] dark:bg-[#132952] dark:text-[#c5d5e9]">
                             {item.publicoAlvo === "gestao"
                               ? "Gestão ADM"
                               : "Jogadores"}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-[#475569]">
-                          {item.descricaoUsuario}
-                        </p>
                       </div>
                     </label>
                   </li>
@@ -404,11 +404,14 @@ export default function SuperadminNovidadesPage() {
                 key={c.id}
                 className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
               >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-[#021849]">
-                      {c.titulo}
-                    </p>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-semibold text-[#021849]">
+                    {c.titulo}
+                  </p>
+                  <p className="whitespace-pre-line text-xs text-[#5a6270]">
+                    {c.mensagem}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
                     {c.versao && (
                       <span className="rounded bg-[#f1f5f9] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5a6270]">
                         {c.versao}
@@ -423,14 +426,13 @@ export default function SuperadminNovidadesPage() {
                     >
                       {c.ativo ? "Ativo" : "Encerrado"}
                     </span>
+                    <p className="text-xs text-[#475569]">
+                      <span className="capitalize">
+                        {formatarDataHoraFuso(c.criado_em)}
+                      </span>{" "}
+                      · Visualizado por <strong>{c.lidos}</strong> usuário(s)
+                    </p>
                   </div>
-                  <p className="whitespace-pre-line text-xs text-[#5a6270]">
-                    {c.mensagem}
-                  </p>
-                  <p className="text-xs capitalize text-[#475569]">
-                    {formatarDataHoraFuso(c.criado_em)} · Visualizado por{" "}
-                    <strong>{c.lidos}</strong> usuário(s)
-                  </p>
                 </div>
 
                 <div className="flex shrink-0 flex-wrap gap-2">

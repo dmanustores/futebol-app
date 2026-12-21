@@ -658,7 +658,7 @@ export function RankingClient() {
                     </p>
                   </div>
                 </div>
-                <span className="font-mono text-xl font-black text-[#38c6ff]">
+                <span className="font-mono text-xl font-black text-[#0066e6] dark:text-[#38c6ff]">
                   {formatarValorPrincipal(minhaLinha.valorPrincipal, aba)}
                 </span>
               </div>

@@ -141,6 +141,8 @@ export function AppNav({
   const [alternandoModo, setAlternandoModo] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const [erroIconePartidas, setErroIconePartidas] = useState(false);
+  const [ilhaCompacta, setIlhaCompacta] = useState(false);
+  const ultimoScrollRef = useRef(0);
   const drawerMaisRef = useRef<HTMLDivElement>(null);
   const { total: totalPendentes, abrirModal: abrirModalPendentes } =
     usePendentesNotificacao();
@@ -193,6 +195,28 @@ export function AppNav({
       window.removeEventListener(NOME_EVENTO_ABRIR_FEEDBACK, aoAbrirFeedback);
     };
   }, []);
+
+  // Comportamento retrátil da ilha flutuante mobile ao rolar a página
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    ultimoScrollRef.current = window.scrollY;
+
+    const aoRolar = () => {
+      if (menuMaisAberto) return;
+      const atual = window.scrollY;
+      const anterior = ultimoScrollRef.current;
+
+      if (atual > 36 && atual > anterior + 6) {
+        setIlhaCompacta(true);
+      } else if (atual < anterior - 8 || atual <= 16) {
+        setIlhaCompacta(false);
+      }
+      ultimoScrollRef.current = atual;
+    };
+
+    window.addEventListener("scroll", aoRolar, { passive: true });
+    return () => window.removeEventListener("scroll", aoRolar);
+  }, [menuMaisAberto]);
 
   // No iOS Safari / PWA, fechar o teclado virtual pode deixar o fixed bottom-0 dessincronizado até o próximo scroll
   useEffect(() => {
@@ -374,6 +398,7 @@ export function AppNav({
 
   function aoClicarNav(href: string) {
     setMenuMaisAberto(false);
+    setIlhaCompacta(false);
     if (typeof window === "undefined") return;
     if (pathname === href) {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -651,8 +676,9 @@ export function AppNav({
           <div
             ref={drawerMaisRef}
             tabIndex={-1}
-            className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47] sm:mx-auto sm:max-w-xl"
+            className="absolute inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-9.5rem)] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47]"
           >
+            <div className="mx-auto w-full max-w-xl">
             <div className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#cbd5e1] dark:bg-[#274884]" />
             <div className="mb-3 flex items-center justify-between px-1">
               <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#9fb3d1]">
@@ -787,150 +813,162 @@ export function AppNav({
               <NavIcon name="sair" className="h-4 w-4" />
               {saindo ? "Saindo..." : "Sair da conta"}
             </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Navegação inferior fixa no celular/tablet (<1024px) */}
-      <nav
-        aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 grid w-full grid-cols-5 border-t border-[#e2e8f0] bg-white px-1 pt-2 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] shadow-[0_-4px_16px_rgba(2,24,73,0.08)] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-28 after:bg-white dark:border-[#24437a] dark:bg-[#071633] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.6)] dark:after:bg-[#071633] lg:hidden"
-      >
-        {abasMobile.map((item) => {
-          const ativo = !menuMaisAberto && isAtivo(item.href);
+      {/* Navegação inferior flutuante em ilha ("Liquid Glass") no celular/tablet (<1024px) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-3 lg:hidden">
+        <nav
+          aria-label="Navegação principal"
+          className={`pointer-events-auto grid max-w-lg grid-cols-5 items-center rounded-full border px-1.5 py-1.5 backdrop-blur-xl transition-all duration-300 ease-out border-white/75 bg-[#faf9f6]/80 shadow-[0_12px_32px_rgba(2,24,73,0.14),inset_0_1px_0_rgba(255,255,255,0.85)] dark:border-[#38c6ff]/25 dark:bg-[#071633]/80 dark:shadow-[0_14px_36px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] ${
+            ilhaCompacta ? "w-[86%]" : "w-full"
+          }`}
+        >
+          {abasMobile.map((item) => {
+            const ativo = !menuMaisAberto && isAtivo(item.href);
 
-          // Botão central de destaque: Partidas (estilo app esportivo, elevado e colorido)
-          if (item.href === "/partidas") {
+            // Botão central de destaque: Partidas (estilo app esportivo, elevado e colorido)
+            if (item.href === "/partidas") {
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => aoClicarNav(item.href)}
+                  aria-current={ativo ? "page" : undefined}
+                  className="relative flex min-w-0 flex-col items-center justify-end rounded-full text-xs transition-all duration-300 active:scale-95"
+                >
+                  <span
+                    className={`flex items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0066e6] via-[#1a7cf0] to-[#38c6ff] text-white ring-4 ring-white transition-all duration-300 dark:ring-[#071633] ${
+                      ilhaCompacta ? "-mt-3 h-10 w-10" : "-mt-5 h-12 w-12"
+                    } ${
+                      ativo
+                        ? "scale-105 shadow-[0_6px_20px_rgba(56,198,255,0.55)]"
+                        : "shadow-[0_4px_14px_rgba(0,102,230,0.35)]"
+                    }`}
+                  >
+                    {!erroIconePartidas ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src="/icone-peneira-partidas.png"
+                        alt=""
+                        aria-hidden="true"
+                        onError={() => setErroIconePartidas(true)}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <svg
+                        className="h-7 w-7"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="12" r="9.5" />
+                        <polygon
+                          points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3"
+                          fill="currentColor"
+                        />
+                        <path d="M12 2.5v5" />
+                        <path d="M21.2 9.2 15.8 10.3" />
+                        <path d="M17.8 19.6 14.3 14.8" />
+                        <path d="M6.2 19.6 9.7 14.8" />
+                        <path d="M2.8 9.2 8.2 10.3" />
+                      </svg>
+                    )}
+                  </span>
+                  <span
+                    className={`overflow-hidden truncate transition-all duration-300 text-[0.6875rem] ${
+                      ilhaCompacta
+                        ? "mt-0 max-h-0 opacity-0"
+                        : "mt-0.5 max-h-4 opacity-100"
+                    } ${
+                      ativo
+                        ? "font-extrabold text-[#0066e6] dark:text-[#38c6ff]"
+                        : "font-semibold text-[#5a6270] dark:text-[#9fb3d1]"
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            }
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => aoClicarNav(item.href)}
                 aria-current={ativo ? "page" : undefined}
-                className="relative flex flex-col items-center justify-end gap-0.5 text-xs"
+                className={`relative flex min-w-0 flex-col items-center justify-center rounded-full py-1.5 text-xs transition-all duration-300 active:scale-95 ${
+                  ativo
+                    ? "bg-[#0066e6]/15 font-extrabold text-[#0066e6] dark:bg-[#0066e6] dark:text-white dark:shadow-[0_4px_12px_rgba(0,102,230,0.35)]"
+                    : "font-medium text-[#475569] hover:text-[#0f172a] dark:text-[#9fb3d1] dark:hover:text-white"
+                }`}
               >
-                <span
-                  className={`-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0066e6] via-[#1a7cf0] to-[#38c6ff] text-white ring-4 ring-white transition-transform duration-200 active:scale-95 dark:ring-[#071633] ${
-                    ativo
-                      ? "scale-105 shadow-[0_6px_20px_rgba(56,198,255,0.55)]"
-                      : "shadow-[0_4px_14px_rgba(0,102,230,0.35)]"
-                  }`}
-                >
-                  {!erroIconePartidas ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src="/icone-peneira-partidas.png"
-                      alt=""
-                      aria-hidden="true"
-                      onError={() => setErroIconePartidas(true)}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <svg
-                      className="h-7 w-7"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="12" cy="12" r="9.5" />
-                      <polygon
-                        points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3"
-                        fill="currentColor"
-                      />
-                      <path d="M12 2.5v5" />
-                      <path d="M21.2 9.2 15.8 10.3" />
-                      <path d="M17.8 19.6 14.3 14.8" />
-                      <path d="M6.2 19.6 9.7 14.8" />
-                      <path d="M2.8 9.2 8.2 10.3" />
-                    </svg>
-                  )}
+                <span className="flex items-center justify-center">
+                  <NavIcon
+                    name={item.icon}
+                    className={`transition-transform ${
+                      ativo ? "h-[1.3125rem] w-[1.3125rem] stroke-[2.3]" : "h-5 w-5 stroke-[1.8]"
+                    }`}
+                  />
                 </span>
                 <span
-                  className={`truncate ${
-                    ativo
-                      ? "font-extrabold text-[#0066e6] dark:text-[#38c6ff]"
-                      : "font-semibold text-[#5a6270]"
+                  className={`overflow-hidden truncate transition-all duration-300 text-[0.6875rem] ${
+                    ilhaCompacta
+                      ? "mt-0 max-h-0 opacity-0"
+                      : "mt-0.5 max-h-4 opacity-100"
                   }`}
                 >
                   {item.label}
                 </span>
               </Link>
             );
-          }
+          })}
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => aoClicarNav(item.href)}
-              aria-current={ativo ? "page" : undefined}
-              className={`relative flex flex-col items-center justify-center gap-0.5 text-xs transition ${
-                ativo
-                  ? "font-extrabold text-[#0066e6] dark:text-[#38c6ff]"
-                  : "font-medium text-[#5a6270]"
-              }`}
-            >
-              {ativo && (
-                <span className="absolute -top-2 h-[0.1875rem] w-8 rounded-full bg-gradient-to-r from-[#0066e6] to-[#38c6ff]" />
-              )}
-              <span
-                className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 ${
-                  ativo
-                    ? "bg-[#0066e6] text-white shadow-[0_4px_12px_rgba(0,102,230,0.35)]"
-                    : "text-[#5a6270]"
-                }`}
-              >
-                <NavIcon
-                  name={item.icon}
-                  className={`transition-transform ${
-                    ativo ? "h-[1.3125rem] w-[1.3125rem] stroke-[2.3]" : "h-5 w-5 stroke-[1.8]"
-                  }`}
-                />
-              </span>
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => setMenuMaisAberto((v) => !v)}
-          aria-expanded={menuMaisAberto}
-          className={`relative flex flex-col items-center justify-center gap-0.5 text-xs transition ${
-            maisAtivo
-              ? "font-extrabold text-[#0066e6] dark:text-[#38c6ff]"
-              : "font-medium text-[#5a6270]"
-          }`}
-        >
-          {maisAtivo && (
-            <span className="absolute -top-2 h-[0.1875rem] w-8 rounded-full bg-gradient-to-r from-[#0066e6] to-[#38c6ff]" />
-          )}
-          <span
-            className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 ${
+          <button
+            type="button"
+            onClick={() => {
+              setIlhaCompacta(false);
+              setMenuMaisAberto((v) => !v);
+            }}
+            aria-expanded={menuMaisAberto}
+            className={`relative flex min-w-0 flex-col items-center justify-center rounded-full py-1.5 text-xs transition-all duration-300 active:scale-95 ${
               maisAtivo
-                ? "bg-[#0066e6] text-white shadow-[0_4px_12px_rgba(0,102,230,0.35)]"
-                : "text-[#5a6270]"
+                ? "bg-[#0066e6]/15 font-extrabold text-[#0066e6] dark:bg-[#0066e6] dark:text-white dark:shadow-[0_4px_12px_rgba(0,102,230,0.35)]"
+                : "font-medium text-[#475569] hover:text-[#0f172a] dark:text-[#9fb3d1] dark:hover:text-white"
             }`}
           >
-            <NavIcon
-              name="mais"
-              className={`transition-transform ${
-                maisAtivo ? "h-[1.3125rem] w-[1.3125rem] stroke-[2.3]" : "h-5 w-5 stroke-[1.8]"
+            <span className="relative flex items-center justify-center">
+              <NavIcon
+                name="mais"
+                className={`transition-transform ${
+                  maisAtivo ? "h-[1.3125rem] w-[1.3125rem] stroke-[2.3]" : "h-5 w-5 stroke-[1.8]"
+                }`}
+              />
+              {podeGestao && totalPendentes > 0 && (
+                <span className="absolute -top-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-white dark:ring-[#071633]">
+                  {totalPendentes}
+                </span>
+              )}
+            </span>
+            <span
+              className={`overflow-hidden truncate transition-all duration-300 text-[0.6875rem] ${
+                ilhaCompacta
+                  ? "mt-0 max-h-0 opacity-0"
+                  : "mt-0.5 max-h-4 opacity-100"
               }`}
-            />
-            {podeGestao && totalPendentes > 0 && (
-              <span className="absolute -top-0.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-white dark:ring-[#071633]">
-                {totalPendentes}
-              </span>
-            )}
-          </span>
-          <span>Mais</span>
-        </button>
-      </nav>
+            >
+              Mais
+            </span>
+          </button>
+        </nav>
+      </div>
 
       <FeedbackModal
         key={feedbackChave}

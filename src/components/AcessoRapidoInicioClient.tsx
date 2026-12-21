@@ -93,7 +93,9 @@ function AcessoRapidoConteudo({ grupos }: Props) {
 
         <Link
           href={`/times${query}`}
-          className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a3d91] via-[#0e4fb5] to-[#1668db] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
+          className={`group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a3d91] via-[#0e4fb5] to-[#1668db] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md ${
+            mostrarPartidas ? "" : "col-span-2"
+          }`}
         >
           <div className="flex items-center justify-between">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-[#38c6ff] ring-1 ring-[#38c6ff]/35">

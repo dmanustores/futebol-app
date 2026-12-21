@@ -246,6 +246,12 @@ export function simplificarSugestaoParaLeigo(
     txt
       .replace(/\bPWA\b/gi, "app")
       .replace(/\bService Worker\b/gi, "modo sem internet")
+      .replace(/\bdos acorde[õo]es\b/gi, "das seções")
+      .replace(/\bnos acorde[õo]es\b/gi, "nas seções")
+      .replace(/\bos acorde[õo]es\b/gi, "as seções")
+      .replace(/\bdo acorde[ãa]o\b/gi, "da seção")
+      .replace(/\bno acorde[ãa]o\b/gi, "na seção")
+      .replace(/\bo acorde[ãa]o\b/gi, "a seção")
       .replace(/\bacorde[õo]es\b/gi, "seções")
       .replace(/\bacorde[ãa]o\b/gi, "seção")
       .replace(/\bcards\b/gi, "blocos")

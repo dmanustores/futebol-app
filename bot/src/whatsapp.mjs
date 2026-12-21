@@ -102,9 +102,13 @@ export function criarGerenciadorWhatsapp({
             const remoteJid = msg.key?.remoteJid || "";
             if (!remoteJid.endsWith("@g.us")) continue;
 
+            const conteudo =
+              msg.message.ephemeralMessage?.message ||
+              msg.message.viewOnceMessage?.message ||
+              msg.message;
             const texto =
-              msg.message.conversation ||
-              msg.message.extendedTextMessage?.text ||
+              conteudo?.conversation ||
+              conteudo?.extendedTextMessage?.text ||
               "";
             if (!texto.trim()) continue;
 

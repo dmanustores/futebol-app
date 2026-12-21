@@ -1186,7 +1186,13 @@ export function PartidasClient() {
           setAbaAtiva("historico");
         };
         return (
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-sm sm:inline-grid sm:w-auto sm:min-w-[19rem]">
+          <div
+            className={`grid gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-sm sm:inline-grid sm:w-auto ${
+              podeVerPartidasHoje && podeVerHistorico
+                ? "grid-cols-2 sm:min-w-[19rem]"
+                : "grid-cols-1 sm:min-w-[10rem]"
+            }`}
+          >
             {podeVerPartidasHoje && (
               <button
                 type="button"

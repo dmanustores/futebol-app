@@ -1406,14 +1406,14 @@ export function ListaJogoClient() {
                 {dadosJogo?.grupo.nome || "Próxima rodada"}
               </p>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-2.5">
                 {dadosJogo?.grupo.codigo_convite && (
                   <button
                     type="button"
                     onClick={copiarLinkConviteGrupo}
                     title="Copiar link de convite do grupo"
                     aria-label="Copiar link de convite do grupo"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d5dbe6] bg-white text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#0f172a] dark:border-white/15 dark:bg-white/[0.07] dark:text-[#c5d5e9] dark:hover:bg-white/15 dark:hover:text-white"
+                    className="tap-target inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d5dbe6] bg-white text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#0f172a] dark:border-white/15 dark:bg-white/[0.07] dark:text-[#c5d5e9] dark:hover:bg-white/15 dark:hover:text-white"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -1439,7 +1439,7 @@ export function ListaJogoClient() {
                     onClick={copiarListaWhatsApp}
                     title="Enviar lista no WhatsApp"
                     aria-label="Enviar lista no WhatsApp"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
+                    className="tap-target inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition hover:scale-105 hover:opacity-90"
                   >
                     <WhatsappIcon className="h-7 w-7" />
                   </button>

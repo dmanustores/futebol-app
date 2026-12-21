@@ -1063,7 +1063,7 @@ export function SorteioGestaoClient() {
                                         aria-label={`Trocar ${j.apelido}`}
                                         title={`Trocar ${j.apelido} com outro time`}
                                         onClick={() => setJogadorParaTrocar(j)}
-                                        className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
+                                        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50 lg:min-h-9 lg:min-w-9"
                                       >
                                         <ArrowLeftRight
                                           size={14}
@@ -1083,7 +1083,7 @@ export function SorteioGestaoClient() {
                                   </div>
                                   {partidaIniciada || !podeGerarSorteio ? (
                                     <span
-                                      className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
+                                      className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase lg:min-h-9 ${
                                         j.papel === "goleiro"
                                           ? "border border-amber-300 bg-amber-100 text-amber-900"
                                           : "bg-[#e2e8f0] text-[#1a1a2e]"
@@ -1104,7 +1104,7 @@ export function SorteioGestaoClient() {
                                             : "goleiro",
                                         )
                                       }
-                                      className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
+                                      className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase lg:min-h-9 ${
                                         j.papel === "goleiro"
                                           ? "border border-amber-300 bg-amber-100 text-amber-900"
                                           : "bg-[#e2e8f0] text-[#1a1a2e]"
@@ -1903,7 +1903,7 @@ export function SorteioGestaoClient() {
                                         aria-label={`Trocar ${j.apelido}`}
                                         title={`Trocar ${j.apelido} com outro time`}
                                         onClick={() => setJogadorParaTrocar(j)}
-                                        className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
+                                        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50 lg:min-h-9 lg:min-w-9"
                                       >
                                         <ArrowLeftRight
                                           size={14}
@@ -1923,7 +1923,7 @@ export function SorteioGestaoClient() {
                                   </div>
                                   {partidaIniciada || !podeGerarSorteio ? (
                                     <span
-                                      className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
+                                      className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase lg:min-h-9 ${
                                         j.papel === "goleiro"
                                           ? "border border-amber-300 bg-amber-100 text-amber-900"
                                           : "bg-[#e2e8f0] text-[#1a1a2e]"
@@ -1944,7 +1944,7 @@ export function SorteioGestaoClient() {
                                             : "goleiro",
                                         )
                                       }
-                                      className={`inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
+                                      className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold uppercase lg:min-h-9 ${
                                         j.papel === "goleiro"
                                           ? "border border-amber-300 bg-amber-100 text-amber-900"
                                           : "bg-[#e2e8f0] text-[#1a1a2e]"

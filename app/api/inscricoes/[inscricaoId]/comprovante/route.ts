@@ -135,6 +135,17 @@ export async function POST(
     return jsonErro("sem_permissao", 403);
   }
 
+  if (configGrupo.mp_pix_ativo) {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    return responderErroPix(
+      "Com o Pix automático do Mercado Pago ativo neste grupo, o pagamento Pix é feito diretamente pelo QR Code do Mercado Pago.",
+      409,
+      "pix_manual_desativado_mp",
+    );
+  }
+
   const prefixoEsperado = `${membro.grupo_id}/${insc.jogo_id}/${inscricaoId}/`;
   const sufixoPath = parsed.data.comprovante_path.startsWith(prefixoEsperado)
     ? parsed.data.comprovante_path.slice(prefixoEsperado.length)

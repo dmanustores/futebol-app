@@ -97,16 +97,10 @@ export function NovidadeModalClient() {
             <Sparkles size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
             {varias ? "Novidades do sistema" : "Novidade no app"}
           </span>
-          {varias ? (
+          {varias && (
             <span className="text-xs font-semibold text-[#475569] dark:text-[#9fb3d1]">
               {comunicados.length} atualizações
             </span>
-          ) : (
-            unica.versao && (
-              <span className="text-xs font-semibold text-[#475569] dark:text-[#9fb3d1]">
-                {unica.versao}
-              </span>
-            )
           )}
         </div>
 
@@ -115,37 +109,53 @@ export function NovidadeModalClient() {
             {comunicados.map((item) => (
               <li
                 key={item.id}
-                className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#09162e]"
+                className="space-y-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#09162e]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-[#021849] dark:text-white">
-                    {item.titulo}
-                  </h2>
-                  {item.versao && (
-                    <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
-                      {item.versao}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
+                <h2 className="text-sm font-bold text-[#021849] dark:text-white">
+                  {item.titulo}
+                </h2>
+                <p className="whitespace-pre-line text-xs leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
                   {item.mensagem}
                 </p>
-                {item.criado_em && (
-                  <p className="mt-1.5 text-[11px] capitalize text-[#64748b] dark:text-[#94a3b8]">
-                    {formatarDataHoraFuso(item.criado_em)}
-                  </p>
+                {(item.versao || item.criado_em) && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {item.versao && (
+                      <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
+                        {item.versao}
+                      </span>
+                    )}
+                    {item.criado_em && (
+                      <span className="text-[11px] capitalize text-[#64748b] dark:text-[#94a3b8]">
+                        {formatarDataHoraFuso(item.criado_em)}
+                      </span>
+                    )}
+                  </div>
                 )}
               </li>
             ))}
           </ul>
         ) : (
-          <div>
+          <div className="space-y-1.5">
             <h2 className="text-lg font-bold text-[#021849] dark:text-white">
               {unica.titulo}
             </h2>
-            <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
+            <p className="whitespace-pre-line text-sm leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
               {unica.mensagem}
             </p>
+            {(unica.versao || unica.criado_em) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {unica.versao && (
+                  <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
+                    {unica.versao}
+                  </span>
+                )}
+                {unica.criado_em && (
+                  <span className="text-[11px] capitalize text-[#64748b] dark:text-[#94a3b8]">
+                    {formatarDataHoraFuso(unica.criado_em)}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
