@@ -1,17 +1,22 @@
-import { connection } from "next/server";
+import { connection, type NextRequest } from "next/server";
 import { exigirSuperadmin, jsonOk } from "@/src/server/guards";
 import { gerarSugestoesNovidades } from "@/src/server/novidades-ia";
 
 /**
- * GET /api/superadmin/comunicados/sugestoes
- * Analisa entregas reais recentes com IA (ou fallback local) e retorna
- * sugestões selecionáveis com caminho de menu validado para o Superadmin.
+ * GET /api/superadmin/comunicados/sugestoes?rotacao=0
+ * Analisa entregas reais recentes alternando entre IAs configuradas
+ * (Groq, OpenRouter e Gemini) com fallback local para linguagem simples.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   await connection();
   const auth = await exigirSuperadmin();
   if (!auth.ok) return auth.resposta;
 
-  const resultado = await gerarSugestoesNovidades();
+  const rotacaoRaw = req.nextUrl.searchParams.get("rotacao");
+  const rotacaoParsed = rotacaoRaw !== null ? Number.parseInt(rotacaoRaw, 10) : 0;
+  const indiceRotacao =
+    Number.isFinite(rotacaoParsed) && rotacaoParsed >= 0 ? rotacaoParsed : 0;
+
+  const resultado = await gerarSugestoesNovidades(indiceRotacao);
   return jsonOk(resultado);
 }

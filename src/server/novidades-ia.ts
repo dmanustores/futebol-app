@@ -3,18 +3,39 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import {
+  deduplicarEntregasSimilares,
   extrairEntregasRecentesStatusMd,
   inferirCaminhoMenuLocal,
   MAPA_MENUS_APP,
+  ordenarProvedoresRotacao,
+  rotacionarLista,
+  simplificarSugestaoParaLeigo,
   sugerirProximaVersao,
   type EntregaStatusBruta,
+  type ProvedorIaTexto,
   type SugestaoNovidadeItem,
 } from "@/src/domain/novidades-sugestoes";
 import { verificarRateLimitPersistente } from "@/src/server/auth/rate-limit-persistente";
 import { getDb } from "@/src/server/db";
 import { getEnv } from "@/src/server/env";
 
-const MODELO_GEMINI = "gemini-flash-latest";
+const TIMEOUT_IA_MS = 12_000;
+
+const MODELOS_GROQ = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"] as const;
+const MODELOS_OPENROUTER = [
+  "google/gemini-2.0-flash-001",
+  "meta-llama/llama-3.3-70b-instruct:free",
+] as const;
+const MODELOS_GEMINI = [
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-flash-latest",
+] as const;
+
+let indiceRoundRobinProvedor = 0;
+let indiceRoundRobinGemini = 0;
+let indiceRoundRobinGroq = 0;
+let indiceRoundRobinOpenRouter = 0;
 
 const respostaIaSchema = z.object({
   sugestoes: z
@@ -30,52 +51,302 @@ const respostaIaSchema = z.object({
     .max(8),
 });
 
-function obterPrimeiraChaveGemini(): string | null {
-  const bruto = getEnv().GEMINI_API_KEYS;
-  if (!bruto) return null;
-  return (
-    bruto
-      .split(",")
-      .map((c) => c.trim())
-      .find(Boolean) ?? null
-  );
+function separarChaves(raw?: string): string[] {
+  if (!raw) return [];
+  const lista: string[] = [];
+  for (const parte of raw.split(/[,\n;]+/)) {
+    const limpa = parte.trim();
+    if (limpa && !lista.includes(limpa)) lista.push(limpa);
+  }
+  return lista;
+}
+
+function obterChavesGemini(): string[] {
+  const env = getEnv();
+  const lista = separarChaves(env.GEMINI_API_KEYS);
+  if (env.GOOGLE_API_KEY && !lista.includes(env.GOOGLE_API_KEY)) {
+    lista.push(env.GOOGLE_API_KEY);
+  }
+  return lista;
+}
+
+function obterChavesGroq(): string[] {
+  return separarChaves(getEnv().GROQ_API_KEY);
+}
+
+function obterChavesOpenRouter(): string[] {
+  return separarChaves(getEnv().OPENROUTER_API_KEY);
+}
+
+function extrairJsonDeTexto(texto: string): unknown {
+  const limpo = texto
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  try {
+    return JSON.parse(limpo);
+  } catch {
+    const inicio = limpo.indexOf("{");
+    const fim = limpo.lastIndexOf("}");
+    if (inicio !== -1 && fim > inicio) {
+      return JSON.parse(limpo.slice(inicio, fim + 1));
+    }
+    throw new Error("Resposta da IA não contém JSON válido.");
+  }
 }
 
 function construirFallbackLocal(
   entregas: EntregaStatusBruta[],
 ): SugestaoNovidadeItem[] {
-  return entregas.slice(0, 6).map((e, idx) => {
-    const { caminhoMenu, publicoAlvo } = inferirCaminhoMenuLocal(
-      `${e.tituloBruto} ${e.resumoBruto}`,
-    );
-    return {
-      id: `sug-${idx + 1}`,
-      tituloUsuario: e.tituloBruto,
-      descricaoUsuario:
-        e.resumoBruto || "Melhoria disponível na nova versão do aplicativo.",
-      caminhoMenu,
-      publicoAlvo,
-      selecionadoPadrao: idx < 3,
-    };
-  });
+  return deduplicarEntregasSimilares(entregas)
+    .slice(0, 6)
+    .map((e, idx) => {
+      const { caminhoMenu, publicoAlvo } = inferirCaminhoMenuLocal(
+        `${e.tituloBruto} ${e.resumoBruto}`,
+      );
+      const { tituloUsuario, descricaoUsuario } = simplificarSugestaoParaLeigo(
+        e.tituloBruto,
+        e.resumoBruto,
+      );
+      return {
+        id: `sug-${idx + 1}`,
+        tituloUsuario,
+        descricaoUsuario,
+        caminhoMenu,
+        publicoAlvo,
+        selecionadoPadrao: idx < 3,
+      };
+    });
 }
 
 function validarCaminhoMenuOficial(
   caminho: string,
   textoContexto: string,
-): { caminhoMenu: string; publicoAlvo?: "jogadores" | "gestao" } {
+): string {
   const exato = MAPA_MENUS_APP.find(
     (m) => m.caminho.toLowerCase() === caminho.trim().toLowerCase(),
   );
-  if (exato) return { caminhoMenu: exato.caminho };
-  return inferirCaminhoMenuLocal(textoContexto);
+  if (exato) return exato.caminho;
+  return inferirCaminhoMenuLocal(textoContexto).caminhoMenu;
 }
 
-export async function gerarSugestoesNovidades(): Promise<{
+function validarSugestoesIa(
+  textoBruto: string,
+  prefixoId: string,
+): SugestaoNovidadeItem[] | null {
+  const parsedJson = extrairJsonDeTexto(textoBruto);
+  const validado = respostaIaSchema.safeParse(parsedJson);
+  if (!validado.success || validado.data.sugestoes.length === 0) {
+    return null;
+  }
+
+  return validado.data.sugestoes.map((item, idx) => {
+    const caminhoValidado = validarCaminhoMenuOficial(
+      item.caminhoMenu,
+      `${item.tituloUsuario} ${item.descricaoUsuario}`,
+    );
+    const { tituloUsuario, descricaoUsuario } = simplificarSugestaoParaLeigo(
+      item.tituloUsuario,
+      item.descricaoUsuario,
+    );
+    return {
+      id: `${prefixoId}-${idx + 1}`,
+      tituloUsuario,
+      descricaoUsuario,
+      caminhoMenu: caminhoValidado,
+      publicoAlvo: item.publicoAlvo,
+      selecionadoPadrao: item.selecionadoPadrao,
+    };
+  });
+}
+
+async function chamarOpenAiCompat(params: {
+  endpoint: string;
+  apiKey: string;
+  modelo: string;
+  prompt: string;
+  provedorLabel: string;
+  usarJsonObject?: boolean;
+  headersExtras?: Record<string, string>;
+}): Promise<string> {
+  const res = await fetch(params.endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${params.apiKey}`,
+      ...params.headersExtras,
+    },
+    signal: AbortSignal.timeout(TIMEOUT_IA_MS),
+    body: JSON.stringify({
+      model: params.modelo,
+      temperature: 0.2,
+      max_tokens: 1100,
+      ...(params.usarJsonObject
+        ? { response_format: { type: "json_object" } }
+        : {}),
+      messages: [
+        {
+          role: "system",
+          content:
+            "Você responde exclusivamente em JSON válido, em português do Brasil simples e direto para jogadores leigos em tecnologia.",
+        },
+        {
+          role: "user",
+          content: params.prompt,
+        },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    throw new Error(
+      `${params.provedorLabel} HTTP ${res.status}: ${txt.slice(0, 140)}`,
+    );
+  }
+
+  const json = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const texto = json.choices?.[0]?.message?.content?.trim();
+  if (!texto) {
+    throw new Error(`${params.provedorLabel} retornou resposta vazia.`);
+  }
+  return texto;
+}
+
+async function chamarGemini(
+  apiKey: string,
+  modelo: string,
+  prompt: string,
+): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_IA_MS),
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 1200,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    throw new Error(`Gemini ${modelo} HTTP ${res.status}: ${txt.slice(0, 140)}`);
+  }
+
+  const json = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const texto = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!texto) {
+    throw new Error(`Gemini ${modelo} retornou resposta vazia.`);
+  }
+  return texto;
+}
+
+function devePularChave(msgErro: string): boolean {
+  return (
+    msgErro.includes("HTTP 429") ||
+    msgErro.includes("HTTP 401") ||
+    msgErro.includes("HTTP 403")
+  );
+}
+
+async function tentarProvedor(
+  provedor: ProvedorIaTexto,
+  prompt: string,
+): Promise<SugestaoNovidadeItem[] | null> {
+  const env = getEnv();
+
+  if (provedor === "groq") {
+    const chaves = rotacionarLista(obterChavesGroq(), indiceRoundRobinGroq++);
+    for (const chave of chaves) {
+      for (const modelo of MODELOS_GROQ) {
+        try {
+          const texto = await chamarOpenAiCompat({
+            endpoint: "https://api.groq.com/openai/v1/chat/completions",
+            apiKey: chave,
+            modelo,
+            prompt,
+            provedorLabel: `groq:${modelo}`,
+            usarJsonObject: true,
+          });
+          const itens = validarSugestoesIa(texto, "groq");
+          if (itens) return itens;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(`[novidades-ia] falha no provedor ${msg}`);
+          if (devePularChave(msg)) break;
+        }
+      }
+    }
+    return null;
+  }
+
+  if (provedor === "openrouter") {
+    const chaves = rotacionarLista(
+      obterChavesOpenRouter(),
+      indiceRoundRobinOpenRouter++,
+    );
+    for (const chave of chaves) {
+      for (const modelo of MODELOS_OPENROUTER) {
+        try {
+          const texto = await chamarOpenAiCompat({
+            endpoint: "https://openrouter.ai/api/v1/chat/completions",
+            apiKey: chave,
+            modelo,
+            prompt,
+            provedorLabel: `openrouter:${modelo}`,
+            headersExtras: {
+              "HTTP-Referer": env.APP_URL,
+              "X-Title": "Peneira FC",
+            },
+          });
+          const itens = validarSugestoesIa(texto, "openrouter");
+          if (itens) return itens;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(`[novidades-ia] falha no provedor ${msg}`);
+          if (devePularChave(msg)) break;
+        }
+      }
+    }
+    return null;
+  }
+
+  const chaves = rotacionarLista(obterChavesGemini(), indiceRoundRobinGemini++);
+  for (const chave of chaves) {
+    for (const modelo of MODELOS_GEMINI) {
+      try {
+        const texto = await chamarGemini(chave, modelo, prompt);
+        const itens = validarSugestoesIa(texto, "gemini");
+        if (itens) return itens;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[novidades-ia] falha no provedor ${msg}`);
+        if (devePularChave(msg)) break;
+      }
+    }
+  }
+  return null;
+}
+
+export async function gerarSugestoesNovidades(
+  indiceRotacao = 0,
+): Promise<{
   sugestoes: SugestaoNovidadeItem[];
   versaoSugerida: string;
   ultimoComunicado: { titulo: string; versao: string | null; criado_em: string } | null;
   fonte: "ia" | "local";
+  provedor: ProvedorIaTexto | "local";
 }> {
   const db = getDb();
 
@@ -88,7 +359,9 @@ export async function gerarSugestoesNovidades(): Promise<{
       .limit(8),
   ]);
 
-  const entregas = extrairEntregasRecentesStatusMd(statusMdResult, 12);
+  const entregas = deduplicarEntregasSimilares(
+    extrairEntregasRecentesStatusMd(statusMdResult, 14),
+  );
   const comunicadosRecentes = comunicadosRes.data ?? [];
   const ultimoComunicado = comunicadosRecentes[0] ?? null;
   const versaoSugerida = sugerirProximaVersao(ultimoComunicado?.versao);
@@ -99,17 +372,24 @@ export async function gerarSugestoesNovidades(): Promise<{
       versaoSugerida,
       ultimoComunicado,
       fonte: "local",
+      provedor: "local",
     };
   }
 
   const fallback = construirFallbackLocal(entregas);
-  const apiKey = obterPrimeiraChaveGemini();
-  if (!apiKey) {
+
+  const disponiveis: ProvedorIaTexto[] = [];
+  if (obterChavesGroq().length > 0) disponiveis.push("groq");
+  if (obterChavesOpenRouter().length > 0) disponiveis.push("openrouter");
+  if (obterChavesGemini().length > 0) disponiveis.push("gemini");
+
+  if (disponiveis.length === 0) {
     return {
       sugestoes: fallback,
       versaoSugerida,
       ultimoComunicado,
       fonte: "local",
+      provedor: "local",
     };
   }
 
@@ -124,6 +404,7 @@ export async function gerarSugestoesNovidades(): Promise<{
       versaoSugerida,
       ultimoComunicado,
       fonte: "local",
+      provedor: "local",
     };
   }
 
@@ -132,6 +413,7 @@ export async function gerarSugestoesNovidades(): Promise<{
   ).join("\n");
 
   const entregasTexto = entregas
+    .slice(0, 10)
     .map((e, i) => `${i + 1}. ${e.tituloBruto} — ${e.resumoBruto}`)
     .join("\n");
 
@@ -142,16 +424,19 @@ export async function gerarSugestoesNovidades(): Promise<{
           .join("\n")
       : "Nenhum comunicado publicado ainda.";
 
-  const prompt = `Você é o assistente de produto do app de futebol Peneira FC.
-Analise as entregas reais abaixo e gere sugestões de novidades para o Superadmin marcar quais deseja publicar para os usuários.
+  const prompt = `Você escreve avisos curtos de novidades do app de futebol Peneira FC para jogadores de pelada que são leigos em tecnologia.
 
-REGRAS ESTRITAS:
-1. Use SOMENTE funcionalidades que existem nas ENTREGAS REAIS listadas abaixo. Nunca invente recursos.
-2. Ignore itens puramente técnicos (typecheck, lint, testes, migrations, refatoração interna) que não mudam nada visível para o jogador ou para o ADM.
-3. Em "caminhoMenu", use EXATAMENTE um dos caminhos da lista MENUS OFICIAIS.
-4. Escreva em português do Brasil claro, direto e amigável para quem joga futebol (sem jargões técnicos como API, schema, migration).
-5. Marque "selecionadoPadrao": false para itens que pareçam já cobertos pelos COMUNICADOS JÁ PUBLICADOS.
-6. Retorne APENAS JSON válido no formato:
+Analise as ENTREGAS REAIS abaixo e sugira itens diretos ao ponto para o administrador marcar quais deseja publicar.
+
+REGRAS OBRIGATÓRIAS:
+1. Use SOMENTE funcionalidades que existem nas ENTREGAS REAIS abaixo. Nunca invente recursos.
+2. "tituloUsuario": de 3 a 6 palavras (máximo 60 caracteres), direto ao ponto. Sem "Fase 1/2/3" e sem termos técnicos.
+3. "descricaoUsuario": 1 única frase curta e simples (máximo 120 caracteres) dizendo o que mudou na prática para quem usa o app.
+4. "caminhoMenu": use EXATAMENTE um dos caminhos da lista MENUS OFICIAIS (onde o usuário clica para ver a novidade).
+5. PROIBIDO usar jargões técnicos como: PWA, Service Worker, webhook, HMAC, fail-closed, acordeão, card, badge, API, migration, schema, RLS, idempotente, fallback, refatoração, toggle, OAuth.
+6. Agrupe entregas repetidas do mesmo recurso em 1 único item. Ignore ajustes internos que não mudam o uso do app.
+7. Marque "selecionadoPadrao": false se parecer já coberto pelos COMUNICADOS JÁ PUBLICADOS.
+8. Retorne APENAS JSON válido no formato:
 {"sugestoes":[{"tituloUsuario":"...","descricaoUsuario":"...","caminhoMenu":"...","publicoAlvo":"jogadores"|"gestao","selecionadoPadrao":true|false}]}
 
 MENUS OFICIAIS:
@@ -163,76 +448,27 @@ ${jaPublicadosTexto}
 ENTREGAS REAIS RECENTES:
 ${entregasTexto}`;
 
-  try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_GEMINI}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(9000),
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 1200,
-          responseMimeType: "application/json",
-        },
-      }),
-    });
+  const offset = indiceRoundRobinProvedor++ + Math.max(0, Math.floor(indiceRotacao));
+  const ordemProvedores = ordenarProvedoresRotacao(disponiveis, offset);
 
-    if (!res.ok) {
+  for (const provedor of ordemProvedores) {
+    const sugestoes = await tentarProvedor(provedor, prompt);
+    if (sugestoes && sugestoes.length > 0) {
       return {
-        sugestoes: fallback,
+        sugestoes,
         versaoSugerida,
         ultimoComunicado,
-        fonte: "local",
+        fonte: "ia",
+        provedor,
       };
     }
-
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const textoBruto =
-      json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
-
-    const parsedJson = JSON.parse(textoBruto) as unknown;
-    const validado = respostaIaSchema.safeParse(parsedJson);
-    if (!validado.success || validado.data.sugestoes.length === 0) {
-      return {
-        sugestoes: fallback,
-        versaoSugerida,
-        ultimoComunicado,
-        fonte: "local",
-      };
-    }
-
-    const sugestoesValidadas: SugestaoNovidadeItem[] =
-      validado.data.sugestoes.map((item, idx) => {
-        const caminhoValidado = validarCaminhoMenuOficial(
-          item.caminhoMenu,
-          `${item.tituloUsuario} ${item.descricaoUsuario}`,
-        );
-        return {
-          id: `ia-${idx + 1}`,
-          tituloUsuario: item.tituloUsuario,
-          descricaoUsuario: item.descricaoUsuario,
-          caminhoMenu: caminhoValidado.caminhoMenu,
-          publicoAlvo: item.publicoAlvo,
-          selecionadoPadrao: item.selecionadoPadrao,
-        };
-      });
-
-    return {
-      sugestoes: sugestoesValidadas,
-      versaoSugerida,
-      ultimoComunicado,
-      fonte: "ia",
-    };
-  } catch {
-    return {
-      sugestoes: fallback,
-      versaoSugerida,
-      ultimoComunicado,
-      fonte: "local",
-    };
   }
+
+  return {
+    sugestoes: fallback,
+    versaoSugerida,
+    ultimoComunicado,
+    fonte: "local",
+    provedor: "local",
+  };
 }

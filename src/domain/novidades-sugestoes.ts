@@ -92,6 +92,14 @@ export const MAPA_MENUS_APP: readonly MenuOficialApp[] = [
   },
 ];
 
+export type ProvedorIaTexto = "groq" | "openrouter" | "gemini";
+
+const ORDEM_PREFERENCIA_PROVEDORES: readonly ProvedorIaTexto[] = [
+  "groq",
+  "openrouter",
+  "gemini",
+];
+
 export interface EntregaStatusBruta {
   id: string;
   tituloBruto: string;
@@ -108,7 +116,233 @@ export interface SugestaoNovidadeItem {
 }
 
 /**
- * Extrai os itens recentes de funcionalidades/melhorias registrados no STATUS.md.
+ * Rotaciona uma lista de forma circular com base em um índice (aceita negativos).
+ */
+export function rotacionarLista<T>(itens: readonly T[], indice: number): T[] {
+  if (itens.length <= 1) return [...itens];
+  const offset = ((indice % itens.length) + itens.length) % itens.length;
+  return [...itens.slice(offset), ...itens.slice(0, offset)];
+}
+
+/**
+ * Ordena os provedores disponíveis na ordem econômica (Groq → OpenRouter → Gemini)
+ * aplicando rotação circular para não concentrar chamadas apenas no Gemini.
+ */
+export function ordenarProvedoresRotacao(
+  disponiveis: readonly ProvedorIaTexto[],
+  indice: number,
+): ProvedorIaTexto[] {
+  const filtrados = ORDEM_PREFERENCIA_PROVEDORES.filter((p) =>
+    disponiveis.includes(p),
+  );
+  return rotacionarLista(filtrados, indice);
+}
+
+const PADROES_ENTREGA_TECNICA: readonly RegExp[] = [
+  /valida[çc][ãa]o p[óo]s-edi[çc][ãa]o/i,
+  /\bhardening\b/i,
+  /\bhmac\b/i,
+  /\bfail-closed\b/i,
+  /\brate limit\b/i,
+  /\bmigration\b/i,
+  /\brls\b/i,
+  /\btypecheck\b/i,
+  /\beslint\b/i,
+  /\brefatora[çc][ãa]o\b/i,
+  /permiss[ãa]o granular/i,
+  /blindagem global/i,
+  /webhook idempotente/i,
+  /deriva[çc][ãa]o hmac/i,
+];
+
+/**
+ * Indica se o item descreve apenas bastidor técnico sem novidade visível ao usuário.
+ */
+export function ehEntregaTecnicaInterna(
+  titulo: string,
+  resumo = "",
+): boolean {
+  const alvo = `${titulo}`.trim();
+  if (!alvo) return true;
+  if (PADROES_ENTREGA_TECNICA.some((re) => re.test(alvo))) {
+    return true;
+  }
+  const combinado = `${alvo} ${resumo}`;
+  return /apenas testes unit[áa]rios|sem altera[çc][ãa]o visual/i.test(combinado);
+}
+
+/**
+ * Remove sobras de markdown, tags de status e parênteses vazios/quebrados
+ * deixados após retirar nomes de código ou arquivos.
+ */
+function limparSobrasMarkdown(texto: string): string {
+  let limpo = texto
+    .replace(/`?\[(?:CONCLU[IÍ]DO|EM ANDAMENTO)\]`?/gi, "")
+    .replace(/`[^`]+`/g, "")
+    .replace(/`/g, "")
+    .replace(/\*\*/g, "")
+    .replace(/\s*Validado com .*$/i, "");
+
+  // Remove parênteses vazios ou com sobras de pontuação/preposições curtas
+  limpo = limpo.replace(/\(([^()]*)\)/g, (match, conteudo: string) => {
+    const interno = conteudo.trim();
+    if (!interno) return "";
+    if (/^[\s,.;:/\\\-–—|]+$/.test(interno)) return "";
+    if (
+      /^(?:e|ou|de|da|do|das|dos|em|no|na|com|para|por|a|o|as|os|fallback|com fallback para|sem|via)[\s,.;:/\\\-–—|]*(?:e|ou|de|da|do|das|dos|em|no|na|com|para|por|a|o|as|os|fallback|para|sem|via)?$/i.test(
+        interno,
+      )
+    ) {
+      return "";
+    }
+    return match;
+  });
+
+  return limpo
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/,\s*,+/g, ",")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")")
+    .replace(/:\s*,/g, ":")
+    .replace(/\s*→\s*/g, " > ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/**
+ * Trunca um texto sem cortar palavras no meio, preferindo fechar em fim de frase.
+ */
+export function truncarFraseLimpa(texto: string, limite: number): string {
+  const limpo = texto.replace(/\s+/g, " ").trim();
+  if (limpo.length <= limite) return limpo;
+
+  const trecho = limpo.slice(0, limite);
+  const ultimoPonto = Math.max(
+    trecho.lastIndexOf(". "),
+    trecho.lastIndexOf("! "),
+    trecho.lastIndexOf("? "),
+    trecho.endsWith(".") ? trecho.length - 1 : -1,
+  );
+  if (ultimoPonto >= 40) {
+    return trecho.slice(0, ultimoPonto + 1).trim();
+  }
+
+  const margem = Math.max(1, limite - 1);
+  const sub = limpo.slice(0, margem);
+  const ultimoEspaco = sub.lastIndexOf(" ");
+  const corte = ultimoEspaco > 20 ? sub.slice(0, ultimoEspaco) : sub;
+  const semPontuacaoSolta = corte.replace(/[\s,.;:/\\\-–—]+$/, "").trim();
+  return `${semPontuacaoSolta}…`;
+}
+
+/**
+ * Simplifica título e descrição de uma entrega técnica para linguagem direta e acessível.
+ */
+export function simplificarSugestaoParaLeigo(
+  tituloBruto: string,
+  resumoBruto: string,
+): { tituloUsuario: string; descricaoUsuario: string } {
+  const aplicarTrocas = (txt: string) =>
+    txt
+      .replace(/\bPWA\b/gi, "app")
+      .replace(/\bService Worker\b/gi, "modo sem internet")
+      .replace(/\bacorde[õo]es\b/gi, "seções")
+      .replace(/\bacorde[ãa]o\b/gi, "seção")
+      .replace(/\bcards\b/gi, "blocos")
+      .replace(/\bcard\b/gi, "bloco")
+      .replace(/\btoggles\b/gi, "opções")
+      .replace(/\btoggle\b/gi, "opção")
+      .replace(/\bbadges\b/gi, "selos")
+      .replace(/\bbadge\b/gi, "selo")
+      .replace(/\bOAuth\b/gi, "conexão oficial")
+      .replace(/\bwebhooks?\b/gi, "confirmação automática")
+      .replace(/\bPix MP\b/gi, "Pix automático")
+      .replace(/\boffline\b/gi, "sem internet")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+
+  let titulo = limparSobrasMarkdown(tituloBruto)
+    .replace(/^Fase\s+\d+\s*[—–-]\s*/i, "")
+    .replace(/^Redesign\s+(?:da|do|de)\s+/i, "Novo visual ")
+    .replace(/^Unifica[çc][ãa]o\s+(?:da|do|de)\s+/i, "")
+    .replace(/^Reorganiza[çc][ãa]o\s+(?:da|do|de)\s+/i, "Organização ")
+    .replace(/^Detalhamento\s+(?:da|do|de)\s+/i, "Detalhes ")
+    .replace(/\s+e\s+registro\s+global\s+do\s+Service\s+Worker\b/gi, "")
+    .replace(/["“”]/g, "")
+    .trim();
+
+  titulo = aplicarTrocas(titulo);
+  if (titulo.length > 0) {
+    titulo = titulo[0].toUpperCase() + titulo.slice(1);
+  }
+
+  let descricao = aplicarTrocas(limparSobrasMarkdown(resumoBruto))
+    .replace(/^[.,;:\s-]+/, "")
+    .replace(/\bexterno\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  if (!descricao) {
+    descricao = "Melhoria pronta para facilitar o uso no dia a dia.";
+  } else {
+    // Mantém apenas a 1ª frase curta e clara quando houver múltiplas
+    const primeiraFrase = descricao.match(/^(.{20,}?[.!?])(?:\s|$)/);
+    if (primeiraFrase && primeiraFrase[1].length <= 140) {
+      descricao = primeiraFrase[1];
+    }
+    descricao = descricao[0].toUpperCase() + descricao.slice(1);
+    if (!/[.!?…]$/.test(descricao)) {
+      descricao = `${descricao}.`;
+    }
+  }
+
+  return {
+    tituloUsuario: truncarFraseLimpa(titulo || "Nova melhoria no app", 65),
+    descricaoUsuario: truncarFraseLimpa(descricao, 125),
+  };
+}
+
+/**
+ * Remove entregas repetidas sobre o mesmo tema mantendo a mais recente (primeiro item).
+ */
+export function deduplicarEntregasSimilares(
+  entregas: readonly EntregaStatusBruta[],
+): EntregaStatusBruta[] {
+  const resultado: EntregaStatusBruta[] = [];
+  const vistas = new Set<string>();
+
+  for (const entrega of entregas) {
+    const t = entrega.tituloBruto
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+    let chave = t.slice(0, 28);
+    if (t.includes("mercado pago") && t.includes("pix")) {
+      chave = t.includes("webhook") || t.includes("automatico") || t.includes("direto")
+        ? "tema:mp-pix-auto"
+        : "tema:mp-config";
+    } else if (t.includes("regras da partida")) {
+      chave = "tema:regras-partida";
+    } else if (t.includes("offline") && (t.includes("tela") || t.includes("pwa"))) {
+      chave = "tema:tela-offline";
+    } else if (t.includes("mensalista") || t.includes("mensalidade")) {
+      chave = "tema:mensalistas";
+    } else if (t.includes("mural") && t.includes("aviso")) {
+      chave = "tema:mural-avisos";
+    }
+
+    if (vistas.has(chave)) continue;
+    vistas.add(chave);
+    resultado.push(entrega);
+  }
+
+  return resultado;
+}
+
+/**
+ * Extrai os itens recentes de funcionalidades/melhorias registrados no STATUS.md,
+ * ignorando bastidores técnicos e limpando sobras de markdown.
  */
 export function extrairEntregasRecentesStatusMd(
   markdown: string,
@@ -134,35 +368,25 @@ export function extrairEntregasRecentesStatusMd(
 
     const matchBullet = linha.match(/^- \*\*([^*]+)\*\*:?\s*(.*)$/);
     if (matchBullet) {
-      const tituloLimpo = matchBullet[1]
-        .replace(/\s*\([^)]*\)\s*/g, " ")
-        .replace(/`?\[(?:CONCLU[IÍ]DO|EM ANDAMENTO)\]`?/gi, "")
-        .replace(/`/g, "")
+      const tituloLimpo = limparSobrasMarkdown(
+        matchBullet[1].replace(/\s*\([^)]*\)\s*/g, " "),
+      )
         .replace(/:\s*$/, "")
-        .replace(/\s+/g, " ")
         .trim();
 
-      const resumoLimpo = matchBullet[2]
-        .replace(/`?\[(?:CONCLU[IÍ]DO|EM ANDAMENTO)\]`?/gi, "")
-        .replace(/`[^`]+`/g, "")
-        .replace(/\*\*/g, "")
-        .replace(/\s*Validado com .*$/i, "")
+      const resumoLimpo = limparSobrasMarkdown(matchBullet[2])
         .replace(/^:\s*/, "")
-        .replace(/\s+/g, " ")
         .trim();
 
-      if (
-        !tituloLimpo ||
-        tituloLimpo.toLowerCase().includes("validação pós-edição")
-      ) {
+      if (!tituloLimpo || ehEntregaTecnicaInterna(tituloLimpo, resumoLimpo)) {
         entregaAtual = null;
         continue;
       }
 
       entregaAtual = {
         id: `item-${entregas.length + 1}`,
-        tituloBruto: tituloLimpo.slice(0, 120),
-        resumoBruto: resumoLimpo.slice(0, 320),
+        tituloBruto: truncarFraseLimpa(tituloLimpo, 120),
+        resumoBruto: truncarFraseLimpa(resumoLimpo, 260),
       };
       entregas.push(entregaAtual);
       continue;
@@ -170,19 +394,15 @@ export function extrairEntregasRecentesStatusMd(
 
     const matchSubBullet = linha.match(/^\s{2,}-\s+(.*)$/);
     if (matchSubBullet && entregaAtual) {
-      const textoLimpo = matchSubBullet[1]
-        .replace(/`[^`]+`/g, "")
-        .replace(/\*\*/g, "")
-        .replace(/\s*Validado com .*$/i, "")
-        .replace(/\(\s*\)/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      if (textoLimpo && !/^migration\s/i.test(textoLimpo)) {
+      const textoLimpo = limparSobrasMarkdown(matchSubBullet[1]);
+      if (
+        textoLimpo &&
+        !/^(?:migration|validado com|alterado\s)/i.test(textoLimpo)
+      ) {
         const combinado = entregaAtual.resumoBruto
           ? `${entregaAtual.resumoBruto} ${textoLimpo}`
           : textoLimpo;
-        entregaAtual.resumoBruto = combinado.slice(0, 320);
+        entregaAtual.resumoBruto = truncarFraseLimpa(combinado, 260);
       }
     }
   }
@@ -216,17 +436,43 @@ export function inferirCaminhoMenuLocal(texto: string): {
   publicoAlvo: "jogadores" | "gestao";
 } {
   const t = texto.toLowerCase();
-  if (t.includes("pix") && (t.includes("adm") || t.includes("financeiro"))) {
+
+  if (
+    t.includes("regras da partida") ||
+    t.includes("configura") ||
+    t.includes("bot whatsapp") ||
+    t.includes("lembrete") ||
+    t.includes("formas de pagamento") ||
+    (t.includes("mercado pago") &&
+      !t.includes("caixa mensal") &&
+      !t.includes("recibo"))
+  ) {
+    return { caminhoMenu: "Mais > Gestão > Configurações", publicoAlvo: "gestao" };
+  }
+  if (
+    t.includes("caixa mensal") ||
+    t.includes("mensalidade") ||
+    t.includes("financeiro") ||
+    t.includes("estorno") ||
+    (t.includes("pix") && (t.includes("adm") || t.includes("conferência") || t.includes("conferencia")))
+  ) {
     return { caminhoMenu: "Mais > Gestão > Financeiro", publicoAlvo: "gestao" };
   }
-  if (t.includes("comprovante") || t.includes("pagamento")) {
+  if (
+    t.includes("minha inscrição") ||
+    t.includes("minha inscricao") ||
+    t.includes("comprovante") ||
+    t.includes("crédito") ||
+    t.includes("credito") ||
+    t.includes("recibo")
+  ) {
     return { caminhoMenu: "Minha inscrição", publicoAlvo: "jogadores" };
+  }
+  if (t.includes("membros") || t.includes("mensalista")) {
+    return { caminhoMenu: "Mais > Gestão > Membros", publicoAlvo: "gestao" };
   }
   if (t.includes("sorteio") || t.includes("colete")) {
     return { caminhoMenu: "Mais > Gestão > Sorteio", publicoAlvo: "gestao" };
-  }
-  if (t.includes("configura") || t.includes("bot whatsapp") || t.includes("lembrete")) {
-    return { caminhoMenu: "Mais > Gestão > Configurações", publicoAlvo: "gestao" };
   }
   if (t.includes("feedback")) {
     return { caminhoMenu: "Mais > Feedback", publicoAlvo: "jogadores" };
@@ -244,7 +490,7 @@ export function inferirCaminhoMenuLocal(texto: string): {
 }
 
 /**
- * Monta título e mensagem prontos para publicação a partir dos itens marcados pelo Superadmin.
+ * Monta título e mensagem diretos ao ponto para publicação a partir dos itens marcados.
  */
 export function montarRascunhoNovidadeSelecionada(
   itens: SugestaoNovidadeItem[],
@@ -257,18 +503,15 @@ export function montarRascunhoNovidadeSelecionada(
     const unico = itens[0];
     return {
       titulo: unico.tituloUsuario.slice(0, 120),
-      mensagem: `${unico.descricaoUsuario}\nOnde acessar: ${unico.caminhoMenu}`.slice(
-        0,
-        1000,
-      ),
+      mensagem: `${unico.caminhoMenu}: ${unico.descricaoUsuario}`.slice(0, 1000),
     };
   }
 
   const linhas = itens.map(
-    (item) => `• ${item.tituloUsuario} (${item.caminhoMenu}): ${item.descricaoUsuario}`,
+    (item) => `• ${item.caminhoMenu} — ${item.tituloUsuario}: ${item.descricaoUsuario}`,
   );
   return {
-    titulo: `Novidades no Peneira FC (${itens.length} melhorias)`,
+    titulo: "Novidades no Peneira FC",
     mensagem: linhas.join("\n").slice(0, 1000),
   };
 }

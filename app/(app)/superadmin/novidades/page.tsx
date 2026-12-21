@@ -38,6 +38,10 @@ export default function SuperadminNovidadesPage() {
   const [fonteSugestoes, setFonteSugestoes] = useState<"ia" | "local" | null>(
     null,
   );
+  const [provedorSugestoes, setProvedorSugestoes] = useState<
+    "groq" | "openrouter" | "gemini" | "local" | null
+  >(null);
+  const [contadorRotacao, setContadorRotacao] = useState(0);
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
@@ -126,8 +130,12 @@ export default function SuperadminNovidadesPage() {
 
   async function analisarComIa() {
     setAnalisandoIa(true);
+    const rotacaoAtual = contadorRotacao;
+    setContadorRotacao((v) => v + 1);
     try {
-      const res = await fetch("/api/superadmin/comunicados/sugestoes");
+      const res = await fetch(
+        `/api/superadmin/comunicados/sugestoes?rotacao=${rotacaoAtual}`,
+      );
       const data = await res.json();
       if (!res.ok) {
         setToastTipo("erro");
@@ -140,6 +148,7 @@ export default function SuperadminNovidadesPage() {
         : [];
       setSugestoes(lista);
       setFonteSugestoes(data.fonte ?? "local");
+      setProvedorSugestoes(data.provedor ?? (data.fonte === "ia" ? "gemini" : "local"));
 
       const padrao = new Set(
         lista.filter((s) => s.selecionadoPadrao).map((s) => s.id),
@@ -209,8 +218,8 @@ export default function SuperadminNovidadesPage() {
               Sugerir novidades reais com IA
             </h2>
             <p className="mt-0.5 text-xs text-[#5a6270]">
-              Lê as entregas reais recentes, mapeia os menus oficiais do app e
-              deixa você marcar o que deseja publicar.
+              Alterna automaticamente entre Groq, OpenRouter e Gemini para gerar
+              avisos curtos, diretos e em linguagem simples com o caminho do menu.
             </p>
           </div>
           <button
@@ -230,7 +239,12 @@ export default function SuperadminNovidadesPage() {
               <span className="font-medium text-[#475569]">
                 Marque os itens para compor o rascunho ({selecionadas.size}/
                 {sugestoes.length})
-                {fonteSugestoes === "local" && " · modo local"}
+                {provedorSugestoes === "groq" && " · via Groq"}
+                {provedorSugestoes === "openrouter" && " · via OpenRouter"}
+                {provedorSugestoes === "gemini" && " · via Gemini"}
+                {(provedorSugestoes === "local" ||
+                  (!provedorSugestoes && fonteSugestoes === "local")) &&
+                  " · modo local"}
               </span>
               <div className="flex gap-2">
                 <button
