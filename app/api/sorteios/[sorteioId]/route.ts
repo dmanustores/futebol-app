@@ -8,6 +8,7 @@ import {
   jsonOk,
   obterPermissoesDoGrupo,
 } from "@/src/server/guards";
+import { sanitizarAvaliacaoPorPermissao } from "@/src/domain/sorteio/tipos";
 import { avaliarSorteioCompleto } from "@/src/server/sorteio";
 
 export async function GET(
@@ -31,16 +32,15 @@ export async function GET(
   if (!auth.ok) return auth.resposta;
 
   const permissoesGrupo = await obterPermissoesDoGrupo(jogo.grupo_id);
-  const podeGestao = temPermissaoGestao(
-    {
-      isSuperadmin: auth.dados.usuario.is_superadmin,
-      modoJogadorSimulado: ehModoJogadorSimulado(auth.dados.usuario),
-      papelAdm: Boolean(auth.dados.membro?.papel_adm),
-      papelFiscal: Boolean(auth.dados.membro?.papel_fiscal),
-      permissoes: permissoesGrupo,
-    },
-    "sorteio.gerenciar",
-  );
+  const ctxPerm = {
+    isSuperadmin: auth.dados.usuario.is_superadmin,
+    modoJogadorSimulado: ehModoJogadorSimulado(auth.dados.usuario),
+    papelAdm: Boolean(auth.dados.membro?.papel_adm),
+    papelFiscal: Boolean(auth.dados.membro?.papel_fiscal),
+    permissoes: permissoesGrupo,
+  };
+  const podeGestao = temPermissaoGestao(ctxPerm, "sorteio.gerenciar");
+  const podeVerEstrelas = temPermissaoGestao(ctxPerm, "sort.ver_estrelas");
 
   if (!podeGestao && s.status !== "confirmado" && s.status !== "desatualizado") {
     return jsonErro("sem_permissao", 403);
@@ -63,5 +63,5 @@ export async function GET(
     });
   }
 
-  return jsonOk(avaliacao);
+  return jsonOk(sanitizarAvaliacaoPorPermissao(avaliacao, podeVerEstrelas));
 }

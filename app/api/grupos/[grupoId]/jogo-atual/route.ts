@@ -4,13 +4,18 @@ import {
   ordenarFilaSuplentes,
   podeJogadorCancelar,
 } from "@/src/domain/inscricao";
+import {
+  avaliarElegibilidadeMensalista,
+  type StatusMensalidadeMembro,
+  type TipoCobrancaMembro,
+} from "@/src/domain/mensalidades";
 import { podeTrocarFormaPagamento } from "@/src/domain/pagamento";
 import {
   resolverPermissoesGrupo,
   temPermissaoGestao,
   temVisibilidadeJogador,
 } from "@/src/domain/permissoes";
-import { ehMesmoDiaNoFuso } from "@/src/domain/tempo";
+import { ehMesmoDiaNoFuso, obterPartesNoFuso } from "@/src/domain/tempo";
 import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import {
@@ -85,6 +90,8 @@ export async function GET(
     codigo_convite: podeVerCodigoConvite ? (grupo.codigo_convite ?? undefined) : undefined,
     chave_pix: incluirLista && !podeVerPixValor ? undefined : configGrupo.chave_pix,
     formas_pagamento_aceitas: configGrupo.formas_pagamento_aceitas,
+    mp_pix_ativo: Boolean(configGrupo.mp_pix_ativo),
+    mp_taxa_modo: configGrupo.mp_taxa_modo ?? "absorver",
     local_nome: configGrupo.local_nome,
     local_url: configGrupo.local_url,
     local_lat: configGrupo.local_lat,
@@ -264,13 +271,73 @@ export async function GET(
               | "pendente"
               | "pago"
               | "local"
-              | "contestado",
+              | "contestado"
+              | "mensalista",
             prazo_pagamento: minhaInscricao.prazo_pagamento,
           },
           agora,
           rodada.dataHoraPrazoPagamento,
         ),
     );
+
+    let minhaMensalidade: {
+      tipo_cobranca: TipoCobrancaMembro;
+      mensalidade_ativa: boolean;
+      ano: number;
+      mes: number;
+      valor: number | null;
+      dia_vencimento: number;
+      status: StatusMensalidadeMembro;
+      vencida: boolean;
+      em_aberto_no_prazo: boolean;
+    } | null = null;
+
+    if (membro && configGrupo.mensalidade_ativa) {
+      const tipoCobranca: TipoCobrancaMembro =
+        membro.tipo_cobranca === "mensalista" ? "mensalista" : "avulso";
+      const partesJogo = obterPartesNoFuso(new Date(jogo.data_hora), fuso);
+      let statusMens: StatusMensalidadeMembro = "pendente";
+
+      if (tipoCobranca === "mensalista") {
+        const { data: mensRow } = await getDb()
+          .from("mensalidades_membros")
+          .select("status")
+          .eq("grupo_id", grupoId)
+          .eq("membro_id", membro.id)
+          .eq("ano", partesJogo.ano)
+          .eq("mes", partesJogo.mes)
+          .maybeSingle();
+        if (
+          mensRow?.status === "pago" ||
+          mensRow?.status === "isento" ||
+          mensRow?.status === "pendente"
+        ) {
+          statusMens = mensRow.status;
+        }
+      }
+
+      const eleg = avaliarElegibilidadeMensalista({
+        mensalidadeAtiva: true,
+        tipoCobranca,
+        statusMensalidade: statusMens,
+        diaVencimento: configGrupo.dia_vencimento_mensalidade,
+        agora,
+        dataJogo: new Date(jogo.data_hora),
+        fuso,
+      });
+
+      minhaMensalidade = {
+        tipo_cobranca: tipoCobranca,
+        mensalidade_ativa: true,
+        ano: eleg.ano,
+        mes: eleg.mes,
+        valor: configGrupo.valor_mensalidade ?? null,
+        dia_vencimento: eleg.diaVencimento,
+        status: statusMens,
+        vencida: eleg.modo === "mensalidade_vencida",
+        em_aberto_no_prazo: eleg.mensalidadeEmAbertoNoPrazo,
+      };
+    }
 
     return jsonOk({
       grupo: grupoPayload,
@@ -291,9 +358,11 @@ export async function GET(
             id: membro.id,
             apelido: membro.apelido,
             posicao: membro.posicao,
+            tipo_cobranca: membro.tipo_cobranca ?? "avulso",
           }
         : null,
       minhaInscricao,
+      minhaMensalidade,
       meuCreditoDisponivel,
       ultimoPagamento: null,
       permissoes: {
@@ -426,6 +495,10 @@ export async function GET(
     contestado: boolean;
     motivo_contestacao: string | null;
     estornado: boolean;
+    origem?: "manual" | "mercadopago";
+    valor_bruto_mp?: number | null;
+    taxa_mp?: number;
+    valor_liquido_mp?: number | null;
   } | null = null;
 
   let creditoUtilizado: {
@@ -443,7 +516,7 @@ export async function GET(
       db
         .from("pagamentos")
         .select(
-          "id, valor, codigo_transacao, data_hora_pix, contestado, motivo_contestacao, estornado",
+          "id, valor, codigo_transacao, data_hora_pix, contestado, motivo_contestacao, estornado, origem, valor_bruto_mp, taxa_mp, valor_liquido_mp",
         )
         .eq("inscricao_id", minhaInscricao.id)
         .order("criado_em", { ascending: false })
@@ -464,6 +537,19 @@ export async function GET(
       ultimoPagamento = {
         ...pagRes.data,
         valor: Number(pagRes.data.valor),
+        origem:
+          pagRes.data.origem === "mercadopago" ? "mercadopago" : "manual",
+        valor_bruto_mp:
+          pagRes.data.valor_bruto_mp !== null &&
+          pagRes.data.valor_bruto_mp !== undefined
+            ? Number(pagRes.data.valor_bruto_mp)
+            : null,
+        taxa_mp: Number(pagRes.data.taxa_mp ?? 0),
+        valor_liquido_mp:
+          pagRes.data.valor_liquido_mp !== null &&
+          pagRes.data.valor_liquido_mp !== undefined
+            ? Number(pagRes.data.valor_liquido_mp)
+            : null,
       };
     }
 

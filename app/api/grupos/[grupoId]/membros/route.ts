@@ -27,14 +27,15 @@ export async function GET(
 
   const { ctxPerm } = auth.dados;
   const podeVerTelaMembros = temPermissaoGestao(ctxPerm, "tela.membros");
-  const podeVerEstrelas = podeVerTelaMembros;
+  const podeVerEstrelas =
+    podeVerTelaMembros && temPermissaoGestao(ctxPerm, "sort.ver_estrelas");
   const podeEditar = temPermissaoGestao(ctxPerm, "mem.editar");
   const podeAdmin = temPermissaoGestao(ctxPerm, "mem.admin");
 
   const { data, error } = await getDb()
     .from("membros")
     .select(
-      "id, usuario_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, status, criado_em, usuarios!inner(id, nome, telefone)",
+      "id, usuario_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, tipo_cobranca, status, criado_em, usuarios!inner(id, nome, telefone)",
     )
     .eq("grupo_id", grupoId)
     .eq("status", "ativo")
@@ -52,6 +53,7 @@ export async function GET(
         posicao: item.posicao,
         papel_adm: false,
         papel_fiscal: false,
+        tipo_cobranca: item.tipo_cobranca ?? "avulso",
         status: item.status,
         criado_em: item.criado_em,
         usuario: {
@@ -68,6 +70,7 @@ export async function GET(
       posicao: item.posicao,
       papel_adm: item.papel_adm,
       papel_fiscal: item.papel_adm ? false : item.papel_fiscal,
+      tipo_cobranca: item.tipo_cobranca ?? "avulso",
       status: item.status,
       criado_em: item.criado_em,
       usuario: {
@@ -75,7 +78,8 @@ export async function GET(
         nome: u.nome,
         telefone: u.telefone,
       },
-      estrelas: item.posicao === "goleiro" ? null : item.estrelas,
+      estrelas:
+        podeVerEstrelas && item.posicao !== "goleiro" ? item.estrelas : null,
     };
 
     return base;

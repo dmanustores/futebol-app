@@ -36,7 +36,7 @@ export function AcordeaoConfig({
         onClick={onToggle}
         className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-[#f8fafc] dark:hover:bg-[#0a1c3d]"
       >
-        <span className="flex min-w-0 items-center gap-2 text-xs font-extrabold text-[#1a1a2e] dark:text-white">
+        <span className="flex items-center gap-2 text-xs font-extrabold text-[#1a1a2e] dark:text-white">
           {aberto ? (
             <ChevronDown
               size={ICON_SIZE.sm}
@@ -52,11 +52,11 @@ export function AcordeaoConfig({
               aria-hidden="true"
             />
           )}
-          <span className="truncate">{titulo}</span>
+          <span>{titulo}</span>
         </span>
         {badge && (
           <span
-            className={`max-w-[55%] shrink-0 truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
               alertaErro
                 ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
                 : "bg-[#e8f4ff] text-[#0066e6] dark:bg-[#0d2147] dark:text-[#7fb3ff]"

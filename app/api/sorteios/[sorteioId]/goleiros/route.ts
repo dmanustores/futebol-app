@@ -1,7 +1,15 @@
-import { TODOS_TIMES } from "@/src/domain/sorteio/tipos";
+import {
+  TODOS_TIMES,
+  sanitizarAvaliacaoPorPermissao,
+} from "@/src/domain/sorteio/tipos";
 import { definirGoleirosSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoAcao,
+  jsonErro,
+  jsonOk,
+  verificarPermissaoAcaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
   avaliarSorteioCompleto,
@@ -109,5 +117,17 @@ export async function POST(
     },
   });
 
-  return jsonOk({ ok: true, ...avaliacao });
+  const podeVerEstrelas = verificarPermissaoAcaoMembro(
+    auth.dados.usuario,
+    auth.dados.membro,
+    auth.dados.permissoes,
+    "sort.ver_estrelas",
+  ).ok;
+
+  return jsonOk({
+    ok: true,
+    ...(avaliacao
+      ? sanitizarAvaliacaoPorPermissao(avaliacao, podeVerEstrelas)
+      : {}),
+  });
 }

@@ -7,14 +7,14 @@ import {
 export interface InscricaoParaTrocaPagamento {
   situacao: string;
   tipo: "titular" | "suplente";
-  status_pagamento: "pendente" | "pago" | "local" | "contestado";
+  status_pagamento: "pendente" | "pago" | "local" | "contestado" | "mensalista";
   prazo_pagamento: string | null;
 }
 
 /**
  * PRD 6.2 e 20:
  * A forma de pagamento pode ser trocada até o prazo de pagamento da própria inscrição.
- * Quem já enviou Pix pago não troca a forma de pagamento.
+ * Quem já enviou Pix pago ou é mensalista não troca a forma de pagamento.
  * Suplente ainda não promovido pode trocar livremente antes do prazo padrão.
  */
 export function podeTrocarFormaPagamento(
@@ -23,7 +23,12 @@ export function podeTrocarFormaPagamento(
   prazoPadrao: Date,
 ): boolean {
   if (inscricao.situacao !== "ativa") return false;
-  if (inscricao.status_pagamento === "pago") return false;
+  if (
+    inscricao.status_pagamento === "pago" ||
+    inscricao.status_pagamento === "mensalista"
+  ) {
+    return false;
+  }
 
   const prazoEfetivo = inscricao.prazo_pagamento
     ? new Date(inscricao.prazo_pagamento)
@@ -71,6 +76,7 @@ export interface ResumoFinanceiro {
   quantidadeLocal: number;
   quantidadePendentes: number;
   quantidadeContestados: number;
+  quantidadeMensalistas: number;
 }
 
 export function calcularResumoFinanceiro(
@@ -113,6 +119,9 @@ export function calcularResumoFinanceiro(
   const quantidadeContestados = titularesAtivos.filter(
     (i) => i.status_pagamento === "contestado",
   ).length;
+  const quantidadeMensalistas = titularesAtivos.filter(
+    (i) => i.status_pagamento === "mensalista",
+  ).length;
 
   return {
     totalPixArrecadado: Number(totalPixArrecadado.toFixed(2)),
@@ -122,6 +131,7 @@ export function calcularResumoFinanceiro(
     quantidadeLocal,
     quantidadePendentes,
     quantidadeContestados,
+    quantidadeMensalistas,
   };
 }
 

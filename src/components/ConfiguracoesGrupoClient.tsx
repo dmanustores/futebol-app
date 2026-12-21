@@ -44,6 +44,7 @@ import {
   GrupoDadosFields,
   type GrupoFormValores,
 } from "@/src/components/GrupoDadosFields";
+import { MercadoPagoConfigCard } from "@/src/components/MercadoPagoConfigCard";
 import {
   WhatsappBotConfigCard,
   type SubsecaoBot,
@@ -233,6 +234,13 @@ export function ConfiguracoesGrupoClient() {
           hora_sorteio: g.config?.hora_sorteio ?? "16:30",
           local_nome: g.config?.local_nome ?? "",
           local_url: g.config?.local_url ?? "",
+          mensalidade_ativa: Boolean(g.config?.mensalidade_ativa),
+          valor_mensalidade: g.config?.valor_mensalidade ?? null,
+          dia_vencimento_mensalidade: g.config?.dia_vencimento_mensalidade ?? 10,
+          mp_pix_ativo: Boolean(g.config?.mp_pix_ativo),
+          mp_cartao_ativo: Boolean(g.config?.mp_cartao_ativo),
+          mp_taxa_modo:
+            g.config?.mp_taxa_modo === "repassar" ? "repassar" : "absorver",
           local_lat: g.config?.local_lat ?? null,
           local_lng: g.config?.local_lng ?? null,
           tempo_partida_minutos: g.config?.tempo_partida_minutos ?? 10,
@@ -713,7 +721,7 @@ export function ConfiguracoesGrupoClient() {
                 </p>
               </section>
             ) : secaoEfetiva === null ? (
-              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <section className="grid grid-cols-2 gap-3 xl:grid-cols-3">
                 {cardsSecoes.map((card) => (
                   <button
                     key={card.id}
@@ -752,64 +760,71 @@ export function ConfiguracoesGrupoClient() {
             ) : (
               <>
                 {secaoEfetiva === "dados" && podeEditarDados && (
-                  <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-                    <form onSubmit={salvar} className="space-y-4">
-                      <GrupoDadosFields
-                        valores={form}
-                        onChange={setForm}
-                        disabled={salvando}
-                        idPrefixo="gestao-config-dados"
-                        secao="dados"
-                      />
+                  <form onSubmit={salvar} className="space-y-4">
+                    <GrupoDadosFields
+                      valores={form}
+                      onChange={setForm}
+                      disabled={salvando}
+                      idPrefixo="gestao-config-dados"
+                      secao="dados"
+                    />
 
-                      <div className="flex justify-end pt-2">
-                        <button
-                          type="submit"
-                          disabled={salvando}
-                          className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
-                        >
-                          {salvando ? "Salvando..." : "Salvar dados do grupo"}
-                        </button>
-                      </div>
-                    </form>
-                  </section>
+                    <button
+                      type="submit"
+                      disabled={salvando}
+                      className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                    >
+                      {salvando ? "Salvando..." : "Salvar dados do grupo"}
+                    </button>
+                  </form>
                 )}
 
                 {secaoEfetiva === "financeiro" && podeEditarDados && (
-                  <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-                    <form onSubmit={salvar} className="space-y-4">
-                      <GrupoDadosFields
-                        valores={form}
-                        onChange={setForm}
-                        disabled={salvando}
-                        idPrefixo="gestao-config-financeiro"
-                        secao="financeiro"
-                      />
+                  <form onSubmit={salvar} className="space-y-4">
+                    <GrupoDadosFields
+                      valores={form}
+                      onChange={setForm}
+                      disabled={salvando}
+                      idPrefixo="gestao-config-financeiro"
+                      secao="financeiro"
+                    />
 
-                      <div className="rounded-2xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-4 py-3 text-xs text-[#5a6270]">
-                        Novas formas de pagamento, valores e regras de
-                        recebimento do grupo poderão ser configurados nesta
-                        área.
-                      </div>
+                    <MercadoPagoConfigCard
+                      grupoId={grupoId}
+                      disabled={salvando}
+                      mpPixAtivo={Boolean(form.mp_pix_ativo)}
+                      mpCartaoAtivo={Boolean(form.mp_cartao_ativo)}
+                      mpTaxaModo={form.mp_taxa_modo ?? "absorver"}
+                      onChangeMpPixAtivo={(v) =>
+                        setForm((prev) => ({ ...prev, mp_pix_ativo: v }))
+                      }
+                      onChangeMpCartaoAtivo={(v) =>
+                        setForm((prev) => ({ ...prev, mp_cartao_ativo: v }))
+                      }
+                      onChangeMpTaxaModo={(m) =>
+                        setForm((prev) => ({ ...prev, mp_taxa_modo: m }))
+                      }
+                      onFeedback={(fb) => {
+                        if (fb.tipo === "ok") {
+                          setMensagem(fb.texto);
+                        } else {
+                          setErro(fb.texto);
+                        }
+                      }}
+                    />
 
-                      <div className="flex justify-end pt-2">
-                        <button
-                          type="submit"
-                          disabled={salvando}
-                          className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
-                        >
-                          {salvando
-                            ? "Salvando..."
-                            : "Salvar dados financeiros"}
-                        </button>
-                      </div>
-                    </form>
-                  </section>
+                    <button
+                      type="submit"
+                      disabled={salvando}
+                      className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+                    >
+                      {salvando ? "Salvando..." : "Salvar dados financeiros"}
+                    </button>
+                  </form>
                 )}
 
                 {secaoEfetiva === "lista" && (
-                  <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-                    <form onSubmit={salvarListaEConvidados} className="space-y-4">
+                  <form onSubmit={salvarListaEConvidados} className="space-y-2.5">
                       {!podeEditar && (
                         <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
                           Como FISCAL, você pode ajustar as regras de suplentes e
@@ -846,7 +861,7 @@ export function ConfiguracoesGrupoClient() {
                         return (
                           <AcordeaoConfig
                             titulo="Suplentes, convidados e crédito"
-                            badge={`${regrasAtivas}/${regrasTotal} ativas`}
+                            badge={`${regrasAtivas}/${regrasTotal}`}
                             aberto={acordeaoSuplentesAberto}
                             onToggle={() =>
                               setAcordeaoSuplentesAberto((prev) => !prev)
@@ -964,11 +979,11 @@ export function ConfiguracoesGrupoClient() {
                       })()}
 
                       {(podeEditar || podeConfigurarConvidados) && (
-                        <div className="flex justify-end pt-2">
+                        <div className="pt-1.5">
                           <button
                             type="submit"
                             disabled={salvando || salvandoConvidados}
-                            className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60 sm:w-auto"
+                            className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
                           >
                             {salvando || salvandoConvidados
                               ? "Salvando..."
@@ -977,7 +992,6 @@ export function ConfiguracoesGrupoClient() {
                         </div>
                       )}
                     </form>
-                  </section>
                 )}
 
                 {secaoEfetiva === "partida" && podeEditarPartida && (

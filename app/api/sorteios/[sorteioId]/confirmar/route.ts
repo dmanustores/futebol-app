@@ -1,8 +1,14 @@
 import { after } from "next/server";
+import { sanitizarAvaliacaoPorPermissao } from "@/src/domain/sorteio/tipos";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { confirmarSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoAcao,
+  jsonErro,
+  jsonOk,
+  verificarPermissaoAcaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
 import {
@@ -191,18 +197,29 @@ export async function POST(
     await executarPosConfirmacao();
   }
 
+  const podeVerEstrelas = verificarPermissaoAcaoMembro(
+    auth.dados.usuario,
+    auth.dados.membro,
+    auth.dados.permissoes,
+    "sort.ver_estrelas",
+  ).ok;
+  const avaliacaoSanitizada = sanitizarAvaliacaoPorPermissao(
+    avaliacao,
+    podeVerEstrelas,
+  );
+
   return jsonOk({
     ok: true,
     sorteio: {
-      ...avaliacao.sorteio,
+      ...avaliacaoSanitizada.sorteio,
       status: "confirmado",
       justificativa_repeticao: justificativa,
       confirmado_por: auth.dados.usuario.id,
       confirmado_em: agora,
     },
-    alocacoes: avaliacao.alocacoes,
-    validacaoDura: avaliacao.validacaoDura,
-    penalidades: avaliacao.penalidades,
-    repeticao: avaliacao.repeticao,
+    alocacoes: avaliacaoSanitizada.alocacoes,
+    validacaoDura: avaliacaoSanitizada.validacaoDura,
+    penalidades: avaliacaoSanitizada.penalidades,
+    repeticao: avaliacaoSanitizada.repeticao,
   });
 }

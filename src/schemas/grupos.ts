@@ -172,6 +172,12 @@ export interface GrupoConfigDados {
   vagas_suplentes?: number;
   promover_suplente_antes_prazo?: boolean;
   credito_cancelamento_ativo?: boolean;
+  mensalidade_ativa?: boolean;
+  valor_mensalidade?: number | null;
+  dia_vencimento_mensalidade?: number;
+  mp_pix_ativo?: boolean;
+  mp_cartao_ativo?: boolean;
+  mp_taxa_modo?: "absorver" | "repassar";
   convidados_ativo?: boolean;
   convidados_limite_por_membro?: number | null;
   whatsapp_bot_ativo?: boolean;
@@ -396,6 +402,27 @@ export const camposConfigGrupoSchema = z.object({
     .default(3),
   promover_suplente_antes_prazo: z.boolean().optional().default(false),
   credito_cancelamento_ativo: z.boolean().optional().default(true),
+  mensalidade_ativa: z.boolean().optional().default(false),
+  valor_mensalidade: z
+    .union([
+      z.number().min(0, "Valor da mensalidade inválido.").max(2000, "Valor da mensalidade muito alto."),
+      z.null(),
+    ])
+    .optional()
+    .default(null),
+  dia_vencimento_mensalidade: z
+    .number()
+    .int("Informe um dia inteiro entre 1 e 28.")
+    .min(1, "Dia mínimo é 1.")
+    .max(28, "Dia máximo é 28.")
+    .optional()
+    .default(10),
+  mp_pix_ativo: z.boolean().optional().default(false),
+  mp_cartao_ativo: z.boolean().optional().default(false),
+  mp_taxa_modo: z
+    .enum(["absorver", "repassar"])
+    .optional()
+    .default("absorver"),
   convidados_ativo: z.boolean().optional().default(true),
   convidados_limite_por_membro: z
     .union([z.number().int().min(1, "Limite mínimo é 1.").max(5, "Limite máximo é 5."), z.null()])
@@ -731,6 +758,36 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       ? obj.credito_cancelamento_ativo
       : true;
 
+  const mensalidadeAtiva =
+    typeof obj.mensalidade_ativa === "boolean" ? obj.mensalidade_ativa : false;
+
+  let valorMensalidade: number | null = null;
+  if (
+    typeof obj.valor_mensalidade === "number" &&
+    Number.isFinite(obj.valor_mensalidade) &&
+    obj.valor_mensalidade >= 0 &&
+    obj.valor_mensalidade <= 2000
+  ) {
+    valorMensalidade = Math.round(obj.valor_mensalidade * 100) / 100;
+  }
+
+  let diaVencimentoMensalidade = 10;
+  if (
+    typeof obj.dia_vencimento_mensalidade === "number" &&
+    Number.isInteger(obj.dia_vencimento_mensalidade) &&
+    obj.dia_vencimento_mensalidade >= 1 &&
+    obj.dia_vencimento_mensalidade <= 28
+  ) {
+    diaVencimentoMensalidade = obj.dia_vencimento_mensalidade;
+  }
+
+  const mpPixAtivo =
+    typeof obj.mp_pix_ativo === "boolean" ? obj.mp_pix_ativo : false;
+  const mpCartaoAtivo =
+    typeof obj.mp_cartao_ativo === "boolean" ? obj.mp_cartao_ativo : false;
+  const mpTaxaModo: "absorver" | "repassar" =
+    obj.mp_taxa_modo === "repassar" ? "repassar" : "absorver";
+
   const convidadosAtivo =
     typeof obj.convidados_ativo === "boolean" ? obj.convidados_ativo : true;
 
@@ -921,6 +978,12 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     vagas_suplentes: vagasSuplentes,
     promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,
     credito_cancelamento_ativo: creditoCancelamentoAtivo,
+    mensalidade_ativa: mensalidadeAtiva,
+    valor_mensalidade: valorMensalidade,
+    dia_vencimento_mensalidade: diaVencimentoMensalidade,
+    mp_pix_ativo: mpPixAtivo,
+    mp_cartao_ativo: mpCartaoAtivo,
+    mp_taxa_modo: mpTaxaModo,
     convidados_ativo: convidadosAtivo,
     convidados_limite_por_membro: convidadosLimite,
     whatsapp_bot_ativo: Boolean(obj.whatsapp_bot_ativo),

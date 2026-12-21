@@ -42,6 +42,9 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   jogadores_linha_por_time: 4,
   vagas_suplentes: 5,
   retencao_logs_dias: 30,
+  mensalidade_ativa: false,
+  valor_mensalidade: null,
+  dia_vencimento_mensalidade: 10,
 };
 
 export type SecaoCamposGrupo =
@@ -196,8 +199,6 @@ export function GrupoDadosFields({
     valores.formas_pagamento_aceitas.length > 0
       ? valores.formas_pagamento_aceitas
       : FORMAS_PAGAMENTO_PADRAO;
-  const diaJogoLabel =
-    valores.dia_jogo !== null ? formatarDiaSemana(valores.dia_jogo) : null;
   const qtdTimes = valores.quantidade_times ?? 3;
   const letrasLabel =
     qtdTimes === 2 ? "A e B" : qtdTimes === 4 ? "A, B, C e D" : "A, B e C";
@@ -447,16 +448,20 @@ export function GrupoDadosFields({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {(
             [
-              { id: "pix", label: "Pix", desc: "Com comprovante" },
+              {
+                id: "pix",
+                label: "Pix manual",
+                desc: "Taxa 0% · com comprovante",
+              },
               {
                 id: "dinheiro",
                 label: "Dinheiro no local",
-                desc: "Pago na hora",
+                desc: "Taxa 0% · pago na hora",
               },
               {
                 id: "cartao",
-                label: "Cartão de crédito no local",
-                desc: "Pago na hora",
+                label: "Cartão no local",
+                desc: "Taxa 0% no app · pago na hora",
               },
             ] as const
           ).map((op) => {
@@ -800,27 +805,11 @@ export function GrupoDadosFields({
     </>
   );
 
-  const badgeAjustes = [
-    valores.nome.trim() || "Sem nome",
-    diaJogoLabel ? diaJogoLabel.split("-")[0] : null,
-    valores.hora_jogo || null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const badgeLocal =
-    valores.local_nome.trim() ||
-    (valores.local_url ? "Mapa definido" : "Não definido");
-
-  const badgeFinanceiro = `${formasSelecionadas.length} ${
-    formasSelecionadas.length === 1 ? "forma" : "formas"
-  }${aceitaPix ? ` · Pix ${prazoPixAtual}` : ""}`;
-
-  const badgeTimes = `${qtdTimes} times · ${titularesAtual} tit.${
-    suplentesAtual > 0 ? ` + ${suplentesAtual} sup.` : ""
-  }`;
-
-  const badgeHorariosLista = `${valores.dias_abertura_lista ?? 3}d antes · Fecha ${horaFechamentoAtual}`;
+  const badgeAjustes = "5 itens";
+  const badgeLocal = "2 itens";
+  const badgeFinanceiro = aceitaPix ? "3 itens" : "2 itens";
+  const badgeTimes = "3 itens";
+  const badgeHorariosLista = "3 itens";
 
   return (
     <>
@@ -862,6 +851,99 @@ export function GrupoDadosFields({
           >
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {blocoDadosFinanceiros}
+            </div>
+          </AcordeaoConfig>
+
+          <AcordeaoConfig
+            titulo="Mensalistas (Mensalidade)"
+            badge={valores.mensalidade_ativa ? "Ativo" : "Desativado"}
+            aberto={estaAberto("mensalistas")}
+            onToggle={() => alternarAcordeao("mensalistas")}
+          >
+            <div className="space-y-3">
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs dark:border-[#1c3259] dark:bg-[#07152e]">
+                <div>
+                  <span className="block font-semibold text-[#1a1a2e] dark:text-[#f1f5f9]">
+                    Habilitar mensalistas no grupo
+                  </span>
+                  <span className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                    Separa membros entre Mensalistas e Avulsos e controla o pagamento mensal.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(valores.mensalidade_ativa)}
+                  disabled={disabled}
+                  onChange={(e) =>
+                    atualizar("mensalidade_ativa", e.target.checked)
+                  }
+                  className="h-4 w-4 rounded border-[#cbd5e1] accent-[#0066e6]"
+                />
+              </label>
+
+              {valores.mensalidade_ativa && (
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor={`${idPrefixo}-valor-mensalidade`}
+                      className="mb-1 block text-xs font-semibold text-[#1a1a2e] dark:text-[#f1f5f9]"
+                    >
+                      Valor da mensalidade (R$)
+                    </label>
+                    <input
+                      id={`${idPrefixo}-valor-mensalidade`}
+                      type="number"
+                      min={0}
+                      max={2000}
+                      step="0.01"
+                      inputMode="decimal"
+                      disabled={disabled}
+                      value={
+                        valores.valor_mensalidade !== null &&
+                        valores.valor_mensalidade !== undefined
+                          ? String(valores.valor_mensalidade)
+                          : ""
+                      }
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        if (!raw) {
+                          atualizar("valor_mensalidade", null);
+                          return;
+                        }
+                        const num = Number(raw);
+                        if (Number.isFinite(num) && num >= 0 && num <= 2000) {
+                          atualizar("valor_mensalidade", num);
+                        }
+                      }}
+                      placeholder="Ex.: 50.00"
+                      className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor={`${idPrefixo}-dia-vencimento`}
+                      className="mb-1 block text-xs font-semibold text-[#1a1a2e] dark:text-[#f1f5f9]"
+                    >
+                      Dia de vencimento no mês
+                    </label>
+                    <CampoNumeroEditavel
+                      id={`${idPrefixo}-dia-vencimento`}
+                      valor={valores.dia_vencimento_mensalidade ?? 10}
+                      padrao={10}
+                      min={1}
+                      max={28}
+                      disabled={disabled}
+                      onChangeNumero={(n) =>
+                        atualizar("dia_vencimento_mensalidade", n)
+                      }
+                    />
+                    <p className="mt-1 text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                      Após esse dia, mensalista em aberto precisa quitar o mês ou optar pelo avulso.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </AcordeaoConfig>
         </div>

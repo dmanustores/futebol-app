@@ -65,6 +65,18 @@ interface JogoAtualResponse {
     id: string;
     apelido: string;
     posicao: "linha" | "goleiro";
+    tipo_cobranca?: "avulso" | "mensalista";
+  } | null;
+  minhaMensalidade?: {
+    tipo_cobranca: "avulso" | "mensalista";
+    mensalidade_ativa: boolean;
+    ano: number;
+    mes: number;
+    valor: number | null;
+    dia_vencimento: number;
+    status: "pendente" | "pago" | "isento";
+    vencida: boolean;
+    em_aberto_no_prazo: boolean;
   } | null;
   minhaInscricao: {
     id: string;
@@ -119,8 +131,14 @@ interface LinhaInscricao {
   ordem: number;
   tipo: "titular" | "suplente";
   posicao: "linha" | "goleiro";
-  forma_pagamento: "pix" | "dinheiro" | "cartao" | null;
-  status_pagamento: "pendente" | "pago" | "local" | "contestado" | null;
+  forma_pagamento: "pix" | "dinheiro" | "cartao" | "mensalidade" | null;
+  status_pagamento:
+    | "pendente"
+    | "pago"
+    | "local"
+    | "contestado"
+    | "mensalista"
+    | null;
   prazo_pagamento?: string | null;
   com_advertencia?: boolean;
   eh_convidado?: boolean;
@@ -150,6 +168,10 @@ const BADGE_PAGAMENTO: Record<
   contestado: {
     texto: "Contestado",
     classe: "bg-red-100 text-red-700",
+  },
+  mensalista: {
+    texto: "Mensalista",
+    classe: "bg-emerald-100 text-emerald-800",
   },
 };
 
@@ -362,10 +384,14 @@ export function ListaJogoClient() {
       : formasAceitas[0];
     setProcessandoPresenca(true);
     try {
+      const optarAvulso = Boolean(dadosJogo.minhaMensalidade?.vencida);
       const res = await fetch(`/api/jogos/${dadosJogo.jogo.id}/inscricoes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ forma_pagamento: formaEnvio }),
+        body: JSON.stringify({
+          forma_pagamento: formaEnvio,
+          ...(optarAvulso ? { optar_avulso: true } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -1154,7 +1180,7 @@ export function ListaJogoClient() {
         : titulares.map((t, i) => {
             const iconePag = !podeVerStatusPgto
               ? ""
-              : t.status_pagamento === "pago"
+              : t.status_pagamento === "pago" || t.status_pagamento === "mensalista"
                 ? " ✅"
                 : t.status_pagamento === "local"
                   ? " 💵"
@@ -1566,6 +1592,31 @@ export function ListaJogoClient() {
                 !dadosJogo.minhaInscricao &&
                 jogo.status === "aberto" && (
                   <div className="space-y-2.5">
+                    {dadosJogo.minhaMensalidade?.tipo_cobranca === "mensalista" &&
+                      dadosJogo.minhaMensalidade.vencida && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200">
+                          <p className="font-bold">
+                            Mensalidade de{" "}
+                            {String(dadosJogo.minhaMensalidade.mes).padStart(2, "0")}/
+                            {dadosJogo.minhaMensalidade.ano} vencida (dia{" "}
+                            {dadosJogo.minhaMensalidade.dia_vencimento}).
+                          </p>
+                          <p className="mt-0.5">
+                            Quite a mensalidade com o ADM ou confirme abaixo para entrar como{" "}
+                            <strong>avulso</strong> neste jogo.
+                          </p>
+                        </div>
+                      )}
+
+                    {dadosJogo.minhaMensalidade?.tipo_cobranca === "mensalista" &&
+                      !dadosJogo.minhaMensalidade.vencida &&
+                      dadosJogo.minhaMensalidade.em_aberto_no_prazo && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                          Mensalidade do mês em aberto (vence dia{" "}
+                          {dadosJogo.minhaMensalidade.dia_vencimento}). Você já pode entrar na lista como mensalista.
+                        </div>
+                      )}
+
                     {dadosJogo.meuCreditoDisponivel ? (
                       <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900 dark:border-emerald-300/40 dark:bg-emerald-500/20 dark:text-emerald-100">
                         <strong className="font-extrabold text-emerald-800 dark:text-emerald-200">
@@ -1577,7 +1628,8 @@ export function ListaJogoClient() {
                         </strong>{" "}
                         será abatido automaticamente ao confirmar sua presença.
                       </div>
-                    ) : (
+                    ) : dadosJogo.minhaMensalidade?.tipo_cobranca === "mensalista" &&
+                      !dadosJogo.minhaMensalidade.vencida ? null : (
                       (() => {
                         const formasAceitas = dadosJogo.grupo
                           .formas_pagamento_aceitas?.length
@@ -1643,9 +1695,14 @@ export function ListaJogoClient() {
                     >
                       {processandoPresenca
                         ? "Confirmando..."
-                        : dadosJogo.meuCreditoDisponivel
-                          ? "✓ Vou jogar (usar crédito)"
-                          : "✓ Vou jogar"}
+                        : dadosJogo.minhaMensalidade?.tipo_cobranca === "mensalista" &&
+                            dadosJogo.minhaMensalidade.vencida
+                          ? "✓ Entrar como Avulso"
+                          : dadosJogo.minhaMensalidade?.tipo_cobranca === "mensalista"
+                            ? "✓ Vou jogar (Mensalista)"
+                            : dadosJogo.meuCreditoDisponivel
+                              ? "✓ Vou jogar (usar crédito)"
+                              : "✓ Vou jogar"}
                     </button>
                   </div>
                 )}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { PixMercadoPagoCard } from "@/src/components/PixMercadoPagoCard";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { PageContainer } from "@/src/components/PageContainer";
@@ -34,8 +35,8 @@ interface TitularListaItem {
   convidado_por_membro_id: string | null;
   convidado_por_apelido: string | null;
   tipo: "titular" | "suplente";
-  forma_pagamento: "pix" | "dinheiro" | "cartao";
-  status_pagamento: "pendente" | "pago" | "local" | "contestado";
+  forma_pagamento: "pix" | "dinheiro" | "cartao" | "mensalidade";
+  status_pagamento: "pendente" | "pago" | "local" | "contestado" | "mensalista";
   apelido: string;
 }
 
@@ -46,6 +47,8 @@ interface JogoAtualResponse {
     fuso: string;
     chave_pix?: string;
     formas_pagamento_aceitas?: Array<"pix" | "dinheiro" | "cartao">;
+    mp_pix_ativo?: boolean;
+    mp_taxa_modo?: "absorver" | "repassar";
     plano?: PlanoGrupo;
   };
   jogo: {
@@ -71,8 +74,8 @@ interface JogoAtualResponse {
     tipo: "titular" | "suplente";
     ordem: number;
     posicao: "linha" | "goleiro";
-    forma_pagamento: "pix" | "dinheiro" | "cartao";
-    status_pagamento: "pendente" | "pago" | "local" | "contestado";
+    forma_pagamento: "pix" | "dinheiro" | "cartao" | "mensalidade";
+    status_pagamento: "pendente" | "pago" | "local" | "contestado" | "mensalista";
     prazo_pagamento: string | null;
     promovido_em?: string | null;
     com_advertencia?: boolean;
@@ -87,6 +90,10 @@ interface JogoAtualResponse {
     contestado: boolean;
     motivo_contestacao: string | null;
     estornado: boolean;
+    origem?: "manual" | "mercadopago";
+    valor_bruto_mp?: number | null;
+    taxa_mp?: number;
+    valor_liquido_mp?: number | null;
   } | null;
   creditoUtilizado?: {
     id: string;
@@ -841,13 +848,15 @@ export function MinhaInscricaoClient() {
                     (
                     {inscricao.pago_com_credito
                       ? "Pago com crédito"
-                      : inscricao.status_pagamento === "local"
-                        ? "Pagamento no local"
-                        : inscricao.status_pagamento === "pago"
-                          ? "Pago (Pix)"
-                          : inscricao.status_pagamento === "contestado"
-                            ? "Comprovante contestado"
-                            : "Pendente"}
+                      : inscricao.status_pagamento === "mensalista"
+                        ? "Coberto pela mensalidade"
+                        : inscricao.status_pagamento === "local"
+                          ? "Pagamento no local"
+                          : inscricao.status_pagamento === "pago"
+                            ? "Pago (Pix)"
+                            : inscricao.status_pagamento === "contestado"
+                              ? "Comprovante contestado"
+                              : "Pendente"}
                     )
                   </p>
                   {inscricao.tipo === "titular" &&
@@ -975,20 +984,40 @@ export function MinhaInscricaoClient() {
                 {inscricao.status_pagamento === "pago" &&
                   !inscricao.pago_com_credito &&
                   ultimoPag && (
-                  <div className="rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] p-3.5 text-xs text-[#5a6270]">
-                    <p className="font-bold text-[#1a1a2e]">
-                      Comprovante Pix registrado
+                  <div className="rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] p-3.5 text-xs text-[#5a6270] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]">
+                    <p className="font-bold text-[#1a1a2e] dark:text-white">
+                      {ultimoPag.origem === "mercadopago"
+                        ? "Pago via Mercado Pago (Pix automático)"
+                        : "Comprovante Pix registrado"}
                     </p>
                     <p className="mt-1">
                       Código:{" "}
-                      <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-[#1a1a2e]">
+                      <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-[#1a1a2e] dark:bg-[#0b1e42] dark:text-white">
                         {ultimoPag.codigo_transacao}
                       </code>
                     </p>
                     <p className="mt-0.5">
                       Data/hora:{" "}
-                      {formatarDataHoraFuso(ultimoPag.data_hora_pix, fuso)} · R${" "}
-                      {ultimoPag.valor.toFixed(2).replace(".", ",")}
+                      {formatarDataHoraFuso(ultimoPag.data_hora_pix, fuso)} · Pago:{" "}
+                      <strong>
+                        R${" "}
+                        {(ultimoPag.valor_bruto_mp ?? ultimoPag.valor)
+                          .toFixed(2)
+                          .replace(".", ",")}
+                      </strong>
+                      {ultimoPag.origem === "mercadopago" &&
+                        (ultimoPag.taxa_mp ?? 0) > 0 && (
+                          <>
+                            {" "}
+                            (Taxa MP: R${" "}
+                            {(ultimoPag.taxa_mp ?? 0).toFixed(2).replace(".", ",")} ·
+                            Líquido: R${" "}
+                            {(ultimoPag.valor_liquido_mp ?? ultimoPag.valor)
+                              .toFixed(2)
+                              .replace(".", ",")}
+                            )
+                          </>
+                        )}
                     </p>
                     {ultimoPag.estornado && (
                       <p className="mt-1 font-semibold text-amber-700">
@@ -1040,6 +1069,25 @@ export function MinhaInscricaoClient() {
                       </div>
                     );
                   })()}
+
+                {/* Pix automático via Mercado Pago (quando ativo no grupo) */}
+                {dados.grupo.mp_pix_ativo &&
+                  dados.jogo &&
+                  inscricao.forma_pagamento === "pix" &&
+                  (inscricao.status_pagamento === "pendente" ||
+                    inscricao.status_pagamento === "contestado") && (
+                    <PixMercadoPagoCard
+                      inscricaoId={inscricao.id}
+                      valorJogo={dados.jogo.valor}
+                      taxaModo={dados.grupo.mp_taxa_modo ?? "absorver"}
+                      titularesPendentes={titularesPendentesElegiveis}
+                      onPago={() => {
+                        setToastTipo("sucesso");
+                        setToastMsg("Pagamento Pix confirmado automaticamente!");
+                        void carregar(grupoId);
+                      }}
+                    />
+                  )}
 
                 {/* Formulário de envio de comprovante Pix */}
                 {inscricao.forma_pagamento === "pix" &&

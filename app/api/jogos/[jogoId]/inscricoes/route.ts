@@ -2,7 +2,14 @@ import { after } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { calcularPrazoPagamentoPromocao } from "@/src/domain/inscricao";
 import {
+  avaliarElegibilidadeMensalista,
+  type StatusMensalidadeMembro,
+  type TipoCobrancaMembro,
+} from "@/src/domain/mensalidades";
+import { obterPartesNoFuso } from "@/src/domain/tempo";
+import {
   calcularLimitesListaGrupo,
+  extrairConfigGrupo,
   normalizarFormasPagamentoAceitas,
 } from "@/src/schemas/grupos";
 import { criarInscricaoSchema } from "@/src/schemas/jogos";
@@ -184,12 +191,68 @@ export async function POST(
   }
 
   const grupo = tick.grupo;
+  const configGrupo = extrairConfigGrupo(grupo?.config);
+  const fusoGrupo = grupo?.fuso || "America/Sao_Paulo";
+
+  const { data: membroCobrancaRow } = await db
+    .from("membros")
+    .select("tipo_cobranca")
+    .eq("id", membroAlvoId)
+    .maybeSingle();
+
+  const tipoCobrancaMembro = (
+    membroCobrancaRow?.tipo_cobranca === "mensalista" ? "mensalista" : "avulso"
+  ) as TipoCobrancaMembro;
+
+  let formaPagamentoEfetiva: "pix" | "dinheiro" | "cartao" | "mensalidade" =
+    parsed.data.forma_pagamento;
+  let entradaComoMensalista = false;
+
+  if (
+    configGrupo.mensalidade_ativa &&
+    tipoCobrancaMembro === "mensalista" &&
+    !parsed.data.optar_avulso
+  ) {
+    const dataJogo = new Date(jogo.data_hora);
+    const partesJogo = obterPartesNoFuso(dataJogo, fusoGrupo);
+    const { data: mensalidadeRow } = await db
+      .from("mensalidades_membros")
+      .select("status")
+      .eq("grupo_id", jogo.grupo_id)
+      .eq("membro_id", membroAlvoId)
+      .eq("ano", partesJogo.ano)
+      .eq("mes", partesJogo.mes)
+      .maybeSingle();
+
+    const elegibilidade = avaliarElegibilidadeMensalista({
+      mensalidadeAtiva: true,
+      tipoCobranca: tipoCobrancaMembro,
+      statusMensalidade: (mensalidadeRow?.status ?? "pendente") as StatusMensalidadeMembro,
+      diaVencimento: configGrupo.dia_vencimento_mensalidade,
+      agora,
+      dataJogo,
+      fuso: fusoGrupo,
+    });
+
+    if (elegibilidade.modo === "mensalidade_vencida") {
+      return jsonErro(
+        `Sua mensalidade de ${String(elegibilidade.mes).padStart(2, "0")}/${elegibilidade.ano} venceu no dia ${elegibilidade.diaVencimento}. Quite a mensalidade ou opte por pagar como avulso neste jogo.`,
+        403,
+        "mensalidade_vencida",
+      );
+    }
+
+    if (elegibilidade.modo === "mensalista_liberado") {
+      formaPagamentoEfetiva = "mensalidade";
+      entradaComoMensalista = true;
+    }
+  }
 
   const formasAceitas = normalizarFormasPagamentoAceitas(
     (grupo?.config as Record<string, unknown> | undefined)
       ?.formas_pagamento_aceitas,
   );
-  if (!formasAceitas.includes(parsed.data.forma_pagamento)) {
+  if (!entradaComoMensalista && !formasAceitas.includes(parsed.data.forma_pagamento)) {
     return jsonErro(
       "Esta forma de pagamento não está habilitada neste grupo.",
       400,
@@ -200,7 +263,7 @@ export async function POST(
   const rodada = calcularRodadaAtual(
     new Date(jogo.data_hora),
     grupo?.config,
-    grupo?.fuso || "America/Sao_Paulo",
+    fusoGrupo,
   );
 
   const aposPrazoPagamento =
@@ -215,7 +278,7 @@ export async function POST(
   const { data: resultado, error: erroRpc } = await db.rpc("inscrever", {
     p_jogo_id: jogoId,
     p_membro_id: membroAlvoId,
-    p_forma_pagamento: parsed.data.forma_pagamento,
+    p_forma_pagamento: formaPagamentoEfetiva,
     p_prazo_pagamento: prazoPagamentoInscricao.toISOString(),
     p_apos_prazo_pagamento: aposPrazoPagamento,
   });
@@ -262,16 +325,18 @@ export async function POST(
   let statusPagamentoFinal = res.status_pagamento;
   let creditoUtilizadoId: string | null = null;
 
-  // Verifica se o membro possui crédito disponível no grupo para abater automaticamente
-  const { data: creditoDisp } = await db
-    .from("creditos_membros")
-    .select("id, valor")
-    .eq("grupo_id", jogo.grupo_id)
-    .eq("membro_id", membroAlvoId)
-    .eq("status", "disponivel")
-    .order("criado_em", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  // Mensalista não consome nem gera crédito de cancelamento avulso
+  const { data: creditoDisp } = !entradaComoMensalista
+    ? await db
+        .from("creditos_membros")
+        .select("id, valor")
+        .eq("grupo_id", jogo.grupo_id)
+        .eq("membro_id", membroAlvoId)
+        .eq("status", "disponivel")
+        .order("criado_em", { ascending: true })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
 
   if (creditoDisp && res.inscricao_id) {
     const { data: creditoConsumido } = await db

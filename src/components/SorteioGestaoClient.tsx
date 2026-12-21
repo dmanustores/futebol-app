@@ -119,6 +119,7 @@ interface SorteioGestaoResponse {
     podeLiberarIncompleto: boolean;
     podeGerarSorteio?: boolean;
     podeConfirmarOuExtras?: boolean;
+    podeVerEstrelas?: boolean;
     podeEstrelasConvidado?: boolean;
     podeEditarColetes?: boolean;
     podeExcluirColetes?: boolean;
@@ -685,8 +686,11 @@ export function SorteioGestaoClient() {
   const podeConfirmarOuExtras = Boolean(
     permsApi?.podeConfirmarOuExtras ?? podeGestaoTela,
   );
+  const podeVerEstrelas = Boolean(
+    permsApi?.podeVerEstrelas ?? podeGestaoTela,
+  );
   const podeEstrelasConvidado = Boolean(
-    permsApi?.podeEstrelasConvidado ?? podeGestaoTela,
+    podeVerEstrelas && (permsApi?.podeEstrelasConvidado ?? podeGestaoTela),
   );
   const podeEditarColetes = Boolean(
     permsApi?.podeEditarColetes ?? podeGestaoTela,
@@ -816,7 +820,8 @@ export function SorteioGestaoClient() {
                 </h2>
                 <p className="mt-0.5 text-xs text-[#5a6270]">
                   {obterNomeTime(jogadorParaTrocar.time, dados.nomesTimes)}
-                  {jogadorParaTrocar.papel === "linha" &&
+                  {podeVerEstrelas &&
+                  jogadorParaTrocar.papel === "linha" &&
                   jogadorParaTrocar.estrelas
                     ? ` · ${jogadorParaTrocar.estrelas}★`
                     : ` · ${jogadorParaTrocar.papel}`}
@@ -852,9 +857,11 @@ export function SorteioGestaoClient() {
                       style={estiloDest}
                     >
                       <span>{obterNomeTime(dest, dados.nomesTimes)}</span>
-                      <span>
-                        {dados.penalidades?.somaPorTime[dest] ?? 0} ★
-                      </span>
+                      {podeVerEstrelas && (
+                        <span>
+                          {dados.penalidades?.somaPorTime[dest] ?? 0} ★
+                        </span>
+                      )}
                     </div>
                     {jogadoresDest.length === 0 ? (
                       <p className="px-3 py-2 text-xs text-[#5a6270]">
@@ -877,7 +884,9 @@ export function SorteioGestaoClient() {
                             >
                               <span className="font-bold text-[#1a1a2e]">
                                 {alvo.apelido}
-                                {alvo.papel === "linha" && alvo.estrelas
+                                {podeVerEstrelas &&
+                                alvo.papel === "linha" &&
+                                alvo.estrelas
                                   ? ` (${alvo.estrelas}★)`
                                   : ""}
                               </span>
@@ -1024,11 +1033,13 @@ export function SorteioGestaoClient() {
                         <h2 className="text-sm font-extrabold tracking-tight">
                           {obterNomeTime(letra, dados.nomesTimes)} ({membrosTime.length}/{jogadoresPorTime})
                         </h2>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${pillSomaClasse}`}
-                        >
-                          {soma} ★
-                        </span>
+                        {podeVerEstrelas && (
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${pillSomaClasse}`}
+                          >
+                            {soma} ★
+                          </span>
+                        )}
                       </div>
 
                       <div className="p-3.5">
@@ -1063,7 +1074,9 @@ export function SorteioGestaoClient() {
                                     )}
                                     <span className="truncate font-bold text-[#1a1a2e]">
                                       {j.apelido}
-                                      {j.papel === "linha" && j.estrelas
+                                      {podeVerEstrelas &&
+                                      j.papel === "linha" &&
+                                      j.estrelas
                                         ? ` (${j.estrelas}★)`
                                         : ""}
                                     </span>
@@ -1128,7 +1141,9 @@ export function SorteioGestaoClient() {
                           </span>{" "}
                           <span className="capitalize text-[#5a6270]">
                             · {t.posicao}
-                            {t.posicao !== "goleiro" && t.estrelas
+                            {podeVerEstrelas &&
+                            t.posicao !== "goleiro" &&
+                            t.estrelas
                               ? ` · ${t.estrelas}★`
                               : ""}
                           </span>
@@ -1434,9 +1449,11 @@ export function SorteioGestaoClient() {
                             <span className="text-[11px] text-[#5a6270]">
                               {t.posicao === "goleiro"
                                 ? "Goleiro"
-                                : t.estrelas
-                                  ? `Linha · ${t.estrelas}★`
-                                  : "Linha · Sem ★"}
+                                : podeVerEstrelas
+                                  ? t.estrelas
+                                    ? `Linha · ${t.estrelas}★`
+                                    : "Linha · Sem ★"
+                                  : "Linha"}
                               {t.ehConvidado ? " · Convidado" : ""}
                               {pagamentoIrregular ? " · Pgto pendente" : ""}
                             </span>
@@ -1750,7 +1767,9 @@ export function SorteioGestaoClient() {
                   </div>
                 )}
 
-                {dados.penalidades && dados.penalidades.detalhes.length > 0 && (
+                {podeVerEstrelas &&
+                  dados.penalidades &&
+                  dados.penalidades.detalhes.length > 0 && (
                   <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
                     <p className="font-bold">Alertas de equilíbrio:</p>
                     {dados.penalidades.detalhes.map((d, idx) => (
@@ -1854,11 +1873,13 @@ export function SorteioGestaoClient() {
                         <h2 className="text-sm font-extrabold tracking-tight">
                           {obterNomeTime(letra, dados.nomesTimes)} ({membrosTime.length}/{jogadoresPorTime})
                         </h2>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${pillSomaClasse}`}
-                        >
-                          {soma} ★
-                        </span>
+                        {podeVerEstrelas && (
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${pillSomaClasse}`}
+                          >
+                            {soma} ★
+                          </span>
+                        )}
                       </div>
 
                       <div className="p-3.5">
@@ -1893,7 +1914,9 @@ export function SorteioGestaoClient() {
                                     )}
                                     <span className="truncate font-bold text-[#1a1a2e]">
                                       {j.apelido}
-                                      {j.papel === "linha" && j.estrelas
+                                      {podeVerEstrelas &&
+                                      j.papel === "linha" &&
+                                      j.estrelas
                                         ? ` (${j.estrelas}★)`
                                         : ""}
                                     </span>
@@ -1968,7 +1991,7 @@ export function SorteioGestaoClient() {
                           <span className="capitalize text-[#5a6270]">
                             · {t.posicao}
                             {t.ehConvidado ? " · convidado" : ""}
-                            {t.posicao !== "goleiro"
+                            {podeVerEstrelas && t.posicao !== "goleiro"
                               ? t.estrelas
                                 ? ` · ${t.estrelas}★`
                                 : " · sem ★"

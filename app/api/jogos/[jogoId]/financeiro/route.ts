@@ -64,7 +64,7 @@ export async function GET(
     db
       .from("pagamentos")
       .select(
-        "id, inscricao_id, valor, codigo_transacao, data_hora_pix, comprovante_path, pagador_comprovante, alerta_adm, pix_conjunto_lote_id, pix_conjunto_ressalva, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(jogo_id, situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
+        "id, inscricao_id, valor, origem, valor_bruto_mp, taxa_mp, valor_liquido_mp, codigo_transacao, data_hora_pix, comprovante_path, pagador_comprovante, alerta_adm, pix_conjunto_lote_id, pix_conjunto_ressalva, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(jogo_id, situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
       )
       .eq("inscricoes.jogo_id", jogoId)
       .order("criado_em", { ascending: false }),
@@ -124,6 +124,16 @@ export async function GET(
       id: p.id,
       inscricao_id: p.inscricao_id,
       valor: Number(p.valor),
+      origem: p.origem === "mercadopago" ? "mercadopago" : "manual",
+      valor_bruto_mp:
+        p.valor_bruto_mp !== null && p.valor_bruto_mp !== undefined
+          ? Number(p.valor_bruto_mp)
+          : null,
+      taxa_mp: Number(p.taxa_mp ?? 0),
+      valor_liquido_mp:
+        p.valor_liquido_mp !== null && p.valor_liquido_mp !== undefined
+          ? Number(p.valor_liquido_mp)
+          : null,
       codigo_transacao: p.codigo_transacao,
       data_hora_pix: p.data_hora_pix,
       arquivo_disponivel: Boolean(p.comprovante_path),

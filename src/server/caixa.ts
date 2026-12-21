@@ -46,14 +46,23 @@ export async function buscarPagamentosPixDoMes(
   ano: number,
   mes: number,
   fuso: string,
-): Promise<Array<{ valor: number; contestado: boolean; estornado: boolean }>> {
+): Promise<
+  Array<{
+    valor: number;
+    contestado: boolean;
+    estornado: boolean;
+    origem: "manual" | "mercadopago";
+    valor_bruto_mp: number | null;
+    taxa_mp: number;
+  }>
+> {
   const db = getDb();
   const { inicioIso, fimIso } = calcularIntervaloMesNoFuso(ano, mes, fuso);
 
   const { data } = await db
     .from("pagamentos")
     .select(
-      "valor, contestado, estornado, data_hora_pix, inscricoes!inner(jogos!inner(grupo_id))",
+      "valor, contestado, estornado, origem, valor_bruto_mp, taxa_mp, data_hora_pix, inscricoes!inner(jogos!inner(grupo_id))",
     )
     .eq("inscricoes.jogos.grupo_id", grupoId)
     .gte("data_hora_pix", inicioIso)
@@ -63,6 +72,31 @@ export async function buscarPagamentosPixDoMes(
     valor: Number(p.valor),
     contestado: Boolean(p.contestado),
     estornado: Boolean(p.estornado),
+    origem: p.origem === "mercadopago" ? "mercadopago" : "manual",
+    valor_bruto_mp:
+      p.valor_bruto_mp !== null && p.valor_bruto_mp !== undefined
+        ? Number(p.valor_bruto_mp)
+        : null,
+    taxa_mp: Number(p.taxa_mp ?? 0),
+  }));
+}
+
+export async function buscarMensalidadesPagasDoMes(
+  grupoId: string,
+  ano: number,
+  mes: number,
+): Promise<Array<{ valor: number }>> {
+  const db = getDb();
+  const { data } = await db
+    .from("mensalidades_membros")
+    .select("valor")
+    .eq("grupo_id", grupoId)
+    .eq("ano", ano)
+    .eq("mes", mes)
+    .eq("status", "pago");
+
+  return (data ?? []).map((m) => ({
+    valor: Number(m.valor) || 0,
   }));
 }
 
@@ -75,8 +109,9 @@ export async function calcularResumoVivoCaixaMes(
 }> {
   const db = getDb();
 
-  const [pagamentosPix, movsResult] = await Promise.all([
+  const [pagamentosPix, mensalidadesPagas, movsResult] = await Promise.all([
     buscarPagamentosPixDoMes(caixaMes.grupo_id, caixaMes.ano, caixaMes.mes, fuso),
+    buscarMensalidadesPagasDoMes(caixaMes.grupo_id, caixaMes.ano, caixaMes.mes),
     db
       .from("caixa_movimentacoes")
       .select(
@@ -106,6 +141,7 @@ export async function calcularResumoVivoCaixaMes(
   const resumo = calcularResumoCaixaMes({
     saldoInicial: Number(caixaMes.saldo_inicial),
     pagamentosPix,
+    mensalidadesPagas,
     movimentacoes,
   });
 
@@ -122,8 +158,18 @@ export async function calcularResumoVivoCaixaMes(
         saldoInicial: Number(caixaMes.saldo_inicial),
         totalPixMes: totalPixFech,
         quantidadePixMes: resumo.quantidadePixMes,
+        totalPixManualMes: resumo.totalPixManualMes,
+        quantidadePixManualMes: resumo.quantidadePixManualMes,
+        totalMercadoPagoBrutoMes: resumo.totalMercadoPagoBrutoMes,
+        totalMercadoPagoTaxaMes: resumo.totalMercadoPagoTaxaMes,
+        totalMercadoPagoLiquidoMes: resumo.totalMercadoPagoLiquidoMes,
+        quantidadeMercadoPagoMes: resumo.quantidadeMercadoPagoMes,
+        totalMensalidadesMes: resumo.totalMensalidadesMes,
+        quantidadeMensalidadesMes: resumo.quantidadeMensalidadesMes,
         totalEntradasManuais: totalEntManFech,
-        totalEntradas: Number((totalPixFech + totalEntManFech).toFixed(2)),
+        totalEntradas: Number(
+          (totalPixFech + resumo.totalMensalidadesMes + totalEntManFech).toFixed(2),
+        ),
         totalSaidas: totalSaidasFech,
         saldoAtual: Number(caixaMes.saldo_final),
       },

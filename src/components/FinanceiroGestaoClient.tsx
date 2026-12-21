@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CloudRain, CreditCard, Wallet, X } from "lucide-react";
+import { CloudRain, CreditCard, Users, Wallet, X } from "lucide-react";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
 import { AppLoader } from "@/src/components/AppLoader";
 import { CaixaMensalClient } from "@/src/components/CaixaMensalClient";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { MensalidadesGestaoClient } from "@/src/components/MensalidadesGestaoClient";
 import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
@@ -28,6 +29,10 @@ interface GrupoItem {
 interface PagamentoItem {
   id: string;
   valor: number;
+  origem?: "manual" | "mercadopago";
+  valor_bruto_mp?: number | null;
+  taxa_mp?: number;
+  valor_liquido_mp?: number | null;
   codigo_transacao: string;
   data_hora_pix: string;
   arquivo_disponivel: boolean;
@@ -56,6 +61,7 @@ interface FinanceiroResponse {
     quantidadeLocal: number;
     quantidadePendentes: number;
     quantidadeContestados: number;
+    quantidadeMensalistas?: number;
   };
   pagamentos: PagamentoItem[];
   permissoes: {
@@ -132,10 +138,15 @@ export function FinanceiroGestaoClient() {
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [secaoAtiva, setSecaoAtiva] = useState<
-    "caixa" | "jogo" | "creditos" | null
+    "caixa" | "jogo" | "creditos" | "mensalidades" | null
   >(() => {
     const aba = searchParams.get("aba");
-    return aba === "caixa" || aba === "jogo" || aba === "creditos" ? aba : null;
+    return aba === "caixa" ||
+      aba === "jogo" ||
+      aba === "creditos" ||
+      aba === "mensalidades"
+      ? aba
+      : null;
   });
   const [fuso, setFuso] = useState("America/Sao_Paulo");
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
@@ -528,7 +539,7 @@ export function FinanceiroGestaoClient() {
 
       {/* Seções do Financeiro no padrão de cards do Painel de Gestão */}
       {secaoAtiva === null ? (
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => setSecaoAtiva("caixa")}
@@ -611,7 +622,52 @@ export function FinanceiroGestaoClient() {
               </p>
             </div>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setSecaoAtiva("mensalidades")}
+            className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <Users
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                →
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
+                Mensalidades
+              </p>
+              <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
+                Controle mensal de mensalistas
+              </p>
+            </div>
+          </button>
         </section>
+      ) : secaoAtiva === "mensalidades" ? (
+        grupoId ? (
+          <MensalidadesGestaoClient
+            grupoId={grupoId}
+            fuso={fuso}
+            podeGerenciar={Boolean(
+              dados?.permissoes?.podeAprovarPix ||
+                dados?.permissoes?.podeGerenciarCaixa ||
+                dados?.permissoes?.podeGerenciarAdm ||
+                grupos.find((g) => g.id === grupoId)?.papel_adm,
+            )}
+            onNotificar={(m) => notificar(m.texto, m.tipo === "ok" ? "sucesso" : "erro")}
+          />
+        ) : (
+          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
+            Nenhum grupo encontrado.
+          </div>
+        )
       ) : secaoAtiva === "caixa" ? (
         grupoId ? (
           <CaixaMensalClient grupoId={grupoId} onNotificar={notificar} />
@@ -931,7 +987,21 @@ export function FinanceiroGestaoClient() {
                         <span className="font-medium text-[#5a6270]">
                           · {real(p.valor)}
                         </span>
+                        {p.origem === "mercadopago" && (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                            Mercado Pago
+                          </span>
+                        )}
                       </p>
+                      {p.origem === "mercadopago" && p.valor_bruto_mp !== null && p.valor_bruto_mp !== undefined && (
+                        <p className="text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
+                          Pago: {real(p.valor_bruto_mp)} · Taxa MP:{" "}
+                          {real(p.taxa_mp ?? 0)} · Líquido no caixa:{" "}
+                          <strong className="text-emerald-700 dark:text-emerald-300">
+                            {real(p.valor_liquido_mp ?? p.valor)}
+                          </strong>
+                        </p>
+                      )}
                       {p.pix_conjunto_ressalva && !p.contestado && !p.estornado && (
                         <p className="mt-1">
                           <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">

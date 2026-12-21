@@ -28,6 +28,7 @@ interface MembroItem {
   estrelas?: number | null;
   papel_adm: boolean;
   papel_fiscal: boolean;
+  tipo_cobranca?: "avulso" | "mensalista";
   usuario: {
     id: string;
     nome: string;
@@ -89,6 +90,25 @@ export function MembrosGestaoClient() {
     "todos" | "adm" | "fiscal" | "goleiro" | "linha"
   >("todos");
   const [filtroEstrelas, setFiltroEstrelas] = useState<string>("todas");
+  const [filtroCobranca, setFiltroCobranca] = useState<
+    "todos" | "mensalista" | "avulso"
+  >("todos");
+
+  const grupoAtual = useMemo(
+    () => grupos.find((g) => g.id === grupoId) ?? null,
+    [grupos, grupoId],
+  );
+  const mensalidadeAtiva = Boolean(grupoAtual?.config?.mensalidade_ativa);
+
+  const contagemCobranca = useMemo(() => {
+    let mensalistas = 0;
+    let avulsos = 0;
+    for (const m of membros) {
+      if (m.tipo_cobranca === "mensalista") mensalistas += 1;
+      else avulsos += 1;
+    }
+    return { mensalistas, avulsos };
+  }, [membros]);
 
   const membrosFiltrados = useMemo(() => {
     const termo = buscaNome.trim().toLowerCase();
@@ -97,6 +117,11 @@ export function MembrosGestaoClient() {
         const nomeMatch = m.usuario.nome.toLowerCase().includes(termo);
         const apelidoMatch = m.apelido.toLowerCase().includes(termo);
         if (!nomeMatch && !apelidoMatch) return false;
+      }
+
+      if (mensalidadeAtiva && filtroCobranca !== "todos") {
+        const tipo = m.tipo_cobranca === "mensalista" ? "mensalista" : "avulso";
+        if (tipo !== filtroCobranca) return false;
       }
 
       if (filtroStatus === "adm" && !m.papel_adm) return false;
@@ -118,10 +143,19 @@ export function MembrosGestaoClient() {
 
       return true;
     });
-  }, [membros, buscaNome, filtroStatus, filtroEstrelas, podeVerEstrelas]);
+  }, [
+    membros,
+    buscaNome,
+    mensalidadeAtiva,
+    filtroCobranca,
+    filtroStatus,
+    filtroEstrelas,
+    podeVerEstrelas,
+  ]);
 
   const temFiltroAtivo =
     buscaNome.trim() !== "" ||
+    (mensalidadeAtiva && filtroCobranca !== "todos") ||
     filtroStatus !== "todos" ||
     (podeVerEstrelas && filtroEstrelas !== "todas");
 
@@ -193,6 +227,52 @@ export function MembrosGestaoClient() {
       setErro("Erro de conexão.");
     } finally {
       finalizarSalvamento(membroId);
+    }
+  }
+
+  async function alternarTipoCobranca(membro: MembroItem) {
+    if (salvandoIds[membro.id]) return;
+    iniciarSalvamento(membro.id);
+    setErro(null);
+    setMensagem(null);
+
+    const anterior = membro.tipo_cobranca === "mensalista" ? "mensalista" : "avulso";
+    const proximo = anterior === "mensalista" ? "avulso" : "mensalista";
+
+    setMembros((prev) =>
+      prev.map((m) =>
+        m.id === membro.id ? { ...m, tipo_cobranca: proximo } : m,
+      ),
+    );
+
+    try {
+      const res = await fetch(`/api/membros/${membro.id}/tipo-cobranca`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tipo_cobranca: proximo }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMembros((prev) =>
+          prev.map((m) =>
+            m.id === membro.id ? { ...m, tipo_cobranca: anterior } : m,
+          ),
+        );
+        setErro(data.erro || "Não foi possível atualizar o tipo de cobrança.");
+        return;
+      }
+      setMensagem(
+        `${membro.apelido} marcado como ${proximo === "mensalista" ? "Mensalista" : "Avulso"}.`,
+      );
+    } catch {
+      setMembros((prev) =>
+        prev.map((m) =>
+          m.id === membro.id ? { ...m, tipo_cobranca: anterior } : m,
+        ),
+      );
+      setErro("Erro de conexão.");
+    } finally {
+      finalizarSalvamento(membro.id);
     }
   }
 
@@ -524,6 +604,62 @@ export function MembrosGestaoClient() {
           </p>
         ) : (
           <>
+            {mensalidadeAtiva && (
+              <div className="mb-4 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFiltroCobranca((prev) =>
+                      prev === "mensalista" ? "todos" : "mensalista",
+                    )
+                  }
+                  className={`rounded-2xl border p-3 text-left transition ${
+                    filtroCobranca === "mensalista"
+                      ? "border-emerald-500 bg-emerald-50/80 dark:border-emerald-400 dark:bg-emerald-950/40"
+                      : "border-[#e2e8f0] bg-[#f8fafc] hover:border-[#cbd5e1] dark:border-[#1e3a6e] dark:bg-[#071633]"
+                  }`}
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                    Mensalistas
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#1a1a2e] dark:text-[#f1f5f9]">
+                    {contagemCobranca.mensalistas}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
+                    {filtroCobranca === "mensalista"
+                      ? "Filtrando · toque para limpar"
+                      : "Toque para filtrar"}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFiltroCobranca((prev) =>
+                      prev === "avulso" ? "todos" : "avulso",
+                    )
+                  }
+                  className={`rounded-2xl border p-3 text-left transition ${
+                    filtroCobranca === "avulso"
+                      ? "border-[#0066e6] bg-[#e8f4ff]/70 dark:border-[#38c6ff] dark:bg-[#0d224a]"
+                      : "border-[#e2e8f0] bg-[#f8fafc] hover:border-[#cbd5e1] dark:border-[#1e3a6e] dark:bg-[#071633]"
+                  }`}
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#0066e6] dark:text-[#38c6ff]">
+                    Avulsos
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#1a1a2e] dark:text-[#f1f5f9]">
+                    {contagemCobranca.avulsos}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
+                    {filtroCobranca === "avulso"
+                      ? "Filtrando · toque para limpar"
+                      : "Toque para filtrar"}
+                  </p>
+                </button>
+              </div>
+            )}
+
             <div className="mb-4 space-y-2.5 border-b border-[#f1f5f9] pb-4 dark:border-[#1e3a6e]">
               <div
                 className={`grid grid-cols-1 gap-2.5 ${
@@ -614,6 +750,7 @@ export function MembrosGestaoClient() {
                     type="button"
                     onClick={() => {
                       setBuscaNome("");
+                      setFiltroCobranca("todos");
                       setFiltroStatus("todos");
                       setFiltroEstrelas("todas");
                     }}
@@ -649,6 +786,11 @@ export function MembrosGestaoClient() {
                     {!m.papel_adm && m.papel_fiscal && (
                       <span className="shrink-0 rounded-full bg-[#e0ecff] px-2.5 py-0.5 text-xs font-bold text-[#021849] dark:bg-[#1a3363] dark:text-[#93c5fd]">
                         FISCAL
+                      </span>
+                    )}
+                    {mensalidadeAtiva && m.tipo_cobranca === "mensalista" && (
+                      <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        Mensalista
                       </span>
                     )}
                   </div>
@@ -802,6 +944,23 @@ export function MembrosGestaoClient() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
+                  {mensalidadeAtiva && podeEditar && (
+                    <button
+                      type="button"
+                      disabled={Boolean(salvandoIds[m.id])}
+                      onClick={() => alternarTipoCobranca(m)}
+                      className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-60 ${
+                        m.tipo_cobranca === "mensalista"
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : "border-[#cbd5e1] bg-[#f8fafc] text-[#1a1a2e] hover:border-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9]"
+                      }`}
+                    >
+                      {m.tipo_cobranca === "mensalista"
+                        ? "Mensalista ✓"
+                        : "Tornar mensalista"}
+                    </button>
+                  )}
+
                   {podeVerEstrelas &&
                     (m.posicao !== "goleiro" ? (
                       <div className="flex items-center gap-1.5 lg:w-[10.5rem] lg:justify-end">

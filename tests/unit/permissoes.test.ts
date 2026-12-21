@@ -9,6 +9,7 @@ import {
   temPermissaoGestao,
   temVisibilidadeJogador,
 } from "../../src/domain/permissoes.ts";
+import { sanitizarAvaliacaoPorPermissao } from "../../src/domain/sorteio/tipos.ts";
 
 describe("Domínio de Permissões e Acessos", () => {
   it("retorna padrões esperados quando config.permissoes não existe", () => {
@@ -178,5 +179,47 @@ describe("Domínio de Permissões e Acessos", () => {
       ),
       false,
     );
+  });
+
+  it("oculta estrelas e distribuição quando sort.ver_estrelas está desligado para Fiscal", () => {
+    const perms = aplicarCascataHierarquia(
+      criarPermissoesPadrao(),
+      { fiscal: { "sort.ver_estrelas": false } },
+      "adm",
+    );
+
+    assert.equal(
+      temPermissaoGestao({ papelFiscal: true, permissoes: perms }, "sort.ver_estrelas"),
+      false,
+    );
+    assert.equal(
+      temPermissaoGestao({ papelAdm: true, permissoes: perms }, "sort.ver_estrelas"),
+      true,
+    );
+
+    const avaliacao = {
+      sorteio: { id: "s1", penalidade_total: 42 },
+      alocacoes: [
+        { inscricaoId: "i1", estrelas: 5 },
+        { inscricaoId: "i2", estrelas: 3 },
+      ],
+      penalidades: {
+        total: 42,
+        detalhes: [{ codigo: "E4", descricao: "Diferença", pontos: 25 }],
+        somaPorTime: { A: 14, B: 10, C: 12, D: 0 },
+      },
+    };
+
+    const oculta = sanitizarAvaliacaoPorPermissao(avaliacao, false);
+    assert.equal(oculta.penalidades, null);
+    assert.equal(oculta.sorteio?.penalidade_total, 0);
+    assert.deepEqual(
+      oculta.alocacoes.map((a) => a.estrelas),
+      [null, null],
+    );
+
+    const visivel = sanitizarAvaliacaoPorPermissao(avaliacao, true);
+    assert.equal(visivel.penalidades?.total, 42);
+    assert.equal(visivel.alocacoes[0].estrelas, 5);
   });
 });

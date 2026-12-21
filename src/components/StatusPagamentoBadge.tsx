@@ -8,7 +8,8 @@ export type StatusPagamentoVisual =
   | "local"
   | "pendente"
   | "contestado"
-  | "nao_pago";
+  | "nao_pago"
+  | "mensalista";
 
 interface ConfigBadge {
   texto: string;
@@ -36,6 +37,10 @@ const CONFIG_BADGES: Record<StatusPagamentoVisual, ConfigBadge> = {
     texto: "Não Pagou",
     classe: "border-red-200 bg-red-100 text-red-700",
   },
+  mensalista: {
+    texto: "Mensalista",
+    classe: "border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-300",
+  },
 };
 
 function IconeStatusPagamento({ status }: { status: StatusPagamentoVisual }) {
@@ -47,6 +52,7 @@ function IconeStatusPagamento({ status }: { status: StatusPagamentoVisual }) {
   };
   switch (status) {
     case "pago":
+    case "mensalista":
       return <CheckCircle2 {...props} />;
     case "local":
       return <Banknote {...props} />;

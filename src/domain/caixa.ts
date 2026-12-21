@@ -83,6 +83,14 @@ export interface ResumoCaixaMes {
   saldoInicial: number;
   totalPixMes: number;
   quantidadePixMes: number;
+  totalPixManualMes: number;
+  quantidadePixManualMes: number;
+  totalMercadoPagoBrutoMes: number;
+  totalMercadoPagoTaxaMes: number;
+  totalMercadoPagoLiquidoMes: number;
+  quantidadeMercadoPagoMes: number;
+  totalMensalidadesMes: number;
+  quantidadeMensalidadesMes: number;
   totalEntradasManuais: number;
   totalEntradas: number;
   totalSaidas: number;
@@ -99,6 +107,12 @@ export function calcularResumoCaixaMes(params: {
     valor: number;
     contestado: boolean;
     estornado: boolean;
+    origem?: "manual" | "mercadopago";
+    valor_bruto_mp?: number | null;
+    taxa_mp?: number;
+  }>;
+  mensalidadesPagas?: Array<{
+    valor: number;
   }>;
   movimentacoes: Array<{
     tipo: "entrada" | "saida";
@@ -109,10 +123,35 @@ export function calcularResumoCaixaMes(params: {
 
   let totalPixMes = 0;
   let quantidadePixMes = 0;
+  let totalPixManualMes = 0;
+  let quantidadePixManualMes = 0;
+  let totalMercadoPagoBrutoMes = 0;
+  let totalMercadoPagoTaxaMes = 0;
+  let totalMercadoPagoLiquidoMes = 0;
+  let quantidadeMercadoPagoMes = 0;
+
   for (const p of params.pagamentosPix) {
     if (p.contestado || p.estornado) continue;
-    totalPixMes += Number(p.valor) || 0;
+    const v = Number(p.valor) || 0;
+    totalPixMes += v;
     quantidadePixMes += 1;
+
+    if (p.origem === "mercadopago") {
+      totalMercadoPagoLiquidoMes += v;
+      totalMercadoPagoBrutoMes += Number(p.valor_bruto_mp ?? v) || 0;
+      totalMercadoPagoTaxaMes += Number(p.taxa_mp ?? 0) || 0;
+      quantidadeMercadoPagoMes += 1;
+    } else {
+      totalPixManualMes += v;
+      quantidadePixManualMes += 1;
+    }
+  }
+
+  let totalMensalidadesMes = 0;
+  let quantidadeMensalidadesMes = 0;
+  for (const m of params.mensalidadesPagas ?? []) {
+    totalMensalidadesMes += Number(m.valor) || 0;
+    quantidadeMensalidadesMes += 1;
   }
 
   let totalEntradasManuais = 0;
@@ -127,16 +166,31 @@ export function calcularResumoCaixaMes(params: {
   }
 
   totalPixMes = arredondarMoeda(totalPixMes);
+  totalPixManualMes = arredondarMoeda(totalPixManualMes);
+  totalMercadoPagoBrutoMes = arredondarMoeda(totalMercadoPagoBrutoMes);
+  totalMercadoPagoTaxaMes = arredondarMoeda(totalMercadoPagoTaxaMes);
+  totalMercadoPagoLiquidoMes = arredondarMoeda(totalMercadoPagoLiquidoMes);
+  totalMensalidadesMes = arredondarMoeda(totalMensalidadesMes);
   totalEntradasManuais = arredondarMoeda(totalEntradasManuais);
   totalSaidas = arredondarMoeda(totalSaidas);
 
-  const totalEntradas = arredondarMoeda(totalPixMes + totalEntradasManuais);
+  const totalEntradas = arredondarMoeda(
+    totalPixMes + totalMensalidadesMes + totalEntradasManuais,
+  );
   const saldoAtual = arredondarMoeda(saldoInicial + totalEntradas - totalSaidas);
 
   return {
     saldoInicial,
     totalPixMes,
     quantidadePixMes,
+    totalPixManualMes,
+    quantidadePixManualMes,
+    totalMercadoPagoBrutoMes,
+    totalMercadoPagoTaxaMes,
+    totalMercadoPagoLiquidoMes,
+    quantidadeMercadoPagoMes,
+    totalMensalidadesMes,
+    quantidadeMensalidadesMes,
     totalEntradasManuais,
     totalEntradas,
     totalSaidas,

@@ -58,6 +58,7 @@ export interface MembroGrupo {
   estrelas: number | null;
   papel_adm: boolean;
   papel_fiscal: boolean;
+  tipo_cobranca?: "avulso" | "mensalista";
   status: "pendente" | "ativo" | "recusado" | "inativo";
 }
 
@@ -101,7 +102,7 @@ export const obterMembroDoGrupo = cache(
     const { data: membro } = await getDb()
       .from("membros")
       .select(
-        "id, usuario_id, grupo_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, status",
+        "id, usuario_id, grupo_id, apelido, posicao, estrelas, papel_adm, papel_fiscal, tipo_cobranca, status",
       )
       .eq("grupo_id", grupoId)
       .eq("usuario_id", usuarioId)

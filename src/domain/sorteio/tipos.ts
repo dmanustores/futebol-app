@@ -139,3 +139,27 @@ export function calcularCotaSorteiosAutomaticos(
     podeSortearAutomatico: qtd < limiteAtual,
   };
 }
+
+/**
+ * Remove estrelas individuais e métricas de distribuição de força quando o perfil
+ * atual não tem permissão para visualizar estrelas (`sort.ver_estrelas`).
+ */
+export function sanitizarAvaliacaoPorPermissao<
+  TAloc extends { estrelas: number | null },
+  TSorteio extends { penalidade_total?: number | null } | null | undefined,
+  T extends {
+    sorteio?: TSorteio;
+    alocacoes: TAloc[];
+    penalidades: unknown;
+  },
+>(avaliacao: T, podeVerEstrelas: boolean): T {
+  if (podeVerEstrelas) return avaliacao;
+  return {
+    ...avaliacao,
+    ...(avaliacao.sorteio
+      ? { sorteio: { ...avaliacao.sorteio, penalidade_total: 0 } }
+      : {}),
+    alocacoes: avaliacao.alocacoes.map((a) => ({ ...a, estrelas: null })),
+    penalidades: null,
+  };
+}

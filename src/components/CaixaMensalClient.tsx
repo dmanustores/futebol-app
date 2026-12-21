@@ -781,7 +781,15 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                   {real(dados.resumo.totalEntradas)}
                 </p>
                 <p className="mt-0.5 text-xs text-[#5a6270]">
-                  Pix {real(dados.resumo.totalPixMes)} ({dados.resumo.quantidadePixMes})
+                  {(dados.resumo.totalPixManualMes ?? dados.resumo.totalPixMes) > 0
+                    ? `Pix ${real(dados.resumo.totalPixManualMes ?? dados.resumo.totalPixMes)}`
+                    : ""}
+                  {(dados.resumo.totalMercadoPagoLiquidoMes ?? 0) > 0
+                    ? `${(dados.resumo.totalPixManualMes ?? 0) > 0 ? " + " : ""}MP ${real(dados.resumo.totalMercadoPagoLiquidoMes)}`
+                    : ""}
+                  {(dados.resumo.totalMensalidadesMes ?? 0) > 0
+                    ? ` + Mens. ${real(dados.resumo.totalMensalidadesMes)}`
+                    : ""}
                   {dados.resumo.totalEntradasManuais > 0
                     ? ` + Man. ${real(dados.resumo.totalEntradasManuais)}`
                     : ""}
@@ -965,22 +973,61 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
 
             <ul className="divide-y divide-[#f1f5f9]">
               {/* Linha consolidada dos recebimentos Pix do mês */}
-              {dados.resumo && (
+              {dados.resumo && (dados.resumo.totalPixManualMes ?? dados.resumo.totalPixMes) > 0 && (
                 <li className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="text-sm font-bold text-[#1a1a2e]">
-                      Recebimentos Pix do mês
+                      Recebimentos Pix manual do mês
                       <span className="ml-2 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[0.6875rem] font-bold uppercase text-[#0066e6]">
                         Automático
                       </span>
                     </p>
                     <p className="text-xs text-[#5a6270]">
-                      {dados.resumo.quantidadePixMes} comprovante(s) Pix
+                      {dados.resumo.quantidadePixManualMes ?? dados.resumo.quantidadePixMes} comprovante(s) Pix
                       válidos no período (exclui contestados e estornados)
                     </p>
                   </div>
                   <p className="text-sm font-extrabold text-[#0066e6]">
-                    + {real(dados.resumo.totalPixMes)}
+                    + {real(dados.resumo.totalPixManualMes ?? dados.resumo.totalPixMes)}
+                  </p>
+                </li>
+              )}
+
+              {dados.resumo && (dados.resumo.quantidadeMercadoPagoMes ?? 0) > 0 && (
+                <li className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-[#1a1a2e]">
+                      Recebimentos Mercado Pago (líquido)
+                      <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-[0.6875rem] font-bold uppercase text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                        {dados.resumo.quantidadeMercadoPagoMes} Pix MP
+                      </span>
+                    </p>
+                    <p className="text-xs text-[#5a6270]">
+                      Bruto {real(dados.resumo.totalMercadoPagoBrutoMes)} − Taxas MP{" "}
+                      {real(dados.resumo.totalMercadoPagoTaxaMes)}
+                    </p>
+                  </div>
+                  <p className="text-sm font-extrabold text-sky-700 dark:text-sky-300">
+                    + {real(dados.resumo.totalMercadoPagoLiquidoMes)}
+                  </p>
+                </li>
+              )}
+
+              {dados.resumo && (dados.resumo.totalMensalidadesMes ?? 0) > 0 && (
+                <li className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-[#1a1a2e]">
+                      Mensalidades pagas no mês
+                      <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[0.6875rem] font-bold uppercase text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        {dados.resumo.quantidadeMensalidadesMes} mensalista(s)
+                      </span>
+                    </p>
+                    <p className="text-xs text-[#5a6270]">
+                      Quitadas na aba Mensalidades na competência {dados.periodo.mes}/{dados.periodo.ano}
+                    </p>
+                  </div>
+                  <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
+                    + {real(dados.resumo.totalMensalidadesMes)}
                   </p>
                 </li>
               )}

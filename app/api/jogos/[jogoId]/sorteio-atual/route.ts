@@ -7,6 +7,7 @@ import {
 import {
   calcularCotaSorteiosAutomaticos,
   extrairConfigSorteio,
+  sanitizarAvaliacaoPorPermissao,
 } from "@/src/domain/sorteio/tipos";
 import {
   resolverPermissoesGrupo,
@@ -124,10 +125,9 @@ export async function GET(
   const podeGestao = temPermissaoGestao(ctxPerm, "sorteio.gerenciar");
   const podeGerarSorteio = podeGestao;
   const podeConfirmarOuExtras = podeGestao;
-  const podeEstrelasConvidado = temPermissaoGestao(
-    ctxPerm,
-    "sort.estrelas_jogo",
-  );
+  const podeVerEstrelas = temPermissaoGestao(ctxPerm, "sort.ver_estrelas");
+  const podeEstrelasConvidado =
+    podeVerEstrelas && temPermissaoGestao(ctxPerm, "sort.estrelas_jogo");
   const podeEditarColetes = temPermissaoGestao(ctxPerm, "col.gerenciar");
   const podeExcluirColetes = podeEditarColetes;
   const podeLiberarIncompleto = podeGestao;
@@ -310,19 +310,27 @@ export async function GET(
       refs,
       configSorteio,
     });
-    detalhesPorSorteio[idSort] = {
-      sorteio: av.sorteio,
-      alocacoes: av.alocacoes,
-      validacaoDura: av.validacaoDura,
-      penalidades: av.penalidades,
-      repeticao: av.repeticao,
-    };
+    detalhesPorSorteio[idSort] = sanitizarAvaliacaoPorPermissao(
+      {
+        sorteio: av.sorteio,
+        alocacoes: av.alocacoes,
+        validacaoDura: av.validacaoDura,
+        penalidades: av.penalidades,
+        repeticao: av.repeticao,
+      },
+      podeVerEstrelas,
+    );
   }
 
   const avaliacao = sorteioAlvo
     ? (detalhesPorSorteio[sorteioAlvo.id] ?? null)
     : null;
-  const titularesLista = titulares;
+  const titularesLista = podeVerEstrelas
+    ? titulares
+    : titulares.map((t) => ({ ...t, estrelas: null }));
+  const suplentesConvidadosLista = podeVerEstrelas
+    ? suplentesConvidados
+    : suplentesConvidados.map((s) => ({ ...s, estrelas: null }));
   const titularesIrregulares = titularesLista.filter(
     (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
   ).length;
@@ -368,6 +376,7 @@ export async function GET(
       podeLiberarIncompleto,
       podeGerarSorteio,
       podeConfirmarOuExtras,
+      podeVerEstrelas,
       podeEstrelasConvidado,
       podeEditarColetes,
       podeExcluirColetes,
@@ -378,7 +387,7 @@ export async function GET(
     },
     partidaIniciada,
     titulares: titularesLista,
-    suplentesConvidados,
+    suplentesConvidados: suplentesConvidadosLista,
     sorteios: listaSorteiosVisiveis,
     detalhesPorSorteio,
     sorteio: avaliacao?.sorteio ?? null,

@@ -1,5 +1,11 @@
+import { sanitizarAvaliacaoPorPermissao } from "@/src/domain/sorteio/tipos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoAcao,
+  jsonErro,
+  jsonOk,
+  verificarPermissaoAcaoMembro,
+} from "@/src/server/guards";
 import { avaliarSorteioCompleto } from "@/src/server/sorteio";
 
 export async function POST(
@@ -22,5 +28,15 @@ export async function POST(
   const avaliacao = await avaliarSorteioCompleto(sorteioId);
   if (!avaliacao) return jsonErro("sorteio_nao_encontrado", 404);
 
-  return jsonOk({ ok: true, ...avaliacao });
+  const podeVerEstrelas = verificarPermissaoAcaoMembro(
+    auth.dados.usuario,
+    auth.dados.membro,
+    auth.dados.permissoes,
+    "sort.ver_estrelas",
+  ).ok;
+
+  return jsonOk({
+    ok: true,
+    ...sanitizarAvaliacaoPorPermissao(avaliacao, podeVerEstrelas),
+  });
 }

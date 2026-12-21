@@ -14,6 +14,7 @@ export type ChavePermissaoGestao =
   | "mem.advertencias"
   | "sorteio.gerenciar"
   | "sort.estrelas_jogo"
+  | "sort.ver_estrelas"
   | "col.gerenciar"
   | "part.operar"
   | "tela.logs"
@@ -82,6 +83,7 @@ export const CATALOGO_PERMISSOES_GESTAO: GrupoCatalogoGestao[] = [
     itens: [
       { key: "sorteio.gerenciar", label: "Acessar Sorteio, sortear/ajustar manual, +2 extras e confirmar", padraoAdm: true, padraoFiscal: true },
       { key: "sort.estrelas_jogo", label: "Ajustar estrelas pontuais na inscrição", padraoAdm: true, padraoFiscal: true },
+      { key: "sort.ver_estrelas", label: "Ver estrelas e distribuição nos times (desligue para ocultar)", padraoAdm: true, padraoFiscal: true },
       { key: "col.gerenciar", label: "Criar, editar e excluir cores de coletes", padraoAdm: true, padraoFiscal: true },
       { key: "part.operar", label: "Iniciar, pausar, registrar gols, encerrar e reabrir dia", padraoAdm: true, padraoFiscal: true },
     ],

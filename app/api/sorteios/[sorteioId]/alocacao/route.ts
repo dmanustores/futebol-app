@@ -1,3 +1,4 @@
+import { sanitizarAvaliacaoPorPermissao } from "@/src/domain/sorteio/tipos";
 import { alocacaoPatchSchema } from "@/src/schemas/sorteio";
 import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
@@ -72,6 +73,12 @@ export async function PATCH(
   );
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;
+  const podeVerEstrelas = verificarPermissaoAcaoMembro(
+    sessaoRes.dados,
+    membro,
+    permissoesGrupo,
+    "sort.ver_estrelas",
+  ).ok;
 
   if ("acao" in parsed.data) {
     const { inscricaoIdA, inscricaoIdB } = parsed.data;
@@ -145,7 +152,12 @@ export async function PATCH(
       });
     });
 
-    return jsonOk({ ok: true, ...avaliacaoTroca });
+    return jsonOk({
+      ok: true,
+      ...(avaliacaoTroca
+        ? sanitizarAvaliacaoPorPermissao(avaliacaoTroca, podeVerEstrelas)
+        : {}),
+    });
   }
 
   const { inscricaoId, time, papel } = parsed.data;
@@ -225,5 +237,10 @@ export async function PATCH(
     });
   });
 
-  return jsonOk({ ok: true, ...avaliacao });
+  return jsonOk({
+    ok: true,
+    ...(avaliacao
+      ? sanitizarAvaliacaoPorPermissao(avaliacao, podeVerEstrelas)
+      : {}),
+  });
 }

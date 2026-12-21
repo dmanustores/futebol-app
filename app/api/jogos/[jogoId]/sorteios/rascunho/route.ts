@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { sanitizarAvaliacaoPorPermissao } from "@/src/domain/sorteio/tipos";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { criarRascunhoSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
@@ -188,5 +189,20 @@ export async function POST(
     });
   });
 
-  return jsonOk({ ok: true, ...avaliacao }, 201);
+  const podeVerEstrelas = verificarPermissaoAcaoMembro(
+    sessaoRes.dados,
+    membro,
+    permissoesGrupo,
+    "sort.ver_estrelas",
+  ).ok;
+
+  return jsonOk(
+    {
+      ok: true,
+      ...(avaliacao
+        ? sanitizarAvaliacaoPorPermissao(avaliacao, podeVerEstrelas)
+        : {}),
+    },
+    201,
+  );
 }

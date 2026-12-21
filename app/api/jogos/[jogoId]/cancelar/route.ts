@@ -125,7 +125,7 @@ export async function POST(
   const { data: inscricoesPagas } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, eh_convidado, status_pagamento, credito_utilizado_id",
+      "id, membro_id, eh_convidado, status_pagamento, tipo_cobranca_aplicada, credito_utilizado_id",
     )
     .eq("jogo_id", jogoId)
     .eq("situacao", "ativa")
@@ -138,9 +138,13 @@ export async function POST(
   let creditosDevolvidos = 0;
   let pagamentosEstornados = 0;
 
-  // 1. Membros: devolve crédito utilizado nesta rodada ou gera novo crédito se pagou Pix
+  // 1. Membros: devolve crédito utilizado nesta rodada ou gera novo crédito se pagou Pix (mensalistas nunca geram crédito)
   const membrosPagosPix = listaPagas.filter(
-    (i) => !i.eh_convidado && i.membro_id && !i.credito_utilizado_id,
+    (i) =>
+      !i.eh_convidado &&
+      i.membro_id &&
+      !i.credito_utilizado_id &&
+      i.tipo_cobranca_aplicada !== "mensalista",
   );
   const membrosPagosCredito = listaPagas.filter(
     (i) => !i.eh_convidado && i.credito_utilizado_id,
