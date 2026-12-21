@@ -208,6 +208,19 @@ const server = http.createServer(async (req, res) => {
       return responderJson(res, 200, { ok: true });
     }
 
+    if (method === "POST" && path === "/enviar-privado") {
+      const body = await lerJsonBody(req);
+      const instanciaId = normalizarInstancia(body.instancia);
+      const ger = instancias.get(instanciaId);
+      if (!ger) {
+        return responderJson(res, 400, {
+          erro: "Instância do WhatsApp não conectada.",
+        });
+      }
+      await ger.enviarParaNumero(body.telefone, body.texto);
+      return responderJson(res, 200, { ok: true });
+    }
+
     if (method === "POST" && path === "/reconectar") {
       const body = await lerJsonBody(req);
       const instanciaId = normalizarInstancia(body.instancia);

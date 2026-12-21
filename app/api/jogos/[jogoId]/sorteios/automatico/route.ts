@@ -1,5 +1,8 @@
 import { after } from "next/server";
-import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import {
+  calcularRodadaAtual,
+  podeIniciarSorteioAutomatico,
+} from "@/src/domain/cronograma";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { sortearAutomaticoSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
@@ -12,6 +15,7 @@ import {
   verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import {
+  contarSuplentesElegiveisParaSorteio,
   exigirNenhumaPartidaIniciada,
   gerarESalvarSorteioAutomaticoJogo,
   obterTitularesParaSorteio,
@@ -82,6 +86,29 @@ export async function POST(
     fuso,
   );
   const limites = calcularLimitesListaGrupo(grupo?.config);
+
+  if (!auth.dados.usuario.is_superadmin) {
+    const titularesIrregulares = titulares.filter(
+      (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+    ).length;
+    const suplentesElegiveis = await contarSuplentesElegiveisParaSorteio(jogoId);
+    const estadoHorario = podeIniciarSorteioAutomatico({
+      agora,
+      dataHoraPrazoPagamento: rodada.dataHoraPrazoPagamento,
+      dataHoraSorteio: rodada.dataHoraSorteio,
+      titularesAtivos: titulares.length,
+      vagasTitulares: limites.vagasTitulares,
+      titularesIrregulares,
+      suplentesElegiveis,
+    });
+    if (!estadoHorario.liberado) {
+      return jsonErro(
+        "O sorteio automático só é liberado após o horário configurado ou quando a lista estiver completa e paga.",
+        403,
+        "sorteio_horario_bloqueado",
+      );
+    }
+  }
 
   let titularesParaSortear = titulares;
   if (parsed.data.excluirInscricaoIds !== undefined) {

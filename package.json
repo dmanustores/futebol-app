@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test tests/unit/*.test.ts",
-    "seed:superadmin": "node scripts/seed-superadmin.mjs"
+    "seed:superadmin": "node scripts/seed-superadmin.mjs",
+    "backup:db": "node scripts/backup-db.mjs",
+    "restore:db": "node scripts/restore-db.mjs",
+    "test:rls": "node scripts/testar-rls-supabase.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

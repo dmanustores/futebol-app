@@ -5,6 +5,7 @@ const envSchema = z.object({
   SUPABASE_URL: z.url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   CRON_SECRET: z.string().min(16),
+  AUTH_HMAC_SECRET: z.string().min(16).optional(),
   APP_URL: z.url(),
   FUSO: z.string().min(1).default("America/Sao_Paulo"),
   VAPID_PUBLIC_KEY: z.string().optional(),
@@ -17,6 +18,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   OPENROUTER_API_KEY: z.string().optional(),
+  ALERTA_ERRO_WEBHOOK_URL: z.url().optional(),
+  ALERTA_ERRO_WHATSAPP_NUMERO: z.string().min(10).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -34,6 +37,7 @@ export function getEnv(): Env {
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     CRON_SECRET: process.env.CRON_SECRET,
+    AUTH_HMAC_SECRET: process.env.AUTH_HMAC_SECRET?.trim() || undefined,
     APP_URL: process.env.APP_URL,
     FUSO: process.env.FUSO || undefined,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || undefined,
@@ -46,6 +50,10 @@ export function getEnv(): Env {
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET?.trim() || undefined,
     GROQ_API_KEY: process.env.GROQ_API_KEY?.trim() || undefined,
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY?.trim() || undefined,
+    ALERTA_ERRO_WEBHOOK_URL:
+      process.env.ALERTA_ERRO_WEBHOOK_URL?.trim() || undefined,
+    ALERTA_ERRO_WHATSAPP_NUMERO:
+      process.env.ALERTA_ERRO_WHATSAPP_NUMERO?.trim() || undefined,
   });
 
   if (!resultado.success) {

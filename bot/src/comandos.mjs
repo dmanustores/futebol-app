@@ -653,18 +653,53 @@ async function resolverCoordenadasGrupo(supabase, grupo, cfg) {
     encontradas = extrairCoordsDeUrl(localUrl);
     if (!encontradas && isDominioMapaPermitido(localUrl)) {
       try {
-        const res = await fetch(localUrl, {
-          method: "GET",
-          redirect: "follow",
-          headers: {
-            "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
-          },
-          signal: AbortSignal.timeout(5_000),
-        });
-        encontradas = extrairCoordsDeUrl(res.url);
-        if (!encontradas) {
-          const html = await res.text();
-          encontradas = extrairCoordsDeUrl(html);
+        let atual = localUrl;
+        for (let salto = 0; salto <= 5; salto++) {
+          const res = await fetch(atual, {
+            method: "GET",
+            redirect: "manual",
+            headers: {
+              "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
+            },
+            signal: AbortSignal.timeout(5_000),
+          });
+          if (res.status >= 300 && res.status < 400) {
+            const loc = res.headers.get("location");
+            await res.body?.cancel().catch(() => {});
+            if (!loc) break;
+            const proximo = new URL(loc, atual).toString();
+            if (!isDominioMapaPermitido(proximo)) break;
+            atual = proximo;
+            continue;
+          }
+          encontradas = extrairCoordsDeUrl(res.url || atual);
+          if (!encontradas && res.body) {
+            const reader = res.body.getReader();
+            const chunks = [];
+            let total = 0;
+            const limite = 512 * 1024;
+            try {
+              while (total < limite) {
+                const { done, value } = await reader.read();
+                if (done || !value) break;
+                const fatia =
+                  value.byteLength > limite - total
+                    ? value.subarray(0, limite - total)
+                    : value;
+                chunks.push(fatia);
+                total += fatia.byteLength;
+              }
+            } finally {
+              await reader.cancel().catch(() => {});
+            }
+            const html = new TextDecoder("utf-8", { fatal: false }).decode(
+              Buffer.concat(chunks.map((c) => Buffer.from(c))),
+            );
+            encontradas = extrairCoordsDeUrl(html);
+          } else {
+            await res.body?.cancel().catch(() => {});
+          }
+          break;
         }
       } catch {
         // ignora erro ao expandir link curto

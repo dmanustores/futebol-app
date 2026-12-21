@@ -1,5 +1,6 @@
 import "server-only";
 import { resumirRelatoLocalmente } from "@/src/domain/resumo-relato";
+import { verificarRateLimitPersistente } from "@/src/server/auth/rate-limit-persistente";
 import { getEnv } from "@/src/server/env";
 
 const MODELO_RESUMO_GEMINI = "gemini-flash-latest";
@@ -26,6 +27,13 @@ export async function gerarResumoRelatoIA(texto: string): Promise<string> {
 
   const apiKey = obterPrimeiraChaveGemini();
   if (!apiKey) return local;
+
+  const rlGlobal = await verificarRateLimitPersistente({
+    chave: "ia-resumo:global",
+    maxRequisicoes: 30,
+    janelaMs: 60 * 1000,
+  });
+  if (!rlGlobal.permitido) return local;
 
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_RESUMO_GEMINI}:generateContent?key=${encodeURIComponent(apiKey)}`;

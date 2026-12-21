@@ -12,7 +12,9 @@ import {
 import { resumirRelatoLocalmente } from "@/src/domain/resumo-relato";
 import { sanitizarRotaFeedback } from "@/src/schemas/feedback";
 import { obterUsuarioIdSessaoSilencioso } from "@/src/server/auth/sessao";
+import { verificarRateLimitPersistente } from "@/src/server/auth/rate-limit-persistente";
 import { getDb } from "@/src/server/db";
+import { getEnv } from "@/src/server/env";
 import { gerarResumoRelatoIA } from "@/src/server/resumo-ia";
 
 export interface NovoErroSistema {
@@ -184,12 +186,94 @@ export async function registrarErroSistema(
           // Fora de contexto HTTP (ex.: scripts/testes), mantém resumo local
         }
       }
+
+      if ((dados.nivel ?? "erro") === "erro") {
+        try {
+          after(async () => {
+            await dispararAlertaErroCritico({
+              assinatura,
+              origem: dados.origem,
+              codigo: dados.codigo ?? null,
+              rota: rotaNormalizada,
+              resumo: resumoLocal,
+            });
+          });
+        } catch {
+          // Fora de contexto HTTP, ignora agendamento
+        }
+      }
     }
 
     return erroId;
   } catch (err) {
     console.error("Exceção ao gravar no radar de erros:", err);
     return null;
+  }
+}
+
+async function dispararAlertaErroCritico(params: {
+  assinatura: string;
+  origem: OrigemErroSistema;
+  codigo: string | null;
+  rota: string | null;
+  resumo: string;
+}): Promise<void> {
+  try {
+    // Cooldown de 5 minutos por assinatura para evitar enxurrada de alertas repetidos
+    const cooldown = await verificarRateLimitPersistente({
+      chave: `alerta-erro:${params.assinatura}`,
+      maxRequisicoes: 1,
+      janelaMs: 5 * 60 * 1000,
+    });
+    if (!cooldown.permitido) return;
+
+    const titulo = `🚨 Erro ${params.codigo || params.origem} — Peneira FC`;
+    const corpo = `${params.rota ? `[${params.rota}] ` : ""}${params.resumo}`.slice(0, 180);
+
+    const { notificarSuperadminsPush } = await import("@/src/server/notificacoes");
+    await notificarSuperadminsPush({
+      title: titulo,
+      body: corpo,
+      url: "/superadmin",
+    });
+
+    const env = getEnv();
+    const webhookUrl = env.ALERTA_ERRO_WEBHOOK_URL;
+    if (webhookUrl) {
+      await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(4000),
+        body: JSON.stringify({
+          text: `${titulo}\n${corpo}`,
+          origem: params.origem,
+          codigo: params.codigo,
+          rota: params.rota,
+          resumo: params.resumo,
+        }),
+      }).catch(() => {});
+    }
+
+    const numeroWhats = env.ALERTA_ERRO_WHATSAPP_NUMERO;
+    if (numeroWhats) {
+      const { botWhatsappEstaConfigurado, enviarMensagemPrivadaBotWhatsapp } =
+        await import("@/src/server/whatsapp-bot");
+      if (botWhatsappEstaConfigurado()) {
+        const { data: sessaoBot } = await getDb()
+          .from("whatsapp_bot_sessoes")
+          .select("instancia")
+          .limit(1)
+          .maybeSingle();
+        const instancia = (sessaoBot?.instancia as string | undefined) || "default";
+        await enviarMensagemPrivadaBotWhatsapp({
+          instancia,
+          telefone: numeroWhats,
+          texto: `${titulo}\n${corpo}`,
+        }).catch(() => {});
+      }
+    }
+  } catch {
+    // Nunca propaga falha de alerta
   }
 }
 

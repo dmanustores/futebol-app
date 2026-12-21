@@ -216,11 +216,7 @@ export function criarGerenciadorWhatsapp({
       .sort((a, b) => a.subject.localeCompare(b.subject, "pt-BR"));
   }
 
-  async function enviarParaGrupo(grupoJid, texto) {
-    const jid = String(grupoJid || "").trim();
-    if (!jid.endsWith("@g.us")) {
-      throw new Error("Envio permitido apenas para grupos do WhatsApp (@g.us).");
-    }
+  async function enfileirarEnvio(jid, texto) {
     const msg = String(texto || "").trim();
     if (!msg) {
       throw new Error("Mensagem vazia.");
@@ -236,6 +232,24 @@ export function criarGerenciadorWhatsapp({
 
     filaEnvio = tarefa.catch(() => {});
     await tarefa;
+  }
+
+  async function enviarParaGrupo(grupoJid, texto) {
+    const jid = String(grupoJid || "").trim();
+    if (!jid.endsWith("@g.us")) {
+      throw new Error("Envio permitido apenas para grupos do WhatsApp (@g.us).");
+    }
+    await enfileirarEnvio(jid, texto);
+  }
+
+  async function enviarParaNumero(telefone, texto) {
+    const digitos = String(telefone || "").replace(/\D/g, "");
+    if (digitos.length < 10 || digitos.length > 15) {
+      throw new Error("Número de telefone WhatsApp inválido.");
+    }
+    const comDdi =
+      digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos;
+    await enfileirarEnvio(`${comDdi}@s.whatsapp.net`, texto);
   }
 
   async function desconectar() {
@@ -271,6 +285,7 @@ export function criarGerenciadorWhatsapp({
     obterStatus,
     listarGrupos,
     enviarParaGrupo,
+    enviarParaNumero,
     desconectar,
   };
 }

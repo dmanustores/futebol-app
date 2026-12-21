@@ -1,4 +1,8 @@
 import { connection } from "next/server";
+import {
+  fetchLinkMapaSeguro,
+  isDominioGoogleMapsPermitido,
+} from "@/src/lib/mapa-url";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 
 const NOMINATIM_HEADERS = {
@@ -75,25 +79,6 @@ function extrairCoordsDeUrl(urlStr: string): { lat: number; lng: number } | null
   return null;
 }
 
-function isDominioGoogleMaps(rawUrl: string): boolean {
-  try {
-    const u = new URL(rawUrl);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
-    const h = u.hostname.toLowerCase();
-    return (
-      h === "maps.app.goo.gl" ||
-      h === "goo.gl" ||
-      h === "maps.google.com" ||
-      h === "www.google.com" ||
-      h === "google.com" ||
-      h === "www.google.com.br" ||
-      h === "google.com.br"
-    );
-  } catch {
-    return false;
-  }
-}
-
 /**
  * GET /api/geo?q=...&viewbox=... -> busca endereços/locais priorizando a cidade visível
  * GET /api/geo?lat=...&lng=...   -> geocodificação reversa de um ponto clicado no mapa
@@ -115,19 +100,19 @@ export async function GET(request: Request) {
     const diretas = extrairCoordsDeUrl(urlParam);
     if (diretas) return jsonOk(diretas);
 
-    if (!isDominioGoogleMaps(urlParam)) {
+    if (!isDominioGoogleMapsPermitido(urlParam)) {
       return jsonOk({ lat: null, lng: null });
     }
 
     try {
-      const res = await fetch(urlParam, {
-        method: "GET",
-        redirect: "follow",
-        headers: NOMINATIM_HEADERS,
-        signal: AbortSignal.timeout(5000),
+      const resolvido = await fetchLinkMapaSeguro(urlParam, NOMINATIM_HEADERS, {
+        lerHtml: false,
+        timeoutMs: 5000,
       });
-      const coords = extrairCoordsDeUrl(res.url);
-      if (coords) return jsonOk(coords);
+      if (resolvido) {
+        const coords = extrairCoordsDeUrl(resolvido.finalUrl);
+        if (coords) return jsonOk(coords);
+      }
     } catch {
       // ignora erro de rede ao resolver link curto
     }

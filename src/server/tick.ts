@@ -811,6 +811,10 @@ export async function executarTickTodosGrupos(agora = new Date()) {
       .in("status", ["resolvido", "ignorado"])
       .lt("atualizado_em", limiteFeedbacks90Dias),
     db
+      .from("rate_limits")
+      .delete()
+      .lt("expira_em", agora.toISOString()),
+    db
       .from("logs")
       .delete()
       .is("grupo_id", null)

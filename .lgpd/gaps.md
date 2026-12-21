@@ -42,9 +42,9 @@
 
 ### Prioridade P2 — Baixa / Boas práticas e governança externa
 
-7. **Separação da chave HMAC (`CRON_SECRET` reutilizado para OAuth e tokens de comprovante)**
-   - **Onde:** `src/server/auth/google-oauth.ts` e `src/server/validar-comprovante-ia.ts`.
-   - **Natureza:** boa prática de engenharia (segregação de segredos). Suportar `AUTH_HMAC_SECRET` opcional com fallback para `CRON_SECRET` evita quebra de deploy caso a variável nova ainda não esteja na Vercel.
+7. **Separação da chave HMAC (`CRON_SECRET` reutilizado para OAuth e tokens de comprovante)** `[RESOLVIDO NO CÓDIGO — 20/12/2026]`
+   - **Onde:** `src/server/env.ts`, `src/server/auth/google-oauth.ts` e `src/server/validar-comprovante-ia.ts`.
+   - **Solução aplicada:** suporte a `AUTH_HMAC_SECRET` opcional com fallback seguro para `CRON_SECRET` até a definição da variável dedicada na Vercel.
 
 8. **Governança externa e revisão jurídica**
    - Documentar e arquivar DPAs / SCCs (Supabase, Vercel, Render, Google, Groq, OpenRouter).

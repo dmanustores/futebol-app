@@ -5,6 +5,8 @@ import {
   LIMITE_ENVIOS_POR_HORA,
 } from "@/src/schemas/feedback";
 import type { UsuarioSessao } from "@/src/server/auth/sessao";
+import { extrairIpRequisicao } from "@/src/server/auth/ip-rate-limit";
+import { verificarRateLimitPersistente } from "@/src/server/auth/rate-limit-persistente";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarErroSistema } from "@/src/server/radar-erros";
@@ -79,6 +81,20 @@ export async function POST(request: Request) {
     auth.dados.is_superadmin || auth.dados.is_superadmin_real;
 
   if (!isSuperadmin) {
+    const ip = extrairIpRequisicao(request);
+    const rlIp = await verificarRateLimitPersistente({
+      chave: `feedback:ip:${ip}`,
+      maxRequisicoes: 10,
+      janelaMs: 60 * 60 * 1000,
+    });
+    if (!rlIp.permitido) {
+      return jsonErro(
+        "Muitos envios a partir deste dispositivo na última hora. Aguarde um pouco.",
+        429,
+        "muitos_envios",
+      );
+    }
+
     const umaHoraAtras = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
     const { count, error: countError } = await db

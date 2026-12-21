@@ -7,10 +7,8 @@ import {
   TIPOS_COMPROVANTE_ACEITOS,
 } from "@/src/schemas/pagamentos";
 import { getDb } from "@/src/server/db";
-import {
-  extrairIpRequisicao,
-  verificarRateLimitMemoria,
-} from "@/src/server/auth/ip-rate-limit";
+import { extrairIpRequisicao } from "@/src/server/auth/ip-rate-limit";
+import { verificarMultiplosRateLimits } from "@/src/server/auth/rate-limit-persistente";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { agendarRegistroFalhaPagamentoPix } from "@/src/server/radar-erros";
@@ -84,11 +82,18 @@ export async function POST(
   };
 
   const ip = extrairIpRequisicao(request);
-  const rl = verificarRateLimitMemoria({
-    chave: `analisar-pix:${auth.dados.id}:${ip}`,
-    maxRequisicoes: 15,
-    janelaMs: 10 * 60 * 1000,
-  });
+  const rl = await verificarMultiplosRateLimits([
+    {
+      chave: `ia-pix:user:${auth.dados.id}`,
+      maxRequisicoes: 12,
+      janelaMs: 10 * 60 * 1000,
+    },
+    {
+      chave: `ia-pix:ip:${ip}`,
+      maxRequisicoes: 20,
+      janelaMs: 10 * 60 * 1000,
+    },
+  ]);
   if (!rl.permitido) {
     return responderErroPix(
       "Muitas análises de comprovante seguidas. Aguarde alguns minutos.",

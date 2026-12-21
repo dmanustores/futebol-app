@@ -20,7 +20,7 @@ export default function TermosPage() {
             </span>
           </div>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
-            Termo de Consentimento e Privacidade (LGPD)
+            Termos de Uso e Política de Privacidade (LGPD)
           </h1>
         </div>
 
@@ -167,6 +167,87 @@ export default function TermosPage() {
               participação de adolescentes entre 14 e 17 anos ocorre somente sob
               ciência e supervisão direta de um responsável legal participante
               do mesmo grupo presencial.
+            </p>
+          </section>
+
+          <hr className="border-[#e2e8f0] dark:border-[#1e3a6e]" />
+
+          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
+            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+              8. Objeto, Licença de Uso e Propriedade Intelectual
+            </h2>
+            <p>
+              O Peneira FC concede ao usuário licença pessoal, limitada, não
+              exclusiva, revogável e intransferível para utilizar a plataforma
+              web/PWA e suas integrações na organização de grupos esportivos. O
+              código-fonte, marca, identidade visual, algoritmos de sorteio e
+              fluxos do aplicativo pertencem ao controlador{" "}
+              <strong className="text-[#1a1a2e] dark:text-[#f1f5f9]">
+                {CONTROLADOR_LGPD}
+              </strong>
+              , sendo vedada a cópia, engenharia reversa, automação abusiva ou
+              exploração comercial não autorizada.
+            </p>
+          </section>
+
+          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
+            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+              9. Regras de Conduta, Suspensão e Responsabilidades
+            </h2>
+            <p>
+              O usuário compromete-se a fornecer informações verdadeiras e a não
+              enviar comprovantes Pix adulterados, duplicados ou conteúdo ilícito.
+              O descumprimento destas regras, tentativas de fraude financeira,
+              ataques à infraestrutura ou uso abusivo do Bot WhatsApp podem
+              resultar em suspensão ou bloqueio imediato da conta. O Peneira FC
+              atua exclusivamente como ferramenta digital de apoio à organização:
+              não se responsabiliza pela realização presencial das partidas,
+              condições do local, eventuais lesões esportivas nem pelo repasse
+              financeiro realizado diretamente entre jogadores e administradores
+              de cada grupo.
+            </p>
+          </section>
+
+          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
+            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+              10. Planos, Assinaturas, Cancelamento e Reembolso (CDC)
+            </h2>
+            <p>
+              O aplicativo oferece o plano gratuito (<strong>Free</strong>) e
+              planos com recursos avançados (<strong>Basic</strong> e{" "}
+              <strong>Pro</strong>, como Bot WhatsApp, frases personalizadas e
+              Gol por voz). Sempre que houver contratação de plano pago, o valor,
+              a periodicidade, os recursos incluídos e a forma de cobrança serão
+              informados previamente de forma clara antes da confirmação. O
+              assinante poderá cancelar a renovação a qualquer momento sem multa
+              e exercer o direito de arrependimento com reembolso integral em até{" "}
+              <strong>7 (sete) dias corridos</strong> após a contratação
+              inicial (Art. 49 do Código de Defesa do Consumidor) pelo canal de
+              atendimento{" "}
+              <a
+                href={CANAL_PRIVACIDADE_WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#0066e6] underline hover:text-[#0052bd] dark:text-[#38c6ff]"
+              >
+                {CANAL_PRIVACIDADE_TELEFONE}
+              </a>
+              .
+            </p>
+          </section>
+
+          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
+            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+              11. Disponibilidade, Alterações e Foro
+            </h2>
+            <p>
+              Empregamos boas práticas de segurança e disponibilidade, mas
+              serviços de infraestrutura em nuvem e mensageria (como WhatsApp e
+              APIs de terceiros) podem sofrer instabilidades alheias ao nosso
+              controle. Estes Termos podem ser atualizados periodicamente com
+              indicação de nova versão no aplicativo. Aplica-se a legislação
+              brasileira, ficando eleito o foro do domicílio do usuário nas
+              relações protegidas pelo Código de Defesa do Consumidor.
             </p>
           </section>
 

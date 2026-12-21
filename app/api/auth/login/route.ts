@@ -5,8 +5,8 @@ import { criarSessao } from "@/src/server/auth/sessao";
 import {
   extrairIpRequisicao,
   registrarAtividadeSuspeita,
-  verificarRateLimitMemoria,
 } from "@/src/server/auth/ip-rate-limit";
+import { verificarRateLimitPersistente } from "@/src/server/auth/rate-limit-persistente";
 import {
   registrarTentativaLogin,
   verificarBloqueioLogin,
@@ -15,8 +15,8 @@ import { jsonErro, jsonOk } from "@/src/server/guards";
 
 export async function POST(request: Request) {
   const ip = extrairIpRequisicao(request);
-  const rlIp = verificarRateLimitMemoria({
-    chave: `login:${ip}`,
+  const rlIp = await verificarRateLimitPersistente({
+    chave: `login:ip:${ip}`,
     maxRequisicoes: 20,
     janelaMs: 15 * 60 * 1000,
   });

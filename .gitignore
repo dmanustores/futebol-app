@@ -62,3 +62,6 @@ next-env.d.ts
 
 # hallmark (ephemeral output & screenshots)
 .hallmark/
+
+# local database backups
+/backups/

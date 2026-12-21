@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { extrairCoresColetes } from "@/src/domain/coletes";
+import { fetchLinkMapaSeguro } from "@/src/lib/mapa-url";
 import {
   planoPermiteBotWhatsapp,
   planoPermiteEditarMensagensBot,
@@ -55,31 +56,17 @@ async function resolverCoordsDeLinkMapa(
   const diretas = extrairCoordsDeUrl(rawUrl);
   if (diretas) return diretas;
   try {
-    const u = new URL(rawUrl);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-    const h = u.hostname.toLowerCase();
-    const permitido =
-      h === "maps.app.goo.gl" ||
-      h === "goo.gl" ||
-      h === "maps.google.com" ||
-      h === "www.google.com" ||
-      h === "google.com" ||
-      h === "www.google.com.br" ||
-      h === "google.com.br";
-    if (!permitido) return null;
-
-    const res = await fetch(rawUrl, {
-      method: "GET",
-      redirect: "follow",
-      headers: {
+    const resolvido = await fetchLinkMapaSeguro(
+      rawUrl,
+      {
         "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
       },
-      signal: AbortSignal.timeout(5000),
-    });
-    const daUrl = extrairCoordsDeUrl(res.url);
+      { lerHtml: true, timeoutMs: 5000 },
+    );
+    if (!resolvido) return null;
+    const daUrl = extrairCoordsDeUrl(resolvido.finalUrl);
     if (daUrl) return daUrl;
-    const html = await res.text();
-    return extrairCoordsDeUrl(html);
+    return resolvido.html ? extrairCoordsDeUrl(resolvido.html) : null;
   } catch {
     return null;
   }

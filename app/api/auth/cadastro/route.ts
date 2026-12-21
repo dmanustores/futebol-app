@@ -8,8 +8,8 @@ import {
 import {
   extrairIpRequisicao,
   registrarAtividadeSuspeita,
-  verificarRateLimitMemoria,
 } from "@/src/server/auth/ip-rate-limit";
+import { verificarRateLimitPersistente } from "@/src/server/auth/rate-limit-persistente";
 import {
   registrarTentativaLogin,
   verificarBloqueioLogin,
@@ -23,8 +23,8 @@ import {
 
 export async function POST(request: Request) {
   const ip = extrairIpRequisicao(request);
-  const rlIp = verificarRateLimitMemoria({
-    chave: `cadastro:${ip}`,
+  const rlIp = await verificarRateLimitPersistente({
+    chave: `cadastro:ip:${ip}`,
     maxRequisicoes: 10,
     janelaMs: 15 * 60 * 1000,
   });
@@ -55,6 +55,20 @@ export async function POST(request: Request) {
 
   const { codigoConvite, nome, telefone, apelido, posicao, senha, email } =
     parsed.data;
+
+  const rlTel = await verificarRateLimitPersistente({
+    chave: `cadastro:tel:${telefone}`,
+    maxRequisicoes: 5,
+    janelaMs: 15 * 60 * 1000,
+  });
+  if (!rlTel.permitido) {
+    registrarAtividadeSuspeita("cadastro_rate_limit_telefone", { ip, telefone });
+    return jsonErro(
+      "Muitas tentativas de cadastro para este telefone. Aguarde alguns minutos.",
+      429,
+      "muitas_tentativas",
+    );
+  }
 
   const db = getDb();
 

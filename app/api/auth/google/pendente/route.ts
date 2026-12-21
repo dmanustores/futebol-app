@@ -9,8 +9,8 @@ import { criarSessao } from "@/src/server/auth/sessao";
 import {
   extrairIpRequisicao,
   registrarAtividadeSuspeita,
-  verificarRateLimitMemoria,
 } from "@/src/server/auth/ip-rate-limit";
+import { verificarRateLimitPersistente } from "@/src/server/auth/rate-limit-persistente";
 import {
   registrarTentativaLogin,
   verificarBloqueioLogin,
@@ -63,8 +63,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const ip = extrairIpRequisicao(request);
-  const rlIp = verificarRateLimitMemoria({
-    chave: `google-pendente:${ip}`,
+  const rlIp = await verificarRateLimitPersistente({
+    chave: `google-pendente:ip:${ip}`,
     maxRequisicoes: 15,
     janelaMs: 15 * 60 * 1000,
   });

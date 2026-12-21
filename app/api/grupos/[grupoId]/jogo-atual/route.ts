@@ -343,7 +343,7 @@ export async function GET(
   const { data: inscricoesAtivas } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, tipo, ordem, posicao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, eh_convidado, convidado_nome, convidado_por_membro_id, membro:membros!inscricoes_membro_id_fkey(apelido), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
+      "id, membro_id, tipo, ordem, posicao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, eh_convidado, convidado_nome, convidado_por_membro_id, credito_utilizado_id, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
     )
     .eq("jogo_id", jogo.id)
     .eq("situacao", "ativa")
@@ -384,8 +384,15 @@ export async function GET(
     };
   });
 
-  const minhaInscricao = membro
-    ? (lista.find((i) => i.membro_id === membro.id) ?? null)
+  const minhaInscricaoRow = membro
+    ? (lista.find((i) => !i.eh_convidado && i.membro_id === membro.id) ?? null)
+    : null;
+
+  const minhaInscricao = minhaInscricaoRow
+    ? {
+        ...minhaInscricaoRow,
+        pago_com_credito: Boolean(minhaInscricaoRow.credito_utilizado_id),
+      }
     : null;
 
   const podeCancelar =
@@ -421,21 +428,71 @@ export async function GET(
     estornado: boolean;
   } | null = null;
 
-  if (minhaInscricao) {
-    const { data: pag } = await db
-      .from("pagamentos")
-      .select(
-        "id, valor, codigo_transacao, data_hora_pix, contestado, motivo_contestacao, estornado",
-      )
-      .eq("inscricao_id", minhaInscricao.id)
-      .order("criado_em", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+  let creditoUtilizado: {
+    id: string;
+    valor: number;
+    motivo: string;
+    criado_em: string;
+    utilizado_em: string | null;
+    pago_em: string | null;
+    origem_jogo_data_hora: string | null;
+  } | null = null;
 
-    if (pag) {
+  if (minhaInscricao) {
+    const [pagRes, creditoRes] = await Promise.all([
+      db
+        .from("pagamentos")
+        .select(
+          "id, valor, codigo_transacao, data_hora_pix, contestado, motivo_contestacao, estornado",
+        )
+        .eq("inscricao_id", minhaInscricao.id)
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      minhaInscricao.credito_utilizado_id
+        ? db
+            .from("creditos_membros")
+            .select(
+              "id, valor, motivo, criado_em, utilizado_em, origem_jogo_id, origem_inscricao_id, origem_jogo:jogos!creditos_membros_origem_jogo_id_fkey(data_hora)",
+            )
+            .eq("id", minhaInscricao.credito_utilizado_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    if (pagRes.data) {
       ultimoPagamento = {
-        ...pag,
-        valor: Number(pag.valor),
+        ...pagRes.data,
+        valor: Number(pagRes.data.valor),
+      };
+    }
+
+    const cred = creditoRes.data;
+    if (cred) {
+      let pagoEm: string | null = null;
+      if (cred.origem_inscricao_id) {
+        const { data: pagOrigem } = await db
+          .from("pagamentos")
+          .select("data_hora_pix, criado_em")
+          .eq("inscricao_id", cred.origem_inscricao_id)
+          .order("criado_em", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        pagoEm = pagOrigem?.data_hora_pix ?? pagOrigem?.criado_em ?? null;
+      }
+
+      const origemJogo = Array.isArray(cred.origem_jogo)
+        ? cred.origem_jogo[0]
+        : cred.origem_jogo;
+
+      creditoUtilizado = {
+        id: cred.id,
+        valor: Number(cred.valor),
+        motivo: cred.motivo,
+        criado_em: cred.criado_em,
+        utilizado_em: cred.utilizado_em ?? minhaInscricao.criado_em ?? null,
+        pago_em: pagoEm,
+        origem_jogo_data_hora: origemJogo?.data_hora ?? null,
       };
     }
   }
@@ -463,6 +520,7 @@ export async function GET(
       : null,
     minhaInscricao,
     ultimoPagamento,
+    creditoUtilizado,
     permissoes: {
       podeLiberar,
       podePromover,

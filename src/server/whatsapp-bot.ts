@@ -130,6 +130,23 @@ export async function enviarMensagemGrupoBotWhatsapp(params: {
   return { ok: true };
 }
 
+export async function enviarMensagemPrivadaBotWhatsapp(params: {
+  instancia: string;
+  telefone: string;
+  texto: string;
+}): Promise<{ ok: true } | { ok: false; erro: string }> {
+  const res = await chamarBot<{ ok: boolean }>("/enviar-privado", {
+    method: "POST",
+    body: {
+      instancia: params.instancia,
+      telefone: params.telefone,
+      texto: params.texto,
+    },
+  });
+  if (!res.ok) return res;
+  return { ok: true };
+}
+
 export async function reconectarBotWhatsapp(instancia: string) {
   return chamarBot<StatusBotWhatsapp>("/reconectar", {
     method: "POST",

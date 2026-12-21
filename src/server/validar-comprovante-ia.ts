@@ -525,6 +525,11 @@ export function calcularSha256Arquivo(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+function obterSegredoHmacComprovante(): string {
+  const env = getEnv();
+  return env.AUTH_HMAC_SECRET ?? env.CRON_SECRET;
+}
+
 /**
  * Gera token HMAC-SHA256 curto (15 min) vinculando a inscrição ao hash exato
  * do arquivo já aprovado em `/comprovante/analisar`, evitando chamar a IA duas vezes.
@@ -551,7 +556,7 @@ export function gerarTokenValidacaoComprovante(params: {
   const data = Buffer.from(JSON.stringify(payload), "utf8").toString(
     "base64url",
   );
-  const sig = createHmac("sha256", getEnv().CRON_SECRET)
+  const sig = createHmac("sha256", obterSegredoHmacComprovante())
     .update(data)
     .digest("base64url");
   return `${data}.${sig}`;
@@ -567,7 +572,7 @@ export function verificarTokenValidacaoComprovante(params: {
   const [data, sig] = partes;
   if (!data || !sig) return null;
 
-  const esperado = createHmac("sha256", getEnv().CRON_SECRET)
+  const esperado = createHmac("sha256", obterSegredoHmacComprovante())
     .update(data)
     .digest("base64url");
 

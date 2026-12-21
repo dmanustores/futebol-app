@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MapPin } from "lucide-react";
+import { AcordeaoConfig } from "@/src/components/AcordeaoConfig";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import { validarRegrasHorariosGrupo } from "@/src/domain/cronograma";
 import {
@@ -43,7 +44,12 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   retencao_logs_dias: 30,
 };
 
-export type SecaoCamposGrupo = "todos" | "dados" | "lista" | "partida";
+export type SecaoCamposGrupo =
+  | "todos"
+  | "dados"
+  | "financeiro"
+  | "lista"
+  | "partida";
 
 function CampoNumeroEditavel({
   id,
@@ -125,9 +131,16 @@ export function GrupoDadosFields({
   secao = "todos",
 }: GrupoDadosFieldsProps) {
   const [mapaAberto, setMapaAberto] = useState(false);
-  const mostrarDados = secao === "todos" || secao === "dados";
-  const mostrarLista = secao === "todos" || secao === "lista";
-  const mostrarPartida = secao === "todos" || secao === "partida";
+  const [acordeoes, setAcordeoes] = useState<Record<string, boolean>>({});
+  const estaAberto = (chave: string) => Boolean(acordeoes[chave]);
+  const alternarAcordeao = (chave: string) =>
+    setAcordeoes((prev) => ({ ...prev, [chave]: !prev[chave] }));
+
+  const mostrarTodos = secao === "todos";
+  const mostrarDados = mostrarTodos || secao === "dados";
+  const mostrarFinanceiro = mostrarTodos || secao === "financeiro";
+  const mostrarLista = mostrarTodos || secao === "lista";
+  const mostrarPartida = mostrarTodos || secao === "partida";
 
   function atualizar<K extends keyof GrupoFormValores>(
     campo: K,
@@ -178,480 +191,491 @@ export function GrupoDadosFields({
       | "hora_fim_jogo",
   ) => validacaoHorarios.erros.find((e) => e.campo === campo)?.mensagem ?? null;
 
-  return (
+  const formasSelecionadas =
+    valores.formas_pagamento_aceitas &&
+    valores.formas_pagamento_aceitas.length > 0
+      ? valores.formas_pagamento_aceitas
+      : FORMAS_PAGAMENTO_PADRAO;
+  const diaJogoLabel =
+    valores.dia_jogo !== null ? formatarDiaSemana(valores.dia_jogo) : null;
+  const qtdTimes = valores.quantidade_times ?? 3;
+  const letrasLabel =
+    qtdTimes === 2 ? "A e B" : qtdTimes === 4 ? "A, B, C e D" : "A, B e C";
+  const porTimeAtual = (valores.jogadores_linha_por_time ?? 4) + 1;
+  const titularesAtual = porTimeAtual * qtdTimes;
+  const suplentesAtual = valores.vagas_suplentes ?? 5;
+  const horaFechamentoAtual =
+    valores.hora_fechamento_lista || valores.hora_sorteio || "16:30";
+  const prazoPixAtual = valores.hora_prazo_pagamento || "16:00";
+
+  const blocoAjustesGrupo = (
     <>
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        {mostrarDados && (
-          <>
-            <div className="sm:col-span-2">
+      <div className="sm:col-span-2">
+        <label
+          htmlFor={`${idPrefixo}-nome`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Nome do grupo *
+        </label>
+        <input
+          id={`${idPrefixo}-nome`}
+          type="text"
+          required
+          minLength={2}
+          maxLength={100}
+          disabled={disabled}
+          placeholder="Ex.: Futebol de Segunda"
+          value={valores.nome}
+          onChange={(e) => atualizar("nome", e.target.value)}
+          className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        />
+      </div>
+
+      <div className="min-w-0">
+        <label
+          htmlFor={`${idPrefixo}-dia-jogo`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Dia do jogo
+        </label>
+        <select
+          id={`${idPrefixo}-dia-jogo`}
+          disabled={disabled}
+          value={valores.dia_jogo === null ? "" : String(valores.dia_jogo)}
+          onChange={(e) =>
+            atualizar(
+              "dia_jogo",
+              e.target.value === "" ? null : Number(e.target.value),
+            )
+          }
+          className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        >
+          <option value="">Não definido</option>
+          {DIAS_SEMANA.map((d) => (
+            <option key={d.valor} value={d.valor}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="min-w-0">
+        <label
+          htmlFor={`${idPrefixo}-hora-jogo`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Hora do jogo
+        </label>
+        <input
+          id={`${idPrefixo}-hora-jogo`}
+          type="time"
+          disabled={disabled}
+          value={valores.hora_jogo}
+          onChange={(e) => atualizar("hora_jogo", e.target.value)}
+          className={`w-full min-w-0 max-w-full appearance-none rounded-xl border px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] ${
+            !validacaoHorarios.valido
+              ? "border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-amber-500/20"
+              : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+          }`}
+        />
+        {!validacaoHorarios.valido && (
+          <p className="mt-1 text-xs font-semibold text-red-600">
+            {validacaoHorarios.erros[0]?.mensagem}
+          </p>
+        )}
+      </div>
+
+      <div className="min-w-0 sm:col-span-2">
+        <label
+          htmlFor={`${idPrefixo}-hora-fim-jogo`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Término do jogo (opcional)
+        </label>
+        <input
+          id={`${idPrefixo}-hora-fim-jogo`}
+          type="time"
+          disabled={disabled}
+          value={valores.hora_fim_jogo ?? ""}
+          onChange={(e) => atualizar("hora_fim_jogo", e.target.value)}
+          className={`w-full min-w-0 max-w-full appearance-none rounded-xl border px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs ${
+            erroCampo("hora_fim_jogo")
+              ? "border-red-400 bg-red-50/60 focus:border-red-500 focus:ring-red-500/20"
+              : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+          }`}
+        />
+        {erroCampo("hora_fim_jogo") ? (
+          <p className="mt-1 text-xs font-semibold text-red-600">
+            {erroCampo("hora_fim_jogo")}
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-[#5a6270]">
+            Padrão: 2h após o início. Evita que o dia encerre automaticamente
+            antes do fim das partidas.
+          </p>
+        )}
+      </div>
+
+      <div className="min-w-0 sm:col-span-2">
+        <label
+          htmlFor={`${idPrefixo}-retencao-logs`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Limpeza automática de logs de auditoria
+        </label>
+        <select
+          id={`${idPrefixo}-retencao-logs`}
+          disabled={disabled}
+          value={valores.retencao_logs_dias ?? 30}
+          onChange={(e) =>
+            atualizar("retencao_logs_dias", Number(e.target.value) || 30)
+          }
+          className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs"
+        >
+          <option value={15}>15 dias</option>
+          <option value={30}>30 dias (padrão)</option>
+          <option value={60}>60 dias</option>
+          <option value={90}>90 dias</option>
+        </select>
+        <p className="mt-1 text-xs text-[#5a6270]">
+          Logs mais antigos que esse prazo são removidos automaticamente.
+        </p>
+      </div>
+    </>
+  );
+
+  const blocoLocalJogos = (
+    <>
+      <div className="sm:col-span-2">
+        <label
+          htmlFor={`${idPrefixo}-local-nome`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Local do jogo
+        </label>
+        <input
+          id={`${idPrefixo}-local-nome`}
+          type="text"
+          maxLength={160}
+          disabled={disabled}
+          placeholder="Ex.: Arena Soccer - Rua das Flores, 123"
+          value={valores.local_nome}
+          onChange={(e) => atualizar("local_nome", e.target.value)}
+          className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        />
+      </div>
+
+      <div className="min-w-0 sm:col-span-2">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <label
-            htmlFor={`${idPrefixo}-nome`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            htmlFor={`${idPrefixo}-local-url`}
+            className="block text-xs font-semibold text-[#1a1a2e]"
           >
-            Nome do grupo *
+            Localização no mapa
           </label>
-          <input
-            id={`${idPrefixo}-nome`}
-            type="text"
-            required
-            minLength={2}
-            maxLength={100}
-            disabled={disabled}
-            placeholder="Ex.: Futebol de Segunda"
-            value={valores.nome}
-            onChange={(e) => atualizar("nome", e.target.value)}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          />
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`${idPrefixo}-chave-pix`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Chave Pix
-          </label>
-          <input
-            id={`${idPrefixo}-chave-pix`}
-            type="text"
-            maxLength={140}
-            disabled={disabled}
-            placeholder="CPF, CNPJ, telefone, e-mail ou chave aleatória"
-            value={valores.chave_pix}
-            onChange={(e) => atualizar("chave_pix", e.target.value)}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          />
-        </div>
-
-        <div className="sm:col-span-2">
-          <span className="mb-1.5 block text-xs font-semibold text-[#1a1a2e]">
-            Formas de pagamento aceitas pelo grupo *
-          </span>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {(
-              [
-                { id: "pix", label: "Pix", desc: "Com comprovante" },
-                {
-                  id: "dinheiro",
-                  label: "Dinheiro no local",
-                  desc: "Pago na hora",
-                },
-                {
-                  id: "cartao",
-                  label: "Cartão de crédito no local",
-                  desc: "Pago na hora",
-                },
-              ] as const
-            ).map((op) => {
-              const selecionadas =
-                valores.formas_pagamento_aceitas &&
-                valores.formas_pagamento_aceitas.length > 0
-                  ? valores.formas_pagamento_aceitas
-                  : FORMAS_PAGAMENTO_PADRAO;
-              const marcado = selecionadas.includes(op.id);
-              const unicaAtiva = marcado && selecionadas.length === 1;
-
-              function alternar() {
-                if (disabled || unicaAtiva) return;
-                const proximas: FormaPagamentoGrupo[] = marcado
-                  ? selecionadas.filter((f) => f !== op.id)
-                  : FORMAS_PAGAMENTO_ORDEM.filter(
-                      (f) => f === op.id || selecionadas.includes(f),
-                    );
-                atualizar("formas_pagamento_aceitas", proximas);
-              }
-
-              return (
-                <label
-                  key={op.id}
-                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
-                    marcado
-                      ? "border-[#0066e6] bg-[#e8f4ff]/60"
-                      : "border-[#e2e8f0] bg-[#f8fafc] hover:border-[#cbd5e1]"
-                  } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={marcado}
-                    disabled={disabled || unicaAtiva}
-                    onChange={alternar}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#0066e6]"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-xs font-bold text-[#1a1a2e]">
-                      {op.label}
-                    </span>
-                    <span className="block text-[11px] text-[#5a6270]">
-                      {op.desc}
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-
-        {aceitaPix && (() => {
-          const prazoPix = valores.hora_prazo_pagamento || "16:00";
-          const horaFechamento =
-            valores.hora_fechamento_lista || valores.hora_sorteio || "16:30";
-          const erroPix = erroCampo("hora_prazo_pagamento");
-          return (
-            <div className="min-w-0 sm:col-span-2">
-              <label
-                htmlFor={`${idPrefixo}-hora-prazo-pix`}
-                className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-              >
-                Horário limite do Pix (dia do jogo)
-              </label>
-              <input
-                id={`${idPrefixo}-hora-prazo-pix`}
-                type="time"
-                disabled={disabled}
-                value={prazoPix}
-                onChange={(e) =>
-                  atualizar("hora_prazo_pagamento", e.target.value || "16:00")
-                }
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs ${
-                  erroPix
-                    ? "border-red-400 bg-red-50/60 focus:border-red-500 focus:ring-red-500/20"
-                    : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
-                }`}
+          {valores.local_url && (
+            <div className="flex items-center gap-2 text-xs">
+              <MapaLinksIcones
+                localUrl={valores.local_url}
+                localLat={valores.local_lat}
+                localLng={valores.local_lng}
+                localNome={valores.local_nome}
               />
-              {erroPix ? (
-                <p className="mt-1 text-xs font-semibold text-red-600">
-                  {erroPix}
-                </p>
-              ) : (
-                <p className="mt-1 text-xs text-[#5a6270]">
-                  Padrão: <strong>16:00</strong>. Titulares com Pix pendente
-                  após esse horário perdem a vaga automaticamente (antes do
-                  fechamento da lista às <strong>{horaFechamento}</strong>).
-                </p>
+              {!disabled && (
+                <button
+                  type="button"
+                  onClick={limparLocalizacao}
+                  className="tap-target font-medium text-[#5a6270] hover:text-red-600 hover:underline"
+                >
+                  Remover
+                </button>
               )}
             </div>
-          );
-        })()}
-
-        <div className="min-w-0">
-          <label
-            htmlFor={`${idPrefixo}-dia-jogo`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Dia do jogo
-          </label>
-          <select
-            id={`${idPrefixo}-dia-jogo`}
-            disabled={disabled}
-            value={valores.dia_jogo === null ? "" : String(valores.dia_jogo)}
-            onChange={(e) =>
-              atualizar(
-                "dia_jogo",
-                e.target.value === "" ? null : Number(e.target.value),
-              )
-            }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          >
-            <option value="">Não definido</option>
-            {DIAS_SEMANA.map((d) => (
-              <option key={d.valor} value={d.valor}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="min-w-0">
-          <label
-            htmlFor={`${idPrefixo}-hora-jogo`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Hora do jogo
-          </label>
-          <input
-            id={`${idPrefixo}-hora-jogo`}
-            type="time"
-            disabled={disabled}
-            value={valores.hora_jogo}
-            onChange={(e) => atualizar("hora_jogo", e.target.value)}
-            className={`w-full min-w-0 max-w-full appearance-none rounded-xl border px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] ${
-              !validacaoHorarios.valido
-                ? "border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-amber-500/20"
-                : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
-            }`}
-          />
-          {!validacaoHorarios.valido && (
-            <p className="mt-1 text-xs font-semibold text-red-600">
-              {validacaoHorarios.erros[0]?.mensagem}
-            </p>
           )}
         </div>
 
-        <div className="min-w-0">
-          <label
-            htmlFor={`${idPrefixo}-hora-fim-jogo`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Término do jogo (opcional)
-          </label>
-          <input
-            id={`${idPrefixo}-hora-fim-jogo`}
-            type="time"
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
             disabled={disabled}
-            value={valores.hora_fim_jogo ?? ""}
-            onChange={(e) => atualizar("hora_fim_jogo", e.target.value)}
-            className={`w-full min-w-0 max-w-full appearance-none rounded-xl border px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] ${
-              erroCampo("hora_fim_jogo")
-                ? "border-red-400 bg-red-50/60 focus:border-red-500 focus:ring-red-500/20"
-                : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
-            }`}
-          />
-          {erroCampo("hora_fim_jogo") ? (
-            <p className="mt-1 text-xs font-semibold text-red-600">
-              {erroCampo("hora_fim_jogo")}
-            </p>
-          ) : (
-            <p className="mt-1 text-xs text-[#5a6270]">
-              Padrão: 2h após o início. Evita que o dia encerre automaticamente
-              antes do fim das partidas.
-            </p>
-          )}
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`${idPrefixo}-local-nome`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            onClick={() => setMapaAberto(true)}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
           >
-            Local do jogo
-          </label>
-          <input
-            id={`${idPrefixo}-local-nome`}
-            type="text"
-            maxLength={160}
-            disabled={disabled}
-            placeholder="Ex.: Arena Soccer - Rua das Flores, 123"
-            value={valores.local_nome}
-            onChange={(e) => atualizar("local_nome", e.target.value)}
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          />
-        </div>
-
-        <div className="min-w-0 sm:col-span-2">
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-            <label
-              htmlFor={`${idPrefixo}-local-url`}
-              className="block text-xs font-semibold text-[#1a1a2e]"
-            >
-              Localização no mapa
-            </label>
-            {valores.local_url && (
-              <div className="flex items-center gap-2 text-xs">
-                <MapaLinksIcones
-                  localUrl={valores.local_url}
-                  localLat={valores.local_lat}
-                  localLng={valores.local_lng}
-                  localNome={valores.local_nome}
-                />
-                {!disabled && (
-                  <button
-                    type="button"
-                    onClick={limparLocalizacao}
-                    className="tap-target font-medium text-[#5a6270] hover:text-red-600 hover:underline"
-                  >
-                    Remover
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => setMapaAberto(true)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
-            >
-              <MapPin size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-              {valores.local_url ? "Alterar no mapa" : "Apontar no mapa"}
-            </button>
-
-            <input
-              id={`${idPrefixo}-local-url`}
-              type="url"
-              maxLength={500}
-              disabled={disabled}
-              placeholder="Ou cole um link do Maps / Waze (opcional)"
-              value={valores.local_url}
-              onChange={(e) =>
-                onChange({
-                  ...valores,
-                  local_url: e.target.value,
-                  local_lat: null,
-                  local_lng: null,
-                })
-              }
-              className="min-w-0 w-full flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+            <MapPin
+              size={ICON_SIZE.sm}
+              strokeWidth={ICON_STROKE}
+              aria-hidden="true"
             />
-          </div>
+            {valores.local_url ? "Alterar no mapa" : "Apontar no mapa"}
+          </button>
 
-          {valores.local_lat !== null && valores.local_lng !== null && (
-            <p className="mt-1 text-xs font-medium text-[#0066e6]">
-              Coordenadas salvas: {valores.local_lat.toFixed(5)},{" "}
-              {valores.local_lng.toFixed(5)}
-            </p>
-          )}
-        </div>
-
-        <div className="min-w-0 sm:col-span-2">
-          <label
-            htmlFor={`${idPrefixo}-retencao-logs`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Limpeza automática de logs de auditoria
-          </label>
-          <select
-            id={`${idPrefixo}-retencao-logs`}
+          <input
+            id={`${idPrefixo}-local-url`}
+            type="url"
+            maxLength={500}
             disabled={disabled}
-            value={valores.retencao_logs_dias ?? 30}
+            placeholder="Ou cole um link do Maps / Waze (opcional)"
+            value={valores.local_url}
             onChange={(e) =>
-              atualizar("retencao_logs_dias", Number(e.target.value) || 30)
-            }
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs"
-          >
-            <option value={15}>15 dias</option>
-            <option value={30}>30 dias (padrão)</option>
-            <option value={60}>60 dias</option>
-            <option value={90}>90 dias</option>
-          </select>
-          <p className="mt-1 text-xs text-[#5a6270]">
-            Logs mais antigos que esse prazo são removidos automaticamente.
-          </p>
-        </div>
-          </>
-        )}
-
-        {mostrarLista && (() => {
-          const qtdTimes = valores.quantidade_times ?? 3;
-          const letrasLabel =
-            qtdTimes === 2
-              ? "A e B"
-              : qtdTimes === 4
-                ? "A, B, C e D"
-                : "A, B e C";
-          const porTimeAtual = (valores.jogadores_linha_por_time ?? 4) + 1;
-          const titularesAtual = porTimeAtual * qtdTimes;
-          const suplentesAtual = valores.vagas_suplentes ?? 5;
-          return (
-          <>
-        <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col justify-start">
-          <label
-            htmlFor={`${idPrefixo}-quantidade-times`}
-            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
-          >
-            Quantidade de times
-          </label>
-          <select
-            id={`${idPrefixo}-quantidade-times`}
-            disabled={disabled}
-            value={qtdTimes}
-            onChange={(e) => {
-              const novaQtd = Math.max(2, Math.min(4, Number(e.target.value) || 3));
               onChange({
                 ...valores,
-                quantidade_times: novaQtd,
-                ...(novaQtd < 4 && valores.regra_empate === "saem_os_dois"
-                  ? { regra_empate: "sai_quem_estava_ganhando" }
-                  : {}),
-              });
-            }}
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          >
-            <option value={2}>2 times (A e B)</option>
-            <option value={3}>3 times (A, B e C — padrão)</option>
-            <option value={4}>4 times (A, B, C e D)</option>
-          </select>
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-start">
-          <label
-            htmlFor={`${idPrefixo}-jogadores-linha`}
-            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
-          >
-            Formação por time ({qtdTimes} times: {letrasLabel})
-          </label>
-          <select
-            id={`${idPrefixo}-jogadores-linha`}
-            disabled={disabled}
-            value={valores.jogadores_linha_por_time ?? 4}
-            onChange={(e) =>
-              atualizar(
-                "jogadores_linha_por_time",
-                Math.max(3, Math.min(10, Number(e.target.value) || 4)),
-              )
+                local_url: e.target.value,
+                local_lat: null,
+                local_lng: null,
+              })
             }
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          >
-            {(() => {
-              const opcoesBase = [
-                { linha: 4, label: "1 gol + 4 linha (5 por time): futsal 5×5" },
-                { linha: 5, label: "1 gol + 5 linha (6 por time): society 6×6" },
-                { linha: 6, label: "1 gol + 6 linha (7 por time): society 7×7" },
-                {
-                  linha: 10,
-                  label: "1 gol + 10 linha (11 por time): futebol de campo oficial",
-                },
-              ];
-              const valorAtual = valores.jogadores_linha_por_time ?? 4;
-              const temAtual = opcoesBase.some((o) => o.linha === valorAtual);
-              const opcoes = temAtual
-                ? opcoesBase
-                : [
-                    ...opcoesBase,
-                    {
-                      linha: valorAtual,
-                      label: `1 gol + ${valorAtual} linha (${valorAtual + 1} por time)`,
-                    },
-                  ];
-              return opcoes.map((o) => (
-                <option key={o.linha} value={o.linha}>
-                  {o.label}
-                </option>
-              ));
-            })()}
-          </select>
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-start">
-          <label
-            htmlFor={`${idPrefixo}-vagas-suplentes`}
-            className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
-          >
-            Vagas na fila de suplentes (0 = fechada)
-          </label>
-          <CampoNumeroEditavel
-            id={`${idPrefixo}-vagas-suplentes`}
-            valor={suplentesAtual}
-            padrao={5}
-            min={0}
-            max={15}
-            disabled={disabled}
-            onChangeNumero={(n) => atualizar("vagas_suplentes", n)}
+            className="min-w-0 w-full flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
           />
-          <p className="mt-1 text-xs text-[#5a6270]">
-            Total da lista:{" "}
-            <strong>
-              {qtdTimes} times ({titularesAtual} titulares) +{" "}
-              {suplentesAtual === 0
-                ? "fila de suplentes fechada"
-                : `${suplentesAtual} suplentes`}{" "}
-              = {titularesAtual + suplentesAtual} vagas
-            </strong>
-          </p>
         </div>
 
+        {valores.local_lat !== null && valores.local_lng !== null && (
+          <p className="mt-1 text-xs font-medium text-[#0066e6]">
+            Coordenadas salvas: {valores.local_lat.toFixed(5)},{" "}
+            {valores.local_lng.toFixed(5)}
+          </p>
+        )}
+      </div>
+    </>
+  );
+
+  const blocoDadosFinanceiros = (
+    <>
+      <div className="sm:col-span-2">
+        <span className="mb-1.5 block text-xs font-semibold text-[#1a1a2e]">
+          Formas de pagamento aceitas pelo grupo *
+        </span>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {(
+            [
+              { id: "pix", label: "Pix", desc: "Com comprovante" },
+              {
+                id: "dinheiro",
+                label: "Dinheiro no local",
+                desc: "Pago na hora",
+              },
+              {
+                id: "cartao",
+                label: "Cartão de crédito no local",
+                desc: "Pago na hora",
+              },
+            ] as const
+          ).map((op) => {
+            const marcado = formasSelecionadas.includes(op.id);
+            const unicaAtiva = marcado && formasSelecionadas.length === 1;
+
+            function alternar() {
+              if (disabled || unicaAtiva) return;
+              const proximas: FormaPagamentoGrupo[] = marcado
+                ? formasSelecionadas.filter((f) => f !== op.id)
+                : FORMAS_PAGAMENTO_ORDEM.filter(
+                    (f) => f === op.id || formasSelecionadas.includes(f),
+                  );
+              atualizar("formas_pagamento_aceitas", proximas);
+            }
+
+            return (
+              <label
+                key={op.id}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
+                  marcado
+                    ? "border-[#0066e6] bg-[#e8f4ff]/60"
+                    : "border-[#e2e8f0] bg-[#f8fafc] hover:border-[#cbd5e1]"
+                } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={marcado}
+                  disabled={disabled || unicaAtiva}
+                  onChange={alternar}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#0066e6]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs font-bold text-[#1a1a2e]">
+                    {op.label}
+                  </span>
+                  <span className="block text-[11px] text-[#5a6270]">
+                    {op.desc}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="sm:col-span-2">
+        <label
+          htmlFor={`${idPrefixo}-chave-pix`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Chave Pix
+        </label>
+        <input
+          id={`${idPrefixo}-chave-pix`}
+          type="text"
+          maxLength={140}
+          disabled={disabled}
+          placeholder="CPF, CNPJ, telefone, e-mail ou chave aleatória"
+          value={valores.chave_pix}
+          onChange={(e) => atualizar("chave_pix", e.target.value)}
+          className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        />
+      </div>
+
+      {aceitaPix && (() => {
+        const erroPix = erroCampo("hora_prazo_pagamento");
+        return (
+          <div className="min-w-0 sm:col-span-2">
+            <label
+              htmlFor={`${idPrefixo}-hora-prazo-pix`}
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
+              Horário limite do Pix (dia do jogo)
+            </label>
+            <input
+              id={`${idPrefixo}-hora-prazo-pix`}
+              type="time"
+              disabled={disabled}
+              value={prazoPixAtual}
+              onChange={(e) =>
+                atualizar("hora_prazo_pagamento", e.target.value || "16:00")
+              }
+              className={`h-11 w-full rounded-xl border px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] sm:max-w-xs ${
+                erroPix
+                  ? "border-red-400 bg-red-50/60 focus:border-red-500 focus:ring-red-500/20"
+                  : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+              }`}
+            />
+            {erroPix ? (
+              <p className="mt-1 text-xs font-semibold text-red-600">
+                {erroPix}
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-[#5a6270]">
+                Padrão: <strong>16:00</strong>. Titulares com Pix pendente
+                após esse horário perdem a vaga automaticamente (antes do
+                fechamento da lista às <strong>{horaFechamentoAtual}</strong>).
+              </p>
+            )}
+          </div>
+        );
+      })()}
+    </>
+  );
+
+  const blocoTimesEVagas = (
+    <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex min-w-0 flex-col justify-start">
+        <label
+          htmlFor={`${idPrefixo}-quantidade-times`}
+          className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
+        >
+          Quantidade de times
+        </label>
+        <select
+          id={`${idPrefixo}-quantidade-times`}
+          disabled={disabled}
+          value={qtdTimes}
+          onChange={(e) => {
+            const novaQtd = Math.max(2, Math.min(4, Number(e.target.value) || 3));
+            onChange({
+              ...valores,
+              quantidade_times: novaQtd,
+              ...(novaQtd < 4 && valores.regra_empate === "saem_os_dois"
+                ? { regra_empate: "sai_quem_estava_ganhando" }
+                : {}),
+            });
+          }}
+          className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        >
+          <option value={2}>2 times (A e B)</option>
+          <option value={3}>3 times (A, B e C — padrão)</option>
+          <option value={4}>4 times (A, B, C e D)</option>
+        </select>
+      </div>
+
+      <div className="flex min-w-0 flex-col justify-start">
+        <label
+          htmlFor={`${idPrefixo}-jogadores-linha`}
+          className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
+        >
+          Formação por time ({qtdTimes} times: {letrasLabel})
+        </label>
+        <select
+          id={`${idPrefixo}-jogadores-linha`}
+          disabled={disabled}
+          value={valores.jogadores_linha_por_time ?? 4}
+          onChange={(e) =>
+            atualizar(
+              "jogadores_linha_por_time",
+              Math.max(3, Math.min(10, Number(e.target.value) || 4)),
+            )
+          }
+          className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        >
+          {(() => {
+            const opcoesBase = [
+              { linha: 4, label: "1 gol + 4 linha (5 por time): futsal 5×5" },
+              { linha: 5, label: "1 gol + 5 linha (6 por time): society 6×6" },
+              { linha: 6, label: "1 gol + 6 linha (7 por time): society 7×7" },
+              {
+                linha: 10,
+                label: "1 gol + 10 linha (11 por time): futebol de campo oficial",
+              },
+            ];
+            const valorAtual = valores.jogadores_linha_por_time ?? 4;
+            const temAtual = opcoesBase.some((o) => o.linha === valorAtual);
+            const opcoes = temAtual
+              ? opcoesBase
+              : [
+                  ...opcoesBase,
+                  {
+                    linha: valorAtual,
+                    label: `1 gol + ${valorAtual} linha (${valorAtual + 1} por time)`,
+                  },
+                ];
+            return opcoes.map((o) => (
+              <option key={o.linha} value={o.linha}>
+                {o.label}
+              </option>
+            ));
+          })()}
+        </select>
+      </div>
+
+      <div className="flex min-w-0 flex-col justify-start">
+        <label
+          htmlFor={`${idPrefixo}-vagas-suplentes`}
+          className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
+        >
+          Vagas na fila de suplentes (0 = fechada)
+        </label>
+        <CampoNumeroEditavel
+          id={`${idPrefixo}-vagas-suplentes`}
+          valor={suplentesAtual}
+          padrao={5}
+          min={0}
+          max={15}
+          disabled={disabled}
+          onChangeNumero={(n) => atualizar("vagas_suplentes", n)}
+        />
+        <p className="mt-1 text-xs text-[#5a6270]">
+          Total da lista:{" "}
+          <strong>
+            {qtdTimes} times ({titularesAtual} titulares) +{" "}
+            {suplentesAtual === 0
+              ? "fila de suplentes fechada"
+              : `${suplentesAtual} suplentes`}{" "}
+            = {titularesAtual + suplentesAtual} vagas
+          </strong>
+        </p>
+      </div>
+    </div>
+  );
+
+  const blocoAberturaESorteio = (
+    <>
+      <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col justify-start">
           <label
             htmlFor={`${idPrefixo}-dias-abertura`}
@@ -673,9 +697,8 @@ export function GrupoDadosFields({
           >
             {[3, 4, 5, 6, 7].map((dias) => {
               const diaJogoBase = valores.dia_jogo ?? 1;
-              const diaAberturaIdx = ((diaJogoBase - dias) % 7 + 7) % 7;
-              const diaAberturaNome =
-                formatarDiaSemana(diaAberturaIdx) ?? "";
+              const diaAberturaIdx = (((diaJogoBase - dias) % 7) + 7) % 7;
+              const diaAberturaNome = formatarDiaSemana(diaAberturaIdx) ?? "";
               return (
                 <option key={dias} value={dias}>
                   {dias} dias - {diaAberturaNome}
@@ -701,7 +724,7 @@ export function GrupoDadosFields({
             id={`${idPrefixo}-hora-fechamento`}
             type="time"
             disabled={disabled}
-            value={valores.hora_fechamento_lista || valores.hora_sorteio || "16:30"}
+            value={horaFechamentoAtual}
             onChange={(e) =>
               atualizar("hora_fechamento_lista", e.target.value || "16:30")
             }
@@ -754,33 +777,136 @@ export function GrupoDadosFields({
             </p>
           )}
         </div>
-        </div>
+      </div>
 
-        <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270] sm:col-span-2">
-          <span className="font-semibold text-[#1a1a2e]">
-            Ordem no dia do jogo:
-          </span>{" "}
-          {aceitaPix && (
-            <>
-              Pix até <strong>{valores.hora_prazo_pagamento || "16:00"}</strong>
-              {" → "}
-            </>
-          )}
-          Fecha lista{" "}
-          <strong>
-            {valores.hora_fechamento_lista || valores.hora_sorteio || "16:30"}
-          </strong>
-          {" → "}Sorteio{" "}
-          <strong>{valores.hora_sorteio || "16:30"}</strong>
-          {valores.hora_jogo ? (
-            <>
-              {" → "}Jogo <strong>{valores.hora_jogo}</strong>
-            </>
-          ) : null}
-        </div>
+      <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270] sm:col-span-2">
+        <span className="font-semibold text-[#1a1a2e]">
+          Ordem no dia do jogo:
+        </span>{" "}
+        {aceitaPix && (
+          <>
+            Pix até <strong>{prazoPixAtual}</strong>
+            {" → "}
           </>
-          );
-        })()}
+        )}
+        Fecha lista <strong>{horaFechamentoAtual}</strong>
+        {" → "}Sorteio <strong>{valores.hora_sorteio || "16:30"}</strong>
+        {valores.hora_jogo ? (
+          <>
+            {" → "}Jogo <strong>{valores.hora_jogo}</strong>
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+
+  const badgeAjustes = [
+    valores.nome.trim() || "Sem nome",
+    diaJogoLabel ? diaJogoLabel.split("-")[0] : null,
+    valores.hora_jogo || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const badgeLocal =
+    valores.local_nome.trim() ||
+    (valores.local_url ? "Mapa definido" : "Não definido");
+
+  const badgeFinanceiro = `${formasSelecionadas.length} ${
+    formasSelecionadas.length === 1 ? "forma" : "formas"
+  }${aceitaPix ? ` · Pix ${prazoPixAtual}` : ""}`;
+
+  const badgeTimes = `${qtdTimes} times · ${titularesAtual} tit.${
+    suplentesAtual > 0 ? ` + ${suplentesAtual} sup.` : ""
+  }`;
+
+  const badgeHorariosLista = `${valores.dias_abertura_lista ?? 3}d antes · Fecha ${horaFechamentoAtual}`;
+
+  return (
+    <>
+      {secao === "dados" ? (
+        <div className="space-y-2.5">
+          <AcordeaoConfig
+            titulo="Ajustes do grupo"
+            badge={badgeAjustes}
+            aberto={estaAberto("ajustes")}
+            onToggle={() => alternarAcordeao("ajustes")}
+            alertaErro={Boolean(
+              erroCampo("hora_jogo") || erroCampo("hora_fim_jogo"),
+            )}
+          >
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {blocoAjustesGrupo}
+            </div>
+          </AcordeaoConfig>
+
+          <AcordeaoConfig
+            titulo="Local de jogos"
+            badge={badgeLocal}
+            aberto={estaAberto("local")}
+            onToggle={() => alternarAcordeao("local")}
+          >
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {blocoLocalJogos}
+            </div>
+          </AcordeaoConfig>
+        </div>
+      ) : secao === "financeiro" ? (
+        <div className="space-y-2.5">
+          <AcordeaoConfig
+            titulo="Pix e formas de pagamento"
+            badge={badgeFinanceiro}
+            aberto={estaAberto("pagamento")}
+            onToggle={() => alternarAcordeao("pagamento")}
+            alertaErro={Boolean(erroCampo("hora_prazo_pagamento"))}
+          >
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {blocoDadosFinanceiros}
+            </div>
+          </AcordeaoConfig>
+        </div>
+      ) : secao === "lista" ? (
+        <div className="space-y-2.5">
+          <AcordeaoConfig
+            titulo="Times, formação e vagas"
+            badge={badgeTimes}
+            aberto={estaAberto("times")}
+            onToggle={() => alternarAcordeao("times")}
+          >
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {blocoTimesEVagas}
+            </div>
+          </AcordeaoConfig>
+
+          <AcordeaoConfig
+            titulo="Abertura, fechamento e sorteio"
+            badge={badgeHorariosLista}
+            aberto={estaAberto("horarios")}
+            onToggle={() => alternarAcordeao("horarios")}
+            alertaErro={Boolean(
+              erroCampo("hora_fechamento_lista") || erroCampo("hora_sorteio"),
+            )}
+          >
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {blocoAberturaESorteio}
+            </div>
+          </AcordeaoConfig>
+        </div>
+      ) : (
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+        {mostrarDados && (
+          <>
+            {blocoAjustesGrupo}
+            {blocoLocalJogos}
+          </>
+        )}
+        {mostrarFinanceiro && blocoDadosFinanceiros}
+        {mostrarLista && (
+          <>
+            {blocoTimesEVagas}
+            {blocoAberturaESorteio}
+          </>
+        )}
 
         {mostrarPartida && (
           <>
@@ -904,6 +1030,7 @@ export function GrupoDadosFields({
           </>
         )}
       </div>
+      )}
 
       {mostrarDados && mapaAberto && (
         <MapaLocalizadorModal

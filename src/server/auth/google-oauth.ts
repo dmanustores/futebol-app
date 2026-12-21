@@ -69,7 +69,7 @@ export function obterConfigGoogleOAuth(
 
 function obterChaveHmac(): Buffer {
   const env = getEnv();
-  return createHmac("sha256", env.CRON_SECRET)
+  return createHmac("sha256", env.AUTH_HMAC_SECRET ?? env.CRON_SECRET)
     .update("peneira-fc-google-oauth-v1")
     .digest();
 }

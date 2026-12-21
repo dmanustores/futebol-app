@@ -478,3 +478,68 @@ export async function obterFiscaisEAdmsDoGrupo(
     .or("papel_adm.eq.true,papel_fiscal.eq.true");
   return (data ?? []).map((m) => m.usuario_id);
 }
+
+/**
+ * Envia alerta Web Push direto aos Superadmins ativos (usado pelo Radar de Erros).
+ */
+export async function notificarSuperadminsPush(params: {
+  title: string;
+  body: string;
+  url?: string;
+}): Promise<void> {
+  if (!configurarVapid()) return;
+
+  try {
+    const db = getDb();
+    const { data: superadmins } = await db
+      .from("usuarios")
+      .select("id")
+      .eq("is_superadmin", true)
+      .eq("status", "ativo");
+
+    const ids = (superadmins ?? []).map((u) => u.id as string);
+    if (ids.length === 0) return;
+
+    const { data: subs } = await db
+      .from("push_subscriptions")
+      .select("id, endpoint, p256dh, auth")
+      .in("usuario_id", ids);
+
+    if (!subs || subs.length === 0) return;
+
+    const payload = JSON.stringify({
+      title: params.title,
+      body: params.body,
+      url: params.url || "/superadmin",
+    });
+
+    const expiradas: string[] = [];
+    await Promise.allSettled(
+      subs.map(async (sub) => {
+        try {
+          await sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            payload,
+          );
+        } catch (err: unknown) {
+          const statusCode =
+            typeof err === "object" && err !== null && "statusCode" in err
+              ? Number((err as { statusCode?: number }).statusCode)
+              : 0;
+          if (statusCode === 404 || statusCode === 410) {
+            expiradas.push(sub.id);
+          }
+        }
+      }),
+    );
+
+    if (expiradas.length > 0) {
+      await db.from("push_subscriptions").delete().in("id", expiradas);
+    }
+  } catch (err) {
+    console.error("Falha ao enviar alerta push para Superadmin:", err);
+  }
+}
