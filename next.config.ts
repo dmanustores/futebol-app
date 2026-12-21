@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  outputFileTracingIncludes: {
+    "/api/superadmin/comunicados/sugestoes": ["./STATUS.md"],
+  },
   async headers() {
     return [
       {
