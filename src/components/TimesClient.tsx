@@ -494,13 +494,6 @@ export function TimesClient() {
       });
     }
 
-    if (grupoId && typeof window !== "undefined") {
-      linhas.push(
-        "",
-        `🔗 ${window.location.origin}/times?grupoId=${encodeURIComponent(grupoId)}`,
-      );
-    }
-
     return linhas.join("\n");
   }
 

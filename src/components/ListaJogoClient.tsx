@@ -1238,10 +1238,6 @@ export function ListaJogoClient() {
       );
     }
 
-    if (grupoId) {
-      linhas.push("", `🔗 ${window.location.origin}/lista?grupoId=${encodeURIComponent(grupoId)}`);
-    }
-
     const texto = linhas.join("\n");
     const urlWhatsapp = `https://wa.me/?text=${encodeURIComponent(texto)}`;
     const janela = window.open(urlWhatsapp, "_blank", "noopener,noreferrer");
