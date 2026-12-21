@@ -146,6 +146,21 @@ function formatarParaDatetimeLocal(data: Date): string {
   return `${data.getFullYear()}-${pad(data.getMonth() + 1)}-${pad(data.getDate())}T${pad(data.getHours())}:${pad(data.getMinutes())}`;
 }
 
+function formatarDataCurtaFuso(iso: string, fuso: string): string {
+  const data = new Date(iso);
+  if (Number.isNaN(data.getTime())) return iso;
+  const partes = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: fuso,
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(data);
+  const get = (tipo: string) =>
+    partes.find((p) => p.type === tipo)?.value ?? "";
+  return `${get("day")}/${get("month")} às ${get("hour")}:${get("minute")}`;
+}
+
 export function MinhaInscricaoClient() {
   const searchParams = useSearchParams();
   const grupoIdQuery = searchParams.get("grupoId");
@@ -844,20 +859,23 @@ export function MinhaInscricaoClient() {
                       {inscricao.pago_com_credito
                         ? "CRÉDITO"
                         : inscricao.forma_pagamento}
-                    </span>{" "}
-                    (
-                    {inscricao.pago_com_credito
-                      ? "Pago com crédito"
-                      : inscricao.status_pagamento === "mensalista"
-                        ? "Coberto pela mensalidade"
-                        : inscricao.status_pagamento === "local"
-                          ? "Pagamento no local"
-                          : inscricao.status_pagamento === "pago"
-                            ? "Pago (Pix)"
-                            : inscricao.status_pagamento === "contestado"
-                              ? "Comprovante contestado"
-                              : "Pendente"}
-                    )
+                    </span>
+                    {!inscricao.pago_com_credito && (
+                      <>
+                        {" "}
+                        (
+                        {inscricao.status_pagamento === "mensalista"
+                          ? "Coberto pela mensalidade"
+                          : inscricao.status_pagamento === "local"
+                            ? "Pagamento no local"
+                            : inscricao.status_pagamento === "pago"
+                              ? "Pago (Pix)"
+                              : inscricao.status_pagamento === "contestado"
+                                ? "Comprovante contestado"
+                                : "Pendente"}
+                        )
+                      </>
+                    )}
                   </p>
                   {inscricao.tipo === "titular" &&
                     inscricao.prazo_pagamento &&
@@ -907,74 +925,62 @@ export function MinhaInscricaoClient() {
                 {/* Confirmação do pagamento com crédito */}
                 {inscricao.status_pagamento === "pago" &&
                   inscricao.pago_com_credito && (
-                    <div className="space-y-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-950/35 dark:text-emerald-100">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-950/35 dark:text-emerald-100">
+                      <div className="flex items-center justify-between gap-2">
                         <p className="font-bold text-emerald-900 dark:text-emerald-200">
-                          Pago com crédito disponível
+                          Pago com crédito
                         </p>
-                        {creditoUtilizado && (
-                          <span className="rounded-lg bg-emerald-100 px-2 py-0.5 font-extrabold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
-                            R${" "}
-                            {creditoUtilizado.valor.toFixed(2).replace(".", ",")}
-                          </span>
+                        {creditoUtilizado &&
+                          Math.abs(creditoUtilizado.valor - jogo.valor) >=
+                            0.01 && (
+                            <span className="rounded-lg bg-emerald-100 px-2 py-0.5 font-extrabold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
+                              R${" "}
+                              {creditoUtilizado.valor
+                                .toFixed(2)
+                                .replace(".", ",")}
+                            </span>
+                          )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        {(creditoUtilizado?.pago_em ||
+                          creditoUtilizado?.criado_em) && (
+                          <div>
+                            <p className="text-[11px] text-emerald-800/80 dark:text-emerald-200/75">
+                              {creditoUtilizado?.pago_em
+                                ? "Pago em"
+                                : "Gerado em"}
+                            </p>
+                            <p className="font-semibold text-emerald-950 dark:text-emerald-100">
+                              {formatarDataCurtaFuso(
+                                (creditoUtilizado.pago_em ??
+                                  creditoUtilizado.criado_em) as string,
+                                fuso,
+                              )}
+                            </p>
+                          </div>
+                        )}
+                        {(creditoUtilizado?.utilizado_em ||
+                          inscricao.criado_em) && (
+                          <div>
+                            <p className="text-[11px] text-emerald-800/80 dark:text-emerald-200/75">
+                              Usado em
+                            </p>
+                            <p className="font-semibold text-emerald-950 dark:text-emerald-100">
+                              {formatarDataCurtaFuso(
+                                (creditoUtilizado?.utilizado_em ??
+                                  inscricao.criado_em) as string,
+                                fuso,
+                              )}
+                            </p>
+                          </div>
                         )}
                       </div>
-                      {creditoUtilizado?.pago_em ? (
-                        <p className="text-emerald-900/90 dark:text-emerald-100/90">
-                          <span className="font-semibold">
-                            Pagamento original (Pix):
-                          </span>{" "}
-                          <span className="capitalize">
-                            {formatarDataHoraFuso(
-                              creditoUtilizado.pago_em,
-                              fuso,
-                            )}
-                          </span>
-                        </p>
-                      ) : creditoUtilizado?.criado_em ? (
-                        <p className="text-emerald-900/90 dark:text-emerald-100/90">
-                          <span className="font-semibold">
-                            Crédito gerado em:
-                          </span>{" "}
-                          <span className="capitalize">
-                            {formatarDataHoraFuso(
-                              creditoUtilizado.criado_em,
-                              fuso,
-                            )}
-                          </span>
-                        </p>
-                      ) : null}
-                      {creditoUtilizado?.origem_jogo_data_hora && (
-                        <p className="text-emerald-900/85 dark:text-emerald-100/85">
-                          <span className="font-semibold">
-                            Rodada de origem:
-                          </span>{" "}
-                          <span className="capitalize">
-                            {formatarDataHoraFuso(
-                              creditoUtilizado.origem_jogo_data_hora,
-                              fuso,
-                            )}
-                          </span>
-                        </p>
-                      )}
-                      {(creditoUtilizado?.utilizado_em ||
-                        inscricao.criado_em) && (
-                        <p className="text-emerald-900/90 dark:text-emerald-100/90">
-                          <span className="font-semibold">
-                            Crédito utilizado em:
-                          </span>{" "}
-                          <span className="capitalize">
-                            {formatarDataHoraFuso(
-                              (creditoUtilizado?.utilizado_em ??
-                                inscricao.criado_em) as string,
-                              fuso,
-                            )}
-                          </span>
-                        </p>
-                      )}
-                      {creditoUtilizado?.motivo && (
-                        <p className="text-[11px] text-emerald-800/85 dark:text-emerald-200/80">
-                          Origem: {creditoUtilizado.motivo}
+
+                      {dados.permissoes.podeCancelar && (
+                        <p className="border-t border-emerald-200/70 pt-2 text-[11px] text-emerald-800/90 dark:border-emerald-500/20 dark:text-emerald-200/80">
+                          Cancelando no prazo, o crédito volta automaticamente
+                          ao seu saldo.
                         </p>
                       )}
                     </div>
@@ -1557,17 +1563,12 @@ export function MinhaInscricaoClient() {
 
                 {dados.permissoes.podeCancelar &&
                   dados.minhaInscricao?.status_pagamento === "pago" &&
-                  (dados.minhaInscricao.pago_com_credito ? (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
-                      Esta inscrição foi paga com crédito. Se cancelar dentro do
-                      prazo, o crédito volta automaticamente para o seu saldo.
-                    </div>
-                  ) : (
+                  !dados.minhaInscricao.pago_com_credito && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100">
                       Você já pagou via Pix. Ao cancelar, o estorno ou crédito não é
                       automático — fale com o ADM para combinar.
                     </div>
-                  ))}
+                  )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <Link
