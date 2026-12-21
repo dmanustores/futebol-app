@@ -104,7 +104,7 @@ describe("Guardrails de rotas — Lista, Pix de suplente e tratamento de erros",
     }
   });
 
-  it("rotas críticas auditadas de Lista e Pagamento possuem try/catch com jsonErro", () => {
+  it("rotas críticas auditadas de Lista, Pagamento e Partidas possuem try/catch com jsonErro", () => {
     const rotasCriticas = [
       "app/api/jogos/[jogoId]/lista/route.ts",
       "app/api/jogos/[jogoId]/financeiro/route.ts",
@@ -113,6 +113,11 @@ describe("Guardrails de rotas — Lista, Pix de suplente e tratamento de erros",
       "app/api/inscricoes/[inscricaoId]/aprovar-pix/route.ts",
       "app/api/inscricoes/[inscricaoId]/forma-pagamento/route.ts",
       "app/api/pagamentos/[pagamentoId]/aprovar-alerta/route.ts",
+      "app/api/jogos/[jogoId]/partidas/route.ts",
+      "app/api/jogos/[jogoId]/partidas/encerrar-dia/route.ts",
+      "app/api/partidas/[partidaId]/route.ts",
+      "app/api/partidas/[partidaId]/eventos/route.ts",
+      "app/api/partidas/[partidaId]/eventos/[eventoId]/route.ts",
     ];
 
     for (const rota of rotasCriticas) {
@@ -120,5 +125,9 @@ describe("Guardrails de rotas — Lista, Pix de suplente e tratamento de erros",
       assert.match(conteudo, /\btry\s*\{/, `${rota} deve possuir try/catch`);
       assert.match(conteudo, /jsonErro\("erro_interno",\s*500/, `${rota} deve retornar jsonErro 500 no catch`);
     }
+
+    const partidaPatch = lerArquivo("app/api/partidas/[partidaId]/route.ts");
+    assert.match(partidaPatch, /erroPausar/);
+    assert.match(partidaPatch, /erroRetomar/);
   });
 });

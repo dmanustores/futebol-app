@@ -38,7 +38,8 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ partidaId: string }> },
 ) {
-  const { partidaId } = await context.params;
+  try {
+    const { partidaId } = await context.params;
   const db = getDb();
 
   const [partidaRes, sessaoRes] = await Promise.all([
@@ -92,7 +93,7 @@ export async function PATCH(
 
   if (acao === "pausar") {
     const segs = calcularSegundosAtuais(partida);
-    await db
+    const { error: erroPausar } = await db
       .from("partidas")
       .update({
         status: "pausada",
@@ -100,17 +101,19 @@ export async function PATCH(
         retomada_em: null,
       })
       .eq("id", partidaId);
+    if (erroPausar) return jsonErro("falha_banco", 500);
     return jsonOk({ ok: true, status: "pausada", segundos_acumulados: segs });
   }
 
   if (acao === "retomar") {
-    await db
+    const { error: erroRetomar } = await db
       .from("partidas")
       .update({
         status: "em_andamento",
         retomada_em: agora,
       })
       .eq("id", partidaId);
+    if (erroRetomar) return jsonErro("falha_banco", 500);
     return jsonOk({ ok: true, status: "em_andamento", retomada_em: agora });
   }
 
@@ -170,4 +173,7 @@ export async function PATCH(
   });
 
   return jsonOk({ ok: true, status: "encerrada", decisao });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

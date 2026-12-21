@@ -49,7 +49,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
-  await connection();
+  try {
+    await connection();
   let { jogoId } = await context.params;
   const grupoIdParam = new URL(request.url).searchParams.get("grupoId");
   const db = getDb();
@@ -335,13 +336,17 @@ export async function GET(
     encerradaAutomaticamente: autoEncerramento.ultimaEncerrada,
     whatsappResumoUrl: gerarLinkWhatsapp(textoResumo, urlPartidas),
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }
 
 export async function POST(
   request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
-  const { jogoId } = await context.params;
+  try {
+    const { jogoId } = await context.params;
   const db = getDb();
 
   let body: unknown;
@@ -514,4 +519,7 @@ export async function POST(
   });
 
   return jsonOk({ ok: true, partida }, 201);
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

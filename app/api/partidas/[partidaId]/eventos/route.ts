@@ -20,7 +20,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ partidaId: string }> },
 ) {
-  const { partidaId } = await context.params;
+  try {
+    const { partidaId } = await context.params;
   const db = getDb();
 
   const [partidaRes, sessaoRes] = await Promise.all([
@@ -225,4 +226,7 @@ export async function POST(
     },
     res.duplicado ? 200 : 201,
   );
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

@@ -6,7 +6,8 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ partidaId: string; eventoId: string }> },
 ) {
-  const { partidaId, eventoId } = await context.params;
+  try {
+    const { partidaId, eventoId } = await context.params;
   const db = getDb();
 
   const { data: partida, error } = await db
@@ -25,17 +26,21 @@ export async function DELETE(
   const auth = await exigirPermissaoAcao(jogo.grupo_id, "part.operar");
   if (!auth.ok) return auth.resposta;
 
-  await db
+  const { error: erroDelete } = await db
     .from("partida_eventos")
     .delete()
     .eq("id", eventoId)
     .eq("partida_id", partidaId);
 
+  if (erroDelete) return jsonErro("falha_banco", 500);
+
   // Recalcula placar a partir dos eventos restantes
-  const { data: restantes } = await db
+  const { data: restantes, error: erroRestantes } = await db
     .from("partida_eventos")
     .select("time_beneficiado")
     .eq("partida_id", partidaId);
+
+  if (erroRestantes) return jsonErro("falha_banco", 500);
 
   const golsCasa = (restantes ?? []).filter(
     (r) => r.time_beneficiado === partida.time_casa,
@@ -44,10 +49,12 @@ export async function DELETE(
     (r) => r.time_beneficiado === partida.time_visitante,
   ).length;
 
-  await db
+  const { error: erroUpdate } = await db
     .from("partidas")
     .update({ gols_casa: golsCasa, gols_visitante: golsVis })
     .eq("id", partidaId);
+
+  if (erroUpdate) return jsonErro("falha_banco", 500);
 
   await registrarLog({
     grupoId: jogo.grupo_id,
@@ -59,4 +66,7 @@ export async function DELETE(
   });
 
   return jsonOk({ ok: true, gols_casa: golsCasa, gols_visitante: golsVis });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

@@ -24,7 +24,8 @@ export async function POST(
   _request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
-  const { jogoId } = await context.params;
+  try {
+    const { jogoId } = await context.params;
   const db = getDb();
 
   const { data: jogo, error } = await db
@@ -193,6 +194,9 @@ export async function POST(
     partidas_encerradas_em: agoraIso,
     partidasEncerradasAgora,
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }
 
 /**
@@ -204,7 +208,8 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
-  const { jogoId } = await context.params;
+  try {
+    const { jogoId } = await context.params;
   const db = getDb();
 
   const { data: jogo, error } = await db
@@ -241,4 +246,7 @@ export async function DELETE(
   });
 
   return jsonOk({ ok: true, partidas_encerradas_em: null });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }
