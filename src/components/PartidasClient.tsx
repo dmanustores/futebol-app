@@ -242,11 +242,18 @@ export function PartidasClient() {
   const [coletesAberto, setColetesAberto] = useState(false);
   const [salvandoColetes, setSalvandoColetes] = useState(false);
 
-  // Modal/painel rápido de gol
+  // Modal/painel rápido de gol e empréstimo de jogador na hora
   const [timeGolAberto, setTimeGolAberto] = useState<TimeLetra | null>(null);
   const [autorGolId, setAutorGolId] = useState("");
   const [assistGolId, setAssistGolId] = useState("");
   const [golContra, setGolContra] = useState(false);
+  const [emprestadosPartidaId, setEmprestadosPartidaId] = useState<string | null>(
+    null,
+  );
+  const [emprestadosPartida, setEmprestadosPartida] = useState<
+    Partial<Record<TimeLetra, string[]>>
+  >({});
+  const [painelEmprestimoAberto, setPainelEmprestimoAberto] = useState(false);
 
   // Sinal sonoro, alerta visual e tela sempre acesa (Wake Lock)
   const [ouvindoVoz, setOuvindoVoz] = useState(false);
@@ -1106,21 +1113,36 @@ export function PartidasClient() {
     rec.onresult = (ev) => {
       const frase = ev.results?.[0]?.[0]?.transcript ?? "";
       if (!dados.partidaAtiva) return;
+      const emprestadosCasa = new Set(
+        emprestadosPartidaId === dados.partidaAtiva.id
+          ? (emprestadosPartida[dados.partidaAtiva.time_casa] ?? [])
+          : [],
+      );
+      const emprestadosVis = new Set(
+        emprestadosPartidaId === dados.partidaAtiva.id
+          ? (emprestadosPartida[dados.partidaAtiva.time_visitante] ?? [])
+          : [],
+      );
       const emQuadra = dados.jogadoresTimes
         .filter(
           (j) =>
             j.time === dados.partidaAtiva!.time_casa ||
             j.time === dados.partidaAtiva!.time_visitante ||
             j.inscricaoId === dados.partidaAtiva!.goleiro_casa_inscricao_id ||
-            j.inscricaoId === dados.partidaAtiva!.goleiro_visitante_inscricao_id,
+            j.inscricaoId ===
+              dados.partidaAtiva!.goleiro_visitante_inscricao_id ||
+            emprestadosCasa.has(j.inscricaoId) ||
+            emprestadosVis.has(j.inscricaoId),
         )
         .map((j) => ({
           ...j,
           time:
-            j.inscricaoId === dados.partidaAtiva!.goleiro_casa_inscricao_id
+            j.inscricaoId === dados.partidaAtiva!.goleiro_casa_inscricao_id ||
+            emprestadosCasa.has(j.inscricaoId)
               ? dados.partidaAtiva!.time_casa
               : j.inscricaoId ===
-                  dados.partidaAtiva!.goleiro_visitante_inscricao_id
+                    dados.partidaAtiva!.goleiro_visitante_inscricao_id ||
+                  emprestadosVis.has(j.inscricaoId)
                 ? dados.partidaAtiva!.time_visitante
                 : (j.time as TimeLetra),
         }));
@@ -1178,29 +1200,105 @@ export function PartidasClient() {
     partidaAtiva !== null &&
     partidaAtiva.gols_casa === partidaAtiva.gols_visitante;
 
-  const jogadoresDoTimeGol = timeGolAberto
+  const emprestadosAtivos: Partial<Record<TimeLetra, string[]>> =
+    partidaAtiva && emprestadosPartidaId === partidaAtiva.id
+      ? emprestadosPartida
+      : {};
+
+  function alternarEmprestadoPartida(time: TimeLetra, inscricaoId: string) {
+    if (!partidaAtiva) return;
+    const base =
+      emprestadosPartidaId === partidaAtiva.id ? emprestadosPartida : {};
+    const atual = base[time] ?? [];
+    const proximo = atual.includes(inscricaoId)
+      ? atual.filter((id) => id !== inscricaoId)
+      : [...atual, inscricaoId];
+    setEmprestadosPartidaId(partidaAtiva.id);
+    setEmprestadosPartida({ ...base, [time]: proximo });
+  }
+
+  function fixarEmprestadoSeExterno(time: TimeLetra, inscricaoId: string | null) {
+    if (!partidaAtiva || !inscricaoId) return;
+    const jog = (dados?.jogadoresTimes ?? []).find(
+      (j) => j.inscricaoId === inscricaoId,
+    );
+    if (!jog || jog.time === time) return;
+    if (
+      (time === partidaAtiva.time_casa &&
+        inscricaoId === partidaAtiva.goleiro_casa_inscricao_id) ||
+      (time === partidaAtiva.time_visitante &&
+        inscricaoId === partidaAtiva.goleiro_visitante_inscricao_id)
+    ) {
+      return;
+    }
+    const base =
+      emprestadosPartidaId === partidaAtiva.id ? emprestadosPartida : {};
+    const atual = base[time] ?? [];
+    if (atual.includes(inscricaoId)) return;
+    setEmprestadosPartidaId(partidaAtiva.id);
+    setEmprestadosPartida({ ...base, [time]: [...atual, inscricaoId] });
+  }
+
+  const timeAlvoGol: TimeLetra | null = timeGolAberto
+    ? !partidaAtiva
+      ? timeGolAberto
+      : golContra
+        ? timeGolAberto === partidaAtiva.time_casa
+          ? partidaAtiva.time_visitante
+          : partidaAtiva.time_casa
+        : timeGolAberto
+    : null;
+
+  const jogadoresDoTimeGol = timeAlvoGol
     ? (dados?.jogadoresTimes ?? []).filter((j) => {
-        if (!partidaAtiva) return j.time === timeGolAberto;
-        const timeAlvo = golContra
-          ? timeGolAberto === partidaAtiva.time_casa
-            ? partidaAtiva.time_visitante
-            : partidaAtiva.time_casa
-          : timeGolAberto;
-        if (j.time === timeAlvo) return true;
+        if (j.time === timeAlvoGol) return true;
+        if ((emprestadosAtivos[timeAlvoGol] ?? []).includes(j.inscricaoId)) {
+          return true;
+        }
         if (
-          timeAlvo === partidaAtiva.time_casa &&
+          partidaAtiva &&
+          timeAlvoGol === partidaAtiva.time_casa &&
           j.inscricaoId === partidaAtiva.goleiro_casa_inscricao_id
         ) {
           return true;
         }
         if (
-          timeAlvo === partidaAtiva.time_visitante &&
+          partidaAtiva &&
+          timeAlvoGol === partidaAtiva.time_visitante &&
           j.inscricaoId === partidaAtiva.goleiro_visitante_inscricao_id
         ) {
           return true;
         }
         return false;
       })
+    : [];
+
+  const idsDoTimeGol = new Set(jogadoresDoTimeGol.map((j) => j.inscricaoId));
+  const jogadoresEmprestadosGol = timeAlvoGol
+    ? (dados?.jogadoresTimes ?? [])
+        .filter((j) => !idsDoTimeGol.has(j.inscricaoId))
+        .sort((a, b) => {
+          if (partidaAtiva) {
+            const aDescansando =
+              a.time !== partidaAtiva.time_casa &&
+              a.time !== partidaAtiva.time_visitante;
+            const bDescansando =
+              b.time !== partidaAtiva.time_casa &&
+              b.time !== partidaAtiva.time_visitante;
+            if (aDescansando !== bDescansando) return aDescansando ? -1 : 1;
+          }
+          return a.apelido.localeCompare(b.apelido, "pt-BR");
+        })
+    : [];
+
+  const jogadoresDeForaPartida = partidaAtiva
+    ? (dados?.jogadoresTimes ?? []).filter(
+        (j) =>
+          j.time !== partidaAtiva.time_casa &&
+          j.time !== partidaAtiva.time_visitante &&
+          j.inscricaoId !== partidaAtiva.goleiro_casa_inscricao_id &&
+          j.inscricaoId !== partidaAtiva.goleiro_visitante_inscricao_id,
+      )
     : [];
 
   function encontrarIdColeteDoTime(letra: TimeLetra): string {
@@ -1657,8 +1755,108 @@ export function PartidasClient() {
                     </button>
                   </div>
 
+                  {/* Atalho para emprestar jogador de fora para completar time na partida */}
+                  {jogadoresDeForaPartida.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPainelEmprestimoAberto((v) => !v)
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a2e] hover:bg-[#f1f5f9]"
+                        >
+                          <span>
+                            {painelEmprestimoAberto
+                              ? "Ocultar empréstimo"
+                              : "Emprestar jogador (completar time)"}
+                          </span>
+                          {((emprestadosAtivos[partidaAtiva.time_casa]?.length ??
+                            0) +
+                            (emprestadosAtivos[partidaAtiva.time_visitante]
+                              ?.length ?? 0)) > 0 && (
+                            <span className="rounded-full bg-[#0066e6] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              {(emprestadosAtivos[partidaAtiva.time_casa]
+                                ?.length ?? 0) +
+                                (emprestadosAtivos[partidaAtiva.time_visitante]
+                                  ?.length ?? 0)}
+                            </span>
+                          )}
+                        </button>
+                      </div>
+
+                      {painelEmprestimoAberto && (
+                        <div className="space-y-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs">
+                          <p className="font-semibold text-[#5a6270]">
+                            Marque quem de fora está completando um time nesta
+                            partida (para gol, assistência e comando de voz):
+                          </p>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {(
+                              [
+                                partidaAtiva.time_casa,
+                                partidaAtiva.time_visitante,
+                              ] as const
+                            ).map((timeLado) => {
+                              const selecionados = new Set(
+                                emprestadosAtivos[timeLado] ?? [],
+                              );
+                              return (
+                                <div
+                                  key={timeLado}
+                                  className="rounded-lg border border-[#e2e8f0] bg-white p-2.5"
+                                >
+                                  <p className="mb-1.5 flex items-center gap-1.5 font-bold text-[#1a1a2e]">
+                                    <BolinhaCor
+                                      letra={timeLado}
+                                      nomesTimes={nomesTimes}
+                                      tamanho="h-2 w-2"
+                                    />
+                                    Completando{" "}
+                                    {obterNomeCurtoTime(timeLado, nomesTimes)}
+                                  </p>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {jogadoresDeForaPartida.map((j) => {
+                                      const ativo = selecionados.has(
+                                        j.inscricaoId,
+                                      );
+                                      return (
+                                        <button
+                                          key={`${timeLado}-${j.inscricaoId}`}
+                                          type="button"
+                                          onClick={() =>
+                                            alternarEmprestadoPartida(
+                                              timeLado,
+                                              j.inscricaoId,
+                                            )
+                                          }
+                                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                                            ativo
+                                              ? "bg-[#0066e6] text-white"
+                                              : "border border-[#cbd5e1] bg-[#f8fafc] text-[#334155] hover:bg-[#e2e8f0]"
+                                          }`}
+                                        >
+                                          {j.apelido} (
+                                          {obterNomeCurtoTime(
+                                            j.time as TimeLetra,
+                                            nomesTimes,
+                                          )}
+                                          )
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Painel de seleção de autor e assistência */}
-                  {timeGolAberto && (
+                  {timeGolAberto && timeAlvoGol && (
                     <div className="space-y-2.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/70 p-3.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 font-bold text-[#021849] dark:text-[#7cc4ff]">
@@ -1689,11 +1887,33 @@ export function PartidasClient() {
                           className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-medium text-[#1a1a2e]"
                         >
                           <option value="">Autor do gol (opcional)</option>
-                          {jogadoresDoTimeGol.map((j) => (
-                            <option key={j.inscricaoId} value={j.inscricaoId}>
-                              {j.apelido}
-                            </option>
-                          ))}
+                          <optgroup label={obterNomeTime(timeAlvoGol, nomesTimes)}>
+                            {jogadoresDoTimeGol.map((j) => (
+                              <option key={j.inscricaoId} value={j.inscricaoId}>
+                                {j.apelido}
+                                {j.time !== timeAlvoGol ? " (emprestado)" : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                          {jogadoresEmprestadosGol.length > 0 && (
+                            <optgroup label="Emprestado (outro time)">
+                              {jogadoresEmprestadosGol.map((j) => (
+                                <option
+                                  key={j.inscricaoId}
+                                  value={j.inscricaoId}
+                                >
+                                  {j.apelido} (
+                                  {j.time === "FIXO"
+                                    ? "Goleiro Fixo"
+                                    : obterNomeCurtoTime(
+                                        j.time as TimeLetra,
+                                        nomesTimes,
+                                      )}
+                                  )
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                         </select>
 
                         {!golContra && (
@@ -1703,16 +1923,44 @@ export function PartidasClient() {
                             className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-medium text-[#1a1a2e]"
                           >
                             <option value="">Assistência (opcional)</option>
-                            {jogadoresDoTimeGol
-                              .filter((j) => j.inscricaoId !== autorGolId)
-                              .map((j) => (
-                                <option
-                                  key={j.inscricaoId}
-                                  value={j.inscricaoId}
-                                >
-                                  {j.apelido}
-                                </option>
-                              ))}
+                            <optgroup label={obterNomeTime(timeAlvoGol, nomesTimes)}>
+                              {jogadoresDoTimeGol
+                                .filter((j) => j.inscricaoId !== autorGolId)
+                                .map((j) => (
+                                  <option
+                                    key={j.inscricaoId}
+                                    value={j.inscricaoId}
+                                  >
+                                    {j.apelido}
+                                    {j.time !== timeAlvoGol
+                                      ? " (emprestado)"
+                                      : ""}
+                                  </option>
+                                ))}
+                            </optgroup>
+                            {jogadoresEmprestadosGol.filter(
+                              (j) => j.inscricaoId !== autorGolId,
+                            ).length > 0 && (
+                              <optgroup label="Emprestado (outro time)">
+                                {jogadoresEmprestadosGol
+                                  .filter((j) => j.inscricaoId !== autorGolId)
+                                  .map((j) => (
+                                    <option
+                                      key={j.inscricaoId}
+                                      value={j.inscricaoId}
+                                    >
+                                      {j.apelido} (
+                                      {j.time === "FIXO"
+                                        ? "Goleiro Fixo"
+                                        : obterNomeCurtoTime(
+                                            j.time as TimeLetra,
+                                            nomesTimes,
+                                          )}
+                                      )
+                                    </option>
+                                  ))}
+                              </optgroup>
+                            )}
                           </select>
                         )}
                       </div>
@@ -1721,15 +1969,25 @@ export function PartidasClient() {
                         <button
                           type="button"
                           disabled={processando}
-                          onClick={() =>
-                            registrarGol({
+                          onClick={() => {
+                            fixarEmprestadoSeExterno(
+                              timeAlvoGol,
+                              autorGolId || null,
+                            );
+                            if (!golContra) {
+                              fixarEmprestadoSeExterno(
+                                timeAlvoGol,
+                                assistGolId || null,
+                              );
+                            }
+                            void registrarGol({
                               timeBeneficiado: timeGolAberto,
                               tipo: golContra ? "gol_contra" : "gol",
                               autorId: autorGolId || null,
                               assistId:
                                 !golContra && assistGolId ? assistGolId : null,
-                            })
-                          }
+                            });
+                          }}
                           className="h-10 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white hover:bg-[#0052bd]"
                         >
                           Confirmar gol
