@@ -392,29 +392,54 @@ export async function executarTickGrupo(
   }
 
   // No horário de fechamento configurado (padrão = hora_sorteio / 16:30), fecha a lista automaticamente
+  // apenas uma vez (não refecha se ADM/Fiscal/Superadmin já reabriu a lista manualmente depois do prazo).
   if (
     agoraMs >= rodada.dataHoraFechamentoLista.getTime() &&
     statusFinal === "aberto"
   ) {
-    const { data: fechadoAuto } = await db
-      .from("jogos")
-      .update({ status: "fechado" })
-      .eq("id", jogo.id)
-      .eq("status", "aberto")
-      .select("id")
-      .maybeSingle();
+    const prazoFechamentoIso = rodada.dataHoraFechamentoLista.toISOString();
+    const [{ data: jaFechouAuto }, { data: reabertoDepoisPrazo }] =
+      await Promise.all([
+        db
+          .from("logs")
+          .select("id")
+          .eq("entidade", "jogos")
+          .eq("entidade_id", jogo.id)
+          .eq("acao", "lista_fechada_automatico")
+          .limit(1)
+          .maybeSingle(),
+        db
+          .from("logs")
+          .select("id")
+          .eq("entidade", "jogos")
+          .eq("entidade_id", jogo.id)
+          .eq("acao", "lista_reaberta_manual")
+          .gte("criado_em", prazoFechamentoIso)
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
-    if (fechadoAuto) {
-      statusFinal = "fechado";
-      await registrarLog({
-        grupoId,
-        usuarioId: null,
-        acao: "lista_fechada_automatico",
-        entidade: "jogos",
-        entidadeId: jogo.id,
-        antes: { status: "aberto" },
-        depois: { status: "fechado" },
-      });
+    if (!jaFechouAuto && !reabertoDepoisPrazo) {
+      const { data: fechadoAuto } = await db
+        .from("jogos")
+        .update({ status: "fechado" })
+        .eq("id", jogo.id)
+        .eq("status", "aberto")
+        .select("id")
+        .maybeSingle();
+
+      if (fechadoAuto) {
+        statusFinal = "fechado";
+        await registrarLog({
+          grupoId,
+          usuarioId: null,
+          acao: "lista_fechada_automatico",
+          entidade: "jogos",
+          entidadeId: jogo.id,
+          antes: { status: "aberto" },
+          depois: { status: "fechado" },
+        });
+      }
     }
   }
 
