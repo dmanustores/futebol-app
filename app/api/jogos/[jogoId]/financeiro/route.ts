@@ -1,6 +1,8 @@
 import { connection } from "next/server";
+import { selecionarDesistentesLista } from "@/src/domain/desistencias";
 import { calcularResumoFinanceiro } from "@/src/domain/pagamento";
 import { getDb } from "@/src/server/db";
+import { obterHorariosSaidaInscricoes } from "@/src/server/desistencias";
 import {
   construirContextoPermissaoGrupo,
   exigirSessao,
@@ -60,7 +62,9 @@ export async function GET(
   const [inscricoesRes, pagamentosRes, creditosRes] = await Promise.all([
     db
       .from("inscricoes")
-      .select("id, tipo, situacao, status_pagamento")
+      .select(
+        "id, membro_id, eh_convidado, convidado_nome, tipo, situacao, forma_pagamento, status_pagamento, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome))",
+      )
       .eq("jogo_id", jogoId),
     db
       .from("pagamentos")
@@ -167,6 +171,66 @@ export async function GET(
     Number(jogo.valor),
   );
 
+  const idsSaida = (inscricoes ?? [])
+    .filter((i) => i.situacao === "cancelada" || i.situacao === "removida_adm")
+    .map((i) => i.id as string);
+  const horariosSaida = await obterHorariosSaidaInscricoes(idsSaida);
+
+  const pagPorInscricao = new Map<
+    string,
+    { ativo: boolean; estornado: boolean; valor: number }
+  >();
+  for (const p of pagamentos) {
+    const atual = pagPorInscricao.get(p.inscricao_id) ?? {
+      ativo: false,
+      estornado: false,
+      valor: 0,
+    };
+    if (p.estornado) {
+      atual.estornado = true;
+      atual.valor = atual.valor || p.valor;
+    } else if (!p.contestado) {
+      atual.ativo = true;
+      atual.valor = p.valor;
+    }
+    pagPorInscricao.set(p.inscricao_id, atual);
+  }
+
+  const desistentes = selecionarDesistentesLista(
+    (inscricoes ?? []).map((i) => ({
+      id: i.id as string,
+      membro_id: (i.membro_id as string | null) ?? null,
+      eh_convidado: Boolean(i.eh_convidado),
+      convidado_nome: (i.convidado_nome as string | null) ?? null,
+      tipo: i.tipo as string,
+      situacao: i.situacao as string,
+      forma_pagamento: i.forma_pagamento as string,
+      status_pagamento: i.status_pagamento as string,
+      criado_em: (i.criado_em as string | null) ?? null,
+      membro: i.membro,
+    })),
+    horariosSaida,
+  ).map((d) => {
+    const m = Array.isArray(d.membro) ? d.membro[0] : d.membro;
+    const apelido = d.eh_convidado
+      ? `${d.convidado_nome ?? "Convidado"} (convidado)`
+      : (m?.apelido ?? "Jogador");
+    const infoPag = pagPorInscricao.get(d.id);
+    return {
+      inscricao_id: d.id,
+      apelido,
+      eh_convidado: d.eh_convidado,
+      tipo: d.tipo as "titular" | "suplente",
+      situacao: d.situacao as "cancelada" | "removida_adm",
+      forma_pagamento: d.forma_pagamento,
+      status_pagamento: d.status_pagamento,
+      saiu_em: d.saiu_em,
+      tem_pix_ativo: Boolean(infoPag?.ativo),
+      tem_pix_estornado: Boolean(infoPag?.estornado),
+      valor_pix: infoPag?.valor ?? null,
+    };
+  });
+
   const ctxPerm = construirContextoPermissaoGrupo(
     auth.dados.usuario,
     auth.dados.membro,
@@ -187,6 +251,7 @@ export async function GET(
     },
     resumo,
     pagamentos,
+    desistentes,
     permissoes: {
       podeGerenciarAdm,
       podeAprovarPix,

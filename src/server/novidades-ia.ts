@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   deduplicarEntregasSimilares,
   extrairEntregasRecentesStatusMd,
+  inferirAreaSistema,
   inferirCaminhoMenuLocal,
   MAPA_MENUS_APP,
   ordenarProvedoresRotacao,
@@ -45,10 +46,12 @@ const respostaIaSchema = z.object({
         descricaoUsuario: z.string().trim().min(8).max(260),
         caminhoMenu: z.string().trim().min(2).max(80),
         publicoAlvo: z.enum(["jogadores", "gestao"]).default("jogadores"),
+        categoria: z.enum(["uso", "sistema"]).default("uso"),
+        areaSistema: z.string().trim().max(40).optional(),
         selecionadoPadrao: z.boolean().default(true),
       }),
     )
-    .max(8),
+    .max(20),
 });
 
 function separarChaves(raw?: string): string[] {
@@ -97,11 +100,58 @@ function extrairJsonDeTexto(texto: string): unknown {
   }
 }
 
+function normalizarPalavrasChave(texto: string): Set<string> {
+  const stop = new Set([
+    "para",
+    "como",
+    "com",
+    "mais",
+    "menu",
+    "novo",
+    "nova",
+    "pelo",
+    "pela",
+    "sobre",
+    "dentro",
+    "app",
+    "peneira",
+  ]);
+  return new Set(
+    texto
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4 && !stop.has(w)),
+  );
+}
+
+function pareceJaPublicado(
+  titulo: string,
+  comunicadosRecentes: ReadonlyArray<{ titulo: string }>,
+): boolean {
+  const palavras = normalizarPalavrasChave(titulo);
+  if (palavras.size === 0) return false;
+  for (const c of comunicadosRecentes) {
+    const pub = normalizarPalavrasChave(c.titulo);
+    let comuns = 0;
+    for (const p of palavras) {
+      if (pub.has(p)) comuns += 1;
+    }
+    if (comuns >= 2 || (palavras.size === 1 && comuns === 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function construirFallbackLocal(
   entregas: EntregaStatusBruta[],
+  comunicadosRecentes: ReadonlyArray<{ titulo: string }> = [],
 ): SugestaoNovidadeItem[] {
+  let marcadosUso = 0;
   return deduplicarEntregasSimilares(entregas)
-    .slice(0, 6)
+    .slice(0, 20)
     .map((e, idx) => {
       const { caminhoMenu, publicoAlvo } = inferirCaminhoMenuLocal(
         `${e.tituloBruto} ${e.resumoBruto}`,
@@ -110,13 +160,22 @@ function construirFallbackLocal(
         e.tituloBruto,
         e.resumoBruto,
       );
+      const categoria = e.categoriaSugerida;
+      const jaPublicado =
+        categoria === "uso" && pareceJaPublicado(tituloUsuario, comunicadosRecentes);
+      const selecionadoPadrao =
+        categoria === "uso" && !jaPublicado && marcadosUso < 3;
+      if (selecionadoPadrao) marcadosUso += 1;
+
       return {
         id: `sug-${idx + 1}`,
         tituloUsuario,
         descricaoUsuario,
         caminhoMenu,
         publicoAlvo,
-        selecionadoPadrao: idx < 3,
+        categoria,
+        areaSistema: e.areaSistema,
+        selecionadoPadrao,
       };
     });
 }
@@ -151,13 +210,19 @@ function validarSugestoesIa(
       item.tituloUsuario,
       item.descricaoUsuario,
     );
+    const areaSistema =
+      item.areaSistema?.trim() ||
+      inferirAreaSistema(`${item.tituloUsuario} ${item.descricaoUsuario} ${caminhoValidado}`);
     return {
       id: `${prefixoId}-${idx + 1}`,
       tituloUsuario,
       descricaoUsuario,
       caminhoMenu: caminhoValidado,
       publicoAlvo: item.publicoAlvo,
-      selecionadoPadrao: item.selecionadoPadrao,
+      categoria: item.categoria,
+      areaSistema,
+      selecionadoPadrao:
+        item.categoria === "sistema" ? false : item.selecionadoPadrao,
     };
   });
 }
@@ -182,7 +247,7 @@ async function chamarOpenAiCompat(params: {
     body: JSON.stringify({
       model: params.modelo,
       temperature: 0.2,
-      max_tokens: 1100,
+      max_tokens: 2200,
       ...(params.usarJsonObject
         ? { response_format: { type: "json_object" } }
         : {}),
@@ -231,7 +296,7 @@ async function chamarGemini(
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.2,
-        maxOutputTokens: 1200,
+        maxOutputTokens: 2400,
         responseMimeType: "application/json",
       },
     }),
@@ -360,8 +425,8 @@ export async function gerarSugestoesNovidades(
   ]);
 
   const entregas = deduplicarEntregasSimilares(
-    extrairEntregasRecentesStatusMd(statusMdResult, 14),
-  );
+    extrairEntregasRecentesStatusMd(statusMdResult, 28),
+  ).slice(0, 20);
   const comunicadosRecentes = comunicadosRes.data ?? [];
   const ultimoComunicado = comunicadosRecentes[0] ?? null;
   const versaoSugerida = sugerirProximaVersao(ultimoComunicado?.versao);
@@ -376,7 +441,7 @@ export async function gerarSugestoesNovidades(
     };
   }
 
-  const fallback = construirFallbackLocal(entregas);
+  const fallback = construirFallbackLocal(entregas, comunicadosRecentes);
 
   const disponiveis: ProvedorIaTexto[] = [];
   if (obterChavesGroq().length > 0) disponiveis.push("groq");
@@ -413,8 +478,10 @@ export async function gerarSugestoesNovidades(
   ).join("\n");
 
   const entregasTexto = entregas
-    .slice(0, 10)
-    .map((e, i) => `${i + 1}. ${e.tituloBruto} — ${e.resumoBruto}`)
+    .map(
+      (e, i) =>
+        `${i + 1}. [sugestao: ${e.categoriaSugerida} | area: ${e.areaSistema}] ${e.tituloBruto} — ${e.resumoBruto}`,
+    )
     .join("\n");
 
   const jaPublicadosTexto =
@@ -426,18 +493,20 @@ export async function gerarSugestoesNovidades(
 
   const prompt = `Você escreve avisos curtos de novidades do app de futebol Peneira FC para jogadores de pelada que são leigos em tecnologia.
 
-Analise as ENTREGAS REAIS abaixo e sugira itens diretos ao ponto para o administrador marcar quais deseja publicar.
+Analise TODAS as ENTREGAS REAIS abaixo (não corte itens relevantes do dia) e separe em duas categorias:
+- "categoria": "uso" → APENAS acessos novos, menus novos ou melhorias visíveis que mudam o dia a dia de Jogadores, ADM ou Fiscal (ex.: nova barra de menus flutuante, modo 2 goleiros fixos, novo fluxo de pagamento).
+- "categoria": "sistema" → correções de bugs internos, blindagens de rotas/banco, segurança e ajustes técnicos. Sempre marque "selecionadoPadrao": false e preencha "areaSistema" curta (ex.: "Partidas", "Lista", "Pagamentos", "Bot WhatsApp", "Visual e Tema", "Segurança").
 
 REGRAS OBRIGATÓRIAS:
 1. Use SOMENTE funcionalidades que existem nas ENTREGAS REAIS abaixo. Nunca invente recursos.
 2. "tituloUsuario": de 3 a 6 palavras (máximo 60 caracteres), direto ao ponto. Sem "Fase 1/2/3" e sem termos técnicos.
 3. "descricaoUsuario": 1 única frase curta e simples (máximo 120 caracteres) dizendo o que mudou na prática para quem usa o app.
 4. "caminhoMenu": use EXATAMENTE um dos caminhos da lista MENUS OFICIAIS (onde o usuário clica para ver a novidade).
-5. PROIBIDO usar jargões técnicos como: PWA, Service Worker, webhook, HMAC, fail-closed, acordeão, card, badge, API, migration, schema, RLS, idempotente, fallback, refatoração, toggle, OAuth.
-6. Agrupe entregas repetidas do mesmo recurso em 1 único item. Ignore ajustes internos que não mudam o uso do app.
-7. Marque "selecionadoPadrao": false se parecer já coberto pelos COMUNICADOS JÁ PUBLICADOS.
+5. PROIBIDO usar jargões técnicos como: PWA, Service Worker, webhook, HMAC, fail-closed, acordeão, card, badge, API, migration, schema, RLS, idempotente, fallback, refatoração, toggle, OAuth, try/catch, ephemeralMessage.
+6. Agrupe entregas repetidas do mesmo recurso em 1 único item, mas mantenha todas as novidades distintas visíveis.
+7. Marque "selecionadoPadrao": false se for "sistema" ou se parecer já coberto pelos COMUNICADOS JÁ PUBLICADOS.
 8. Retorne APENAS JSON válido no formato:
-{"sugestoes":[{"tituloUsuario":"...","descricaoUsuario":"...","caminhoMenu":"...","publicoAlvo":"jogadores"|"gestao","selecionadoPadrao":true|false}]}
+{"sugestoes":[{"tituloUsuario":"...","descricaoUsuario":"...","caminhoMenu":"...","publicoAlvo":"jogadores"|"gestao","categoria":"uso"|"sistema","areaSistema":"...","selecionadoPadrao":true|false}]}
 
 MENUS OFICIAIS:
 ${menusLista}

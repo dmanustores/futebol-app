@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CloudRain, CreditCard, Users, Wallet, X } from "lucide-react";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
-import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { formatarDataHoraFuso, formatarHoraFuso } from "@/src/domain/tempo";
 import { AppLoader } from "@/src/components/AppLoader";
 import { CaixaMensalClient } from "@/src/components/CaixaMensalClient";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
@@ -49,6 +49,21 @@ interface PagamentoItem {
   credito_status?: "disponivel" | "utilizado" | null;
   apelido: string;
   nome: string;
+  situacao_inscricao?: "ativa" | "cancelada" | "removida_nao_pago" | "removida_adm";
+}
+
+interface DesistenteFinanceiroItem {
+  inscricao_id: string;
+  apelido: string;
+  eh_convidado: boolean;
+  tipo: "titular" | "suplente";
+  situacao: "cancelada" | "removida_adm";
+  forma_pagamento: string;
+  status_pagamento: string;
+  saiu_em: string | null;
+  tem_pix_ativo: boolean;
+  tem_pix_estornado: boolean;
+  valor_pix: number | null;
 }
 
 interface FinanceiroResponse {
@@ -64,6 +79,7 @@ interface FinanceiroResponse {
     quantidadeMensalistas?: number;
   };
   pagamentos: PagamentoItem[];
+  desistentes?: DesistenteFinanceiroItem[];
   permissoes: {
     podeGerenciarAdm: boolean;
     podeAprovarPix?: boolean;
@@ -174,6 +190,7 @@ export function FinanceiroGestaoClient() {
   const [gerarCreditoEstorno, setGerarCreditoEstorno] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
+  const [filtroPagamentos, setFiltroPagamentos] = useState<"todos" | "desistentes">("todos");
 
   const { setVoltarOverride } = useGestaoVoltarOverride();
 
@@ -970,13 +987,55 @@ export function FinanceiroGestaoClient() {
               </span>
             </div>
 
-            {dados.pagamentos.length === 0 ? (
-              <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
-                Nenhum comprovante Pix enviado neste jogo ainda.
-              </p>
-            ) : (
-              <ul className="divide-y divide-[#f1f5f9]">
-                {dados.pagamentos.map((p) => (
+            {(() => {
+              const desistentesComPix = dados.pagamentos.filter(
+                (p) =>
+                  p.situacao_inscricao &&
+                  p.situacao_inscricao !== "ativa",
+              );
+              const listaFiltrada =
+                filtroPagamentos === "desistentes"
+                  ? desistentesComPix
+                  : dados.pagamentos;
+
+              if (dados.pagamentos.length === 0) {
+                return (
+                  <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
+                    Nenhum comprovante Pix enviado neste jogo ainda.
+                  </p>
+                );
+              }
+
+              return (
+                <>
+                  {desistentesComPix.length > 0 && (
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFiltroPagamentos("todos")}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          filtroPagamentos === "todos"
+                            ? "bg-[#0066e6] text-white"
+                            : "bg-[#f4f7fc] text-[#5a6270] hover:bg-[#e2e8f0]"
+                        }`}
+                      >
+                        Todos ({dados.pagamentos.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFiltroPagamentos("desistentes")}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          filtroPagamentos === "desistentes"
+                            ? "bg-amber-600 text-white"
+                            : "bg-amber-50 text-amber-900 hover:bg-amber-100"
+                        }`}
+                      >
+                        Desistiram / saíram ({desistentesComPix.length})
+                      </button>
+                    </div>
+                  )}
+                  <ul className="divide-y divide-[#f1f5f9]">
+                    {listaFiltrada.map((p) => (
                   <li
                     key={p.id}
                     className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
@@ -992,7 +1051,31 @@ export function FinanceiroGestaoClient() {
                             Mercado Pago
                           </span>
                         )}
+                        {p.situacao_inscricao &&
+                          p.situacao_inscricao !== "ativa" && (
+                            <span
+                              className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                p.situacao_inscricao === "removida_adm"
+                                  ? "bg-red-100 text-red-800"
+                                  : "bg-amber-100 text-amber-900"
+                              }`}
+                            >
+                              {p.situacao_inscricao === "removida_adm"
+                                ? "Removido pelo ADM"
+                                : p.situacao_inscricao === "removida_nao_pago"
+                                  ? "Removido (não pagou)"
+                                  : "Desistiu da lista"}
+                            </span>
+                          )}
                       </p>
+                      {(p.situacao_inscricao === "cancelada" ||
+                        p.situacao_inscricao === "removida_adm") &&
+                        !p.estornado &&
+                        !p.contestado && (
+                          <p className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                            ⚠️ Jogador saiu da lista após o pagamento — verifique se precisa estornar.
+                          </p>
+                        )}
                       {p.origem === "mercadopago" && p.valor_bruto_mp !== null && p.valor_bruto_mp !== undefined && (
                         <p className="text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
                           Pago: {real(p.valor_bruto_mp)} · Taxa MP:{" "}
@@ -1115,9 +1198,70 @@ export function FinanceiroGestaoClient() {
                     </div>
                   </li>
                 ))}
-              </ul>
-            )}
+                  </ul>
+                </>
+              );
+            })()}
           </section>
+
+          {dados.desistentes && dados.desistentes.length > 0 && (
+            <section className="rounded-2xl border border-amber-200 bg-white p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-amber-800">
+                  Desistências e remoções ({dados.desistentes.length})
+                </h2>
+                <span className="text-xs text-[#5a6270]">
+                  Saídas registradas nesta rodada
+                </span>
+              </div>
+              <ul className="divide-y divide-[#f1f5f9]">
+                {dados.desistentes.map((d) => {
+                  const horaSaida = d.saiu_em
+                    ? formatarHoraFuso(d.saiu_em, fuso)
+                    : null;
+                  return (
+                    <li
+                      key={d.inscricao_id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-[#1a1a2e]">
+                          {d.apelido}
+                        </p>
+                        <p className="text-xs text-[#5a6270]">
+                          {d.tipo === "titular" ? "Era titular" : "Era suplente"}
+                          {" · "}
+                          {d.situacao === "removida_adm"
+                            ? "Removido pelo ADM"
+                            : "Desistiu"}
+                          {horaSaida ? ` às ${horaSaida}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          d.tem_pix_ativo
+                            ? "border border-amber-300 bg-amber-100 text-amber-900"
+                            : d.tem_pix_estornado
+                              ? "bg-[#f1f5f9] text-[#5a6270]"
+                              : "bg-[#f8fafc] text-[#5a6270]"
+                        }`}
+                      >
+                        {d.tem_pix_ativo
+                          ? `Pix pago${d.valor_pix ? ` (${real(d.valor_pix)})` : ""} · avaliar estorno`
+                          : d.tem_pix_estornado
+                            ? "Pix estornado"
+                            : d.status_pagamento === "local"
+                              ? "No local"
+                              : d.status_pagamento === "mensalista"
+                                ? "Mensalista"
+                                : "Não havia pago"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
         </>
       )}
 

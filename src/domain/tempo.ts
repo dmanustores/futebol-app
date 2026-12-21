@@ -119,6 +119,18 @@ export function formatarDataHoraFuso(
   }).format(data);
 }
 
+export function formatarHoraFuso(
+  iso: string,
+  fuso = "America/Sao_Paulo",
+): string {
+  const data = new Date(iso);
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: fuso,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(data);
+}
+
 /** Verifica se duas datas caem no mesmo dia civil no fuso informado. */
 export function ehMesmoDiaNoFuso(
   dataA: Date,

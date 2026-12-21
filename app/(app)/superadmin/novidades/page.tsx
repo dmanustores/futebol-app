@@ -1,16 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { Toast } from "@/src/components/Toast";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
-  montarRascunhoNovidadeSelecionada,
+  montarPublicacoesNovidadeSelecionada,
+  type CategoriaSugestaoNovidade,
   type SugestaoNovidadeItem,
 } from "@/src/domain/novidades-sugestoes";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+
+interface RascunhoFormItem {
+  id: string;
+  titulo: string;
+  mensagem: string;
+  categoria: CategoriaSugestaoNovidade;
+}
+
+function criarRascunhoVazio(): RascunhoFormItem {
+  return {
+    id: `rascunho-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    titulo: "",
+    mensagem: "",
+    categoria: "uso",
+  };
+}
 
 interface ComunicadoItem {
   id: string;
@@ -25,15 +42,18 @@ interface ComunicadoItem {
 
 export default function SuperadminNovidadesPage() {
   const [comunicados, setComunicados] = useState<ComunicadoItem[]>([]);
-  const [titulo, setTitulo] = useState("");
   const [versao, setVersao] = useState("");
-  const [mensagem, setMensagem] = useState("");
+  const [rascunhos, setRascunhos] = useState<RascunhoFormItem[]>([
+    criarRascunhoVazio(),
+  ]);
   const [carregando, setCarregando] = useState(true);
   const [publicando, setPublicando] = useState(false);
   const [acaoId, setAcaoId] = useState<string | null>(null);
 
   const [analisandoIa, setAnalisandoIa] = useState(false);
   const [sugestoes, setSugestoes] = useState<SugestaoNovidadeItem[]>([]);
+  const [abaSugestoes, setAbaSugestoes] =
+    useState<CategoriaSugestaoNovidade>("uso");
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [fonteSugestoes, setFonteSugestoes] = useState<"ia" | "local" | null>(
     null,
@@ -75,32 +95,74 @@ export default function SuperadminNovidadesPage() {
     };
   }, []);
 
+  function aplicarRascunhosDeSelecao(
+    lista: SugestaoNovidadeItem[],
+    ids: Set<string>,
+  ) {
+    const escolhidos = lista.filter((s) => ids.has(s.id));
+    const publicacoes = montarPublicacoesNovidadeSelecionada(escolhidos);
+    if (publicacoes.length === 0) {
+      setRascunhos([criarRascunhoVazio()]);
+      return;
+    }
+    setRascunhos(
+      publicacoes.map((p, idx) => ({
+        id: `pub-${idx}-${p.categoria}`,
+        titulo: p.titulo,
+        mensagem: p.mensagem,
+        categoria: p.categoria,
+      })),
+    );
+  }
+
   async function publicar(e: React.FormEvent) {
     e.preventDefault();
+    if (rascunhos.length === 0) return;
     setPublicando(true);
+    let publicados = 0;
     try {
-      const res = await fetch("/api/superadmin/comunicados", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          titulo,
-          versao: versao || undefined,
-          mensagem,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(data.erro || "Não foi possível publicar a novidade.");
-        return;
+      for (let i = 0; i < rascunhos.length; i++) {
+        const item = rascunhos[i];
+        const res = await fetch("/api/superadmin/comunicados", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            titulo: item.titulo,
+            versao: versao || undefined,
+            mensagem: item.mensagem,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setRascunhos(rascunhos.slice(i));
+          setToastTipo("erro");
+          setToastMsg(
+            data.erro ||
+              (publicados > 0
+                ? `${publicados} publicada(s), mas falhou ao publicar "${item.titulo}".`
+                : "Não foi possível publicar a novidade."),
+          );
+          if (publicados > 0) await carregar();
+          return;
+        }
+        publicados += 1;
       }
-      setTitulo("");
+
       setVersao("");
-      setMensagem("");
+      setSelecionadas(new Set());
+      setRascunhos([criarRascunhoVazio()]);
       setToastTipo("sucesso");
-      setToastMsg("Novidade publicada! Aparecerá 1x para cada usuário.");
+      setToastMsg(
+        publicados > 1
+          ? `${publicados} novidades publicadas! Aparecerão agrupadas para cada usuário.`
+          : "Novidade publicada! Aparecerá 1x para cada usuário.",
+      );
       await carregar();
     } catch {
+      if (publicados > 0) {
+        setRascunhos(rascunhos.slice(publicados));
+        await carregar();
+      }
       setToastTipo("erro");
       setToastMsg("Erro de conexão.");
     } finally {
@@ -151,18 +213,20 @@ export default function SuperadminNovidadesPage() {
       setProvedorSugestoes(data.provedor ?? (data.fonte === "ia" ? "gemini" : "local"));
 
       const padrao = new Set(
-        lista.filter((s) => s.selecionadoPadrao).map((s) => s.id),
+        lista
+          .filter((s) => s.categoria !== "sistema" && s.selecionadoPadrao)
+          .map((s) => s.id),
       );
       setSelecionadas(padrao);
+
+      const temUso = lista.some((s) => s.categoria !== "sistema");
+      setAbaSugestoes(temUso ? "uso" : "sistema");
 
       if (data.versaoSugerida && !versao.trim()) {
         setVersao(data.versaoSugerida);
       }
 
-      const escolhidos = lista.filter((s) => padrao.has(s.id));
-      const rascunho = montarRascunhoNovidadeSelecionada(escolhidos);
-      if (rascunho.titulo) setTitulo(rascunho.titulo);
-      if (rascunho.mensagem) setMensagem(rascunho.mensagem);
+      aplicarRascunhosDeSelecao(lista, padrao);
 
       if (lista.length === 0) {
         setToastTipo("erro");
@@ -178,10 +242,7 @@ export default function SuperadminNovidadesPage() {
 
   function atualizarSelecao(novasIds: Set<string>) {
     setSelecionadas(novasIds);
-    const escolhidos = sugestoes.filter((s) => novasIds.has(s.id));
-    const rascunho = montarRascunhoNovidadeSelecionada(escolhidos);
-    setTitulo(rascunho.titulo);
-    setMensagem(rascunho.mensagem);
+    aplicarRascunhosDeSelecao(sugestoes, novasIds);
   }
 
   function alternarItemSugestao(id: string) {
@@ -190,6 +251,33 @@ export default function SuperadminNovidadesPage() {
     else proximo.add(id);
     atualizarSelecao(proximo);
   }
+
+  function atualizarCampoRascunho(
+    id: string,
+    campo: "titulo" | "mensagem",
+    valor: string,
+  ) {
+    setRascunhos((atual) =>
+      atual.map((r) => (r.id === id ? { ...r, [campo]: valor } : r)),
+    );
+  }
+
+  function removerRascunho(id: string) {
+    setRascunhos((atual) =>
+      atual.length > 1 ? atual.filter((r) => r.id !== id) : atual,
+    );
+  }
+
+  const sugestoesUso = sugestoes.filter((s) => s.categoria !== "sistema");
+  const sugestoesSistema = sugestoes.filter((s) => s.categoria === "sistema");
+  const sugestoesAbaAtiva =
+    abaSugestoes === "uso" ? sugestoesUso : sugestoesSistema;
+  const selecionadasUsoCount = sugestoesUso.filter((s) =>
+    selecionadas.has(s.id),
+  ).length;
+  const selecionadasSistemaCount = sugestoesSistema.filter((s) =>
+    selecionadas.has(s.id),
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -235,10 +323,67 @@ export default function SuperadminNovidadesPage() {
 
         {sugestoes.length > 0 && (
           <div className="mt-4 space-y-3 border-t border-[#dbeafe] pt-4 dark:border-[#1e3a6e]">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAbaSugestoes("uso")}
+                className={`rounded-xl border p-3 text-left transition ${
+                  abaSugestoes === "uso"
+                    ? "border-[#0066e6] bg-white shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
+                    : "border-[#e2e8f0] bg-white/80 hover:bg-white dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:hover:bg-[#0b1f47]"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#021849] dark:text-[#f0f4f9]">
+                    <Sparkles
+                      size={14}
+                      strokeWidth={ICON_STROKE}
+                      className="text-[#0066e6] dark:text-[#7cc4ff]"
+                      aria-hidden="true"
+                    />
+                    Novidades de uso
+                  </span>
+                  <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-bold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
+                    {selecionadasUsoCount}/{sugestoesUso.length}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
+                  Jogadores, ADM e Fiscal
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAbaSugestoes("sistema")}
+                className={`rounded-xl border p-3 text-left transition ${
+                  abaSugestoes === "sistema"
+                    ? "border-[#0066e6] bg-white shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
+                    : "border-[#e2e8f0] bg-white/80 hover:bg-white dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:hover:bg-[#0b1f47]"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#021849] dark:text-[#f0f4f9]">
+                    <ShieldCheck
+                      size={14}
+                      strokeWidth={ICON_STROKE}
+                      className="text-[#0066e6] dark:text-[#7cc4ff]"
+                      aria-hidden="true"
+                    />
+                    Sistema e segurança
+                  </span>
+                  <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-bold text-[#475569] dark:bg-[#132952] dark:text-[#c5d5e9]">
+                    {selecionadasSistemaCount}/{sugestoesSistema.length}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
+                  Correções e estabilidade
+                </p>
+              </button>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-medium text-[#475569]">
-                Marque os itens para compor o rascunho ({selecionadas.size}/
-                {sugestoes.length})
+                Marcados: {selecionadas.size}/{sugestoes.length}
                 {provedorSugestoes === "groq" && " · via Groq"}
                 {provedorSugestoes === "openrouter" && " · via OpenRouter"}
                 {provedorSugestoes === "gemini" && " · via Gemini"}
@@ -249,12 +394,14 @@ export default function SuperadminNovidadesPage() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    atualizarSelecao(new Set(sugestoes.map((s) => s.id)))
-                  }
+                  onClick={() => {
+                    const proximo = new Set(selecionadas);
+                    for (const item of sugestoesAbaAtiva) proximo.add(item.id);
+                    atualizarSelecao(proximo);
+                  }}
                   className="font-semibold text-[#0066e6] hover:underline"
                 >
-                  Marcar tudo
+                  Marcar aba
                 </button>
                 <span className="text-[#cbd5e1] dark:text-[#274884]">|</span>
                 <button
@@ -262,52 +409,72 @@ export default function SuperadminNovidadesPage() {
                   onClick={() => atualizarSelecao(new Set())}
                   className="font-semibold text-[#5a6270] hover:underline"
                 >
-                  Limpar seleção
+                  Limpar tudo
                 </button>
               </div>
             </div>
 
-            <ul className="space-y-2">
-              {sugestoes.map((item) => {
-                const marcado = selecionadas.has(item.id);
-                return (
-                  <li key={item.id}>
-                    <label
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
-                        marcado
-                          ? "border-[#0066e6] bg-white shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
-                          : "border-[#e2e8f0] bg-white/80 hover:bg-white dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:hover:bg-[#0b1f47]"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={marcado}
-                        onChange={() => alternarItemSugestao(item.id)}
-                        className="mt-1 h-4 w-4 accent-[#0066e6]"
-                      />
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <p className="text-sm font-semibold text-[#021849] dark:text-[#f0f4f9]">
-                          {item.tituloUsuario}
-                        </p>
-                        <p className="text-xs leading-relaxed text-[#475569] dark:text-[#9fb3d1]">
-                          {item.descricaoUsuario}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-xs font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
-                            {item.caminhoMenu}
-                          </span>
-                          <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold uppercase text-[#475569] dark:bg-[#132952] dark:text-[#c5d5e9]">
-                            {item.publicoAlvo === "gestao"
-                              ? "Gestão ADM"
-                              : "Jogadores"}
-                          </span>
+            {abaSugestoes === "sistema" && (
+              <p className="rounded-xl border border-[#bfdbfe] bg-[#eef6ff] px-3 py-2 text-xs text-[#334155] dark:border-[#1e3a6e] dark:bg-[#081636] dark:text-[#cbd5e1]">
+                Ao marcar 1 ou mais itens aqui, geramos um único aviso simples de
+                segurança e estabilidade sem termos técnicos.
+              </p>
+            )}
+
+            {sugestoesAbaAtiva.length === 0 ? (
+              <p className="rounded-xl border border-[#e2e8f0] bg-white/80 p-4 text-center text-xs text-[#5a6270] dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:text-[#9fb3d1]">
+                {abaSugestoes === "uso"
+                  ? "Nenhuma novidade de uso detectada nesta análise."
+                  : "Nenhum ajuste interno de sistema ou segurança detectado nesta análise."}
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {sugestoesAbaAtiva.map((item) => {
+                  const marcado = selecionadas.has(item.id);
+                  const ehSistema = item.categoria === "sistema";
+                  return (
+                    <li key={item.id}>
+                      <label
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
+                          marcado
+                            ? "border-[#0066e6] bg-white shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
+                            : "border-[#e2e8f0] bg-white/80 hover:bg-white dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:hover:bg-[#0b1f47]"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={marcado}
+                          onChange={() => alternarItemSugestao(item.id)}
+                          className="mt-1 h-4 w-4 accent-[#0066e6]"
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-sm font-semibold text-[#021849] dark:text-[#f0f4f9]">
+                            {item.tituloUsuario}
+                          </p>
+                          <p className="text-xs leading-relaxed text-[#475569] dark:text-[#9fb3d1]">
+                            {item.descricaoUsuario}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-xs font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
+                              {ehSistema
+                                ? item.areaSistema || "Segurança"
+                                : item.caminhoMenu}
+                            </span>
+                            <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold uppercase text-[#475569] dark:bg-[#132952] dark:text-[#c5d5e9]">
+                              {ehSistema
+                                ? "Sistema"
+                                : item.publicoAlvo === "gestao"
+                                  ? "ADM / Fiscal"
+                                  : "Jogadores"}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         )}
       </section>
@@ -316,64 +483,120 @@ export default function SuperadminNovidadesPage() {
         <h2 className="text-base font-semibold text-[#021849]">
           Publicar nova atualização
         </h2>
-        <form onSubmit={publicar} className="mt-4 space-y-3.5">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="novidade-titulo"
-                className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-              >
-                Título da novidade
-              </label>
-              <input
-                id="novidade-titulo"
-                type="text"
-                required
-                minLength={3}
-                maxLength={120}
-                placeholder="Ex.: Novo menu Partidas ao vivo e placar!"
-                value={titulo}
-                onChange={(e) => setTitulo(e.target.value)}
-                className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm outline-none focus:border-[#0066e6] focus:bg-white"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="novidade-versao"
-                className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-              >
-                Versão (opcional)
-              </label>
-              <input
-                id="novidade-versao"
-                type="text"
-                maxLength={30}
-                placeholder="Ex.: v1.2"
-                value={versao}
-                onChange={(e) => setVersao(e.target.value)}
-                className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm outline-none focus:border-[#0066e6] focus:bg-white"
-              />
-            </div>
-          </div>
-
-          <div>
+        <form onSubmit={publicar} className="mt-4 space-y-4">
+          <div className="max-w-xs">
             <label
-              htmlFor="novidade-mensagem"
+              htmlFor="novidade-versao"
               className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
             >
-              O que mudou (mensagem curta para os jogadores)
+              Versão (opcional — aplicada a todas)
             </label>
-            <textarea
-              id="novidade-mensagem"
-              required
-              minLength={10}
-              maxLength={1000}
-              rows={3}
-              placeholder="Explique em 1 ou 2 frases o que há de novo e onde encontrar no menu..."
-              value={mensagem}
-              onChange={(e) => setMensagem(e.target.value)}
+            <input
+              id="novidade-versao"
+              type="text"
+              maxLength={30}
+              placeholder="Ex.: v1.2"
+              value={versao}
+              onChange={(e) => setVersao(e.target.value)}
               className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm outline-none focus:border-[#0066e6] focus:bg-white"
             />
+          </div>
+
+          {rascunhos.length > 1 && (
+            <p className="rounded-xl border border-[#bfdbfe] bg-[#eef6ff] px-3.5 py-2.5 text-xs text-[#334155] dark:border-[#1e3a6e] dark:bg-[#0d2147] dark:text-[#cbd5e1]">
+              O conteúdo foi dividido automaticamente em{" "}
+              <strong>{rascunhos.length} publicações</strong> para caber bem na
+              leitura do celular. Revise antes de publicar.
+            </p>
+          )}
+
+          <div className="space-y-3">
+            {rascunhos.map((rascunho, idx) => (
+              <div
+                key={rascunho.id}
+                className="space-y-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#09162e]"
+              >
+                {rascunhos.length > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-[#021849] dark:text-white">
+                        Publicação {idx + 1} de {rascunhos.length}
+                      </span>
+                      <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
+                        {rascunho.categoria === "sistema"
+                          ? "Sistema e segurança"
+                          : "Novidades de uso"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removerRascunho(rascunho.id)}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#cbd5e1] px-2.5 py-1 text-xs font-medium text-[#5a6270] hover:bg-[#f1f5f9] dark:border-[#274884] dark:text-[#9fb3d1]"
+                    >
+                      <Trash2 size={13} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      Remover
+                    </button>
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor={`novidade-titulo-${rascunho.id}`}
+                    className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+                  >
+                    Título da novidade
+                  </label>
+                  <input
+                    id={`novidade-titulo-${rascunho.id}`}
+                    type="text"
+                    required
+                    minLength={3}
+                    maxLength={120}
+                    placeholder="Ex.: Novo menu Partidas ao vivo e placar!"
+                    value={rascunho.titulo}
+                    onChange={(e) =>
+                      atualizarCampoRascunho(
+                        rascunho.id,
+                        "titulo",
+                        e.target.value,
+                      )
+                    }
+                    className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#0066e6] dark:bg-[#071633]"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`novidade-mensagem-${rascunho.id}`}
+                      className="block text-xs font-semibold text-[#1a1a2e]"
+                    >
+                      O que mudou (mensagem curta para os jogadores)
+                    </label>
+                    <span className="text-[11px] tabular-nums text-[#64748b] dark:text-[#94a3b8]">
+                      {rascunho.mensagem.length}/1000
+                    </span>
+                  </div>
+                  <textarea
+                    id={`novidade-mensagem-${rascunho.id}`}
+                    required
+                    minLength={10}
+                    maxLength={1000}
+                    rows={rascunhos.length > 1 ? 4 : 3}
+                    placeholder="Explique em 1 ou 2 frases o que há de novo e onde encontrar no menu..."
+                    value={rascunho.mensagem}
+                    onChange={(e) =>
+                      atualizarCampoRascunho(
+                        rascunho.id,
+                        "mensagem",
+                        e.target.value,
+                      )
+                    }
+                    className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#0066e6] dark:bg-[#071633]"
+                  />
+                </div>
+              </div>
+            ))}
           </div>
 
           <button
@@ -381,7 +604,11 @@ export default function SuperadminNovidadesPage() {
             disabled={publicando}
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
           >
-            {publicando ? "Publicando..." : "Publicar novidade para todos"}
+            {publicando
+              ? "Publicando..."
+              : rascunhos.length > 1
+                ? `Publicar ${rascunhos.length} novidades`
+                : "Publicar novidade para todos"}
           </button>
         </form>
       </section>

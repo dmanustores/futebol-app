@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, CheckCheck, Repeat, Trash2 } from "lucide-react";
-import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { formatarDataHoraFuso, formatarHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
@@ -119,11 +119,17 @@ interface JogoAtualResponse {
     titulares: LinhaInscricao[];
     suplentes: LinhaInscricao[];
     naoPagos: LinhaInscricao[];
+    desistentes?: LinhaDesistente[];
     permissoes?: {
       podeRemoverAdm?: boolean;
       podeAprovarPix?: boolean;
     };
   };
+}
+
+interface LinhaDesistente extends LinhaInscricao {
+  situacao?: string;
+  saiu_em?: string | null;
 }
 
 interface LinhaInscricao {
@@ -196,6 +202,8 @@ export function ListaJogoClient() {
   const [titulares, setTitulares] = useState<LinhaInscricao[]>([]);
   const [suplentes, setSuplentes] = useState<LinhaInscricao[]>([]);
   const [naoPagos, setNaoPagos] = useState<LinhaInscricao[]>([]);
+  const [desistentes, setDesistentes] = useState<LinhaDesistente[]>([]);
+  const [mostrarTodasDesistencias, setMostrarTodasDesistencias] = useState(false);
   const [podeRemoverAdm, setPodeRemoverAdm] = useState(false);
   const [carregando, setCarregando] = useState(() => gruposCtx.length > 0);
   const [liberando, setLiberando] = useState(false);
@@ -280,11 +288,13 @@ export function ListaJogoClient() {
           setTitulares(jsonJogo.lista.titulares ?? []);
           setSuplentes(jsonJogo.lista.suplentes ?? []);
           setNaoPagos(jsonJogo.lista.naoPagos ?? []);
+          setDesistentes(jsonJogo.lista.desistentes ?? []);
           setPodeRemoverAdm(Boolean(jsonJogo.lista.permissoes?.podeRemoverAdm));
         } else {
           setTitulares([]);
           setSuplentes([]);
           setNaoPagos([]);
+          setDesistentes([]);
           setPodeRemoverAdm(false);
         }
       } catch (err) {
@@ -2807,6 +2817,88 @@ export function ListaJogoClient() {
             )}
           </section>
           </div>
+
+          {/* Desistências e saídas */}
+          {desistentes.length > 0 && (
+            <section className="rounded-2xl border border-amber-200 bg-white p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-amber-800">
+                  Desistências e remoções ({desistentes.length})
+                </h2>
+                {desistentes.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setMostrarTodasDesistencias((v) => !v)}
+                    className="text-xs font-bold text-[#0066e6] hover:underline"
+                  >
+                    {mostrarTodasDesistencias
+                      ? "Mostrar menos"
+                      : `Ver todas (${desistentes.length})`}
+                  </button>
+                )}
+              </div>
+              <ul className="divide-y divide-[#f1f5f9]">
+                {(mostrarTodasDesistencias
+                  ? desistentes
+                  : desistentes.slice(0, 3)
+                ).map((item) => {
+                  const horaSaida = item.saiu_em
+                    ? formatarHoraFuso(
+                        item.saiu_em,
+                        dadosJogo?.grupo.fuso || "America/Sao_Paulo",
+                      )
+                    : null;
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm text-[#1a1a2e] first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">
+                          {item.apelido}
+                          {item.eh_convidado ? " (convidado)" : ""}
+                        </p>
+                        <p className="text-xs text-[#5a6270]">
+                          {item.tipo === "titular"
+                            ? "Era titular"
+                            : "Era suplente"}
+                          {" · "}
+                          {item.situacao === "removida_adm"
+                            ? "Removido pelo ADM"
+                            : "Desistiu"}
+                          {horaSaida ? ` às ${horaSaida}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {item.status_pagamento === "pago" &&
+                          (item.situacao === "removida_adm" ? (
+                            <span className="inline-flex h-7 items-center rounded-full bg-[#f1f5f9] px-2.5 text-xs font-semibold text-[#475569] sm:h-8">
+                              Pix estornado
+                            </span>
+                          ) : (
+                            <StatusPagamentoBadge
+                              status="pago"
+                              className="h-7 border-0 sm:h-8"
+                            />
+                          ))}
+                        <span
+                          className={`inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold sm:h-8 ${
+                            item.situacao === "removida_adm"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {item.situacao === "removida_adm"
+                            ? "Removido"
+                            : "Desistiu"}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           {/* Não pagos */}
           {naoPagos.length > 0 && (

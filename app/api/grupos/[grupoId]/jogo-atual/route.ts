@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { selecionarDesistentesLista } from "@/src/domain/desistencias";
 import {
   ordenarFilaSuplentes,
   podeJogadorCancelar,
@@ -18,6 +19,7 @@ import {
 import { ehMesmoDiaNoFuso, obterPartesNoFuso } from "@/src/domain/tempo";
 import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
+import { obterHorariosSaidaInscricoes } from "@/src/server/desistencias";
 import {
   construirContextoPermissaoGrupo as construirCtxPermissao,
   exigirPermissaoGrupo,
@@ -116,6 +118,7 @@ export async function GET(
               titulares: [],
               suplentes: [],
               naoPagos: [],
+              desistentes: [],
               permissoes: { podeRemoverAdm: false },
             },
           }
@@ -135,7 +138,12 @@ export async function GET(
           "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, credito_utilizado_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
         )
         .eq("jogo_id", jogo.id)
-        .in("situacao", ["ativa", "removida_nao_pago"])
+        .in("situacao", [
+          "ativa",
+          "removida_nao_pago",
+          "cancelada",
+          "removida_adm",
+        ])
         .order("ordem", { ascending: true }),
       membro
         ? db
@@ -209,6 +217,17 @@ export async function GET(
     const naoPagosLista = todas.filter(
       (i) => i.situacao === "removida_nao_pago",
     );
+    const idsSaida = todas
+      .filter((i) => i.situacao === "cancelada" || i.situacao === "removida_adm")
+      .map((i) => i.id);
+    const horariosSaida = await obterHorariosSaidaInscricoes(idsSaida);
+    const desistentesLista = selecionarDesistentesLista(
+      todas.map((i, idx) => ({
+        ...i,
+        criado_em: inscricoes?.[idx]?.criado_em ?? null,
+      })),
+      horariosSaida,
+    );
 
     const ativasNormalizadas = [...titularesLista, ...suplentesLista];
     const minhaInscricao = membro
@@ -244,6 +263,7 @@ export async function GET(
     const titularesListaSeguros = titularesLista.map(sanitizarItem);
     const suplentesListaSeguros = suplentesLista.map(sanitizarItem);
     const naoPagosListaSeguros = naoPagosLista.map(sanitizarItem);
+    const desistentesListaSeguros = desistentesLista.map(sanitizarItem);
 
     const meusConvidadosAtivos = membro
       ? todas.filter(
@@ -413,6 +433,7 @@ export async function GET(
         titulares: titularesListaSeguros,
         suplentes: suplentesListaSeguros,
         naoPagos: naoPagosListaSeguros,
+        desistentes: desistentesListaSeguros,
         permissoes: {
           podeRemoverAdm,
           podeAprovarPix,

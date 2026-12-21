@@ -1,7 +1,9 @@
 import { connection } from "next/server";
+import { selecionarDesistentesLista } from "@/src/domain/desistencias";
 import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
+import { obterHorariosSaidaInscricoes } from "@/src/server/desistencias";
 import {
   construirContextoPermissaoGrupo,
   exigirSessao,
@@ -95,7 +97,12 @@ export async function GET(
       "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
     )
     .eq("jogo_id", jogoId)
-    .in("situacao", ["ativa", "removida_nao_pago"])
+    .in("situacao", [
+      "ativa",
+      "removida_nao_pago",
+      "cancelada",
+      "removida_adm",
+    ])
     .order("ordem", { ascending: true });
 
   if (erroLista) return jsonErro("falha_banco", 500, undefined, erroLista);
@@ -167,6 +174,17 @@ export async function GET(
   const naoPagos = todas
     .filter((i) => i.situacao === "removida_nao_pago")
     .map(sanitizarItemLista);
+  const idsSaida = todas
+    .filter((i) => i.situacao === "cancelada" || i.situacao === "removida_adm")
+    .map((i) => i.id);
+  const horariosSaida = await obterHorariosSaidaInscricoes(idsSaida);
+  const desistentes = selecionarDesistentesLista(
+    todas.map((i, idx) => ({
+      ...i,
+      criado_em: inscricoes?.[idx]?.criado_em ?? null,
+    })),
+    horariosSaida,
+  ).map(sanitizarItemLista);
 
   const ativasNormalizadas = [...titulares, ...suplentes];
   const minhaInscricao = meuMembroId
@@ -186,6 +204,7 @@ export async function GET(
     titulares,
     suplentes,
     naoPagos,
+    desistentes,
     minhaInscricao,
     permissoes: {
       podeRemoverAdm,
