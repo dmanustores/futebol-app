@@ -24,7 +24,8 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
-  await connection();
+  try {
+    await connection();
   const { jogoId } = await context.params;
   const db = getDb();
 
@@ -193,4 +194,7 @@ export async function GET(
       podeGerenciarCaixa,
     },
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

@@ -195,3 +195,48 @@ export async function verificarERecalcularListaGrupo(params: {
     novoStatusJogo,
   };
 }
+
+/**
+ * Compacta `ordem` sequencialmente (1..N) entre titulares ativos e suplentes ativos
+ * de um jogo para eliminar buracos causados por cancelamentos ou promoções.
+ * Retorna o mapa `inscricaoId -> novaOrdem`.
+ */
+export async function compactarOrdensAtivasJogo(
+  jogoId: string,
+): Promise<Map<string, number>> {
+  const db = getDb();
+  const mapa = new Map<string, number>();
+
+  const { data: inscricoes, error } = await db
+    .from("inscricoes")
+    .select("id, tipo, ordem, criado_em")
+    .eq("jogo_id", jogoId)
+    .eq("situacao", "ativa")
+    .order("ordem", { ascending: true })
+    .order("criado_em", { ascending: true });
+
+  if (error || !inscricoes) return mapa;
+
+  let ordemTitular = 0;
+  let ordemSuplente = 0;
+  const atualizacoes: Array<{ id: string; ordem: number }> = [];
+
+  for (const item of inscricoes) {
+    const novaOrdem =
+      item.tipo === "titular" ? (ordemTitular += 1) : (ordemSuplente += 1);
+    mapa.set(item.id, novaOrdem);
+    if (item.ordem !== novaOrdem) {
+      atualizacoes.push({ id: item.id, ordem: novaOrdem });
+    }
+  }
+
+  if (atualizacoes.length > 0) {
+    await Promise.all(
+      atualizacoes.map((u) =>
+        db.from("inscricoes").update({ ordem: u.ordem }).eq("id", u.id),
+      ),
+    );
+  }
+
+  return mapa;
+}

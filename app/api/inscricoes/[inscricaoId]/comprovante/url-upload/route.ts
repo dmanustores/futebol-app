@@ -42,7 +42,7 @@ export async function POST(
   const { data: insc, error } = await getDb()
     .from("inscricoes")
     .select(
-      "id, jogo_id, situacao, eh_convidado, forma_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id)",
+      "id, jogo_id, tipo, situacao, eh_convidado, forma_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id)",
     )
     .eq("id", inscricaoId)
     .maybeSingle();
@@ -56,6 +56,14 @@ export async function POST(
   const membro = Array.isArray(membroRaw) ? membroRaw[0] : membroRaw;
   if (!membro || membro.usuario_id !== auth.dados.id) {
     return jsonErro("sem_permissao", 403);
+  }
+
+  if (insc.tipo !== "titular") {
+    return jsonErro(
+      "Apenas jogadores na lista de titulares podem enviar comprovante Pix. Suplentes só pagam caso sejam promovidos para a lista titular.",
+      409,
+      "suplente_nao_paga",
+    );
   }
 
   if (insc.forma_pagamento !== "pix") {

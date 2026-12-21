@@ -47,7 +47,7 @@ export async function POST(
     db
       .from("inscricoes")
       .select(
-        "id, jogo_id, situacao, eh_convidado, convidado_nome, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, data_hora, status, grupos!inner(config))",
+        "id, jogo_id, tipo, situacao, eh_convidado, convidado_nome, forma_pagamento, status_pagamento, membro:membros!inscricoes_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(usuario_id, grupo_id, apelido, usuarios(nome)), jogos!inner(id, valor, data_hora, status, grupos!inner(config))",
       )
       .eq("id", inscricaoId)
       .maybeSingle(),
@@ -169,6 +169,18 @@ export async function POST(
     );
   }
 
+  if (insc.tipo !== "titular") {
+    await removerComprovanteStorage(parsed.data.comprovante_path).catch(
+      () => undefined,
+    );
+    return responderErroPix(
+      "Apenas jogadores na lista de titulares podem enviar comprovante Pix. Suplentes só pagam caso sejam promovidos para a lista titular.",
+      409,
+      "suplente_nao_paga",
+      { "Tipo inscrição": insc.tipo },
+    );
+  }
+
   if (insc.forma_pagamento !== "pix") {
     return responderErroPix(
       PIX_MENSAGENS.naoMarcadoComoPix(tom),
@@ -246,7 +258,7 @@ export async function POST(
           () => undefined,
         );
         return jsonErro(
-          "Apenas membros/convidados titulares com Pix pendente podem ser incluídos no Pix conjunto. Suplentes registram o próprio pagamento.",
+          "Apenas membros/convidados titulares com Pix pendente podem ser incluídos no Pix conjunto.",
           409,
           "suplente_nao_permitido",
         );

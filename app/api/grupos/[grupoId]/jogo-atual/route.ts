@@ -200,22 +200,20 @@ export async function GET(
       };
     });
 
-    const titularesLista = todas.filter(
-      (i) => i.situacao === "ativa" && i.tipo === "titular",
-    );
+    const titularesLista = todas
+      .filter((i) => i.situacao === "ativa" && i.tipo === "titular")
+      .map((item, idx) => ({ ...item, ordem: idx + 1 }));
     const suplentesLista = ordenarFilaSuplentes(
       todas.filter((i) => i.situacao === "ativa" && i.tipo === "suplente"),
-    );
+    ).map((item, idx) => ({ ...item, ordem: idx + 1 }));
     const naoPagosLista = todas.filter(
       (i) => i.situacao === "removida_nao_pago",
     );
 
+    const ativasNormalizadas = [...titularesLista, ...suplentesLista];
     const minhaInscricao = membro
-      ? (todas.find(
-          (i) =>
-            i.situacao === "ativa" &&
-            !i.eh_convidado &&
-            i.membro_id === membro.id,
+      ? (ativasNormalizadas.find(
+          (i) => !i.eh_convidado && i.membro_id === membro.id,
         ) ?? null)
       : null;
 
@@ -361,7 +359,21 @@ export async function GET(
             tipo_cobranca: membro.tipo_cobranca ?? "avulso",
           }
         : null,
-      minhaInscricao,
+      minhaInscricao: minhaInscricao
+        ? {
+            ...minhaInscricao,
+            ordem: (() => {
+              const listaOrdem =
+                minhaInscricao.tipo === "titular"
+                  ? titularesLista
+                  : suplentesLista;
+              const idx = listaOrdem.findIndex(
+                (i) => i.id === minhaInscricao.id,
+              );
+              return idx >= 0 ? idx + 1 : minhaInscricao.ordem;
+            })(),
+          }
+        : null,
       minhaMensalidade,
       meuCreditoDisponivel,
       ultimoPagamento: null,
@@ -604,7 +616,21 @@ export async function GET(
           posicao: membro.posicao,
         }
       : null,
-    minhaInscricao,
+    minhaInscricao: minhaInscricao
+      ? {
+          ...minhaInscricao,
+          ordem: (() => {
+            const listaOrdem =
+              minhaInscricao.tipo === "titular"
+                ? titularesRows
+                : ordenarFilaSuplentes(
+                    lista.filter((i) => i.tipo === "suplente"),
+                  );
+            const idx = listaOrdem.findIndex((i) => i.id === minhaInscricao.id);
+            return idx >= 0 ? idx + 1 : minhaInscricao.ordem;
+          })(),
+        }
+      : null,
     ultimoPagamento,
     creditoUtilizado,
     permissoes: {

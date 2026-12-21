@@ -25,6 +25,7 @@ import {
 } from "@/src/server/guards";
 import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
+import { compactarOrdensAtivasJogo } from "@/src/server/recalcular-lista";
 import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 import { executarTickGrupo } from "@/src/server/tick";
 
@@ -367,6 +368,12 @@ export async function POST(
     }
   }
 
+  let ordemFinal = res.ordem;
+  if (res.inscricao_id) {
+    const mapaOrdens = await compactarOrdensAtivasJogo(jogoId);
+    ordemFinal = mapaOrdens.get(res.inscricao_id) ?? res.ordem;
+  }
+
   after(async () => {
     await registrarLog({
       grupoId: jogo.grupo_id,
@@ -379,7 +386,7 @@ export async function POST(
         membro_id: membroAlvoId,
         por_adm: inscricaoPorAdm,
         tipo: res.tipo,
-        ordem: res.ordem,
+        ordem: ordemFinal,
         posicao: res.posicao,
         forma_pagamento: parsed.data.forma_pagamento,
         status_pagamento: statusPagamentoFinal,
@@ -402,7 +409,7 @@ export async function POST(
       inscricao: {
         id: res.inscricao_id,
         tipo: res.tipo,
-        ordem: res.ordem,
+        ordem: ordemFinal,
         posicao: res.posicao,
         forma_pagamento: parsed.data.forma_pagamento,
         status_pagamento: statusPagamentoFinal,

@@ -2670,20 +2670,25 @@ export function ListaJogoClient() {
               </form>
             )}
 
-            {!(dadosJogo?.convidadosInfo?.ativo ?? true) &&
-              suplentes.length > 0 && (
-                <p className="mb-2 rounded-xl bg-[#f4f7fc] px-3 py-2 text-center text-xs font-medium text-[#5a6270]">
-                  Sem convidados nesta lista
+            {(() => {
+              const qtdConvidadosSuplentes = suplentes.filter(
+                (item) => item.eh_convidado,
+              ).length;
+              if (qtdConvidadosSuplentes === 0) return null;
+              return (
+                <p className="mb-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-center text-xs font-semibold text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200">
+                  {qtdConvidadosSuplentes === 1
+                    ? "1 convidado na fila"
+                    : `${qtdConvidadosSuplentes} convidados na fila`}
                 </p>
-              )}
+              );
+            })()}
 
             {suplentes.length === 0 ? (
               <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
-                {!(dadosJogo?.convidadosInfo?.ativo ?? true)
-                  ? "Sem convidados nesta lista"
-                  : vagasSuplentes === 0
-                    ? "Fila de suplentes fechada."
-                    : "Nenhum suplente na fila."}
+                {vagasSuplentes === 0
+                  ? "Fila de suplentes fechada."
+                  : "Nenhum suplente na fila."}
               </p>
             ) : (
               <ul className="space-y-2">

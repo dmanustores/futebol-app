@@ -29,7 +29,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ inscricaoId: string }> },
 ) {
-  const { inscricaoId } = await context.params;
+  try {
+    const { inscricaoId } = await context.params;
 
   let observacao: string | undefined;
   try {
@@ -54,7 +55,7 @@ export async function POST(
     db
       .from("inscricoes")
       .select(
-        "id, jogo_id, membro_id, eh_convidado, convidado_nome, situacao, status_pagamento, jogos!inner(id, grupo_id, valor)",
+        "id, jogo_id, membro_id, tipo, eh_convidado, convidado_nome, situacao, status_pagamento, jogos!inner(id, grupo_id, valor)",
       )
       .eq("id", inscricaoId)
       .maybeSingle(),
@@ -70,6 +71,14 @@ export async function POST(
 
   const jogo = Array.isArray(insc.jogos) ? insc.jogos[0] : insc.jogos;
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
+
+  if (insc.tipo !== "titular") {
+    return jsonErro(
+      "Apenas jogadores na lista de titulares podem ter pagamento Pix aprovado. Suplentes só pagam caso sejam promovidos.",
+      409,
+      "suplente_nao_paga",
+    );
+  }
 
   if (!["pendente", "contestado"].includes(insc.status_pagamento)) {
     return jsonErro(
@@ -151,4 +160,7 @@ export async function POST(
   });
 
   return jsonOk({ ok: true });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

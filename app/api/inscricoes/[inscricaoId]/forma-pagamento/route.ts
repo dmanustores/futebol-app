@@ -24,7 +24,8 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ inscricaoId: string }> },
 ) {
-  const { inscricaoId } = await context.params;
+  try {
+    const { inscricaoId } = await context.params;
   const db = getDb();
 
   const [auth, bodyRes, inscRes] = await Promise.all([
@@ -196,4 +197,7 @@ export async function PATCH(
     forma_pagamento: novaForma,
     status_pagamento: novoStatus,
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

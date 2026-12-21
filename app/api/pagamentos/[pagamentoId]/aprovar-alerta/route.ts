@@ -12,7 +12,8 @@ export async function POST(
   _request: Request,
   context: { params: Promise<{ pagamentoId: string }> },
 ) {
-  const { pagamentoId } = await context.params;
+  try {
+    const { pagamentoId } = await context.params;
 
   const db = getDb();
   const { data: pag, error } = await db
@@ -72,4 +73,7 @@ export async function POST(
   });
 
   return jsonOk({ ok: true });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

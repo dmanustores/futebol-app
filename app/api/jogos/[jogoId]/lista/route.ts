@@ -26,7 +26,8 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
-  await connection();
+  try {
+    await connection();
   const { jogoId } = await context.params;
   const db = getDb();
 
@@ -159,17 +160,18 @@ export async function GET(
   const todas = (inscricoes ?? []).map(formatar);
   const titulares = todas
     .filter((i) => i.situacao === "ativa" && i.tipo === "titular")
-    .map(sanitizarItemLista);
+    .map((item, idx) => sanitizarItemLista({ ...item, ordem: idx + 1 }));
   const suplentes = ordenarFilaSuplentes(
     todas.filter((i) => i.situacao === "ativa" && i.tipo === "suplente"),
-  ).map(sanitizarItemLista);
+  ).map((item, idx) => sanitizarItemLista({ ...item, ordem: idx + 1 }));
   const naoPagos = todas
     .filter((i) => i.situacao === "removida_nao_pago")
     .map(sanitizarItemLista);
 
+  const ativasNormalizadas = [...titulares, ...suplentes];
   const minhaInscricao = meuMembroId
-    ? (todas.find(
-        (i) => i.situacao === "ativa" && i.membro_id === meuMembroId,
+    ? (ativasNormalizadas.find(
+        (i) => !i.eh_convidado && i.membro_id === meuMembroId,
       ) ?? null)
     : null;
 
@@ -192,4 +194,7 @@ export async function GET(
       podeCompartilharWpp,
     },
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

@@ -398,6 +398,7 @@ export function MinhaInscricaoClient() {
     const inscAtual = dados?.minhaInscricao;
     if (
       !inscAtual?.id ||
+      inscAtual.tipo !== "titular" ||
       inscAtual.forma_pagamento !== "pix" ||
       (inscAtual.status_pagamento !== "pendente" &&
         inscAtual.status_pagamento !== "contestado")
@@ -1076,8 +1077,24 @@ export function MinhaInscricaoClient() {
                     );
                   })()}
 
+                {/* Aviso para suplente: pagamento só é liberado se subir para titular */}
+                {inscricao.tipo === "suplente" &&
+                  inscricao.status_pagamento !== "pago" &&
+                  inscricao.status_pagamento !== "mensalista" && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                      <p className="font-bold">
+                        Você está na fila de suplentes — ainda não precisa pagar.
+                      </p>
+                      <p className="mt-1 leading-relaxed">
+                        O pagamento (Pix) só é liberado caso você suba para a
+                        lista de titulares. Fique de olho nas notificações!
+                      </p>
+                    </div>
+                  )}
+
                 {/* Pix automático via Mercado Pago (quando ativo no grupo) */}
-                {dados.grupo.mp_pix_ativo &&
+                {inscricao.tipo === "titular" &&
+                  dados.grupo.mp_pix_ativo &&
                   dados.jogo &&
                   inscricao.forma_pagamento === "pix" &&
                   (inscricao.status_pagamento === "pendente" ||
@@ -1096,7 +1113,8 @@ export function MinhaInscricaoClient() {
                   )}
 
                 {/* Formulário de envio de comprovante Pix (apenas quando MP Pix automático não está ativo) */}
-                {!dados.grupo.mp_pix_ativo &&
+                {inscricao.tipo === "titular" &&
+                  !dados.grupo.mp_pix_ativo &&
                   inscricao.forma_pagamento === "pix" &&
                   (inscricao.status_pagamento === "pendente" ||
                     inscricao.status_pagamento === "contestado") && (

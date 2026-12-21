@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     const { data: insc, error: erroInsc } = await db
       .from("inscricoes")
       .select(
-        "id, jogo_id, membro_id, situacao, status_pagamento, eh_convidado, jogos!inner(id, grupo_id, valor, status, grupos!inner(nome, config))",
+        "id, jogo_id, membro_id, tipo, situacao, status_pagamento, eh_convidado, jogos!inner(id, grupo_id, valor, status, grupos!inner(nome, config))",
       )
       .eq("id", inscricao_id)
       .maybeSingle();
@@ -86,6 +86,14 @@ export async function POST(request: Request) {
       return jsonErro("Esta inscrição já está quitada.", 409, "ja_pago");
     }
 
+    if (insc.tipo !== "titular") {
+      return jsonErro(
+        "Apenas jogadores na lista de titulares podem realizar o pagamento. Suplentes só pagam caso sejam promovidos para a lista titular.",
+        409,
+        "suplente_nao_paga",
+      );
+    }
+
     const cfg = extrairConfigGrupo(grupo.config);
     if (!cfg.mp_pix_ativo) {
       return jsonErro(
@@ -110,12 +118,13 @@ export async function POST(request: Request) {
     if (extrasUnicos.length > 0) {
       const { data: extrasRows } = await db
         .from("inscricoes")
-        .select("id, jogo_id, situacao, status_pagamento")
+        .select("id, jogo_id, tipo, situacao, status_pagamento")
         .in("id", extrasUnicos);
       const validos = (extrasRows ?? []).filter(
         (e) =>
           e.jogo_id === insc.jogo_id &&
           e.situacao === "ativa" &&
+          e.tipo === "titular" &&
           e.status_pagamento !== "pago" &&
           e.status_pagamento !== "mensalista",
       );

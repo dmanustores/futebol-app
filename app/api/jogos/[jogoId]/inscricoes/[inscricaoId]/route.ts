@@ -16,6 +16,7 @@ import {
   executarPromocoesERemocoesJogo,
   reabrirListaSeHouverVaga,
 } from "@/src/server/promocao";
+import { compactarOrdensAtivasJogo } from "@/src/server/recalcular-lista";
 import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 
 /**
@@ -28,7 +29,8 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ jogoId: string; inscricaoId: string }> },
 ) {
-  const { jogoId, inscricaoId } = await context.params;
+  try {
+    const { jogoId, inscricaoId } = await context.params;
   const db = getDb();
 
   let estornarPagamento = false;
@@ -256,10 +258,15 @@ export async function DELETE(
     await reabrirListaSeHouverVaga(jogoId, limites.vagasTotais);
   }
 
+  await compactarOrdensAtivasJogo(jogoId);
+
   return jsonOk({
     ok: true,
     promovidos,
     estornado: temPixPago,
     creditoDevolvido,
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }
