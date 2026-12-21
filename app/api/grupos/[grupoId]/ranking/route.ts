@@ -346,7 +346,20 @@ export async function GET(
     queryStats = queryStats.gte("data_jogo", dataCorte);
   }
 
-  const statsRes = await queryStats;
+  const [statsRes, jogosPresencaRes] = await Promise.all([
+    queryStats,
+    db
+      .from("jogos")
+      .select("data_hora")
+      .eq("grupo_id", grupoId)
+      .eq("ranking_modo", "apenas_presenca")
+      .neq("status", "cancelado"),
+  ]);
+  const datasApenasPresenca = new Set(
+    (jogosPresencaRes.data ?? []).map((j) =>
+      extrairDataJogoLocal(j.data_hora as string, fuso),
+    ),
+  );
   if (!statsRes.error && statsRes.data && statsRes.data.length > 0) {
     usouBasePermanente = true;
     const ultimaData = statsRes.data[0].data_jogo as string;
@@ -372,6 +385,7 @@ export async function GET(
         gols: Number(r.gols) || 0,
         assistencias: Number(r.assistencias) || 0,
         golsSofridos: Number(r.gols_sofridos) || 0,
+        apenasPresenca: datasApenasPresenca.has(r.data_jogo as string),
       });
     }
   }
@@ -387,8 +401,10 @@ export async function GET(
     );
   }
 
-  // Só contabiliza registros/rodadas com pelo menos 1 partida realizada
-  registros = registros.filter((r) => r.partidas > 0);
+  // No fallback legado, descarta linhas sem partidas; em estatisticas_rodada preserva apenas_presenca (partidas === 0)
+  if (!usouBasePermanente) {
+    registros = registros.filter((r) => r.partidas > 0);
+  }
 
   const datasDistintas = Array.from(
     new Set(registros.map((r) => r.dataJogo).filter(Boolean)),

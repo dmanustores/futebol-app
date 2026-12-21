@@ -407,6 +407,16 @@ async function responderTimes(supabase, grupo, cfg) {
     `📅 ${formatarDataHora(jogo.data_hora, grupo.fuso || "America/Sao_Paulo")}`,
   ];
 
+  const goleirosFixos = lista.filter((a) => a.time === "FIXO");
+  if (goleirosFixos.length > 0) {
+    linhas.push("", "*Goleiros Fixos (★ Fixo):*");
+    for (const g of goleirosFixos) {
+      const insc = Array.isArray(g.inscricao) ? g.inscricao[0] : g.inscricao;
+      const apelido = obterNomeInscricao(insc);
+      linhas.push(`• ${apelido} 🧤 ★ Fixo`);
+    }
+  }
+
   for (const letra of ["A", "B", "C", "D"]) {
     const jogadores = lista
       .filter((a) => a.time === letra)

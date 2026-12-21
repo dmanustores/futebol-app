@@ -34,7 +34,7 @@ interface AlocacaoPublica {
   inscricaoId: string;
   membroId: string;
   apelido: string;
-  time: TimeLetra;
+  time: TimeLetra | "FIXO";
   papel: "goleiro" | "linha";
 }
 
@@ -43,6 +43,8 @@ interface SorteioResumoItem {
   versao: number;
   tipo: "automatico" | "manual";
   status: "rascunho" | "confirmado" | "desatualizado" | "substituido";
+  permitir_incompleto?: boolean;
+  goleiros_fixos?: boolean;
   indice_repeticao: number;
   penalidade_total: number;
 }
@@ -74,6 +76,8 @@ interface TimesData {
     versao: number;
     tipo?: "automatico" | "manual";
     status: string;
+    permitir_incompleto?: boolean;
+    goleiros_fixos?: boolean;
     confirmado_em: string | null;
   } | null;
   alocacoes: AlocacaoPublica[];
@@ -349,7 +353,8 @@ export function TimesClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          permitirIncompleto: false,
+          permitirIncompleto: Boolean(dados.sorteio?.permitir_incompleto),
+          goleirosFixos: Boolean(dados.sorteio?.goleiros_fixos),
           copiarDeSorteioId,
         }),
       });
@@ -466,6 +471,14 @@ export function TimesClient() {
       `⚽ *TIMES SORTEADOS — ${dados.grupoNome}*`,
       `📅 ${formatarDataHoraFuso(dados.jogoDataHora, dados.fuso)}`,
     ];
+
+    const goleirosFixos = dados.alocacoes.filter((a) => a.time === "FIXO");
+    if (goleirosFixos.length > 0) {
+      linhas.push("", "*Goleiros Fixos (★ Fixo):*");
+      goleirosFixos.forEach((g) => {
+        linhas.push(`🧤 ${g.apelido} (★ Fixo)`);
+      });
+    }
 
     for (const letra of times) {
       const jogadores = dados.alocacoes
@@ -946,6 +959,36 @@ export function TimesClient() {
 
           {/* Empilhados no celular, 3 colunas no computador (exibidos apenas quando um card estiver selecionado para gestão) */}
           {mostrarTimes && (
+          <div className="space-y-4">
+            {dados.alocacoes.some((a) => a.time === "FIXO") && (
+              <section className="overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-sm">
+                <div className="flex items-center justify-between bg-amber-50 px-4 py-3 text-amber-950">
+                  <h2 className="text-sm font-extrabold tracking-tight">
+                    🧤 Goleiros Fixos (★ Fixo)
+                  </h2>
+                  <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                    {dados.alocacoes.filter((a) => a.time === "FIXO").length} fixos
+                  </span>
+                </div>
+                <ul className="grid grid-cols-1 divide-y divide-[#f1f5f9] p-4 sm:grid-cols-2 sm:gap-3 sm:divide-y-0">
+                  {dados.alocacoes
+                    .filter((a) => a.time === "FIXO")
+                    .map((g) => (
+                      <li
+                        key={g.inscricaoId}
+                        className="flex items-center justify-between py-2 text-sm sm:rounded-xl sm:border sm:border-amber-200 sm:bg-amber-50/40 sm:px-3 sm:py-2"
+                      >
+                        <span className="font-semibold text-[#1a1a2e]">
+                          {g.apelido}
+                        </span>
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase text-amber-800">
+                          ★ Fixo
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {times.map((letra) => {
               const estilo = ESTILO_TIME[letra];
@@ -996,6 +1039,7 @@ export function TimesClient() {
                 </section>
               );
             })}
+          </div>
           </div>
           )}
         </>

@@ -1,10 +1,12 @@
 import type { TimeLetra } from "./partidas.ts";
 import { obterPartesNoFuso } from "./tempo.ts";
 
+export type ModoRankingJogo = "normal" | "anulado" | "apenas_presenca";
+
 export interface AlocacaoRodadaEntrada {
   inscricaoId: string;
   membroId: string | null;
-  time: TimeLetra;
+  time: TimeLetra | "FIXO";
   papel: "linha" | "goleiro";
 }
 
@@ -20,6 +22,8 @@ export interface PartidaRodadaEntrada {
   golsCasa: number;
   golsVisitante: number;
   vencedor: TimeLetra | "empate" | null;
+  goleiroCasaInscricaoId?: string | null;
+  goleiroVisitanteInscricaoId?: string | null;
 }
 
 export interface EventoRodadaEntrada {
@@ -61,7 +65,46 @@ export function calcularEstatisticasRodadaJogo(params: {
   titularesSemAlocacao?: TitularSemAlocacaoEntrada[];
   partidasEncerradas: PartidaRodadaEntrada[];
   eventos: EventoRodadaEntrada[];
+  rankingModo?: ModoRankingJogo;
 }): EstatisticaRodadaMembro[] {
+  const rankingModo = params.rankingModo ?? "normal";
+  if (rankingModo === "anulado") {
+    return [];
+  }
+
+  if (rankingModo === "apenas_presenca") {
+    const presencaMap = new Map<string, EstatisticaRodadaMembro>();
+    for (const aloc of params.alocacoes) {
+      if (!aloc.membroId || presencaMap.has(aloc.membroId)) continue;
+      presencaMap.set(aloc.membroId, {
+        membroId: aloc.membroId,
+        papel: aloc.papel,
+        partidas: 0,
+        vitorias: 0,
+        empates: 0,
+        derrotas: 0,
+        gols: 0,
+        assistencias: 0,
+        golsSofridos: 0,
+      });
+    }
+    for (const t of params.titularesSemAlocacao ?? []) {
+      if (!t.membroId || presencaMap.has(t.membroId)) continue;
+      presencaMap.set(t.membroId, {
+        membroId: t.membroId,
+        papel: t.posicao,
+        partidas: 0,
+        vitorias: 0,
+        empates: 0,
+        derrotas: 0,
+        gols: 0,
+        assistencias: 0,
+        golsSofridos: 0,
+      });
+    }
+    return Array.from(presencaMap.values());
+  }
+
   const golsPorInscricao = new Map<string, number>();
   const assistenciasPorInscricao = new Map<string, number>();
 
@@ -92,6 +135,24 @@ export function calcularEstatisticasRodadaJogo(params: {
     let golsSofridos = 0;
 
     for (const p of params.partidasEncerradas) {
+      if (aloc.time === "FIXO") {
+        const ehCasa = p.goleiroCasaInscricaoId === aloc.inscricaoId;
+        const ehVisitante = p.goleiroVisitanteInscricaoId === aloc.inscricaoId;
+        if (!ehCasa && !ehVisitante) continue;
+        const timeDefendido = ehCasa ? p.timeCasa : p.timeVisitante;
+        partidas += 1;
+        if (p.vencedor === timeDefendido) {
+          vitorias += 1;
+        } else if (p.vencedor === "empate") {
+          empates += 1;
+        } else if (p.vencedor) {
+          derrotas += 1;
+        }
+        const sofridosNaPartida = ehCasa ? p.golsVisitante : p.golsCasa;
+        golsSofridos += Math.max(0, Number(sofridosNaPartida) || 0);
+        continue;
+      }
+
       if (p.timeCasa !== aloc.time && p.timeVisitante !== aloc.time) continue;
 
       partidas += 1;

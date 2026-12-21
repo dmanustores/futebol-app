@@ -101,7 +101,7 @@ export async function GET(
       .order("ordem", { ascending: true }),
     db
       .from("sorteios")
-      .select("id, versao, status, confirmado_em")
+      .select("id, versao, status, goleiros_fixos, confirmado_em")
       .eq("jogo_id", jogoSelecionado.id)
       .in("status", ["confirmado", "desatualizado"])
       .order("versao", { ascending: false })
@@ -203,7 +203,7 @@ export async function GET(
   let alocacoes: Array<{
     inscricaoId: string;
     apelido: string;
-    time: TimeLetra;
+    time: TimeLetra | "FIXO";
     papel: "goleiro" | "linha";
   }> = [];
 
@@ -229,7 +229,7 @@ export async function GET(
         apelido: insc?.eh_convidado
           ? (insc.convidado_nome ?? "Convidado")
           : (membro?.apelido ?? "Jogador"),
-        time: row.time as TimeLetra,
+        time: row.time as TimeLetra | "FIXO",
         papel: row.papel as "goleiro" | "linha",
       };
     });

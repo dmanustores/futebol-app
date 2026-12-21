@@ -1,5 +1,8 @@
 import { after } from "next/server";
-import { sanitizarAvaliacaoPorPermissao } from "@/src/domain/sorteio/tipos";
+import {
+  extrairConfigSorteio,
+  sanitizarAvaliacaoPorPermissao,
+} from "@/src/domain/sorteio/tipos";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { criarRascunhoSorteioSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
@@ -79,6 +82,7 @@ export async function POST(
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const limites = calcularLimitesListaGrupo(grupo?.config);
+  const configSorteio = extrairConfigSorteio(grupo?.config);
 
   if (titulares.length === 0) {
     return jsonErro(
@@ -88,13 +92,45 @@ export async function POST(
     );
   }
 
+  let origemAlocacoes: Array<{ inscricao_id: string; time: string; papel: string }> = [];
+  let origemGoleirosFixos = false;
+  let origemIdEncontrado: string | null = null;
+
+  if (parsed.data.copiarDeSorteioId) {
+    const { data: origem } = await db
+      .from("sorteios")
+      .select("id, goleiros_fixos")
+      .eq("id", parsed.data.copiarDeSorteioId)
+      .eq("jogo_id", jogoId)
+      .maybeSingle();
+
+    if (origem) {
+      origemIdEncontrado = origem.id;
+      origemGoleirosFixos = Boolean(origem.goleiros_fixos);
+      const { data: alocOrigem } = await db
+        .from("sorteio_alocacoes")
+        .select("inscricao_id, time, papel")
+        .eq("sorteio_id", origem.id);
+      origemAlocacoes = (alocOrigem ?? []) as Array<{
+        inscricao_id: string;
+        time: string;
+        papel: string;
+      }>;
+    }
+  }
+
+  const goleirosFixos = parsed.data.goleirosFixos ?? origemGoleirosFixos;
+  const vagasParaModo = goleirosFixos
+    ? 2 + configSorteio.quantidadeTimes * configSorteio.jogadoresLinhaPorTime
+    : limites.vagasTitulares;
+
   const incompleto =
-    titulares.length < limites.vagasTitulares ||
+    titulares.length < vagasParaModo ||
     Boolean(parsed.data.permitirIncompleto);
 
-  if (titulares.length < limites.vagasTitulares && !parsed.data.permitirIncompleto) {
+  if (titulares.length < vagasParaModo && !parsed.data.permitirIncompleto) {
     return jsonErro(
-      `Há ${titulares.length}/${limites.vagasTitulares} participante(s) selecionado(s). Confirme a montagem manual com lista incompleta para continuar.`,
+      `Há ${titulares.length}/${vagasParaModo} participante(s) selecionado(s). Confirme a montagem manual com lista incompleta para continuar.`,
       409,
       "titulares_insuficientes",
     );
@@ -129,6 +165,7 @@ export async function POST(
       tipo: "manual",
       status: "rascunho",
       permitir_incompleto: incompleto,
+      goleiros_fixos: goleirosFixos,
       criado_por: auth.dados.usuario.id,
     })
     .select("id")
@@ -139,35 +176,33 @@ export async function POST(
   }
 
   let copiouDe: string | null = null;
-  if (parsed.data.copiarDeSorteioId) {
-    const { data: origem } = await db
-      .from("sorteios")
-      .select("id")
-      .eq("id", parsed.data.copiarDeSorteioId)
-      .eq("jogo_id", jogoId)
-      .maybeSingle();
-
-    if (origem) {
-      const { data: alocOrigem } = await db
-        .from("sorteio_alocacoes")
-        .select("inscricao_id, time, papel")
-        .eq("sorteio_id", origem.id);
-
-      const mapaTitulares = new Set(titulares.map((t) => t.inscricaoId));
-      const alocValidas = (alocOrigem ?? []).filter((a) =>
-        mapaTitulares.has(a.inscricao_id),
+  if (origemIdEncontrado && origemAlocacoes.length > 0) {
+    const mapaTitulares = new Set(titulares.map((t) => t.inscricaoId));
+    const alocValidas = origemAlocacoes.filter((a) =>
+      mapaTitulares.has(a.inscricao_id),
+    );
+    if (alocValidas.length > 0) {
+      await db.from("sorteio_alocacoes").insert(
+        alocValidas.map((a) => ({
+          sorteio_id: sorteio.id,
+          inscricao_id: a.inscricao_id,
+          time: a.time,
+          papel: a.papel,
+        })),
       );
-      if (alocValidas.length > 0) {
-        await db.from("sorteio_alocacoes").insert(
-          alocValidas.map((a) => ({
-            sorteio_id: sorteio.id,
-            inscricao_id: a.inscricao_id,
-            time: a.time,
-            papel: a.papel,
-          })),
-        );
-        copiouDe = origem.id;
-      }
+      copiouDe = origemIdEncontrado;
+    }
+  } else if (goleirosFixos) {
+    const goleiros = titulares.filter((t) => t.posicao === "goleiro");
+    if (goleiros.length === 2) {
+      await db.from("sorteio_alocacoes").insert(
+        goleiros.map((g) => ({
+          sorteio_id: sorteio.id,
+          inscricao_id: g.inscricaoId,
+          time: "FIXO",
+          papel: "goleiro",
+        })),
+      );
     }
   }
 

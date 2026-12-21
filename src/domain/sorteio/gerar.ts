@@ -5,6 +5,7 @@ import {
 import { calcularIndiceRepeticao, type ParReferencia } from "./repeticao.ts";
 import {
   CONFIG_SORTEIO_PADRAO,
+  ehTimeLetra,
   obterTimesAtivos,
   type AlocacaoSorteio,
   type ConfigSorteio,
@@ -27,6 +28,97 @@ export interface ErroGeracaoAutomatica {
     | "estrelas_ausentes"
     | "sem_combinacao_valida";
   erro: string;
+}
+
+export interface SugestaoGoleirosFixos {
+  elegivel: boolean;
+  listaCompletaParaFixos: boolean;
+  totalGoleiros: number;
+  totalLinha: number;
+  totalTitularesNecessario: number;
+  quantidadeTimes: number;
+  jogadoresLinhaPorTime: number;
+  motivo?: string;
+}
+
+/**
+ * Avalia se a lista ativa é elegível para o modo de 2 goleiros fixos
+ * (2 goleiros fixos nos gols + times de linha se revezando em 3+ times).
+ */
+export function avaliarSugestaoGoleirosFixos(
+  titulares: JogadorSorteio[],
+  config: ConfigSorteio = CONFIG_SORTEIO_PADRAO,
+): SugestaoGoleirosFixos {
+  const timesAtivos = obterTimesAtivos(config.quantidadeTimes);
+  const goleiros = titulares.filter((j) => j.posicao === "goleiro");
+  const linha = titulares.filter((j) => j.posicao === "linha");
+  const linhaNecessariaCompleta =
+    timesAtivos.length * config.jogadoresLinhaPorTime;
+  const totalTitularesNecessario = 2 + linhaNecessariaCompleta;
+
+  if (timesAtivos.length < 3) {
+    return {
+      elegivel: false,
+      listaCompletaParaFixos: false,
+      totalGoleiros: goleiros.length,
+      totalLinha: linha.length,
+      totalTitularesNecessario,
+      quantidadeTimes: timesAtivos.length,
+      jogadoresLinhaPorTime: config.jogadoresLinhaPorTime,
+      motivo: "Modo 2 goleiros fixos requer 3 ou mais times configurados.",
+    };
+  }
+
+  if (goleiros.length !== 2) {
+    return {
+      elegivel: false,
+      listaCompletaParaFixos: false,
+      totalGoleiros: goleiros.length,
+      totalLinha: linha.length,
+      totalTitularesNecessario,
+      quantidadeTimes: timesAtivos.length,
+      jogadoresLinhaPorTime: config.jogadoresLinhaPorTime,
+      motivo: "São necessários exatamente 2 goleiros para ficarem fixos.",
+    };
+  }
+
+  const minimoLinha = timesAtivos.length * 2;
+  if (linha.length < minimoLinha) {
+    return {
+      elegivel: false,
+      listaCompletaParaFixos: false,
+      totalGoleiros: goleiros.length,
+      totalLinha: linha.length,
+      totalTitularesNecessario,
+      quantidadeTimes: timesAtivos.length,
+      jogadoresLinhaPorTime: config.jogadoresLinhaPorTime,
+      motivo: `São necessários pelo menos ${minimoLinha} jogadores de linha para ${timesAtivos.length} times.`,
+    };
+  }
+
+  if (linha.length > linhaNecessariaCompleta) {
+    return {
+      elegivel: false,
+      listaCompletaParaFixos: false,
+      totalGoleiros: goleiros.length,
+      totalLinha: linha.length,
+      totalTitularesNecessario,
+      quantidadeTimes: timesAtivos.length,
+      jogadoresLinhaPorTime: config.jogadoresLinhaPorTime,
+      motivo: `Há mais jogadores de linha (${linha.length}) do que ${linhaNecessariaCompleta} vagas de linha.`,
+    };
+  }
+
+  const listaCompletaParaFixos = linha.length === linhaNecessariaCompleta;
+  return {
+    elegivel: true,
+    listaCompletaParaFixos,
+    totalGoleiros: goleiros.length,
+    totalLinha: linha.length,
+    totalTitularesNecessario,
+    quantidadeTimes: timesAtivos.length,
+    jogadoresLinhaPorTime: config.jogadoresLinhaPorTime,
+  };
 }
 
 function embaralhar<T>(lista: T[]): T[] {
@@ -156,23 +248,50 @@ export function gerarSorteioAutomatico(
   titulares: JogadorSorteio[],
   anterior: ParReferencia[] = [],
   config: ConfigSorteio = CONFIG_SORTEIO_PADRAO,
-  opcoes?: { permitirIncompleto?: boolean },
+  opcoes?: { permitirIncompleto?: boolean; goleirosFixos?: boolean },
 ): ResultadoGeracaoAutomatica | ErroGeracaoAutomatica {
   const timesAtivos = obterTimesAtivos(config.quantidadeTimes);
+  const goleirosFixos = Boolean(opcoes?.goleirosFixos);
   const jogadoresPorTime = config.jogadoresLinhaPorTime + 1;
-  const totalTitularesEsperado = timesAtivos.length * jogadoresPorTime;
+  const totalTitularesEsperado = goleirosFixos
+    ? 2 + timesAtivos.length * config.jogadoresLinhaPorTime
+    : timesAtivos.length * jogadoresPorTime;
   const permitirIncompleto = Boolean(opcoes?.permitirIncompleto);
+
+  const goleirosTitulares = titulares.filter((j) => j.posicao === "goleiro");
+  const linhaTitulares = titulares.filter((j) => j.posicao === "linha");
+
+  if (goleirosFixos) {
+    if (timesAtivos.length < 3) {
+      return {
+        ok: false,
+        codigo: "titulares_insuficientes",
+        erro: "O modo de 2 goleiros fixos exige 3 ou mais times configurados.",
+      };
+    }
+    if (goleirosTitulares.length !== 2) {
+      return {
+        ok: false,
+        codigo: "titulares_insuficientes",
+        erro: `O modo de 2 goleiros fixos exige exatamente 2 goleiros na lista (atual: ${goleirosTitulares.length}).`,
+      };
+    }
+  }
 
   if (!permitirIncompleto && titulares.length !== totalTitularesEsperado) {
     return {
       ok: false,
       codigo: "titulares_insuficientes",
-      erro: `O sorteio automático exige exatamente ${totalTitularesEsperado} titulares ativos (${timesAtivos.length} times de ${jogadoresPorTime} jogadores; atual: ${titulares.length}).`,
+      erro: goleirosFixos
+        ? `O sorteio com 2 goleiros fixos exige exatamente ${totalTitularesEsperado} titulares ativos (2 goleiros fixos + ${timesAtivos.length} times de ${config.jogadoresLinhaPorTime} jogadores de linha; atual: ${titulares.length}).`
+        : `O sorteio automático exige exatamente ${totalTitularesEsperado} titulares ativos (${timesAtivos.length} times de ${jogadoresPorTime} jogadores; atual: ${titulares.length}).`,
     };
   }
 
   if (permitirIncompleto) {
-    const minimoIncompleto = timesAtivos.length * 2;
+    const minimoIncompleto = goleirosFixos
+      ? 2 + timesAtivos.length * 2
+      : timesAtivos.length * 2;
     if (titulares.length < minimoIncompleto) {
       return {
         ok: false,
@@ -189,9 +308,6 @@ export function gerarSorteioAutomatico(
     }
   }
 
-  const goleirosTitulares = titulares.filter((j) => j.posicao === "goleiro");
-  const linhaTitulares = titulares.filter((j) => j.posicao === "linha");
-
   const semEstrelas = linhaTitulares.filter(
     (j) => j.estrelas === null || j.estrelas < 1 || j.estrelas > 5,
   );
@@ -203,37 +319,60 @@ export function gerarSorteioAutomatico(
     };
   }
 
-  const basePorTime = Math.floor(titulares.length / timesAtivos.length);
-  const sobra = titulares.length % timesAtivos.length;
+  const qtdJogadoresParaTimes = goleirosFixos
+    ? linhaTitulares.length
+    : titulares.length;
+  const basePorTime = Math.floor(qtdJogadoresParaTimes / timesAtivos.length);
+  const sobra = qtdJogadoresParaTimes % timesAtivos.length;
   const capacidadePorTime: Record<TimeLetra, number> = { A: 0, B: 0, C: 0, D: 0 };
   timesAtivos.forEach((t, idx) => {
     capacidadePorTime[t] = permitirIncompleto
       ? basePorTime + (idx < sobra ? 1 : 0)
-      : jogadoresPorTime;
+      : goleirosFixos
+        ? config.jogadoresLinhaPorTime
+        : jogadoresPorTime;
   });
 
-  // 1. Goleiros em ordem aleatória para os times
-  const goleirosEmbaralhados = embaralhar(goleirosTitulares);
-  const timesEmbaralhados = embaralhar([...timesAtivos]);
-  const goleirosAlocados = goleirosEmbaralhados.slice(0, timesAtivos.length);
-  const goleirosExcedentes = goleirosEmbaralhados.slice(timesAtivos.length);
-
-  const alocacoesGoleiros: AlocacaoSorteio[] = goleirosAlocados.map((g, idx) => ({
-    inscricaoId: g.inscricaoId,
-    membroId: g.membroId,
-    time: timesEmbaralhados[idx],
-    papel: "goleiro",
-    posicao: g.posicao,
-    estrelas: g.estrelas,
-    ehConvidado: g.ehConvidado,
-  }));
-
+  // 1. Goleiros (fixos nos 2 gols ou alocados em ordem aleatória nos times)
+  let alocacoesGoleiros: AlocacaoSorteio[] = [];
+  let linhaCompleta: JogadorSorteio[] = [];
   const slotsLinhaPorTime: Record<TimeLetra, number> = { ...capacidadePorTime };
-  for (const g of alocacoesGoleiros) {
-    slotsLinhaPorTime[g.time] -= 1;
-  }
 
-  const linhaCompleta = [...linhaTitulares, ...goleirosExcedentes];
+  if (goleirosFixos) {
+    alocacoesGoleiros = embaralhar(goleirosTitulares).map((g) => ({
+      inscricaoId: g.inscricaoId,
+      membroId: g.membroId,
+      time: "FIXO",
+      papel: "goleiro",
+      posicao: g.posicao,
+      estrelas: g.estrelas,
+      ehConvidado: g.ehConvidado,
+    }));
+    linhaCompleta = [...linhaTitulares];
+  } else {
+    const goleirosEmbaralhados = embaralhar(goleirosTitulares);
+    const timesEmbaralhados = embaralhar([...timesAtivos]);
+    const goleirosAlocados = goleirosEmbaralhados.slice(0, timesAtivos.length);
+    const goleirosExcedentes = goleirosEmbaralhados.slice(timesAtivos.length);
+
+    alocacoesGoleiros = goleirosAlocados.map((g, idx) => ({
+      inscricaoId: g.inscricaoId,
+      membroId: g.membroId,
+      time: timesEmbaralhados[idx],
+      papel: "goleiro",
+      posicao: g.posicao,
+      estrelas: g.estrelas,
+      ehConvidado: g.ehConvidado,
+    }));
+
+    for (const g of alocacoesGoleiros) {
+      if (ehTimeLetra(g.time)) {
+        slotsLinhaPorTime[g.time] -= 1;
+      }
+    }
+
+    linhaCompleta = [...linhaTitulares, ...goleirosExcedentes];
+  }
 
   // 2. Sementes iniciais (Snake Draft + Compensação Alto-Baixo)
   const ordemSnake = gerarOrdemSnakePorCapacidade(
@@ -274,8 +413,10 @@ export function gerarSorteioAutomatico(
     const completa = [...alocacoesGoleiros, ...linhaAloc];
     const validacao = validarRegrasDuras(completa, {
       jogadoresPorTime,
+      jogadoresLinhaPorTime: config.jogadoresLinhaPorTime,
       quantidadeTimes: timesAtivos.length,
       permitirIncompleto,
+      goleirosFixos,
     });
     if (!validacao.valido) return null;
 

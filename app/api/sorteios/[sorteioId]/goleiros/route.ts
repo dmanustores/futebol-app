@@ -47,7 +47,7 @@ export async function POST(
   const db = getDb();
   const { data: sorteio, error } = await db
     .from("sorteios")
-    .select("id, jogo_id, jogos!inner(grupo_id)")
+    .select("id, jogo_id, goleiros_fixos, jogos!inner(grupo_id)")
     .eq("id", sorteioId)
     .maybeSingle();
 
@@ -90,13 +90,14 @@ export async function POST(
     .eq("sorteio_id", sorteioId)
     .eq("papel", "goleiro");
 
-  // Aloca os goleiros escolhidos em A, B, C, D
+  // Aloca os goleiros escolhidos em FIXO (quando modo fixos com 2 goleiros) ou A, B, C, D
+  const usarFixo = Boolean(sorteio.goleiros_fixos) && ids.length <= 2;
   for (let i = 0; i < ids.length; i++) {
     await db.from("sorteio_alocacoes").upsert(
       {
         sorteio_id: sorteioId,
         inscricao_id: ids[i],
-        time: TODOS_TIMES[i],
+        time: usarFixo ? "FIXO" : TODOS_TIMES[i],
         papel: "goleiro",
       },
       { onConflict: "sorteio_id,inscricao_id" },

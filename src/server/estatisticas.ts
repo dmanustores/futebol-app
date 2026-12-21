@@ -4,10 +4,11 @@ import {
   extrairDataJogoLocal,
   type AlocacaoRodadaEntrada,
   type EventoRodadaEntrada,
+  type ModoRankingJogo,
   type PartidaRodadaEntrada,
   type TitularSemAlocacaoEntrada,
 } from "@/src/domain/estatisticas";
-import type { TimeLetra } from "@/src/domain/partidas";
+import type { SlotAlocacaoTime, TimeLetra } from "@/src/domain/partidas";
 import { getDb } from "@/src/server/db";
 
 export interface ResultadoConsolidacaoJogo {
@@ -29,7 +30,7 @@ export async function consolidarEstatisticasJogo(
 
     const { data: jogo, error: errJogo } = await db
       .from("jogos")
-      .select("id, grupo_id, data_hora, status, grupos!inner(fuso)")
+      .select("id, grupo_id, data_hora, status, ranking_modo, grupos!inner(fuso)")
       .eq("id", jogoId)
       .maybeSingle();
 
@@ -60,7 +61,9 @@ export async function consolidarEstatisticasJogo(
         .limit(1),
       db
         .from("partidas")
-        .select("id, time_casa, time_visitante, gols_casa, gols_visitante, vencedor")
+        .select(
+          "id, time_casa, time_visitante, gols_casa, gols_visitante, vencedor, goleiro_casa_inscricao_id, goleiro_visitante_inscricao_id",
+        )
         .eq("jogo_id", jogoId)
         .eq("status", "encerrada"),
     ]);
@@ -105,7 +108,7 @@ export async function consolidarEstatisticasJogo(
       (a) => ({
         inscricaoId: a.inscricao_id as string,
         membroId: inscricaoParaMembro.get(a.inscricao_id as string) ?? null,
-        time: a.time as TimeLetra,
+        time: a.time as SlotAlocacaoTime,
         papel: a.papel === "goleiro" ? "goleiro" : "linha",
       }),
     );
@@ -124,6 +127,10 @@ export async function consolidarEstatisticasJogo(
       golsCasa: Number(p.gols_casa) || 0,
       golsVisitante: Number(p.gols_visitante) || 0,
       vencedor: (p.vencedor as TimeLetra | "empate" | null) ?? null,
+      goleiroCasaInscricaoId:
+        (p.goleiro_casa_inscricao_id as string | null) ?? null,
+      goleiroVisitanteInscricaoId:
+        (p.goleiro_visitante_inscricao_id as string | null) ?? null,
     }));
 
     const eventos: EventoRodadaEntrada[] = (eventosRes.data ?? []).map((e) => ({
@@ -133,11 +140,17 @@ export async function consolidarEstatisticasJogo(
         (e.assistencia_inscricao_id as string | null) ?? null,
     }));
 
+    const rankingModo: ModoRankingJogo =
+      jogo.ranking_modo === "anulado" || jogo.ranking_modo === "apenas_presenca"
+        ? jogo.ranking_modo
+        : "normal";
+
     const linhas = calcularEstatisticasRodadaJogo({
       alocacoes,
       titularesSemAlocacao,
       partidasEncerradas,
       eventos,
+      rankingModo,
     });
 
     // Remove eventuais membros que saíram após uma reabertura e reencerramento do dia

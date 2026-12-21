@@ -1,8 +1,8 @@
-import { TODOS_TIMES, type AlocacaoSorteio, type TimeLetra } from "./tipos.ts";
+import { TODOS_TIMES, type AlocacaoSorteio, type SlotAlocacaoTime } from "./tipos.ts";
 
 export interface ParReferencia {
   membroId: string;
-  time: TimeLetra;
+  time: SlotAlocacaoTime;
 }
 
 export interface ResultadoRepeticao {

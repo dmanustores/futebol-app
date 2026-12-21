@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { connection } from "next/server";
 import { z } from "zod";
+import { extrairDataJogoLocal } from "@/src/domain/estatisticas";
 import {
   ABAS_RANKING,
   PERIODOS_RANKING,
@@ -101,7 +102,20 @@ export async function GET(
     queryStats = queryStats.gte("data_jogo", dataCorte);
   }
 
-  const statsRes = await queryStats;
+  const [statsRes, jogosPresencaRes] = await Promise.all([
+    queryStats,
+    db
+      .from("jogos")
+      .select("data_hora")
+      .eq("grupo_id", grupoId)
+      .eq("ranking_modo", "apenas_presenca")
+      .neq("status", "cancelado"),
+  ]);
+  const datasApenasPresenca = new Set(
+    (jogosPresencaRes.data ?? []).map((j) =>
+      extrairDataJogoLocal(j.data_hora as string, fuso),
+    ),
+  );
   const registros: RegistroRodadaEntrada[] = [];
   const datas = new Set<string>();
 
@@ -116,7 +130,8 @@ export async function GET(
       const m = membrosMap.get(r.membro_id as string);
       if (!m || !m.mostrarNoRanking) continue;
       const partidas = Number(r.partidas) || 0;
-      if (partidas <= 0) continue;
+      const ehPresenca = datasApenasPresenca.has(r.data_jogo as string);
+      if (partidas <= 0 && !ehPresenca) continue;
       datas.add(r.data_jogo as string);
       registros.push({
         membroId: r.membro_id as string,
@@ -132,6 +147,7 @@ export async function GET(
         gols: Number(r.gols) || 0,
         assistencias: Number(r.assistencias) || 0,
         golsSofridos: Number(r.gols_sofridos) || 0,
+        apenasPresenca: ehPresenca,
       });
     }
   }

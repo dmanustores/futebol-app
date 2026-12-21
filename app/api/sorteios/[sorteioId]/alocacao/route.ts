@@ -204,7 +204,8 @@ export async function PATCH(
       .eq("sorteio_id", sorteioId)
       .eq("inscricao_id", inscricaoId);
   } else {
-    const papelFinal = papel ?? anterior?.papel ?? insc.posicao;
+    const papelFinal =
+      time === "FIXO" ? "goleiro" : (papel ?? anterior?.papel ?? insc.posicao);
     await db.from("sorteio_alocacoes").upsert(
       {
         sorteio_id: sorteioId,

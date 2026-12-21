@@ -4,6 +4,7 @@ import {
   calcularRodadaAtual,
   podeIniciarSorteioAutomatico,
 } from "@/src/domain/cronograma";
+import { avaliarSugestaoGoleirosFixos } from "@/src/domain/sorteio/gerar";
 import {
   calcularCotaSorteiosAutomaticos,
   extrairConfigSorteio,
@@ -140,7 +141,7 @@ export async function GET(
     const { data: ultimo } = await db
       .from("sorteios")
       .select(
-        "id, jogo_id, versao, tipo, status, permitir_incompleto, justificativa_repeticao, indice_repeticao, penalidade_total, confirmado_em, sorteio_alocacoes(inscricao_id, time, papel, inscricoes!inner(membro_id, eh_convidado, convidado_nome, membros!inscricoes_membro_id_fkey(apelido)))",
+        "id, jogo_id, versao, tipo, status, permitir_incompleto, goleiros_fixos, justificativa_repeticao, indice_repeticao, penalidade_total, confirmado_em, sorteio_alocacoes(inscricao_id, time, papel, inscricoes!inner(membro_id, eh_convidado, convidado_nome, membros!inscricoes_membro_id_fkey(apelido)))",
       )
       .eq("jogo_id", jogoId)
       .in("status", ["confirmado", "desatualizado"])
@@ -197,6 +198,7 @@ export async function GET(
         tipo: ultimo.tipo,
         status: ultimo.status,
         permitir_incompleto: Boolean(ultimo.permitir_incompleto),
+        goleiros_fixos: Boolean(ultimo.goleiros_fixos),
         justificativa_repeticao: ultimo.justificativa_repeticao,
         indice_repeticao: ultimo.indice_repeticao ?? 0,
         penalidade_total: ultimo.penalidade_total ?? 0,
@@ -209,7 +211,7 @@ export async function GET(
   const { data: todosSorteios } = await db
     .from("sorteios")
     .select(
-      "id, versao, tipo, status, manual_finalizado, permitir_incompleto, justificativa_repeticao, indice_repeticao, penalidade_total, criado_em, confirmado_em",
+      "id, versao, tipo, status, manual_finalizado, permitir_incompleto, goleiros_fixos, justificativa_repeticao, indice_repeticao, penalidade_total, criado_em, confirmado_em",
     )
     .eq("jogo_id", jogoId)
     .order("versao", { ascending: true });
@@ -301,6 +303,7 @@ export async function GET(
         tipo: s.tipo as "automatico" | "manual",
         status: s.status,
         permitir_incompleto: Boolean(s.permitir_incompleto),
+        goleiros_fixos: Boolean(s.goleiros_fixos),
         justificativa_repeticao: (s.justificativa_repeticao as string | null) ?? null,
         confirmado_em: (s.confirmado_em as string | null) ?? null,
       },
@@ -388,6 +391,10 @@ export async function GET(
     partidaIniciada,
     titulares: titularesLista,
     suplentesConvidados: suplentesConvidadosLista,
+    sugestaoGoleirosFixos: avaliarSugestaoGoleirosFixos(
+      titulares,
+      configSorteio,
+    ),
     sorteios: listaSorteiosVisiveis,
     detalhesPorSorteio,
     sorteio: avaliacao?.sorteio ?? null,

@@ -117,6 +117,80 @@ export async function PATCH(
     return jsonOk({ ok: true, status: "em_andamento", retomada_em: agora });
   }
 
+  if (acao === "inverter_goleiros") {
+    let casaAtual =
+      (partida.goleiro_casa_inscricao_id as string | null) ?? null;
+    let visAtual =
+      (partida.goleiro_visitante_inscricao_id as string | null) ?? null;
+
+    if (!casaAtual || !visAtual) {
+      const { data: sortConfirmado } = await db
+        .from("sorteios")
+        .select("id")
+        .eq("jogo_id", partida.jogo_id)
+        .in("status", ["confirmado", "desatualizado"])
+        .order("versao", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (sortConfirmado) {
+        const { data: fixos } = await db
+          .from("sorteio_alocacoes")
+          .select("inscricao_id")
+          .eq("sorteio_id", sortConfirmado.id)
+          .eq("time", "FIXO");
+        if ((fixos ?? []).length >= 2) {
+          casaAtual = fixos![0].inscricao_id as string;
+          visAtual = fixos![1].inscricao_id as string;
+        }
+      }
+    }
+
+    if (!casaAtual || !visAtual) {
+      return jsonErro(
+        "Não há 2 goleiros fixos definidos para inverter nesta partida.",
+        409,
+        "goleiros_fixos_ausentes",
+      );
+    }
+
+    const novoCasa = visAtual;
+    const novoVis = casaAtual;
+    const { error: erroInv } = await db
+      .from("partidas")
+      .update({
+        goleiro_casa_inscricao_id: novoCasa,
+        goleiro_visitante_inscricao_id: novoVis,
+      })
+      .eq("id", partidaId);
+
+    if (erroInv) return jsonErro("falha_banco", 500);
+
+    after(async () => {
+      await registrarLog({
+        grupoId: jogo.grupo_id,
+        usuarioId: auth.dados.usuario.id,
+        acao: "partida_goleiros_invertidos",
+        entidade: "partidas",
+        entidadeId: partidaId,
+        antes: {
+          goleiro_casa_inscricao_id: casaAtual,
+          goleiro_visitante_inscricao_id: visAtual,
+        },
+        depois: {
+          goleiro_casa_inscricao_id: novoCasa,
+          goleiro_visitante_inscricao_id: novoVis,
+        },
+      });
+    });
+
+    return jsonOk({
+      ok: true,
+      goleiro_casa_inscricao_id: novoCasa,
+      goleiro_visitante_inscricao_id: novoVis,
+    });
+  }
+
   // Encerrar partida
   const cfg = extrairConfigPartidas(grupo?.config);
   const cfgObj =

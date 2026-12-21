@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { podeIniciarSorteioAutomatico } from "../../src/domain/cronograma.ts";
-import { gerarSorteioAutomatico } from "../../src/domain/sorteio/gerar.ts";
+import {
+  avaliarSugestaoGoleirosFixos,
+  gerarSorteioAutomatico,
+} from "../../src/domain/sorteio/gerar.ts";
 import { alocacaoPatchSchema } from "../../src/schemas/sorteio.ts";
 import { calcularPenalidades } from "../../src/domain/sorteio/penalidades.ts";
 import {
@@ -459,5 +462,76 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
         .sort((x, y) => y - x);
       assert.deepEqual(tamanhos, [5, 5, 4, 4]);
     }
+  });
+
+  it("detecta elegibilidade para modo 2 goleiros fixos (ex.: 14 atletas = 2 gol + 12 linha)", () => {
+    const lista14 = criarTitulares(2, [5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1]);
+    const sug14 = avaliarSugestaoGoleirosFixos(lista14, CONFIG_SORTEIO_PADRAO);
+    assert.equal(sug14.elegivel, true);
+    assert.equal(sug14.listaCompletaParaFixos, true);
+    assert.equal(sug14.totalTitularesNecessario, 14);
+
+    const lista12 = criarTitulares(2, [5, 4, 4, 3, 3, 3, 2, 2, 1, 1]);
+    const sug12 = avaliarSugestaoGoleirosFixos(lista12, CONFIG_SORTEIO_PADRAO);
+    assert.equal(sug12.elegivel, true);
+    assert.equal(sug12.listaCompletaParaFixos, false);
+
+    const lista1Gol = criarTitulares(1, [5, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1]);
+    const sug1Gol = avaliarSugestaoGoleirosFixos(lista1Gol, CONFIG_SORTEIO_PADRAO);
+    assert.equal(sug1Gol.elegivel, false);
+
+    const sug2Times = avaliarSugestaoGoleirosFixos(lista14, {
+      ...CONFIG_SORTEIO_PADRAO,
+      quantidadeTimes: 2,
+    });
+    assert.equal(sug2Times.elegivel, false);
+  });
+
+  it("sorteia apenas linha em 3x4 quando goleirosFixos=true e valida regras duras", () => {
+    const lista14 = criarTitulares(2, [5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 1, 1]);
+    const res = gerarSorteioAutomatico(lista14, [], CONFIG_SORTEIO_PADRAO, {
+      goleirosFixos: true,
+    });
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      const alocacoes: AlocacaoSorteio[] = res.alocacoes;
+      const fixos = alocacoes.filter((a) => a.time === "FIXO");
+      assert.equal(fixos.length, 2);
+      assert.ok(fixos.every((g) => g.papel === "goleiro"));
+
+      for (const t of ["A", "B", "C"] as const) {
+        const jogs = alocacoes.filter((a) => a.time === t);
+        assert.equal(jogs.length, 4);
+        assert.ok(jogs.every((j) => j.papel === "linha"));
+      }
+
+      const val = validarRegrasDuras(alocacoes, {
+        jogadoresPorTime: 5,
+        jogadoresLinhaPorTime: 4,
+        quantidadeTimes: 3,
+        goleirosFixos: true,
+      });
+      assert.equal(val.valido, true);
+    }
+
+    const erroMenosGoleiros = validarRegrasDuras(
+      [
+        {
+          inscricaoId: "g-1",
+          membroId: "mg-1",
+          time: "FIXO",
+          papel: "goleiro",
+          estrelas: null,
+        },
+      ],
+      {
+        jogadoresPorTime: 5,
+        jogadoresLinhaPorTime: 4,
+        quantidadeTimes: 3,
+        goleirosFixos: true,
+        permitirIncompleto: true,
+      },
+    );
+    assert.equal(erroMenosGoleiros.valido, false);
   });
 });

@@ -113,6 +113,7 @@ export interface RegistroRodadaEntrada {
   gols: number;
   assistencias: number;
   golsSofridos: number;
+  apenasPresenca?: boolean;
 }
 
 export interface JogadorRankingAgregado {
@@ -196,7 +197,8 @@ export function agruparEstatisticasPorMembro(
   >();
 
   for (const r of registros) {
-    if (r.partidas <= 0) continue;
+    if (r.partidas <= 0 && !r.apenasPresenca) continue;
+
     const atual = mapa.get(r.membroId) ?? {
       membroId: r.membroId,
       apelido: r.apelido,
@@ -215,17 +217,19 @@ export function agruparEstatisticasPorMembro(
     };
 
     atual.datas.add(r.dataJogo);
-    atual.partidas += r.partidas;
-    atual.vitorias += r.vitorias;
-    atual.empates += r.empates;
-    atual.derrotas += r.derrotas;
-    atual.gols += r.gols;
-    atual.assistencias += r.assistencias;
+    if (r.partidas > 0) {
+      atual.partidas += r.partidas;
+      atual.vitorias += r.vitorias;
+      atual.empates += r.empates;
+      atual.derrotas += r.derrotas;
+      atual.gols += r.gols;
+      atual.assistencias += r.assistencias;
 
-    if (r.papel === "goleiro") {
-      atual.datasGoleiro.add(r.dataJogo);
-      atual.partidasGoleiro += r.partidas;
-      atual.golsSofridos += r.golsSofridos;
+      if (r.papel === "goleiro") {
+        atual.datasGoleiro.add(r.dataJogo);
+        atual.partidasGoleiro += r.partidas;
+        atual.golsSofridos += r.golsSofridos;
+      }
     }
 
     mapa.set(r.membroId, atual);
@@ -365,11 +369,13 @@ export function calcularRankingAba(params: {
     params.percentualMinimoTaxa ?? 0.3,
   );
 
-  // Filtra participantes válidos para a aba (somente com partidas realizadas)
+  // Filtra participantes válidos para a aba (Presença aceita rodadas com partidas=0, como modo apenas_presenca)
   const candidatos =
     params.aba === "goleiros"
       ? params.jogadores.filter((j) => j.partidasGoleiro > 0)
-      : params.jogadores.filter((j) => j.partidas > 0);
+      : params.aba === "presenca"
+        ? params.jogadores.filter((j) => j.rodadas > 0)
+        : params.jogadores.filter((j) => j.partidas > 0);
 
   const elegiveisRaw: JogadorRankingAgregado[] = [];
   const abaixoRaw: JogadorRankingAgregado[] = [];

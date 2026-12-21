@@ -1,4 +1,5 @@
 export type TimeLetra = "A" | "B" | "C" | "D";
+export type SlotAlocacaoTime = TimeLetra | "FIXO";
 
 export type RegraEmpate =
   | "sai_quem_estava_ganhando"
@@ -281,7 +282,7 @@ export interface LinhaClassificacao {
 export interface LinhaRankingJogador {
   inscricaoId: string;
   apelido: string;
-  time: TimeLetra | null;
+  time: SlotAlocacaoTime | null;
   gols: number;
   assistencias: number;
 }
@@ -350,7 +351,11 @@ export function calcularRankingJogadores(
     autor_inscricao_id: string | null;
     assistencia_inscricao_id: string | null;
   }>,
-  jogadores: Array<{ inscricaoId: string; apelido: string; time: TimeLetra | null }>,
+  jogadores: Array<{
+    inscricaoId: string;
+    apelido: string;
+    time: SlotAlocacaoTime | null;
+  }>,
 ): LinhaRankingJogador[] {
   const mapa = new Map<string, LinhaRankingJogador>();
   const infoMap = new Map(jogadores.map((j) => [j.inscricaoId, j]));

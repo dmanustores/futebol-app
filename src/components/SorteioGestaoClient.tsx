@@ -38,7 +38,13 @@ import {
   resolverPermissoesGrupo,
   temPermissaoGestao,
 } from "@/src/domain/permissoes";
-import { obterTimesAtivos, type TimeLetra } from "@/src/domain/sorteio/tipos";
+import { avaliarSugestaoGoleirosFixos } from "@/src/domain/sorteio/gerar";
+import {
+  CONFIG_SORTEIO_PADRAO,
+  obterTimesAtivos,
+  type SlotAlocacaoTime,
+  type TimeLetra,
+} from "@/src/domain/sorteio/tipos";
 
 interface TitularItem {
   inscricaoId: string;
@@ -62,7 +68,7 @@ interface AlocacaoItem {
   inscricaoId: string;
   membroId: string;
   apelido: string;
-  time: TimeLetra;
+  time: SlotAlocacaoTime;
   papel: "goleiro" | "linha";
   estrelas: number | null;
   ehConvidado?: boolean;
@@ -73,6 +79,7 @@ interface SorteioResumoItem {
   versao: number;
   tipo: "automatico" | "manual";
   status: "rascunho" | "confirmado" | "desatualizado" | "substituido";
+  goleiros_fixos?: boolean;
   indice_repeticao: number;
   penalidade_total: number;
   criado_em?: string;
@@ -137,6 +144,7 @@ interface SorteioGestaoResponse {
     tipo: "automatico" | "manual";
     status: "rascunho" | "confirmado" | "desatualizado" | "substituido";
     permitir_incompleto: boolean;
+    goleiros_fixos?: boolean;
     indice_repeticao: number;
     penalidade_total: number;
     justificativa_repeticao: string | null;
@@ -199,8 +207,9 @@ export function SorteioGestaoClient() {
   const [coletesAberto, setColetesAberto] = useState(false);
   const [sugerirManual, setSugerirManual] = useState(false);
   const [modalBaseManualAberto, setModalBaseManualAberto] = useState(false);
+  const [manualGoleirosFixos, setManualGoleirosFixos] = useState(false);
   const [confirmarIncompletoTipo, setConfirmarIncompletoTipo] = useState<
-    "automatico" | "manual" | null
+    "automatico" | "manual" | "automatico_fixo" | "manual_fixo" | null
   >(null);
   const [excluidosPorJogo, setExcluidosPorJogo] = useState<
     Record<string, string[]>
@@ -314,7 +323,10 @@ export function SorteioGestaoClient() {
     };
   }, [grupoId, sorteioIdQuery, carregar]);
 
-  async function sortearAutomatico(permitirIncompleto = false) {
+  async function sortearAutomatico(
+    permitirIncompleto = false,
+    goleirosFixos = false,
+  ) {
     if (!dados?.jogo.id || processando || dados.partidaIniciada) return;
     if ((dados.qtdAutomaticos ?? 0) >= (dados.limiteAutomaticos ?? 2)) {
       setSugerirManual(true);
@@ -328,6 +340,7 @@ export function SorteioGestaoClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           permitirIncompleto,
+          goleirosFixos,
           excluirInscricaoIds: excluidosIds,
         }),
         cache: "no-store",
@@ -391,6 +404,7 @@ export function SorteioGestaoClient() {
   async function criarRascunhoManual(
     permitirIncompleto = false,
     copiarDeSorteioId?: string,
+    goleirosFixos = false,
   ) {
     if (!dados?.jogo.id || dados.partidaIniciada) return;
     setProcessando(true);
@@ -400,6 +414,7 @@ export function SorteioGestaoClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           permitirIncompleto,
+          goleirosFixos,
           copiarDeSorteioId,
           excluirInscricaoIds: excluidosIds,
         }),
@@ -427,11 +442,12 @@ export function SorteioGestaoClient() {
       setConfirmarIncompletoTipo("automatico");
       return;
     }
-    void sortearAutomatico(excluidosIds.length > 0);
+    void sortearAutomatico(excluidosIds.length > 0, false);
   }
 
   function clicarMontagemManual() {
     if (dados?.partidaIniciada) return;
+    setManualGoleirosFixos(false);
     if (participantesSelecionados.length < vagasTitulares) {
       setConfirmarIncompletoTipo("manual");
       return;
@@ -440,7 +456,30 @@ export function SorteioGestaoClient() {
       setModalBaseManualAberto(true);
       return;
     }
-    void criarRascunhoManual(excluidosIds.length > 0);
+    void criarRascunhoManual(excluidosIds.length > 0, undefined, false);
+  }
+
+  function clicarSortearGoleirosFixos() {
+    if (dados?.partidaIniciada || !sugestaoFixosLocal.elegivel) return;
+    if (!sugestaoFixosLocal.listaCompletaParaFixos) {
+      setConfirmarIncompletoTipo("automatico_fixo");
+      return;
+    }
+    void sortearAutomatico(false, true);
+  }
+
+  function clicarManualGoleirosFixos() {
+    if (dados?.partidaIniciada || !sugestaoFixosLocal.elegivel) return;
+    setManualGoleirosFixos(true);
+    if (!sugestaoFixosLocal.listaCompletaParaFixos) {
+      setConfirmarIncompletoTipo("manual_fixo");
+      return;
+    }
+    if ((dados?.sorteios?.length ?? 0) > 0) {
+      setModalBaseManualAberto(true);
+      return;
+    }
+    void criarRascunhoManual(false, undefined, true);
   }
 
   async function trocarJogadores(inscricaoIdA: string, inscricaoIdB: string) {
@@ -481,7 +520,7 @@ export function SorteioGestaoClient() {
 
   async function moverJogador(
     inscricaoId: string,
-    time: TimeLetra | null,
+    time: SlotAlocacaoTime | null,
     papel?: "goleiro" | "linha",
   ) {
     if (!dados?.sorteio?.id || dados.partidaIniciada) return;
@@ -645,6 +684,27 @@ export function SorteioGestaoClient() {
   const qtdGoleiros = participantesSelecionados.filter(
     (t) => t.posicao === "goleiro",
   ).length;
+  const sugestaoFixosLocal = avaliarSugestaoGoleirosFixos(
+    participantesSelecionados.map((t) => ({
+      inscricaoId: t.inscricaoId,
+      membroId: t.membroId,
+      apelido: t.apelido,
+      posicao: t.posicao,
+      estrelas: t.estrelas,
+      ehConvidado: Boolean(t.ehConvidado),
+    })),
+    {
+      ...CONFIG_SORTEIO_PADRAO,
+      quantidadeTimes: timesAtivos.length,
+      jogadoresLinhaPorTime,
+    },
+  );
+  const sorteioAtualTemFixos =
+    Boolean(dados?.sorteio?.goleiros_fixos) ||
+    Boolean(dados?.alocacoes.some((a) => a.time === "FIXO"));
+  const capacidadeCardTime = sorteioAtualTemFixos
+    ? jogadoresLinhaPorTime
+    : jogadoresPorTime;
   const titularesPagamentoPendente = participantesSelecionados.filter(
     (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
   ).length;
@@ -758,29 +818,39 @@ export function SorteioGestaoClient() {
         sorteios={dados?.sorteios ?? []}
         sorteioAtualId={dados?.sorteio?.id}
         processando={processando}
-        onEscolher={(idBase) =>
+        onEscolher={(idBase) => {
+          const vagasModo = manualGoleirosFixos
+            ? 2 + timesAtivos.length * jogadoresLinhaPorTime
+            : vagasTitulares;
           void criarRascunhoManual(
-            participantesSelecionados.length < vagasTitulares,
+            participantesSelecionados.length < vagasModo,
             idBase,
-          )
-        }
+            manualGoleirosFixos,
+          );
+        }}
         onFechar={() => setModalBaseManualAberto(false)}
       />
 
       <ConfirmDialog
         aberto={confirmarIncompletoTipo !== null}
         titulo={
-          confirmarIncompletoTipo === "automatico"
+          confirmarIncompletoTipo === "automatico" ||
+          confirmarIncompletoTipo === "automatico_fixo"
             ? "Sortear automaticamente com lista ajustada?"
             : "Montar times manualmente com lista ajustada?"
         }
         descricao={
-          confirmarIncompletoTipo === "automatico"
-            ? `Serão sorteados ${participantesSelecionados.length}/${vagasTitulares} participantes${excluidosIds.length > 0 ? ` (${excluidosIds.length} ausente(s) retirado(s))` : ""} de forma equilibrada entre os ${timesAtivos.length} times.`
-            : `Serão incluídos ${participantesSelecionados.length}/${vagasTitulares} participantes${excluidosIds.length > 0 ? ` (${excluidosIds.length} ausente(s) retirado(s))` : ""}. Deseja iniciar a montagem manual?`
+          confirmarIncompletoTipo === "automatico_fixo"
+            ? `Serão mantidos 2 goleiros fixos e sorteados ${sugestaoFixosLocal.totalLinha}/${timesAtivos.length * jogadoresLinhaPorTime} jogadores de linha em ${timesAtivos.length} times.`
+            : confirmarIncompletoTipo === "manual_fixo"
+              ? `Serão mantidos 2 goleiros fixos e ${sugestaoFixosLocal.totalLinha}/${timesAtivos.length * jogadoresLinhaPorTime} jogadores de linha na montagem manual.`
+              : confirmarIncompletoTipo === "automatico"
+                ? `Serão sorteados ${participantesSelecionados.length}/${vagasTitulares} participantes${excluidosIds.length > 0 ? ` (${excluidosIds.length} ausente(s) retirado(s))` : ""} de forma equilibrada entre os ${timesAtivos.length} times.`
+                : `Serão incluídos ${participantesSelecionados.length}/${vagasTitulares} participantes${excluidosIds.length > 0 ? ` (${excluidosIds.length} ausente(s) retirado(s))` : ""}. Deseja iniciar a montagem manual?`
         }
         labelConfirmar={
-          confirmarIncompletoTipo === "automatico"
+          confirmarIncompletoTipo === "automatico" ||
+          confirmarIncompletoTipo === "automatico_fixo"
             ? "Sim, realizar sorteio"
             : "Sim, iniciar montagem manual"
         }
@@ -791,12 +861,20 @@ export function SorteioGestaoClient() {
           const tipo = confirmarIncompletoTipo;
           setConfirmarIncompletoTipo(null);
           if (tipo === "automatico") {
-            void sortearAutomatico(true);
+            void sortearAutomatico(true, false);
+          } else if (tipo === "automatico_fixo") {
+            void sortearAutomatico(true, true);
           } else if (tipo === "manual") {
             if ((dados?.sorteios?.length ?? 0) > 0) {
               setModalBaseManualAberto(true);
             } else {
-              void criarRascunhoManual(true);
+              void criarRascunhoManual(true, undefined, false);
+            }
+          } else if (tipo === "manual_fixo") {
+            if ((dados?.sorteios?.length ?? 0) > 0) {
+              setModalBaseManualAberto(true);
+            } else {
+              void criarRascunhoManual(true, undefined, true);
             }
           }
         }}
@@ -819,7 +897,9 @@ export function SorteioGestaoClient() {
                   Trocar {jogadorParaTrocar.apelido}
                 </h2>
                 <p className="mt-0.5 text-xs text-[#5a6270]">
-                  {obterNomeTime(jogadorParaTrocar.time, dados.nomesTimes)}
+                  {jogadorParaTrocar.time === "FIXO"
+                    ? "Goleiros Fixos (★ Fixo)"
+                    : obterNomeTime(jogadorParaTrocar.time, dados.nomesTimes)}
                   {podeVerEstrelas &&
                   jogadorParaTrocar.papel === "linha" &&
                   jogadorParaTrocar.estrelas
@@ -922,6 +1002,22 @@ export function SorteioGestaoClient() {
                   Mover → {obterNomeCurtoTime(dest, dados.nomesTimes)}
                 </button>
               ))}
+              {sorteioAtualTemFixos && jogadorParaTrocar.time !== "FIXO" && (
+                <button
+                  type="button"
+                  disabled={processando}
+                  onClick={() =>
+                    void moverJogador(
+                      jogadorParaTrocar.inscricaoId,
+                      "FIXO",
+                      "goleiro",
+                    )
+                  }
+                  className="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  Mover → ★ Fixo
+                </button>
+              )}
               <button
                 type="button"
                 disabled={processando}
@@ -1003,6 +1099,59 @@ export function SorteioGestaoClient() {
                 </div>
               )}
 
+              {/* Card Goleiros Fixos (edição manual) */}
+              {sorteioAtualTemFixos && (
+                <section className="overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-sm">
+                  <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50 px-4 py-3 text-amber-950">
+                    <h2 className="text-sm font-extrabold tracking-tight">
+                      🧤 Goleiros Fixos (★ Fixo) ({dados.alocacoes.filter((a) => a.time === "FIXO").length}/2)
+                    </h2>
+                    <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                      Nos 2 gols
+                    </span>
+                  </div>
+                  <div className="p-3.5">
+                    {dados.alocacoes.filter((a) => a.time === "FIXO").length === 0 ? (
+                      <p className="py-2 text-center text-xs text-[#5a6270]">
+                        Nenhum goleiro fixo alocado
+                      </p>
+                    ) : (
+                      <ul className="grid gap-2 sm:grid-cols-2">
+                        {dados.alocacoes
+                          .filter((a) => a.time === "FIXO")
+                          .map((j) => (
+                            <li
+                              key={j.inscricaoId}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 text-xs"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                {!partidaIniciada && podeGerarSorteio && (
+                                  <button
+                                    type="button"
+                                    disabled={processando}
+                                    aria-label={`Trocar ${j.apelido}`}
+                                    title={`Trocar ${j.apelido}`}
+                                    onClick={() => setJogadorParaTrocar(j)}
+                                    className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
+                                  >
+                                    <ArrowLeftRight size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                                  </button>
+                                )}
+                                <span className="truncate font-bold text-[#1a1a2e]">
+                                  {j.apelido}
+                                </span>
+                              </div>
+                              <span className="shrink-0 rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-[0.6875rem] font-bold uppercase text-amber-900">
+                                ★ Fixo
+                              </span>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+              )}
+
               {/* 3 colunas: Time A, Time B, Time C */}
               <div className={`grid gap-4 ${timesAtivos.length === 2 ? "md:grid-cols-2" : timesAtivos.length === 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>
                 {timesAtivos.map((letra) => {
@@ -1031,7 +1180,7 @@ export function SorteioGestaoClient() {
                         style={estiloCabecalho}
                       >
                         <h2 className="text-sm font-extrabold tracking-tight">
-                          {obterNomeTime(letra, dados.nomesTimes)} ({membrosTime.length}/{jogadoresPorTime})
+                          {obterNomeTime(letra, dados.nomesTimes)} ({membrosTime.length}/{capacidadeCardTime})
                         </h2>
                         {podeVerEstrelas && (
                           <span
@@ -1148,7 +1297,19 @@ export function SorteioGestaoClient() {
                               : ""}
                           </span>
                         </div>
-                        <div className="flex gap-1.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {sorteioAtualTemFixos && (
+                            <button
+                              type="button"
+                              disabled={processando}
+                              onClick={() =>
+                                moverJogador(t.inscricaoId, "FIXO", "goleiro")
+                              }
+                              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
+                            >
+                              Fixo
+                            </button>
+                          )}
                           {timesAtivos.map((letra) => (
                             <button
                               key={letra}
@@ -1302,6 +1463,44 @@ export function SorteioGestaoClient() {
               <p className="text-xs font-medium text-emerald-700">
                 Liberado antecipadamente (todos pagos, sem suplentes).
               </p>
+            )}
+
+            {podeGerarSorteio && sugestaoFixosLocal.elegivel && (
+              <div className="space-y-2.5 rounded-xl border border-amber-300 bg-amber-50/80 p-3.5 dark:border-amber-400/40 dark:bg-amber-500/15">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-extrabold text-amber-950 dark:text-amber-100">
+                      ★ Sugestão: 2 Goleiros Fixos ({timesAtivos.length} times de {jogadoresLinhaPorTime} linha)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-amber-900/90 dark:text-amber-200/90">
+                      2 goleiros ficam fixos nos gols e a IA sorteia apenas os {sugestaoFixosLocal.totalLinha} jogadores de linha.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {!cotaAutomaticoEsgotada && (
+                    <button
+                      type="button"
+                      disabled={processando || salvandoEstrelas > 0}
+                      onClick={clicarSortearGoleirosFixos}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      <Bot size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      <span>
+                        Sortear só linha ({timesAtivos.length}×{jogadoresLinhaPorTime})
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={clicarManualGoleirosFixos}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-amber-400 bg-white px-3.5 py-2 text-xs font-bold text-amber-950 transition hover:bg-amber-100 disabled:opacity-50 dark:bg-[#08183a] dark:text-amber-100"
+                  >
+                    Manual c/ fixos
+                  </button>
+                </div>
+              </div>
             )}
 
             {sugerirManual && !cotaAutomaticoEsgotada && (
@@ -1843,6 +2042,59 @@ export function SorteioGestaoClient() {
                 )}
               </section>
 
+              {/* Card Goleiros Fixos (preview / rascunho) */}
+              {sorteioAtualTemFixos && (
+                <section className="overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-sm">
+                  <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50 px-4 py-3 text-amber-950">
+                    <h2 className="text-sm font-extrabold tracking-tight">
+                      🧤 Goleiros Fixos (★ Fixo) ({dados.alocacoes.filter((a) => a.time === "FIXO").length}/2)
+                    </h2>
+                    <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                      Nos 2 gols
+                    </span>
+                  </div>
+                  <div className="p-3.5">
+                    {dados.alocacoes.filter((a) => a.time === "FIXO").length === 0 ? (
+                      <p className="py-2 text-center text-xs text-[#5a6270]">
+                        Nenhum goleiro fixo alocado
+                      </p>
+                    ) : (
+                      <ul className="grid gap-2 sm:grid-cols-2">
+                        {dados.alocacoes
+                          .filter((a) => a.time === "FIXO")
+                          .map((j) => (
+                            <li
+                              key={j.inscricaoId}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/40 p-2.5 text-xs"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                {!partidaIniciada && podeGerarSorteio && (
+                                  <button
+                                    type="button"
+                                    disabled={processando}
+                                    aria-label={`Trocar ${j.apelido}`}
+                                    title={`Trocar ${j.apelido}`}
+                                    onClick={() => setJogadorParaTrocar(j)}
+                                    className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-50"
+                                  >
+                                    <ArrowLeftRight size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                                  </button>
+                                )}
+                                <span className="truncate font-bold text-[#1a1a2e]">
+                                  {j.apelido}
+                                </span>
+                              </div>
+                              <span className="shrink-0 rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-[0.6875rem] font-bold uppercase text-amber-900">
+                                ★ Fixo
+                              </span>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+              )}
+
               {/* 3 colunas: Time A, Time B, Time C */}
               <div className={`grid gap-4 ${timesAtivos.length === 2 ? "md:grid-cols-2" : timesAtivos.length === 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>
                 {timesAtivos.map((letra) => {
@@ -1871,7 +2123,7 @@ export function SorteioGestaoClient() {
                         style={estiloCabecalho}
                       >
                         <h2 className="text-sm font-extrabold tracking-tight">
-                          {obterNomeTime(letra, dados.nomesTimes)} ({membrosTime.length}/{jogadoresPorTime})
+                          {obterNomeTime(letra, dados.nomesTimes)} ({membrosTime.length}/{capacidadeCardTime})
                         </h2>
                         {podeVerEstrelas && (
                           <span
@@ -1996,11 +2248,31 @@ export function SorteioGestaoClient() {
                                 ? ` · ${t.estrelas}★`
                                 : " · sem ★"
                               : ""}
-                            {aloc ? ` · Time ${aloc.time}` : ""}
+                            {aloc
+                              ? aloc.time === "FIXO"
+                                ? " · ★ Goleiro Fixo"
+                                : ` · Time ${aloc.time}`
+                              : ""}
                           </span>
                         </div>
 
-                        <div className="flex gap-1.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {sorteioAtualTemFixos && (
+                            <button
+                              type="button"
+                              disabled={processando}
+                              onClick={() =>
+                                moverJogador(t.inscricaoId, "FIXO", "goleiro")
+                              }
+                              className={`inline-flex min-h-11 items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                                aloc?.time === "FIXO"
+                                  ? "border-amber-500 bg-amber-500 text-white"
+                                  : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                              }`}
+                            >
+                              Fixo
+                            </button>
+                          )}
                           {timesAtivos.map((letra) => (
                             <button
                               key={letra}

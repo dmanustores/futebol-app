@@ -133,6 +133,16 @@ export async function POST(
     blocosTimes.push(`📅 ${formatarDataHoraFuso(jogoRow.data_hora, fuso)}`);
   }
 
+  const goleirosFixosAloc = avaliacao.alocacoes.filter(
+    (a) => a.time === "FIXO",
+  );
+  if (goleirosFixosAloc.length > 0) {
+    blocosTimes.push("", "*Goleiros Fixos (★ Fixo):*");
+    for (const g of goleirosFixosAloc) {
+      blocosTimes.push(`• ${g.apelido} 🧤 ★ Fixo`);
+    }
+  }
+
   for (const letra of ["A", "B", "C", "D"] as const) {
     const jogs = avaliacao.alocacoes
       .filter((a) => a.time === letra)

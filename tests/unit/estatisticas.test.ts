@@ -4,6 +4,10 @@ import {
   calcularEstatisticasRodadaJogo,
   extrairDataJogoLocal,
 } from "../../src/domain/estatisticas.ts";
+import {
+  agruparEstatisticasPorMembro,
+  calcularRankingAba,
+} from "../../src/domain/ranking.ts";
 
 describe("Estatísticas por rodada (base permanente)", () => {
   it("extrai data local YYYY-MM-DD respeitando o fuso America/Sao_Paulo", () => {
@@ -110,5 +114,131 @@ describe("Estatísticas por rodada (base permanente)", () => {
     assert.equal(linhas[0].membroId, "m10");
     assert.equal(linhas[0].partidas, 0);
     assert.equal(linhas[0].gols, 0);
+  });
+
+  it("anula estatísticas do ranking quando rankingModo='anulado'", () => {
+    const linhas = calcularEstatisticasRodadaJogo({
+      alocacoes: [
+        { inscricaoId: "g1", membroId: "mg1", time: "FIXO", papel: "goleiro" },
+        { inscricaoId: "g2", membroId: "mg2", time: "FIXO", papel: "goleiro" },
+        { inscricaoId: "i1", membroId: "m1", time: "A", papel: "linha" },
+        { inscricaoId: "i2", membroId: "m2", time: "B", papel: "linha" },
+      ],
+      titularesSemAlocacao: [],
+      partidasEncerradas: [
+        {
+          timeCasa: "A",
+          timeVisitante: "B",
+          golsCasa: 2,
+          golsVisitante: 0,
+          vencedor: "A",
+          goleiroCasaInscricaoId: "g1",
+          goleiroVisitanteInscricaoId: "g2",
+        },
+      ],
+      eventos: [
+        { tipo: "gol", autorInscricaoId: "i1", assistenciaInscricaoId: null },
+      ],
+      rankingModo: "anulado",
+    });
+    assert.equal(linhas.length, 0);
+  });
+
+  it("computa apenas presença quando rankingModo='apenas_presenca'", () => {
+    const linhas = calcularEstatisticasRodadaJogo({
+      alocacoes: [
+        { inscricaoId: "g1", membroId: "mg1", time: "FIXO", papel: "goleiro" },
+        { inscricaoId: "i1", membroId: "m1", time: "A", papel: "linha" },
+      ],
+      titularesSemAlocacao: [],
+      partidasEncerradas: [
+        {
+          timeCasa: "A",
+          timeVisitante: "B",
+          golsCasa: 3,
+          golsVisitante: 1,
+          vencedor: "A",
+          goleiroCasaInscricaoId: "g1",
+          goleiroVisitanteInscricaoId: null,
+        },
+      ],
+      eventos: [
+        { tipo: "gol", autorInscricaoId: "i1", assistenciaInscricaoId: null },
+      ],
+      rankingModo: "apenas_presenca",
+    });
+    assert.equal(linhas.length, 2);
+    for (const l of linhas) {
+      assert.equal(l.partidas, 0);
+      assert.equal(l.vitorias, 0);
+      assert.equal(l.gols, 0);
+      assert.equal(l.golsSofridos, 0);
+    }
+
+    const jogadores = agruparEstatisticasPorMembro(
+      linhas.map((l) => ({
+        ...l,
+        apelido: l.membroId,
+        posicaoCadastro: l.papel,
+        numeroCamisa: null,
+        dataJogo: "2026-12-21",
+        apenasPresenca: true,
+      })),
+    );
+    assert.equal(jogadores.length, 2);
+    assert.equal(jogadores[0].rodadas, 1);
+
+    const rankingPresenca = calcularRankingAba({
+      jogadores,
+      aba: "presenca",
+      totalRodadasGrupo: 1,
+    });
+    assert.equal(rankingPresenca.elegiveis.length, 2);
+  });
+
+  it("computa partidas e gols sofridos dos goleiros FIXO quando rankingModo='normal'", () => {
+    const linhas = calcularEstatisticasRodadaJogo({
+      alocacoes: [
+        { inscricaoId: "g1", membroId: "mg1", time: "FIXO", papel: "goleiro" },
+        { inscricaoId: "g2", membroId: "mg2", time: "FIXO", papel: "goleiro" },
+        { inscricaoId: "i1", membroId: "m1", time: "A", papel: "linha" },
+        { inscricaoId: "i2", membroId: "m2", time: "B", papel: "linha" },
+      ],
+      titularesSemAlocacao: [],
+      partidasEncerradas: [
+        {
+          timeCasa: "A",
+          timeVisitante: "B",
+          golsCasa: 2,
+          golsVisitante: 1,
+          vencedor: "A",
+          goleiroCasaInscricaoId: "g1",
+          goleiroVisitanteInscricaoId: "g2",
+        },
+        {
+          timeCasa: "A",
+          timeVisitante: "C",
+          golsCasa: 0,
+          golsVisitante: 3,
+          vencedor: "C",
+          goleiroCasaInscricaoId: "g2",
+          goleiroVisitanteInscricaoId: "g1",
+        },
+      ],
+      eventos: [],
+      rankingModo: "normal",
+    });
+
+    const g1 = linhas.find((l) => l.membroId === "mg1");
+    assert.ok(g1);
+    assert.equal(g1.partidas, 2);
+    assert.equal(g1.vitorias, 2);
+    assert.equal(g1.golsSofridos, 1);
+
+    const g2 = linhas.find((l) => l.membroId === "mg2");
+    assert.ok(g2);
+    assert.equal(g2.partidas, 2);
+    assert.equal(g2.derrotas, 2);
+    assert.equal(g2.golsSofridos, 5);
   });
 });

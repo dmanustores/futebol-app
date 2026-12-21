@@ -3,6 +3,7 @@ import {
   calcularRodadaAtual,
   podeIniciarSorteioAutomatico,
 } from "@/src/domain/cronograma";
+import { extrairConfigSorteio } from "@/src/domain/sorteio/tipos";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { sortearAutomaticoSchema } from "@/src/schemas/sorteio";
 import { getDb } from "@/src/server/db";
@@ -111,6 +112,8 @@ export async function POST(
   }
 
   let titularesParaSortear = titulares;
+  let goleirosFixos = parsed.data.goleirosFixos;
+
   if (parsed.data.excluirInscricaoIds !== undefined) {
     const excluidos = new Set(parsed.data.excluirInscricaoIds);
     if (excluidos.size > 0) {
@@ -119,16 +122,20 @@ export async function POST(
       );
     }
   } else {
-    // Ao refazer sorteio diretamente na tela /times, preserva eventual filtro de faltantes do último sorteio
+    // Ao refazer sorteio diretamente na tela /times, preserva eventual filtro de faltantes ou modo goleiros fixos
     const { data: ultimoSort } = await db
       .from("sorteios")
-      .select("id, permitir_incompleto")
+      .select("id, permitir_incompleto, goleiros_fixos")
       .eq("jogo_id", jogoId)
       .order("versao", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    if (ultimoSort?.permitir_incompleto) {
+    if (goleirosFixos === undefined && ultimoSort?.goleiros_fixos) {
+      goleirosFixos = true;
+    }
+
+    if (ultimoSort?.permitir_incompleto || ultimoSort?.goleiros_fixos) {
       const { data: alocAnt } = await db
         .from("sorteio_alocacoes")
         .select("inscricao_id")
@@ -144,9 +151,14 @@ export async function POST(
     }
   }
 
+  const usarGoleirosFixos = Boolean(goleirosFixos);
+  const configSorteio = extrairConfigSorteio(grupo?.config);
+  const vagasParaModo = usarGoleirosFixos
+    ? 2 + configSorteio.quantidadeTimes * configSorteio.jogadoresLinhaPorTime
+    : limites.vagasTitulares;
+
   const permitirIncompleto =
-    parsed.data.permitirIncompleto ||
-    titularesParaSortear.length < limites.vagasTitulares;
+    parsed.data.permitirIncompleto || titularesParaSortear.length < vagasParaModo;
 
   const res = await gerarESalvarSorteioAutomaticoJogo({
     jogoId,
@@ -157,6 +169,7 @@ export async function POST(
     titularesPreCarregados: titularesParaSortear,
     incluirAvaliacao: false,
     permitirIncompleto,
+    goleirosFixos: usarGoleirosFixos,
     agendarLog: (tarefa) => {
       try {
         after(async () => {

@@ -49,7 +49,7 @@ interface InscricaoHistorico {
 interface AlocacaoHistorico {
   inscricaoId: string;
   apelido: string;
-  time: TimeLetra;
+  time: TimeLetra | "FIXO";
   papel: "goleiro" | "linha";
 }
 
@@ -89,6 +89,7 @@ interface HistoricoResponse {
       id: string;
       versao: number;
       status: string;
+      goleiros_fixos?: boolean;
       confirmado_em: string | null;
     } | null;
     alocacoes: AlocacaoHistorico[];
@@ -526,6 +527,34 @@ export function HistoricoClient({
                     Nenhum sorteio confirmado registrado nesta rodada.
                   </div>
                 ) : (
+                  <div className="space-y-4">
+                    {detalhe.alocacoes.some((a) => a.time === "FIXO") && (
+                      <div className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+                        <div className="flex items-center justify-between bg-amber-50 px-4 py-2.5 text-amber-950">
+                          <span className="text-sm font-extrabold">
+                            🧤 Goleiros Fixos (★ Fixo)
+                          </span>
+                          <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-xs font-bold text-amber-900">
+                            {detalhe.alocacoes.filter((a) => a.time === "FIXO").length} fixos
+                          </span>
+                        </div>
+                        <ul className="flex flex-wrap gap-2 p-3">
+                          {detalhe.alocacoes
+                            .filter((a) => a.time === "FIXO")
+                            .map((g) => (
+                              <li
+                                key={g.inscricaoId}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-1.5 text-sm font-semibold text-[#1a1a2e]"
+                              >
+                                <span>{g.apelido}</span>
+                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-amber-800">
+                                  ★ Fixo
+                                </span>
+                              </li>
+                            ))}
+                        </ul>
+                      </div>
+                    )}
                   <div className="grid gap-4 md:grid-cols-3">
                     {TIMES.filter((t) => t !== "D" || detalhe.alocacoes.some((a) => a.time === "D")).map((time) => {
                       const estilo = ESTILO_TIME[time];
@@ -599,6 +628,7 @@ export function HistoricoClient({
                         </div>
                       );
                     })}
+                  </div>
                   </div>
                 )}
               </section>

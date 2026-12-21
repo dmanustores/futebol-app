@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   Flag,
   Goal,
@@ -41,6 +42,7 @@ import {
   type ConfigPartidas,
   type LinhaClassificacao,
   type LinhaRankingJogador,
+  type SlotAlocacaoTime,
   type TimeLetra,
 } from "@/src/domain/partidas";
 import {
@@ -69,7 +71,7 @@ interface GrupoItem {
 interface JogadorTime {
   inscricaoId: string;
   apelido: string;
-  time: TimeLetra;
+  time: SlotAlocacaoTime;
   papel: "goleiro" | "linha";
 }
 
@@ -79,6 +81,8 @@ interface PartidaItem {
   time_casa: TimeLetra;
   time_visitante: TimeLetra;
   time_defensor: TimeLetra | null;
+  goleiro_casa_inscricao_id?: string | null;
+  goleiro_visitante_inscricao_id?: string | null;
   gols_casa: number;
   gols_visitante: number;
   status: "em_andamento" | "pausada" | "encerrada";
@@ -117,6 +121,9 @@ interface PartidasResponse {
     podeUsarVoz?: boolean;
   };
   temTimesConfirmados: boolean;
+  goleirosFixosSorteio?: boolean;
+  goleirosFixosDisponiveis?: Array<{ inscricaoId: string; apelido: string }>;
+  rankingModo?: "normal" | "anulado" | "apenas_presenca";
   jogadoresTimes: JogadorTime[];
   partidaAtiva: PartidaItem | null;
   partidas: PartidaItem[];
@@ -125,6 +132,8 @@ interface PartidasResponse {
     time_casa: TimeLetra;
     time_visitante: TimeLetra;
     time_defensor: TimeLetra | null;
+    goleiro_casa_inscricao_id?: string | null;
+    goleiro_visitante_inscricao_id?: string | null;
   };
   classificacao: LinhaClassificacao[];
   ranking: LinhaRankingJogador[];
@@ -222,6 +231,12 @@ export function PartidasClient() {
   // Confronto ao iniciar nova partida
   const [casaNova, setCasaNova] = useState<TimeLetra>("A");
   const [visitanteNova, setVisitanteNova] = useState<TimeLetra>("B");
+  const [goleiroCasaNova, setGoleiroCasaNova] = useState<string>("");
+  const [goleiroVisitanteNova, setGoleiroVisitanteNova] = useState<string>("");
+  const [modalRankingFixosAberto, setModalRankingFixosAberto] = useState(false);
+  const [rankingModoEscolhido, setRankingModoEscolhido] = useState<
+    "anulado" | "apenas_presenca" | "normal"
+  >("anulado");
 
   // Painel de seleção de cores de coletes antes da partida
   const [coletesAberto, setColetesAberto] = useState(false);
@@ -348,6 +363,16 @@ export function PartidasClient() {
         setDados(jsonPart);
         setCasaNova(jsonPart.sugestaoProxima.time_casa);
         setVisitanteNova(jsonPart.sugestaoProxima.time_visitante);
+        setGoleiroCasaNova(
+          jsonPart.sugestaoProxima.goleiro_casa_inscricao_id ??
+            jsonPart.goleirosFixosDisponiveis?.[0]?.inscricaoId ??
+            "",
+        );
+        setGoleiroVisitanteNova(
+          jsonPart.sugestaoProxima.goleiro_visitante_inscricao_id ??
+            jsonPart.goleirosFixosDisponiveis?.[1]?.inscricaoId ??
+            "",
+        );
       } catch {
         setToastTipo("erro");
         setToastMsg("Erro de conexão.");
@@ -482,6 +507,16 @@ export function PartidasClient() {
           setDados(jsonPart);
           setCasaNova(jsonPart.sugestaoProxima.time_casa);
           setVisitanteNova(jsonPart.sugestaoProxima.time_visitante);
+          setGoleiroCasaNova(
+            jsonPart.sugestaoProxima.goleiro_casa_inscricao_id ??
+              jsonPart.goleirosFixosDisponiveis?.[0]?.inscricaoId ??
+              "",
+          );
+          setGoleiroVisitanteNova(
+            jsonPart.sugestaoProxima.goleiro_visitante_inscricao_id ??
+              jsonPart.goleirosFixosDisponiveis?.[1]?.inscricaoId ??
+              "",
+          );
 
           if (empatado && regraManual) {
             const msg = "Tempo esgotado! Empate — escolha qual time sai.";
@@ -631,6 +666,120 @@ export function PartidasClient() {
     }
   }
 
+  function nomeGoleiroPorId(id?: string | null): string | null {
+    if (!id) return null;
+    const fixo = dados?.goleirosFixosDisponiveis?.find(
+      (g) => g.inscricaoId === id,
+    );
+    if (fixo) return fixo.apelido;
+    const jog = dados?.jogadoresTimes?.find((j) => j.inscricaoId === id);
+    return jog?.apelido ?? null;
+  }
+
+  function inverterGoleirosPreview() {
+    setGoleiroCasaNova(goleiroVisitanteNova);
+    setGoleiroVisitanteNova(goleiroCasaNova);
+  }
+
+  async function inverterGoleirosPartidaAtiva() {
+    if (processando || !dados?.partidaAtiva) return;
+    setProcessando(true);
+    try {
+      const res = await fetch(`/api/partidas/${dados.partidaAtiva.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ acao: "inverter_goleiros" }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || "Não foi possível trocar os goleiros de lado.");
+        return;
+      }
+      const novoCasa = json.goleiro_casa_inscricao_id as string | null;
+      const novoVis = json.goleiro_visitante_inscricao_id as string | null;
+      const partidaIdAtual = dados.partidaAtiva.id;
+      setDados((atual) => {
+        if (!atual?.partidaAtiva || atual.partidaAtiva.id !== partidaIdAtual) {
+          return atual;
+        }
+        const atualizada: PartidaItem = {
+          ...atual.partidaAtiva,
+          goleiro_casa_inscricao_id: novoCasa,
+          goleiro_visitante_inscricao_id: novoVis,
+        };
+        return {
+          ...atual,
+          partidaAtiva: atualizada,
+          partidas: atual.partidas.map((p) =>
+            p.id === partidaIdAtual ? atualizada : p,
+          ),
+        };
+      });
+      if (novoCasa) setGoleiroCasaNova(novoCasa);
+      if (novoVis) setGoleiroVisitanteNova(novoVis);
+      setToastTipo("sucesso");
+      setToastMsg("Goleiros fixos trocados de lado!");
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  async function executarInicioPartida(
+    rankingModoOverride?: "normal" | "anulado" | "apenas_presenca",
+  ) {
+    if (processando || !jogoId || !dados) return;
+    desbloquearAudio();
+    setProcessando(true);
+    try {
+      const res = await fetch(`/api/jogos/${jogoId}/partidas`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          time_casa: casaNova,
+          time_visitante: visitanteNova,
+          time_defensor: dados.sugestaoProxima.time_defensor,
+          goleiro_casa_inscricao_id:
+            dados.goleirosFixosSorteio && goleiroCasaNova
+              ? goleiroCasaNova
+              : null,
+          goleiro_visitante_inscricao_id:
+            dados.goleirosFixosSorteio && goleiroVisitanteNova
+              ? goleiroVisitanteNova
+              : null,
+          ...(rankingModoOverride ? { ranking_modo: rankingModoOverride } : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || "Não foi possível iniciar a partida.");
+        return;
+      }
+      const novaPartida = json.partida as PartidaItem;
+      partidaExpiradaTratadaRef.current = null;
+      setAlertaFimVisual(null);
+      setColetesAberto(false);
+      setModalRankingFixosAberto(false);
+      setDados((atual) =>
+        atual
+          ? {
+              ...atual,
+              rankingModo: rankingModoOverride ?? atual.rankingModo,
+              partidaAtiva: novaPartida,
+              partidas: atual.partidas.some((p) => p.id === novaPartida.id)
+                ? atual.partidas
+                : [...atual.partidas, novaPartida],
+            }
+          : atual,
+      );
+      setToastTipo("sucesso");
+      setToastMsg(`Partida #${novaPartida.numero} iniciada!`);
+    } finally {
+      setProcessando(false);
+    }
+  }
+
   async function iniciarPartida() {
     if (processando || !jogoId || !dados) return;
     if (!dados.temTimesConfirmados) {
@@ -651,49 +800,16 @@ export function PartidasClient() {
       );
       return;
     }
-    desbloquearAudio();
     if (casaNova === visitanteNova) {
       setToastTipo("erro");
       setToastMsg("Escolha dois times diferentes.");
       return;
     }
-    setProcessando(true);
-    try {
-      const res = await fetch(`/api/jogos/${jogoId}/partidas`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          time_casa: casaNova,
-          time_visitante: visitanteNova,
-          time_defensor: dados.sugestaoProxima.time_defensor,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setToastTipo("erro");
-        setToastMsg(json.erro || "Não foi possível iniciar a partida.");
-        return;
-      }
-      const novaPartida = json.partida as PartidaItem;
-      partidaExpiradaTratadaRef.current = null;
-      setAlertaFimVisual(null);
-      setColetesAberto(false);
-      setDados((atual) =>
-        atual
-          ? {
-              ...atual,
-              partidaAtiva: novaPartida,
-              partidas: atual.partidas.some((p) => p.id === novaPartida.id)
-                ? atual.partidas
-                : [...atual.partidas, novaPartida],
-            }
-          : atual,
-      );
-      setToastTipo("sucesso");
-      setToastMsg(`Partida #${novaPartida.numero} iniciada!`);
-    } finally {
-      setProcessando(false);
+    if (dados.goleirosFixosSorteio && dados.partidas.length === 0) {
+      setModalRankingFixosAberto(true);
+      return;
     }
+    await executarInicioPartida();
   }
 
   async function acaoPartida(
@@ -990,11 +1106,24 @@ export function PartidasClient() {
     rec.onresult = (ev) => {
       const frase = ev.results?.[0]?.[0]?.transcript ?? "";
       if (!dados.partidaAtiva) return;
-      const emQuadra = dados.jogadoresTimes.filter(
-        (j) =>
-          j.time === dados.partidaAtiva!.time_casa ||
-          j.time === dados.partidaAtiva!.time_visitante,
-      );
+      const emQuadra = dados.jogadoresTimes
+        .filter(
+          (j) =>
+            j.time === dados.partidaAtiva!.time_casa ||
+            j.time === dados.partidaAtiva!.time_visitante ||
+            j.inscricaoId === dados.partidaAtiva!.goleiro_casa_inscricao_id ||
+            j.inscricaoId === dados.partidaAtiva!.goleiro_visitante_inscricao_id,
+        )
+        .map((j) => ({
+          ...j,
+          time:
+            j.inscricaoId === dados.partidaAtiva!.goleiro_casa_inscricao_id
+              ? dados.partidaAtiva!.time_casa
+              : j.inscricaoId ===
+                  dados.partidaAtiva!.goleiro_visitante_inscricao_id
+                ? dados.partidaAtiva!.time_visitante
+                : (j.time as TimeLetra),
+        }));
       const cmd = interpretarComandoVoz(
         frase,
         emQuadra,
@@ -1050,14 +1179,28 @@ export function PartidasClient() {
     partidaAtiva.gols_casa === partidaAtiva.gols_visitante;
 
   const jogadoresDoTimeGol = timeGolAberto
-    ? (dados?.jogadoresTimes ?? []).filter((j) =>
-        golContra && partidaAtiva
-          ? j.time ===
-            (timeGolAberto === partidaAtiva.time_casa
-              ? partidaAtiva.time_visitante
-              : partidaAtiva.time_casa)
-          : j.time === timeGolAberto,
-      )
+    ? (dados?.jogadoresTimes ?? []).filter((j) => {
+        if (!partidaAtiva) return j.time === timeGolAberto;
+        const timeAlvo = golContra
+          ? timeGolAberto === partidaAtiva.time_casa
+            ? partidaAtiva.time_visitante
+            : partidaAtiva.time_casa
+          : timeGolAberto;
+        if (j.time === timeAlvo) return true;
+        if (
+          timeAlvo === partidaAtiva.time_casa &&
+          j.inscricaoId === partidaAtiva.goleiro_casa_inscricao_id
+        ) {
+          return true;
+        }
+        if (
+          timeAlvo === partidaAtiva.time_visitante &&
+          j.inscricaoId === partidaAtiva.goleiro_visitante_inscricao_id
+        ) {
+          return true;
+        }
+        return false;
+      })
     : [];
 
   function encontrarIdColeteDoTime(letra: TimeLetra): string {
@@ -1392,9 +1535,14 @@ export function PartidasClient() {
               }`}
             >
               {/* Placar simétrico com brasões e espaço amplo para os nomes sem cortar palavras */}
-              <div className="space-y-1.5 pt-1">
+              <div className="space-y-2 pt-1">
                 <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
                   <div className="flex min-w-0 flex-col items-center gap-1.5">
+                    {nomeGoleiroPorId(partidaAtiva.goleiro_casa_inscricao_id) && (
+                      <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                        ★ Fixo · {nomeGoleiroPorId(partidaAtiva.goleiro_casa_inscricao_id)}
+                      </span>
+                    )}
                     <BrasaoTime
                       letra={partidaAtiva.time_casa}
                       nomesTimes={nomesTimes}
@@ -1416,6 +1564,13 @@ export function PartidasClient() {
                   </div>
 
                   <div className="flex min-w-0 flex-col items-center gap-1.5">
+                    {nomeGoleiroPorId(
+                      partidaAtiva.goleiro_visitante_inscricao_id,
+                    ) && (
+                      <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                        ★ Fixo · {nomeGoleiroPorId(partidaAtiva.goleiro_visitante_inscricao_id)}
+                      </span>
+                    )}
                     <BrasaoTime
                       letra={partidaAtiva.time_visitante}
                       nomesTimes={nomesTimes}
@@ -1426,6 +1581,22 @@ export function PartidasClient() {
                     </span>
                   </div>
                 </div>
+
+                {dados.permissoes.podeControlar &&
+                  partidaAtiva.goleiro_casa_inscricao_id &&
+                  partidaAtiva.goleiro_visitante_inscricao_id && (
+                    <div className="flex justify-center">
+                      <button
+                        type="button"
+                        disabled={processando}
+                        onClick={() => void inverterGoleirosPartidaAtiva()}
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        <ArrowLeftRight size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                        <span>Trocar goleiros de lado</span>
+                      </button>
+                    </div>
+                  )}
               </div>
 
               {/* Cronômetro isolado em componente próprio */}
@@ -1887,30 +2058,68 @@ export function PartidasClient() {
                   )}
 
                 {/* Preview visual do confronto com brasões */}
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl border border-[#f1f5f9] bg-[#f8fafc] px-3 py-3">
-                  <div className="flex min-w-0 flex-col items-center gap-1">
-                    <BrasaoTime
-                      letra={casaNova}
-                      nomesTimes={nomesTimes}
-                      tamanho={48}
-                    />
-                    <span className="w-full break-normal text-center text-xs font-extrabold leading-tight text-[#1a1a2e]">
-                      {obterNomeTime(casaNova, nomesTimes)}
+                <div className="space-y-2 rounded-xl border border-[#f1f5f9] bg-[#f8fafc] px-3 py-3">
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                    <div className="flex min-w-0 flex-col items-center gap-1">
+                      {dados.goleirosFixosSorteio &&
+                        nomeGoleiroPorId(goleiroCasaNova) && (
+                          <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                            ★ Fixo · {nomeGoleiroPorId(goleiroCasaNova)}
+                          </span>
+                        )}
+                      <BrasaoTime
+                        letra={casaNova}
+                        nomesTimes={nomesTimes}
+                        tamanho={48}
+                      />
+                      <span className="w-full break-normal text-center text-xs font-extrabold leading-tight text-[#1a1a2e]">
+                        {obterNomeTime(casaNova, nomesTimes)}
+                      </span>
+                    </div>
+                    <span className="text-xs font-black uppercase text-[#475569]">
+                      vs
                     </span>
+                    <div className="flex min-w-0 flex-col items-center gap-1">
+                      {dados.goleirosFixosSorteio &&
+                        nomeGoleiroPorId(goleiroVisitanteNova) && (
+                          <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                            ★ Fixo · {nomeGoleiroPorId(goleiroVisitanteNova)}
+                          </span>
+                        )}
+                      <BrasaoTime
+                        letra={visitanteNova}
+                        nomesTimes={nomesTimes}
+                        tamanho={48}
+                      />
+                      <span className="w-full break-normal text-center text-xs font-extrabold leading-tight text-[#1a1a2e]">
+                        {obterNomeTime(visitanteNova, nomesTimes)}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-xs font-black uppercase text-[#475569]">
-                    vs
-                  </span>
-                  <div className="flex min-w-0 flex-col items-center gap-1">
-                    <BrasaoTime
-                      letra={visitanteNova}
-                      nomesTimes={nomesTimes}
-                      tamanho={48}
-                    />
-                    <span className="w-full break-normal text-center text-xs font-extrabold leading-tight text-[#1a1a2e]">
-                      {obterNomeTime(visitanteNova, nomesTimes)}
-                    </span>
-                  </div>
+                  {dados.goleirosFixosSorteio &&
+                    goleiroCasaNova &&
+                    goleiroVisitanteNova && (
+                      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={processando}
+                          onClick={inverterGoleirosPreview}
+                          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+                        >
+                          <ArrowLeftRight size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                          <span>Trocar lados dos goleiros</span>
+                        </button>
+                        {dados.partidas.length > 0 && dados.rankingModo && (
+                          <span className="rounded-full border border-[#cbd5e1] bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#475569]">
+                            {dados.rankingModo === "anulado"
+                              ? "Ranking: Anulado nesta rodada"
+                              : dados.rankingModo === "apenas_presenca"
+                                ? "Ranking: Apenas presença"
+                                : "Ranking: Normal"}
+                          </span>
+                        )}
+                      </div>
+                    )}
                 </div>
 
                 {/* Seletor de coletes coloridos antes de iniciar a partida */}
@@ -2049,6 +2258,108 @@ export function PartidasClient() {
                     Dica: confirme o sorteio em Gestão → Sorteio para selecionar
                     os nomes dos jogadores nos gols e usar o comando de voz.
                   </p>
+                )}
+
+                {modalRankingFixosAberto && (
+                  <div
+                    className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="titulo-modal-ranking-fixos"
+                  >
+                    <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xl">
+                      <div>
+                        <h3
+                          id="titulo-modal-ranking-fixos"
+                          className="text-base font-extrabold text-[#1a1a2e]"
+                        >
+                          Como esta rodada conta no Ranking?
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-[#5a6270]">
+                          O sorteio está no modo <strong>2 Goleiros Fixos</strong>. Defina antes da 1ª partida como os pontos entram no Ranking geral (os placares, artilharia do dia e histórico continuam normais):
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        {(
+                          [
+                            {
+                              id: "anulado",
+                              titulo: "Anular Ranking desta rodada (Recomendado)",
+                              desc: "Não altera vitórias, gols nem média dos goleiros no Ranking geral.",
+                            },
+                            {
+                              id: "apenas_presenca",
+                              titulo: "Contar apenas Presença",
+                              desc: "Computa presença dos participantes na rodada, sem contar gols ou vitórias.",
+                            },
+                            {
+                              id: "normal",
+                              titulo: "Contar Ranking normalmente",
+                              desc: "Computa partidas, vitórias, gols e estatísticas dos goleiros fixos.",
+                            },
+                          ] as const
+                        ).map((op) => {
+                          const marcado = rankingModoEscolhido === op.id;
+                          return (
+                            <button
+                              key={op.id}
+                              type="button"
+                              onClick={() => setRankingModoEscolhido(op.id)}
+                              className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
+                                marcado
+                                  ? "border-[#0066e6] bg-[#e8f4ff]/70 ring-2 ring-[#0066e6]/20"
+                                  : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
+                              }`}
+                            >
+                              <span
+                                className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                  marcado
+                                    ? "border-[#0066e6] bg-[#0066e6]"
+                                    : "border-[#cbd5e1]"
+                                }`}
+                              >
+                                {marcado && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                )}
+                              </span>
+                              <div>
+                                <p className="text-xs font-extrabold text-[#1a1a2e]">
+                                  {op.titulo}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-[#5a6270]">
+                                  {op.desc}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={processando}
+                          onClick={() => setModalRankingFixosAberto(false)}
+                          className="inline-flex min-h-10 items-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2 text-xs font-bold text-[#475569] hover:bg-[#f8fafc] disabled:opacity-50"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={processando}
+                          onClick={() =>
+                            void executarInicioPartida(rankingModoEscolhido)
+                          }
+                          className="inline-flex min-h-10 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0052bd] disabled:opacity-50"
+                        >
+                          {processando
+                            ? "Iniciando..."
+                            : "Confirmar e iniciar 1ª partida"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </section>
             )
@@ -2215,7 +2526,11 @@ export function PartidasClient() {
                       {idx + 1}. {j.apelido}
                       {j.time ? (
                         <span className="ml-1.5 font-normal text-[#5a6270]">
-                          ({obterNomeTime(j.time, nomesTimes)})
+                          (
+                          {j.time === "FIXO"
+                            ? "★ Fixo"
+                            : obterNomeTime(j.time, nomesTimes)}
+                          )
                         </span>
                       ) : null}
                     </span>

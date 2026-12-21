@@ -5,13 +5,18 @@ export const iniciarPartidaSchema = z
     time_casa: z.enum(["A", "B", "C", "D"]),
     time_visitante: z.enum(["A", "B", "C", "D"]),
     time_defensor: z.enum(["A", "B", "C", "D"]).nullable().optional(),
+    goleiro_casa_inscricao_id: z.string().uuid().nullable().optional(),
+    goleiro_visitante_inscricao_id: z.string().uuid().nullable().optional(),
+    ranking_modo: z
+      .enum(["normal", "anulado", "apenas_presenca"])
+      .optional(),
   })
   .refine((v) => v.time_casa !== v.time_visitante, {
     message: "Escolha dois times diferentes.",
   });
 
 export const atualizarPartidaSchema = z.object({
-  acao: z.enum(["pausar", "retomar", "encerrar"]),
+  acao: z.enum(["pausar", "retomar", "encerrar", "inverter_goleiros"]),
   quemSaiManual: z.enum(["A", "B", "C", "D"]).nullable().optional(),
 });
 

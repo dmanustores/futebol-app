@@ -1,4 +1,4 @@
-import { obterTimesAtivos, type AlocacaoSorteio, type TimeLetra } from "./tipos.ts";
+import { ehTimeLetra, obterTimesAtivos, type AlocacaoSorteio, type TimeLetra } from "./tipos.ts";
 
 export interface ViolacaoRegraDura {
   codigo: "R1" | "R2" | "R3" | "R4" | "ESTRELAS";
@@ -22,13 +22,18 @@ export function validarRegrasDuras(
   alocacoes: AlocacaoSorteio[],
   opcoes?: {
     permitirIncompleto?: boolean;
+    goleirosFixos?: boolean;
     jogadoresPorTime?: number;
+    jogadoresLinhaPorTime?: number;
     quantidadeTimes?: number;
   },
 ): ResultadoValidacaoDura {
   const violacoes: ViolacaoRegraDura[] = [];
   const permitirIncompleto = Boolean(opcoes?.permitirIncompleto);
+  const goleirosFixos = Boolean(opcoes?.goleirosFixos);
   const jogadoresPorTime = opcoes?.jogadoresPorTime ?? 5;
+  const jogadoresLinhaPorTime =
+    opcoes?.jogadoresLinhaPorTime ?? Math.max(1, jogadoresPorTime - 1);
   const timesAtivos = obterTimesAtivos(opcoes?.quantidadeTimes ?? 3);
 
   // R2: Nenhum jogador em mais de um time
@@ -53,8 +58,26 @@ export function validarRegrasDuras(
     C: [],
     D: [],
   };
+  const fixos: AlocacaoSorteio[] = [];
   const setAtivos = new Set<TimeLetra>(timesAtivos);
   for (const a of alocacoes) {
+    if (a.time === "FIXO") {
+      fixos.push(a);
+      if (!goleirosFixos) {
+        violacoes.push({
+          codigo: "R1",
+          mensagem: "Este sorteio não está no modo Goleiros Fixos.",
+        });
+      }
+      continue;
+    }
+    if (!ehTimeLetra(a.time)) {
+      violacoes.push({
+        codigo: "R3",
+        mensagem: `Time inválido (${a.time}).`,
+      });
+      continue;
+    }
     porTime[a.time].push(a);
     if (!setAtivos.has(a.time)) {
       violacoes.push({
@@ -63,14 +86,35 @@ export function validarRegrasDuras(
       });
     }
   }
+
+  if (goleirosFixos) {
+    const fixosGoleiros = fixos.filter((a) => a.papel === "goleiro");
+    if (fixosGoleiros.length !== 2 || fixos.length !== 2) {
+      violacoes.push({
+        codigo: "R1",
+        mensagem: `O modo Goleiros Fixos exige exatamente 2 goleiros fixos (atual: ${fixosGoleiros.length}).`,
+      });
+    }
+  }
+
   const totalGoleiros = alocacoes.filter((a) => a.papel === "goleiro").length;
+  const capacidadeEsperada = goleirosFixos
+    ? jogadoresLinhaPorTime
+    : jogadoresPorTime;
 
   // R1 e R3 por time
   for (const t of timesAtivos) {
     const lista = porTime[t];
     const goleiros = lista.filter((a) => a.papel === "goleiro").length;
 
-    if (goleiros > 1) {
+    if (goleirosFixos) {
+      if (goleiros > 0) {
+        violacoes.push({
+          codigo: "R1",
+          mensagem: `No modo Goleiros Fixos, o Time ${t} deve ter apenas jogadores de linha.`,
+        });
+      }
+    } else if (goleiros > 1) {
       violacoes.push({
         codigo: "R1",
         mensagem: `Time ${t} tem ${goleiros} goleiros (máximo 1 por time).`,
@@ -83,16 +127,18 @@ export function validarRegrasDuras(
     }
 
     if (permitirIncompleto) {
-      if (lista.length > jogadoresPorTime) {
+      if (lista.length > capacidadeEsperada) {
         violacoes.push({
           codigo: "R3",
-          mensagem: `Time ${t} tem ${lista.length} jogadores (máximo ${jogadoresPorTime} por time).`,
+          mensagem: `Time ${t} tem ${lista.length} jogadores (máximo ${capacidadeEsperada} por time).`,
         });
       }
-    } else if (lista.length !== jogadoresPorTime) {
+    } else if (lista.length !== capacidadeEsperada) {
       violacoes.push({
         codigo: "R3",
-        mensagem: `Time ${t} precisa de exatamente ${jogadoresPorTime} jogadores (atual: ${lista.length}).`,
+        mensagem: goleirosFixos
+          ? `Time ${t} precisa de exatamente ${capacidadeEsperada} jogadores de linha (atual: ${lista.length}).`
+          : `Time ${t} precisa de exatamente ${capacidadeEsperada} jogadores (atual: ${lista.length}).`,
       });
     }
   }

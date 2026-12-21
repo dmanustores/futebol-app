@@ -1,9 +1,14 @@
 export type TimeLetra = "A" | "B" | "C" | "D";
+export type SlotAlocacaoTime = TimeLetra | "FIXO";
 export type QuantidadeTimes = 2 | 3 | 4;
 export type PapelAlocacao = "goleiro" | "linha";
 
 export const TODOS_TIMES: readonly TimeLetra[] = ["A", "B", "C", "D"] as const;
 export const TIMES: readonly TimeLetra[] = ["A", "B", "C"] as const;
+
+export function ehTimeLetra(valor: string): valor is TimeLetra {
+  return valor === "A" || valor === "B" || valor === "C" || valor === "D";
+}
 
 export function obterTimesAtivos(quantidadeTimes = 3): readonly TimeLetra[] {
   if (quantidadeTimes <= 2) return ["A", "B"] as const;
@@ -23,7 +28,7 @@ export interface JogadorSorteio {
 export interface AlocacaoSorteio {
   inscricaoId: string;
   membroId: string;
-  time: TimeLetra;
+  time: SlotAlocacaoTime;
   papel: PapelAlocacao;
   posicao?: PapelAlocacao;
   estrelas: number | null;

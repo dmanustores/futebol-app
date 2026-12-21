@@ -55,14 +55,14 @@ export async function obterReferenciasRepeticao(
       .eq("sorteio_id", sorteioId);
 
     return (data ?? [])
-      .map((row) => {
+      .map<ParReferencia | null>((row) => {
         const insc = Array.isArray(row.inscricoes)
           ? row.inscricoes[0]
           : row.inscricoes;
         if (!insc?.membro_id) return null;
         return {
           membroId: insc.membro_id as string,
-          time: row.time as TimeLetra,
+          time: row.time as ParReferencia["time"],
         };
       })
       .filter((p): p is ParReferencia => p !== null);
@@ -174,6 +174,7 @@ export interface SorteioRegistroParaAvaliacao {
   tipo: "automatico" | "manual";
   status: string;
   permitir_incompleto: boolean;
+  goleiros_fixos?: boolean;
   justificativa_repeticao: string | null;
   confirmado_em: string | null;
 }
@@ -200,13 +201,17 @@ export function avaliarSorteioEmMemoria(params: {
       return {
         inscricaoId: a.inscricao_id,
         membroId: t.membroId,
-        time: a.time as TimeLetra,
+        time: a.time as AlocacaoSorteio["time"],
         papel: a.papel as "goleiro" | "linha",
         posicao: t.posicao,
         estrelas: t.estrelas,
         ehConvidado: t.ehConvidado,
       };
     });
+
+  const goleirosFixos =
+    Boolean(sorteio.goleiros_fixos) ||
+    alocacoes.some((a) => a.time === "FIXO");
 
   const repAnterior = calcularIndiceRepeticao(alocacoes, refs.anterior);
   const repRetrasada = calcularIndiceRepeticao(alocacoes, refs.retrasada);
@@ -220,7 +225,9 @@ export function avaliarSorteioEmMemoria(params: {
   const validacaoDura = validarRegrasDuras(alocacoes, {
     permitirIncompleto: Boolean(sorteio.permitir_incompleto),
     jogadoresPorTime,
+    jogadoresLinhaPorTime: configSorteio.jogadoresLinhaPorTime,
     quantidadeTimes: configSorteio.quantidadeTimes,
+    goleirosFixos,
   });
   const penalidades = calcularPenalidades(
     alocacoes,
@@ -237,6 +244,7 @@ export function avaliarSorteioEmMemoria(params: {
       tipo: sorteio.tipo,
       status: sorteio.status,
       permitir_incompleto: Boolean(sorteio.permitir_incompleto),
+      goleiros_fixos: goleirosFixos,
       justificativa_repeticao: sorteio.justificativa_repeticao,
       confirmado_em: sorteio.confirmado_em,
       indice_repeticao: repAnterior.indicePercentual,
@@ -267,7 +275,7 @@ export async function avaliarSorteioCompleto(sorteioId: string) {
   const { data: sorteio } = await db
     .from("sorteios")
     .select(
-      "id, jogo_id, versao, tipo, status, permitir_incompleto, justificativa_repeticao, confirmado_em, jogos!inner(grupo_id, data_hora, grupos!inner(config))",
+      "id, jogo_id, versao, tipo, status, permitir_incompleto, goleiros_fixos, justificativa_repeticao, confirmado_em, jogos!inner(grupo_id, data_hora, grupos!inner(config))",
     )
     .eq("id", sorteioId)
     .maybeSingle();
@@ -296,6 +304,7 @@ export async function avaliarSorteioCompleto(sorteioId: string) {
       tipo: sorteio.tipo as "automatico" | "manual",
       status: sorteio.status,
       permitir_incompleto: Boolean(sorteio.permitir_incompleto),
+      goleiros_fixos: Boolean(sorteio.goleiros_fixos),
       justificativa_repeticao: sorteio.justificativa_repeticao as string | null,
       confirmado_em: sorteio.confirmado_em as string | null,
     },
@@ -387,15 +396,15 @@ export interface ResumoTimeLog {
  */
 export function montarResumoTimesParaLog(
   alocacoes: Array<{
-    time: TimeLetra;
+    time: AlocacaoSorteio["time"];
     papel: "goleiro" | "linha";
     estrelas: number | null;
     apelido?: string;
     inscricaoId?: string;
   }>,
   mapaApelidos?: Map<string, string>,
-): Record<TimeLetra, ResumoTimeLog> {
-  const resumo: Record<TimeLetra, ResumoTimeLog> = {
+): Record<TimeLetra, ResumoTimeLog> & { FIXO?: ResumoTimeLog } {
+  const resumo: Record<TimeLetra, ResumoTimeLog> & { FIXO?: ResumoTimeLog } = {
     A: { somaEstrelas: 0, jogadores: [] },
     B: { somaEstrelas: 0, jogadores: [] },
     C: { somaEstrelas: 0, jogadores: [] },
@@ -428,6 +437,21 @@ export function montarResumoTimesParaLog(
     resumo[letra] = { somaEstrelas: soma, jogadores };
   }
 
+  const fixos = alocacoes.filter((a) => a.time === "FIXO");
+  if (fixos.length > 0) {
+    resumo.FIXO = {
+      somaEstrelas: 0,
+      jogadores: fixos.map((j) => ({
+        apelido:
+          j.apelido ||
+          (j.inscricaoId ? mapaApelidos?.get(j.inscricaoId) : undefined) ||
+          "Goleiro",
+        papel: j.papel,
+        estrelas: null,
+      })),
+    };
+  }
+
   return resumo;
 }
 
@@ -440,6 +464,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
   titularesPreCarregados?: Awaited<ReturnType<typeof obterTitularesParaSorteio>>;
   incluirAvaliacao?: boolean;
   permitirIncompleto?: boolean;
+  goleirosFixos?: boolean;
   agendarLog?: (tarefa: () => Promise<void>) => void;
 }) {
   const {
@@ -451,6 +476,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
     titularesPreCarregados,
     incluirAvaliacao = true,
     permitirIncompleto = false,
+    goleirosFixos = false,
     agendarLog,
   } = params;
   const db = getDb();
@@ -508,6 +534,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
   const configSorteio = extrairConfigSorteio(grupoConfig);
   const resultado = gerarSorteioAutomatico(titulares, refs.anterior, configSorteio, {
     permitirIncompleto,
+    goleirosFixos,
   });
   if (!resultado.ok) {
     return {
@@ -541,6 +568,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
         tipo: "automatico",
         status: "rascunho",
         permitir_incompleto: Boolean(permitirIncompleto),
+        goleiros_fixos: Boolean(goleirosFixos),
         indice_repeticao: resultado.indiceRepeticao,
         penalidade_total: resultado.penalidadeTotal,
         criado_por: usuarioId,
@@ -602,6 +630,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
         versao,
         origem,
         status: "rascunho",
+        goleiros_fixos: Boolean(goleirosFixos),
         penalidade_total: resultado.penalidadeTotal,
         indice_repeticao: resultado.indiceRepeticao,
         times: timesResumo,

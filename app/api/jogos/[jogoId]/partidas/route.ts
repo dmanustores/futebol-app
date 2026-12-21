@@ -18,6 +18,7 @@ import {
   extrairConfigPartidas,
   gerarTextoResumoPartidas,
   sugerirConfrontoInicial,
+  type SlotAlocacaoTime,
   type TimeLetra,
 } from "@/src/domain/partidas";
 import { iniciarPartidaSchema } from "@/src/schemas/partidas";
@@ -73,7 +74,7 @@ export async function GET(
   const { data: jogo, error } = await db
     .from("jogos")
     .select(
-      "id, grupo_id, data_hora, status, nomes_times, partidas_encerradas_em, fim_prorrogado_em, grupos!inner(nome, fuso, config)",
+      "id, grupo_id, data_hora, status, nomes_times, ranking_modo, partidas_encerradas_em, fim_prorrogado_em, grupos!inner(nome, fuso, config)",
     )
     .eq("id", jogoId)
     .maybeSingle();
@@ -86,7 +87,7 @@ export async function GET(
     obterPermissoesDoGrupo(jogo.grupo_id),
     db
       .from("sorteios")
-      .select("id, status")
+      .select("id, status, goleiros_fixos")
       .eq("jogo_id", jogoId)
       .in("status", ["confirmado", "desatualizado"])
       .order("versao", { ascending: false })
@@ -171,7 +172,7 @@ export async function GET(
   let jogadoresTimes: Array<{
     inscricaoId: string;
     apelido: string;
-    time: TimeLetra;
+    time: SlotAlocacaoTime;
     papel: "goleiro" | "linha";
   }> = [];
 
@@ -188,11 +189,17 @@ export async function GET(
         apelido: insc?.eh_convidado
           ? ((insc.convidado_nome as string | null) ?? "Convidado")
           : ((m?.apelido as string | null) ?? "Jogador"),
-        time: a.time as TimeLetra,
+        time: a.time as SlotAlocacaoTime,
         papel: a.papel as "goleiro" | "linha",
       };
     });
   }
+
+  const goleirosFixosDisponiveis = jogadoresTimes
+    .filter((j) => j.time === "FIXO")
+    .map((j) => ({ inscricaoId: j.inscricaoId, apelido: j.apelido }));
+  const goleirosFixosSorteio =
+    Boolean(sorteio?.goleiros_fixos) || goleirosFixosDisponiveis.length === 2;
 
   const eventosRows = eventosRes.data;
 
@@ -238,10 +245,14 @@ export async function GET(
     time_casa: TimeLetra;
     time_visitante: TimeLetra;
     time_defensor: TimeLetra | null;
+    goleiro_casa_inscricao_id: string | null;
+    goleiro_visitante_inscricao_id: string | null;
   } = {
     time_casa: inicial.time_casa,
     time_visitante: inicial.time_visitante,
     time_defensor: null,
+    goleiro_casa_inscricao_id: null,
+    goleiro_visitante_inscricao_id: null,
   };
 
   if (encerradas.length > 0) {
@@ -266,7 +277,24 @@ export async function GET(
       time_casa: dec.proximoCasa,
       time_visitante: dec.proximoVisitante,
       time_defensor: dec.proximoDefensor,
+      goleiro_casa_inscricao_id: null,
+      goleiro_visitante_inscricao_id: null,
     };
+  }
+
+  if (goleirosFixosSorteio && goleirosFixosDisponiveis.length >= 2) {
+    const ultimaComGoleiros = [...encerradas]
+      .reverse()
+      .find(
+        (p) =>
+          p.goleiro_casa_inscricao_id && p.goleiro_visitante_inscricao_id,
+      );
+    sugestaoProxima.goleiro_casa_inscricao_id =
+      (ultimaComGoleiros?.goleiro_casa_inscricao_id as string | undefined) ??
+      goleirosFixosDisponiveis[0].inscricaoId;
+    sugestaoProxima.goleiro_visitante_inscricao_id =
+      (ultimaComGoleiros?.goleiro_visitante_inscricao_id as string | undefined) ??
+      goleirosFixosDisponiveis[1].inscricaoId;
   }
 
   const classificacao = calcularClassificacaoDia(
@@ -326,6 +354,12 @@ export async function GET(
     partidasEncerradasEm: jogo.partidas_encerradas_em ?? null,
     permissoes: { podeControlar, podeReabrirDia, podeUsarVoz },
     temTimesConfirmados: Boolean(sorteio),
+    goleirosFixosSorteio,
+    goleirosFixosDisponiveis,
+    rankingModo:
+      jogo.ranking_modo === "anulado" || jogo.ranking_modo === "apenas_presenca"
+        ? jogo.ranking_modo
+        : "normal",
     jogadoresTimes,
     partidaAtiva,
     partidas,
@@ -368,7 +402,9 @@ export async function POST(
   const [jogoRes, sessaoRes] = await Promise.all([
     db
       .from("jogos")
-      .select("id, grupo_id, nomes_times, partidas_encerradas_em, grupos!inner(config)")
+      .select(
+        "id, grupo_id, nomes_times, ranking_modo, partidas_encerradas_em, grupos!inner(config)",
+      )
       .eq("id", jogoId)
       .maybeSingle(),
     exigirSessao(),
@@ -410,7 +446,7 @@ export async function POST(
     obterPermissoesDoGrupo(jogo.grupo_id),
     db
       .from("sorteios")
-      .select("id, status")
+      .select("id, status, goleiros_fixos")
       .eq("jogo_id", jogoId)
       .in("status", ["confirmado", "desatualizado"])
       .order("versao", { ascending: false })
@@ -481,6 +517,59 @@ export async function POST(
   const cfg = extrairConfigPartidas(grupo?.config);
   const agora = new Date().toISOString();
 
+  // Trava: modo de ranking só pode ser escolhido/alterado antes da 1ª partida
+  let rankingModoFinal =
+    jogo.ranking_modo === "anulado" || jogo.ranking_modo === "apenas_presenca"
+      ? jogo.ranking_modo
+      : "normal";
+  if (partidasExistentes.length === 0 && parsed.data.ranking_modo) {
+    rankingModoFinal = parsed.data.ranking_modo;
+    if (rankingModoFinal !== jogo.ranking_modo) {
+      await db
+        .from("jogos")
+        .update({ ranking_modo: rankingModoFinal })
+        .eq("id", jogoId);
+    }
+  }
+
+  let goleiroCasaId = parsed.data.goleiro_casa_inscricao_id ?? null;
+  let goleiroVisitanteId = parsed.data.goleiro_visitante_inscricao_id ?? null;
+
+  if (sorteioRes.data.goleiros_fixos) {
+    const ultimaPartida = partidasExistentes.find(
+      (p) => p.goleiro_casa_inscricao_id && p.goleiro_visitante_inscricao_id,
+    );
+    if (!goleiroCasaId || !goleiroVisitanteId) {
+      if (ultimaPartida) {
+        goleiroCasaId =
+          goleiroCasaId ??
+          (ultimaPartida.goleiro_casa_inscricao_id as string);
+        goleiroVisitanteId =
+          goleiroVisitanteId ??
+          (ultimaPartida.goleiro_visitante_inscricao_id as string);
+      } else {
+        const { data: fixosAloc } = await db
+          .from("sorteio_alocacoes")
+          .select("inscricao_id")
+          .eq("sorteio_id", sorteioRes.data.id)
+          .eq("time", "FIXO");
+        if ((fixosAloc ?? []).length >= 2) {
+          goleiroCasaId =
+            goleiroCasaId ?? (fixosAloc![0].inscricao_id as string);
+          goleiroVisitanteId =
+            goleiroVisitanteId ?? (fixosAloc![1].inscricao_id as string);
+        }
+      }
+    }
+    if (goleiroCasaId && goleiroVisitanteId && goleiroCasaId === goleiroVisitanteId) {
+      return jsonErro(
+        "Escolha dois goleiros fixos diferentes para Casa e Visitante.",
+        400,
+        "goleiros_iguais",
+      );
+    }
+  }
+
   const { data: partida, error: erroInsert } = await db
     .from("partidas")
     .insert({
@@ -489,6 +578,8 @@ export async function POST(
       time_casa: parsed.data.time_casa,
       time_visitante: parsed.data.time_visitante,
       time_defensor: parsed.data.time_defensor ?? null,
+      goleiro_casa_inscricao_id: goleiroCasaId,
+      goleiro_visitante_inscricao_id: goleiroVisitanteId,
       status: "em_andamento",
       duracao_segundos: cfg.tempo_partida_minutos * 60,
       limite_gols: cfg.limite_gols,
@@ -514,6 +605,8 @@ export async function POST(
       depois: {
         numero,
         confronto: `${parsed.data.time_casa} x ${parsed.data.time_visitante}`,
+        ranking_modo: rankingModoFinal,
+        goleiros_fixos: Boolean(sorteioRes.data?.goleiros_fixos),
       },
     });
   });

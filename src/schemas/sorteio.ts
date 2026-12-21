@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const sortearAutomaticoSchema = z.object({
   permitirIncompleto: z.boolean().optional().default(false),
+  goleirosFixos: z.boolean().optional(),
   excluirInscricaoIds: z
     .array(z.string().uuid("Inscrição inválida."))
     .max(40)
@@ -10,6 +11,7 @@ export const sortearAutomaticoSchema = z.object({
 
 export const criarRascunhoSorteioSchema = z.object({
   permitirIncompleto: z.boolean().optional().default(false),
+  goleirosFixos: z.boolean().optional(),
   copiarDeSorteioId: z.string().uuid("Sorteio de origem inválido.").optional(),
   excluirInscricaoIds: z
     .array(z.string().uuid("Inscrição inválida."))
@@ -19,7 +21,7 @@ export const criarRascunhoSorteioSchema = z.object({
 
 export const moverAlocacaoSchema = z.object({
   inscricaoId: z.string().uuid("Inscrição inválida."),
-  time: z.enum(["A", "B", "C", "D"]).nullable(),
+  time: z.enum(["A", "B", "C", "D", "FIXO"]).nullable(),
   papel: z.enum(["goleiro", "linha"]).optional(),
 });
 

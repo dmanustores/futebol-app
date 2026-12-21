@@ -1,5 +1,6 @@
 import {
   CONFIG_SORTEIO_PADRAO,
+  ehTimeLetra,
   obterTimesAtivos,
   type AlocacaoSorteio,
   type ConfigSorteio,
@@ -42,7 +43,7 @@ export function calcularPenalidades(
   };
 
   for (const a of alocacoes) {
-    if (a.papel !== "linha" || a.estrelas === null) continue;
+    if (a.papel !== "linha" || a.estrelas === null || !ehTimeLetra(a.time)) continue;
     somaPorTime[a.time] += a.estrelas;
     niveisPorTime[a.time].push(a.estrelas);
     if (a.estrelas >= 1 && a.estrelas <= 5) {
@@ -134,7 +135,7 @@ export function calcularScoreEquilibrioFino(
   let totalUmEstrelaNoJogo = 0;
 
   for (const a of alocacoes) {
-    if (a.papel !== "linha" || a.estrelas === null) continue;
+    if (a.papel !== "linha" || a.estrelas === null || !ehTimeLetra(a.time)) continue;
     somaPorTime[a.time] += a.estrelas;
     totalEstrelasLinha += a.estrelas;
     if (a.estrelas >= 1 && a.estrelas <= 5) {
