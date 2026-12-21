@@ -676,7 +676,7 @@ export function AppNav({
           <div
             ref={drawerMaisRef}
             tabIndex={-1}
-            className="absolute inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-9.5rem)] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47]"
+            className="absolute inset-x-0 bottom-0 max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#e2e8f0] bg-white px-4 pt-3 pb-[calc(6.25rem+env(safe-area-inset-bottom))] shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0b1e47]"
           >
             <div className="mx-auto w-full max-w-xl">
             <div className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#cbd5e1] dark:bg-[#274884]" />
