@@ -79,3 +79,12 @@ export const estornarPagamentoSchema = z.object({
     .max(300),
   gerar_credito: z.boolean().optional().default(false),
 });
+
+export const gerarCreditoPosEstornoSchema = z.object({
+  motivo: z
+    .string()
+    .trim()
+    .min(3, "Informe o motivo da geração do crédito.")
+    .max(300)
+    .optional(),
+});

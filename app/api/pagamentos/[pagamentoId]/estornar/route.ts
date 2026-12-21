@@ -1,4 +1,6 @@
+import { obterMembroDestinoCredito } from "@/src/domain/pagamento";
 import { estornarPagamentoSchema } from "@/src/schemas/pagamentos";
+import { concederCreditoEstornoInscricao } from "@/src/server/creditos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -51,9 +53,7 @@ export async function POST(
     return jsonErro("Este pagamento já foi estornado.", 409, "ja_estornado");
   }
 
-  const membroDestinoCreditoId = insc.eh_convidado
-    ? (insc.convidado_por_membro_id as string | null)
-    : (insc.membro_id as string | null);
+  const membroDestinoCreditoId = obterMembroDestinoCredito(insc);
 
   if (parsed.data.gerar_credito && !membroDestinoCreditoId) {
     return jsonErro(
@@ -81,29 +81,28 @@ export async function POST(
 
   let creditoGeradoId: string | null = null;
   if (parsed.data.gerar_credito && membroDestinoCreditoId) {
-    const { data: creditoCriado, error: erroCredito } = await db
-      .from("creditos_membros")
-      .insert({
-        grupo_id: jogo.grupo_id,
-        membro_id: membroDestinoCreditoId,
-        valor: Number(pag.valor),
-        status: "disponivel",
-        origem_jogo_id: jogo.id,
-        origem_inscricao_id: insc.id,
-        motivo: `Estorno com crédito: ${parsed.data.motivo}`,
-        criado_por: auth.dados.usuario.id,
-      })
-      .select("id")
-      .single();
+    const resCredito = await concederCreditoEstornoInscricao({
+      grupoId: jogo.grupo_id,
+      membroId: membroDestinoCreditoId,
+      jogoId: jogo.id,
+      inscricaoId: insc.id,
+      valor: Number(pag.valor),
+      motivo: parsed.data.motivo,
+      criadoPorUsuarioId: auth.dados.usuario.id,
+    });
 
-    if (erroCredito) {
+    if (!resCredito.ok) {
       return jsonErro(
-        "Estorno salvo, mas não foi possível gerar o crédito do jogador.",
-        500,
-        "falha_credito",
+        resCredito.motivo === "ja_existente"
+          ? "Estorno salvo, mas já existe um crédito registrado para esta inscrição."
+          : "Estorno salvo, mas não foi possível gerar o crédito do jogador.",
+        resCredito.motivo === "ja_existente" ? 409 : 500,
+        resCredito.motivo === "ja_existente"
+          ? "credito_ja_existente"
+          : "falha_credito",
       );
     }
-    creditoGeradoId = creditoCriado?.id ?? null;
+    creditoGeradoId = resCredito.creditoId;
   }
 
   if (pag.pix_conjunto_lote_id) {

@@ -130,6 +130,9 @@ interface JogoAtualResponse {
 interface LinhaDesistente extends LinhaInscricao {
   situacao?: string;
   saiu_em?: string | null;
+  pix_estornado?: boolean;
+  credito_gerado?: boolean;
+  credito_status?: "disponivel" | "utilizado" | null;
 }
 
 interface LinhaInscricao {
@@ -226,6 +229,9 @@ export function ListaJogoClient() {
     "pix" | "dinheiro" | "cartao"
   >("pix");
   const [removendoId, setRemovendoId] = useState<string | null>(null);
+  const [modoEstornoRemocaoAdm, setModoEstornoRemocaoAdm] = useState<
+    "credito" | "sem_credito" | null
+  >(null);
   const [mostrarFormConvidado, setMostrarFormConvidado] = useState(false);
   const [convidadoNome, setConvidadoNome] = useState("");
   const [convidadoPosicao, setConvidadoPosicao] = useState<"linha" | "goleiro">(
@@ -779,14 +785,25 @@ export function ListaJogoClient() {
 
   function removerInscricaoAdm(item: LinhaInscricao) {
     if (!dadosJogo?.jogo?.id) return;
+    setModoEstornoRemocaoAdm(null);
     setConfirmacaoPendente({ tipo: "remover_adm", item });
   }
 
-  async function executarRemoverInscricaoAdm(item: LinhaInscricao) {
+  async function executarRemoverInscricaoAdm(
+    item: LinhaInscricao,
+    motivoInformado?: string,
+  ) {
     if (!dadosJogo?.jogo?.id) return;
-    setRemovendoId(item.id);
     const precisaEstorno =
       item.status_pagamento === "pago" && !item.pago_com_credito;
+    if (precisaEstorno && modoEstornoRemocaoAdm === null) {
+      setToastTipo("erro");
+      setToastMsg("Escolha se deseja gerar crédito ou apenas estornar.");
+      return;
+    }
+    const motivoFinal =
+      (motivoInformado ?? "").trim() || "Remoção da lista pelo ADM";
+    setRemovendoId(item.id);
     try {
       const res = await fetch(
         `/api/jogos/${dadosJogo.jogo.id}/inscricoes/${item.id}`,
@@ -798,7 +815,8 @@ export function ListaJogoClient() {
           body: precisaEstorno
             ? JSON.stringify({
                 estornarPagamento: true,
-                motivoEstorno: "Remoção da lista pelo ADM",
+                gerarCredito: modoEstornoRemocaoAdm === "credito",
+                motivoEstorno: motivoFinal,
               })
             : undefined,
         },
@@ -810,12 +828,15 @@ export function ListaJogoClient() {
         return;
       }
       setConfirmacaoPendente(null);
+      setModoEstornoRemocaoAdm(null);
       setToastTipo("sucesso");
-      const sufixoEstorno = data.estornado
-        ? " e Pix estornado no financeiro"
-        : data.creditoDevolvido
-          ? " e crédito devolvido"
-          : "";
+      const sufixoEstorno = data.creditoGerado
+        ? " e crédito gerado para o próximo jogo"
+        : data.estornado
+          ? " e Pix estornado no financeiro"
+          : data.creditoDevolvido
+            ? " e crédito devolvido"
+            : "";
       setToastMsg(
         data.promovidos > 0
           ? `${item.apelido} removido${sufixoEstorno}. Suplente promovido!`
@@ -1229,6 +1250,15 @@ export function ListaJogoClient() {
     }
   }
 
+  const remocaoAdmComPixPago =
+    confirmacaoPendente?.tipo === "remover_adm" &&
+    confirmacaoPendente.item.status_pagamento === "pago" &&
+    !confirmacaoPendente.item.pago_com_credito;
+  const podeGerarCreditoRemocaoAdm =
+    confirmacaoPendente?.tipo === "remover_adm" &&
+    (!confirmacaoPendente.item.eh_convidado ||
+      Boolean(confirmacaoPendente.item.convidado_por_membro_id));
+
   return (
     <PageContainer variante="padrao" className="space-y-5">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
@@ -1292,7 +1322,7 @@ export function ListaJogoClient() {
                         ? confirmacaoPendente.item.pago_com_credito
                           ? "Este jogador pagou usando crédito. Ao remover, o crédito volta automaticamente para o saldo dele."
                           : confirmacaoPendente.item.status_pagamento === "pago"
-                            ? "Este jogador já possui Pix pago. Ao confirmar, o pagamento será marcado como estornado para sair do financeiro/caixa e a vaga será liberada para o próximo da fila."
+                            ? "Este jogador já possui Pix pago. Escolha abaixo se deseja deixar o valor como crédito ou apenas estornar no financeiro."
                             : "Se este jogador for titular, o primeiro suplente da fila sobe automaticamente."
                         : "Sua vaga será liberada imediatamente para o próximo da fila."
         }
@@ -1314,9 +1344,12 @@ export function ListaJogoClient() {
                       : confirmacaoPendente?.tipo === "zerar_sorteio"
                         ? "Sim, zerar sorteios e salvar"
                         : confirmacaoPendente?.tipo === "remover_adm"
-                        ? confirmacaoPendente.item.status_pagamento === "pago" &&
-                          !confirmacaoPendente.item.pago_com_credito
-                          ? "Confirmar estorno e remover"
+                        ? remocaoAdmComPixPago
+                          ? modoEstornoRemocaoAdm === "credito"
+                            ? "Remover e gerar crédito"
+                            : modoEstornoRemocaoAdm === "sem_credito"
+                              ? "Estornar e remover"
+                              : "Escolha como estornar"
                           : "Sim, remover"
                         : "Sim, liberar vaga"
         }
@@ -1331,23 +1364,39 @@ export function ListaJogoClient() {
         }
         comCampoMotivo={
           confirmacaoPendente?.tipo === "cancelar_jogo" ||
-          confirmacaoPendente?.tipo === "aprovar_pix"
+          confirmacaoPendente?.tipo === "aprovar_pix" ||
+          remocaoAdmComPixPago
         }
-        motivoObrigatorio={confirmacaoPendente?.tipo === "cancelar_jogo"}
+        motivoObrigatorio={
+          confirmacaoPendente?.tipo === "cancelar_jogo" || remocaoAdmComPixPago
+        }
+        motivoInicial={
+          remocaoAdmComPixPago ? "Remoção da lista pelo ADM" : ""
+        }
+        desabilitarConfirmar={
+          remocaoAdmComPixPago && modoEstornoRemocaoAdm === null
+        }
         labelCampoMotivo={
           confirmacaoPendente?.tipo === "aprovar_pix"
             ? "Observação (opcional)"
-            : "Motivo do cancelamento *"
+            : remocaoAdmComPixPago
+              ? "Motivo do estorno *"
+              : "Motivo do cancelamento *"
         }
         placeholderCampoMotivo={
           confirmacaoPendente?.tipo === "aprovar_pix"
             ? "Ex.: Comprovante enviado no WhatsApp"
-            : "Ex.: Chuva, falta de jogadores, falta de energia, feriado..."
+            : remocaoAdmComPixPago
+              ? "Ex.: Desistiu com antecedência, remoção pelo ADM..."
+              : "Ex.: Chuva, falta de jogadores, falta de energia, feriado..."
         }
         processando={
           processandoPresenca || removendoId !== null || cancelandoJogo
         }
-        onCancelar={() => setConfirmacaoPendente(null)}
+        onCancelar={() => {
+          setConfirmacaoPendente(null);
+          setModoEstornoRemocaoAdm(null);
+        }}
         onConfirmar={(motivo) => {
           if (!confirmacaoPendente) return;
           if (confirmacaoPendente.tipo === "aprovar_pix") {
@@ -1377,9 +1426,56 @@ export function ListaJogoClient() {
           if (confirmacaoPendente.tipo === "zerar_sorteio") {
             return salvarRegraConvidadosRapido(true);
           }
-          return executarRemoverInscricaoAdm(confirmacaoPendente.item);
+          return executarRemoverInscricaoAdm(confirmacaoPendente.item, motivo);
         }}
-      />
+      >
+        {remocaoAdmComPixPago && confirmacaoPendente?.tipo === "remover_adm" && (
+          <div className="space-y-2 text-left">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#9fb3d1]">
+              Como deseja estornar este Pix? *
+            </p>
+            <button
+              type="button"
+              disabled={!podeGerarCreditoRemocaoAdm || removendoId !== null}
+              onClick={() => setModoEstornoRemocaoAdm("credito")}
+              className={`w-full rounded-xl border p-3 text-left text-xs transition ${
+                modoEstornoRemocaoAdm === "credito"
+                  ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/30 dark:border-emerald-500 dark:bg-emerald-950/60"
+                  : "border-[#cbd5e1] bg-[#f8fafc] hover:border-emerald-400 dark:border-[#1e3a6e] dark:bg-[#08183a]"
+              } disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              <strong className="block text-sm text-emerald-900 dark:text-emerald-200">
+                Estornar e gerar crédito para o próximo jogo
+              </strong>
+              <span className="mt-0.5 block text-[#475569] dark:text-[#cbd5e1]">
+                {!podeGerarCreditoRemocaoAdm
+                  ? "Indisponível para convidado sem membro responsável vinculado."
+                  : confirmacaoPendente.item.eh_convidado &&
+                      confirmacaoPendente.item.convidado_por_apelido
+                    ? `O valor fica disponível como crédito para ${confirmacaoPendente.item.convidado_por_apelido} abater na próxima inscrição.`
+                    : "O valor fica disponível como crédito e será abatido automaticamente na próxima inscrição."}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={removendoId !== null}
+              onClick={() => setModoEstornoRemocaoAdm("sem_credito")}
+              className={`w-full rounded-xl border p-3 text-left text-xs transition ${
+                modoEstornoRemocaoAdm === "sem_credito"
+                  ? "border-amber-500 bg-amber-50 ring-2 ring-amber-500/30 dark:border-amber-500 dark:bg-amber-950/50"
+                  : "border-[#cbd5e1] bg-[#f8fafc] hover:border-amber-400 dark:border-[#1e3a6e] dark:bg-[#08183a]"
+              } disabled:opacity-50`}
+            >
+              <strong className="block text-sm text-amber-900 dark:text-amber-200">
+                Apenas estornar (sem gerar crédito)
+              </strong>
+              <span className="mt-0.5 block text-[#475569] dark:text-[#cbd5e1]">
+                Registra apenas o estorno no financeiro, sem saldo para o próximo jogo (ex.: devolução via Pix por fora).
+              </span>
+            </button>
+          </div>
+        )}
+      </ConfirmDialog>
 
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[#1a1a2e]">
@@ -2869,18 +2965,32 @@ export function ListaJogoClient() {
                           {horaSaida ? ` às ${horaSaida}` : ""}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        {item.status_pagamento === "pago" &&
-                          (item.situacao === "removida_adm" ? (
-                            <span className="inline-flex h-7 items-center rounded-full bg-[#f1f5f9] px-2.5 text-xs font-semibold text-[#475569] sm:h-8">
-                              Pix estornado
-                            </span>
-                          ) : (
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        {item.credito_gerado ? (
+                          <span className="inline-flex h-7 items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-600/60 dark:bg-emerald-950/50 dark:text-emerald-200 sm:h-8">
+                            {item.credito_status === "utilizado"
+                              ? "Crédito usado"
+                              : "Crédito próx. jogo"}
+                          </span>
+                        ) : item.pix_estornado ||
+                          (item.situacao === "removida_adm" &&
+                            item.status_pagamento === "pago" &&
+                            !item.pago_com_credito) ? (
+                          <span className="inline-flex h-7 items-center rounded-full bg-[#f1f5f9] px-2.5 text-xs font-semibold text-[#475569] sm:h-8">
+                            Pix estornado
+                          </span>
+                        ) : item.pago_com_credito ? (
+                          <span className="inline-flex h-7 items-center rounded-full border border-[#93c5fd] bg-[#e8f4ff] px-2.5 text-xs font-semibold text-[#0052bd] sm:h-8">
+                            Crédito devolvido
+                          </span>
+                        ) : (
+                          item.status_pagamento === "pago" && (
                             <StatusPagamentoBadge
                               status="pago"
                               className="h-7 border-0 sm:h-8"
                             />
-                          ))}
+                          )
+                        )}
                         <span
                           className={`inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold sm:h-8 ${
                             item.situacao === "removida_adm"

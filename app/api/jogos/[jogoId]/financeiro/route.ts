@@ -1,6 +1,9 @@
 import { connection } from "next/server";
 import { selecionarDesistentesLista } from "@/src/domain/desistencias";
-import { calcularResumoFinanceiro } from "@/src/domain/pagamento";
+import {
+  calcularResumoFinanceiro,
+  obterMembroDestinoCredito,
+} from "@/src/domain/pagamento";
 import { getDb } from "@/src/server/db";
 import { obterHorariosSaidaInscricoes } from "@/src/server/desistencias";
 import {
@@ -69,7 +72,7 @@ export async function GET(
     db
       .from("pagamentos")
       .select(
-        "id, inscricao_id, valor, origem, valor_bruto_mp, taxa_mp, valor_liquido_mp, codigo_transacao, data_hora_pix, comprovante_path, pagador_comprovante, alerta_adm, pix_conjunto_lote_id, pix_conjunto_ressalva, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(jogo_id, situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
+        "id, inscricao_id, valor, origem, valor_bruto_mp, taxa_mp, valor_liquido_mp, codigo_transacao, data_hora_pix, comprovante_path, pagador_comprovante, alerta_adm, pix_conjunto_lote_id, pix_conjunto_ressalva, contestado, motivo_contestacao, estornado, motivo_estorno, criado_em, inscricoes!inner(jogo_id, membro_id, convidado_por_membro_id, credito_utilizado_id, situacao, status_pagamento, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)))",
       )
       .eq("inscricoes.jogo_id", jogoId)
       .order("criado_em", { ascending: false }),
@@ -124,6 +127,8 @@ export async function GET(
     const creditoStatus = p.estornado
       ? (creditoPorInscricao.get(p.inscricao_id) ?? null)
       : null;
+    const podeGerarCredito =
+      Boolean(insc && !insc.credito_utilizado_id && obterMembroDestinoCredito(insc));
 
     return {
       id: p.id,
@@ -153,6 +158,7 @@ export async function GET(
       motivo_estorno: p.motivo_estorno,
       credito_gerado: Boolean(creditoStatus),
       credito_status: creditoStatus,
+      pode_gerar_credito: podeGerarCredito,
       criado_em: p.criado_em,
       apelido: apelidoPag,
       nome: nomePag,
@@ -216,6 +222,7 @@ export async function GET(
       ? `${d.convidado_nome ?? "Convidado"} (convidado)`
       : (m?.apelido ?? "Jogador");
     const infoPag = pagPorInscricao.get(d.id);
+    const creditoStatus = creditoPorInscricao.get(d.id) ?? null;
     return {
       inscricao_id: d.id,
       apelido,
@@ -227,6 +234,8 @@ export async function GET(
       saiu_em: d.saiu_em,
       tem_pix_ativo: Boolean(infoPag?.ativo),
       tem_pix_estornado: Boolean(infoPag?.estornado),
+      credito_gerado: Boolean(creditoStatus),
+      credito_status: creditoStatus,
       valor_pix: infoPag?.valor ?? null,
     };
   });

@@ -205,3 +205,18 @@ export function selecionarRodadasAnterioresFinanceiro(
       status: j.status,
     }));
 }
+
+/**
+ * Determina qual membro deve receber o crédito de estorno de uma inscrição:
+ * - se for convidado, o crédito vai para quem o convidou;
+ * - caso contrário, vai para o próprio membro inscrito.
+ */
+export function obterMembroDestinoCredito(inscricao: {
+  eh_convidado?: boolean | null;
+  membro_id?: string | null;
+  convidado_por_membro_id?: string | null;
+}): string | null {
+  return inscricao.eh_convidado
+    ? (inscricao.convidado_por_membro_id ?? null)
+    : (inscricao.membro_id ?? null);
+}

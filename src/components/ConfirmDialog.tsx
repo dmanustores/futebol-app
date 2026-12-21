@@ -18,6 +18,7 @@ export interface ConfirmDialogProps {
   placeholderCampoMotivo?: string;
   motivoObrigatorio?: boolean;
   motivoInicial?: string;
+  desabilitarConfirmar?: boolean;
   children?: ReactNode;
   onCancelar: () => void;
   onConfirmar: (motivo?: string) => void | Promise<void>;
@@ -45,6 +46,7 @@ function ConfirmDialogConteudo({
   placeholderCampoMotivo = "Descreva o motivo...",
   motivoObrigatorio = false,
   motivoInicial = "",
+  desabilitarConfirmar = false,
   children,
   onCancelar,
   onConfirmar,
@@ -177,7 +179,7 @@ function ConfirmDialogConteudo({
               </button>
               <button
                 type="submit"
-                disabled={processando}
+                disabled={processando || desabilitarConfirmar}
                 className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:opacity-55 ${
                   isDestrutivo
                     ? "bg-red-600 hover:bg-red-700"
@@ -189,28 +191,31 @@ function ConfirmDialogConteudo({
             </div>
           </form>
         ) : (
-          <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-end">
-            <button
-              ref={cancelarRef}
-              type="button"
-              disabled={processando}
-              onClick={onCancelar}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-sm font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9] disabled:opacity-55 dark:border-[#274884] dark:bg-[#08183a] dark:text-[#f1f5f9] dark:hover:bg-[#18366b]"
-            >
-              {labelCancelar}
-            </button>
-            <button
-              type="button"
-              disabled={processando}
-              onClick={() => void handleConfirmar()}
-              className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:opacity-55 ${
-                isDestrutivo
-                  ? "bg-red-600 hover:bg-red-700"
-                  : "bg-[#0066e6] hover:bg-[#0052bd]"
-              }`}
-            >
-              {processando ? "Processando..." : labelConfirmar}
-            </button>
+          <div className="space-y-3">
+            {children}
+            <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-end">
+              <button
+                ref={cancelarRef}
+                type="button"
+                disabled={processando}
+                onClick={onCancelar}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-sm font-semibold text-[#1a1a2e] transition hover:bg-[#f1f5f9] disabled:opacity-55 dark:border-[#274884] dark:bg-[#08183a] dark:text-[#f1f5f9] dark:hover:bg-[#18366b]"
+              >
+                {labelCancelar}
+              </button>
+              <button
+                type="button"
+                disabled={processando || desabilitarConfirmar}
+                onClick={() => void handleConfirmar()}
+                className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:opacity-55 ${
+                  isDestrutivo
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-[#0066e6] hover:bg-[#0052bd]"
+                }`}
+              >
+                {processando ? "Processando..." : labelConfirmar}
+              </button>
+            </div>
           </div>
         )}
       </div>

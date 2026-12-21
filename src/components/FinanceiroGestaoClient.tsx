@@ -47,6 +47,7 @@ interface PagamentoItem {
   motivo_estorno: string | null;
   credito_gerado?: boolean;
   credito_status?: "disponivel" | "utilizado" | null;
+  pode_gerar_credito?: boolean;
   apelido: string;
   nome: string;
   situacao_inscricao?: "ativa" | "cancelada" | "removida_nao_pago" | "removida_adm";
@@ -63,6 +64,8 @@ interface DesistenteFinanceiroItem {
   saiu_em: string | null;
   tem_pix_ativo: boolean;
   tem_pix_estornado: boolean;
+  credito_gerado?: boolean;
+  credito_status?: "disponivel" | "utilizado" | null;
   valor_pix: number | null;
 }
 
@@ -184,7 +187,7 @@ export function FinanceiroGestaoClient() {
   const [erroImagemComprovante, setErroImagemComprovante] = useState(false);
   const modalComprovanteRef = useRef<HTMLDivElement>(null);
   const [acaoMotivoPendente, setAcaoMotivoPendente] = useState<{
-    tipo: "contestar" | "estornar";
+    tipo: "contestar" | "estornar" | "gerar_credito";
     pagamento: PagamentoItem;
   } | null>(null);
   const [gerarCreditoEstorno, setGerarCreditoEstorno] = useState(false);
@@ -360,6 +363,11 @@ export function FinanceiroGestaoClient() {
     setAcaoMotivoPendente({ tipo: "estornar", pagamento: p });
   }
 
+  function abrirGerarCredito(p: PagamentoItem) {
+    setGerarCreditoEstorno(false);
+    setAcaoMotivoPendente({ tipo: "gerar_credito", pagamento: p });
+  }
+
   async function aprovarAlerta(p: PagamentoItem) {
     setAcaoId(p.id);
     try {
@@ -403,7 +411,9 @@ export function FinanceiroGestaoClient() {
       const endpoint =
         tipo === "contestar"
           ? `/api/pagamentos/${p.id}/contestar`
-          : `/api/pagamentos/${p.id}/estornar`;
+          : tipo === "gerar_credito"
+            ? `/api/pagamentos/${p.id}/gerar-credito`
+            : `/api/pagamentos/${p.id}/estornar`;
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -420,20 +430,26 @@ export function FinanceiroGestaoClient() {
           json.erro ||
             (tipo === "contestar"
               ? "Não foi possível contestar."
-              : "Não foi possível registrar estorno."),
+              : tipo === "gerar_credito"
+                ? "Não foi possível gerar o crédito."
+                : "Não foi possível registrar estorno."),
         );
         return;
       }
-      const gerouCredito = tipo === "estornar" && Boolean(json.credito_gerado);
+      const gerouCredito =
+        (tipo === "estornar" || tipo === "gerar_credito") &&
+        Boolean(json.credito_gerado);
       setAcaoMotivoPendente(null);
       setGerarCreditoEstorno(false);
       setToastTipo("sucesso");
       setToastMsg(
         tipo === "contestar"
           ? "Comprovante contestado."
-          : gerouCredito
-            ? `Estorno registrado e crédito de ${real(p.valor)} concedido para ${p.apelido}!`
-            : "Estorno registrado no histórico.",
+          : tipo === "gerar_credito"
+            ? `Crédito de ${real(p.valor)} gerado para ${p.apelido}!`
+            : gerouCredito
+              ? `Estorno registrado e crédito de ${real(p.valor)} concedido para ${p.apelido}!`
+              : "Estorno registrado no histórico.",
       );
       if (dados?.jogo.id) {
         const [resFin, resCred] = await Promise.all([
@@ -493,27 +509,45 @@ export function FinanceiroGestaoClient() {
         titulo={
           acaoMotivoPendente?.tipo === "contestar"
             ? `Contestar Pix de ${acaoMotivoPendente.pagamento.apelido}?`
-            : `Registrar estorno para ${acaoMotivoPendente?.pagamento.apelido ?? ""}?`
+            : acaoMotivoPendente?.tipo === "gerar_credito"
+              ? `Gerar crédito de ${real(acaoMotivoPendente.pagamento.valor)} para ${acaoMotivoPendente.pagamento.apelido}?`
+              : `Registrar estorno para ${acaoMotivoPendente?.pagamento.apelido ?? ""}?`
         }
         descricao={
           acaoMotivoPendente?.tipo === "contestar"
             ? "O comprovante será marcado como contestado e o jogador precisará enviar um novo comprovante."
-            : "O estorno ficará registrado no histórico financeiro desta partida."
+            : acaoMotivoPendente?.tipo === "gerar_credito"
+              ? "Este estorno já registrado passará a valer como crédito disponível para o próximo jogo."
+              : "O estorno ficará registrado no histórico financeiro desta partida."
         }
         labelConfirmar={
           acaoMotivoPendente?.tipo === "contestar"
             ? "Confirmar contestação"
-            : gerarCreditoEstorno
-              ? "Estornar e gerar crédito"
-              : "Confirmar estorno"
+            : acaoMotivoPendente?.tipo === "gerar_credito"
+              ? "Gerar crédito"
+              : gerarCreditoEstorno
+                ? "Estornar e gerar crédito"
+                : "Confirmar estorno"
         }
-        variante="destrutivo"
+        variante={
+          acaoMotivoPendente?.tipo === "gerar_credito"
+            ? "primario"
+            : "destrutivo"
+        }
         comCampoMotivo
         motivoObrigatorio
+        motivoInicial={
+          acaoMotivoPendente?.tipo === "gerar_credito"
+            ? acaoMotivoPendente.pagamento.motivo_estorno ||
+              "Estorno convertido em crédito pelo ADM"
+            : ""
+        }
         labelCampoMotivo={
           acaoMotivoPendente?.tipo === "contestar"
             ? "Motivo da contestação *"
-            : "Motivo do estorno *"
+            : acaoMotivoPendente?.tipo === "gerar_credito"
+              ? "Motivo do crédito *"
+              : "Motivo do estorno *"
         }
         placeholderCampoMotivo="Mínimo de 3 caracteres..."
         processando={acaoId !== null}
@@ -1195,6 +1229,21 @@ export function FinanceiroGestaoClient() {
                           Estornar
                         </button>
                       )}
+
+                      {(dados.permissoes.podeContestarEstornar ??
+                        dados.permissoes.podeGerenciarAdm) &&
+                        p.estornado &&
+                        !p.credito_gerado &&
+                        p.pode_gerar_credito !== false && (
+                        <button
+                          type="button"
+                          disabled={acaoId === p.id}
+                          onClick={() => abrirGerarCredito(p)}
+                          className="inline-flex min-h-9 flex-auto items-center justify-center whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-600/60 dark:bg-emerald-950/50 dark:text-emerald-200 sm:min-h-10 sm:flex-none sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-xs"
+                        >
+                          Gerar crédito
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -1241,20 +1290,26 @@ export function FinanceiroGestaoClient() {
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
                           d.tem_pix_ativo
                             ? "border border-amber-300 bg-amber-100 text-amber-900"
-                            : d.tem_pix_estornado
-                              ? "bg-[#f1f5f9] text-[#5a6270]"
-                              : "bg-[#f8fafc] text-[#5a6270]"
+                            : d.credito_gerado
+                              ? "border border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-600/60 dark:bg-emerald-950/50 dark:text-emerald-200"
+                              : d.tem_pix_estornado
+                                ? "bg-[#f1f5f9] text-[#5a6270]"
+                                : "bg-[#f8fafc] text-[#5a6270]"
                         }`}
                       >
                         {d.tem_pix_ativo
                           ? `Pix pago${d.valor_pix ? ` (${real(d.valor_pix)})` : ""} · avaliar estorno`
-                          : d.tem_pix_estornado
-                            ? "Pix estornado"
-                            : d.status_pagamento === "local"
-                              ? "No local"
-                              : d.status_pagamento === "mensalista"
-                                ? "Mensalista"
-                                : "Não havia pago"}
+                          : d.credito_gerado
+                            ? d.credito_status === "utilizado"
+                              ? "Crédito utilizado"
+                              : "Crédito próx. jogo"
+                            : d.tem_pix_estornado
+                              ? "Pix estornado"
+                              : d.status_pagamento === "local"
+                                ? "No local"
+                                : d.status_pagamento === "mensalista"
+                                  ? "Mensalista"
+                                  : "Não havia pago"}
                       </span>
                     </li>
                   );

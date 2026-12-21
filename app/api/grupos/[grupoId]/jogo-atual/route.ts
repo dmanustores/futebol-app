@@ -1,6 +1,9 @@
 import { connection } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
-import { selecionarDesistentesLista } from "@/src/domain/desistencias";
+import {
+  resolverStatusFinanceiroDesistente,
+  selecionarDesistentesLista,
+} from "@/src/domain/desistencias";
 import {
   ordenarFilaSuplentes,
   podeJogadorCancelar,
@@ -19,7 +22,10 @@ import {
 import { ehMesmoDiaNoFuso, obterPartesNoFuso } from "@/src/domain/tempo";
 import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { obterHorariosSaidaInscricoes } from "@/src/server/desistencias";
+import {
+  obterHorariosSaidaInscricoes,
+  obterStatusFinanceiroDesistentes,
+} from "@/src/server/desistencias";
 import {
   construirContextoPermissaoGrupo as construirCtxPermissao,
   exigirPermissaoGrupo,
@@ -220,14 +226,20 @@ export async function GET(
     const idsSaida = todas
       .filter((i) => i.situacao === "cancelada" || i.situacao === "removida_adm")
       .map((i) => i.id);
-    const horariosSaida = await obterHorariosSaidaInscricoes(idsSaida);
+    const [horariosSaida, statusFinDesistentes] = await Promise.all([
+      obterHorariosSaidaInscricoes(idsSaida),
+      obterStatusFinanceiroDesistentes(idsSaida),
+    ]);
     const desistentesLista = selecionarDesistentesLista(
       todas.map((i, idx) => ({
         ...i,
         criado_em: inscricoes?.[idx]?.criado_em ?? null,
       })),
       horariosSaida,
-    );
+    ).map((d) => ({
+      ...d,
+      ...resolverStatusFinanceiroDesistente(d, statusFinDesistentes.get(d.id)),
+    }));
 
     const ativasNormalizadas = [...titularesLista, ...suplentesLista];
     const minhaInscricao = membro
@@ -257,6 +269,9 @@ export async function GET(
         forma_pagamento: null,
         status_pagamento: null,
         prazo_pagamento: null,
+        pix_estornado: false,
+        credito_gerado: false,
+        credito_status: null,
       };
     };
 

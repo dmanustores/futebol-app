@@ -1,7 +1,9 @@
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { podeJogadorCancelar } from "@/src/domain/inscricao";
+import { obterMembroDestinoCredito } from "@/src/domain/pagamento";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { executarEmBackground } from "@/src/server/background";
+import { concederCreditoEstornoInscricao } from "@/src/server/creditos";
 import { getDb } from "@/src/server/db";
 import {
   construirContextoPermissaoGrupo,
@@ -34,15 +36,18 @@ export async function DELETE(
   const db = getDb();
 
   let estornarPagamento = false;
+  let gerarCredito = false;
   let motivoEstorno = "";
   try {
     const texto = await request.text();
     if (texto.trim()) {
       const body = JSON.parse(texto) as {
         estornarPagamento?: unknown;
+        gerarCredito?: unknown;
         motivoEstorno?: unknown;
       };
       estornarPagamento = body.estornarPagamento === true;
+      gerarCredito = body.gerarCredito === true;
       motivoEstorno =
         typeof body.motivoEstorno === "string" ? body.motivoEstorno.trim() : "";
     }
@@ -52,7 +57,7 @@ export async function DELETE(
 
   const { data: jogo, error: erroJogo } = await db
     .from("jogos")
-    .select("id, grupo_id, data_hora, status, grupos!inner(fuso, config)")
+    .select("id, grupo_id, data_hora, valor, status, grupos!inner(fuso, config)")
     .eq("id", jogoId)
     .maybeSingle();
 
@@ -132,6 +137,7 @@ export async function DELETE(
     ((pagamentosAtivos && pagamentosAtivos.length > 0) ||
       inscricao.status_pagamento === "pago");
 
+  let creditoGeradoId: string | null = null;
   if (temPixPago) {
     if (!ehAdm || !podeEstornar) {
       return jsonErro(
@@ -148,6 +154,15 @@ export async function DELETE(
       );
     }
 
+    const membroDestinoCreditoId = obterMembroDestinoCredito(inscricao);
+    if (gerarCredito && !membroDestinoCreditoId) {
+      return jsonErro(
+        "Não há membro vinculado a esta inscrição para receber o crédito.",
+        400,
+        "membro_sem_vinculo_credito",
+      );
+    }
+
     const motivoFinal = motivoEstorno || "Remoção da lista pelo ADM";
     if (pagamentosAtivos && pagamentosAtivos.length > 0) {
       const idsPag = pagamentosAtivos.map((p) => p.id);
@@ -157,10 +172,40 @@ export async function DELETE(
           estornado: true,
           motivo_estorno: motivoFinal,
         })
-        .in("id", idsPag);
+        .in("id", idsPag)
+        .eq("estornado", false);
 
       if (erroEstorno) return jsonErro("falha_banco", 500);
+    }
 
+    if (gerarCredito && membroDestinoCreditoId) {
+      const valorCredito =
+        pagamentosAtivos && pagamentosAtivos.length > 0
+          ? pagamentosAtivos.reduce((acc, p) => acc + Number(p.valor), 0)
+          : Number(jogo.valor ?? 0);
+      const resCredito = await concederCreditoEstornoInscricao({
+        grupoId: jogo.grupo_id,
+        membroId: membroDestinoCreditoId,
+        jogoId: jogo.id,
+        inscricaoId: inscricao.id,
+        valor: valorCredito,
+        motivo: motivoFinal,
+        criadoPorUsuarioId: auth.dados.usuario.id,
+      });
+
+      if (!resCredito.ok && resCredito.motivo !== "ja_existente") {
+        return jsonErro(
+          "Pagamento estornado, mas não foi possível gerar o crédito do jogador.",
+          500,
+          "falha_credito",
+        );
+      }
+      if (resCredito.ok) {
+        creditoGeradoId = resCredito.creditoId;
+      }
+    }
+
+    if (pagamentosAtivos && pagamentosAtivos.length > 0) {
       await executarEmBackground("ESTORNO_REMOCAO_INSCRICAO", async () => {
         await Promise.all(
           pagamentosAtivos.map((pag) =>
@@ -175,6 +220,11 @@ export async function DELETE(
                 estornado: true,
                 valor: Number(pag.valor),
                 motivo_estorno: motivoFinal,
+                gerou_credito: Boolean(creditoGeradoId),
+                credito_id: creditoGeradoId,
+                credito_membro_id: creditoGeradoId
+                  ? membroDestinoCreditoId
+                  : null,
               },
             }),
           ),
@@ -265,6 +315,8 @@ export async function DELETE(
     promovidos,
     estornado: temPixPago,
     creditoDevolvido,
+    creditoGerado: Boolean(creditoGeradoId),
+    creditoId: creditoGeradoId,
   });
   } catch (err) {
     return jsonErro("erro_interno", 500, "erro_interno", err);

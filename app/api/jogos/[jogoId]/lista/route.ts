@@ -1,9 +1,15 @@
 import { connection } from "next/server";
-import { selecionarDesistentesLista } from "@/src/domain/desistencias";
+import {
+  resolverStatusFinanceiroDesistente,
+  selecionarDesistentesLista,
+} from "@/src/domain/desistencias";
 import { ordenarFilaSuplentes } from "@/src/domain/inscricao";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { obterHorariosSaidaInscricoes } from "@/src/server/desistencias";
+import {
+  obterHorariosSaidaInscricoes,
+  obterStatusFinanceiroDesistentes,
+} from "@/src/server/desistencias";
 import {
   construirContextoPermissaoGrupo,
   exigirSessao,
@@ -94,7 +100,7 @@ export async function GET(
   const { data: inscricoes, error: erroLista } = await db
     .from("inscricoes")
     .select(
-      "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
+      "id, membro_id, eh_convidado, convidado_nome, convidado_por_membro_id, credito_utilizado_id, tipo, ordem, posicao, situacao, forma_pagamento, status_pagamento, prazo_pagamento, promovido_em, com_advertencia, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome)), convidado_por:membros!inscricoes_convidado_por_membro_id_fkey(apelido)",
     )
     .eq("jogo_id", jogoId)
     .in("situacao", [
@@ -127,6 +133,7 @@ export async function GET(
       eh_convidado: ehConvidado,
       convidado_por_membro_id: item.convidado_por_membro_id ?? null,
       convidado_por_apelido: convPor?.apelido ?? null,
+      pago_com_credito: Boolean(item.credito_utilizado_id),
       tipo: item.tipo,
       ordem: item.ordem,
       posicao: item.posicao,
@@ -161,6 +168,9 @@ export async function GET(
       forma_pagamento: null,
       status_pagamento: null,
       prazo_pagamento: null,
+      pix_estornado: false,
+      credito_gerado: false,
+      credito_status: null,
     };
   };
 
@@ -177,14 +187,22 @@ export async function GET(
   const idsSaida = todas
     .filter((i) => i.situacao === "cancelada" || i.situacao === "removida_adm")
     .map((i) => i.id);
-  const horariosSaida = await obterHorariosSaidaInscricoes(idsSaida);
+  const [horariosSaida, statusFinDesistentes] = await Promise.all([
+    obterHorariosSaidaInscricoes(idsSaida),
+    obterStatusFinanceiroDesistentes(idsSaida),
+  ]);
   const desistentes = selecionarDesistentesLista(
     todas.map((i, idx) => ({
       ...i,
       criado_em: inscricoes?.[idx]?.criado_em ?? null,
     })),
     horariosSaida,
-  ).map(sanitizarItemLista);
+  )
+    .map((d) => ({
+      ...d,
+      ...resolverStatusFinanceiroDesistente(d, statusFinDesistentes.get(d.id)),
+    }))
+    .map(sanitizarItemLista);
 
   const ativasNormalizadas = [...titulares, ...suplentes];
   const minhaInscricao = meuMembroId

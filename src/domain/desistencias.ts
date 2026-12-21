@@ -55,3 +55,44 @@ export function selecionarDesistentesLista<T extends InscricaoParaDesistencia>(
 
   return Array.from(porChave.values());
 }
+
+export interface StatusFinanceiroDesistenteFonte {
+  pixEstornado: boolean;
+  pixAtivo: boolean;
+  creditoGerado: boolean;
+  creditoStatus: "disponivel" | "utilizado" | null;
+}
+
+export interface StatusFinanceiroDesistenteResolvido {
+  pix_estornado: boolean;
+  credito_gerado: boolean;
+  credito_status: "disponivel" | "utilizado" | null;
+}
+
+/**
+ * Resolve o status de estorno e crédito gerado de uma inscrição que saiu da lista
+ * para exibição transparente em `/lista` e `/gestao/financeiro`.
+ */
+export function resolverStatusFinanceiroDesistente(
+  item: {
+    situacao: string;
+    status_pagamento: string | null;
+    pago_com_credito?: boolean;
+  },
+  fin?: StatusFinanceiroDesistenteFonte,
+): StatusFinanceiroDesistenteResolvido {
+  const creditoGerado = Boolean(fin?.creditoGerado);
+  const creditoStatus = fin?.creditoStatus ?? null;
+  const pixEstornado =
+    Boolean(fin?.pixEstornado) ||
+    (!fin?.pixAtivo &&
+      item.situacao === "removida_adm" &&
+      item.status_pagamento === "pago" &&
+      !item.pago_com_credito);
+
+  return {
+    pix_estornado: pixEstornado,
+    credito_gerado: creditoGerado,
+    credito_status: creditoStatus,
+  };
+}
