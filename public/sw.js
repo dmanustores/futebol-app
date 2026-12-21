@@ -1,11 +1,14 @@
-const CACHE_OFFLINE = "peneira-offline-v1";
+const CACHE_OFFLINE = "peneira-offline-v2";
 const URL_OFFLINE = "/offline.html";
+const ASSETS_OFFLINE = [URL_OFFLINE, "/logo-peneira.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_OFFLINE)
-      .then((cache) => cache.add(new Request(URL_OFFLINE, { cache: "reload" })))
+      .then((cache) =>
+        cache.addAll(ASSETS_OFFLINE.map((url) => new Request(url, { cache: "reload" }))),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -26,14 +29,30 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return;
+  const url = new URL(event.request.url);
 
-  event.respondWith(
-    fetch(event.request).catch(async () => {
-      const cache = await caches.open(CACHE_OFFLINE);
-      return (await cache.match(URL_OFFLINE)) || Response.error();
-    }),
-  );
+  // Deixa pings de verificação de conectividade passarem direto para a rede
+  if (url.searchParams.has("ping-rede")) return;
+
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request).catch(async () => {
+        const cache = await caches.open(CACHE_OFFLINE);
+        return (await cache.match(URL_OFFLINE)) || Response.error();
+      }),
+    );
+    return;
+  }
+
+  // Garante o carregamento dos assets da tela offline mesmo sem internet
+  if (url.origin === self.location.origin && ASSETS_OFFLINE.includes(url.pathname)) {
+    event.respondWith(
+      fetch(event.request).catch(async () => {
+        const cache = await caches.open(CACHE_OFFLINE);
+        return (await cache.match(url.pathname)) || Response.error();
+      }),
+    );
+  }
 });
 
 self.addEventListener("push", (event) => {

@@ -2,80 +2,384 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#021849" />
     <title>Sem conexão · Peneira FC</title>
+    <script>
+      (function () {
+        try {
+          var salvo = window.localStorage.getItem("peneira_fc_theme");
+          var prefereEscuro =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var usarDark = salvo ? salvo === "dark" : prefereEscuro;
+          if (usarDark) {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
     <style>
       :root {
-        --bg: #f4f7fc;
+        --bg: #e8eef7;
         --card: #ffffff;
-        --border: #e2e8f0;
+        --card-soft: #f4f7fc;
+        --border: #cbd5e1;
+        --border-soft: #e2e8f0;
         --text: #1a1a2e;
-        --muted: #5a6270;
+        --muted: #475569;
         --brand: #0066e6;
         --brand-hover: #0052bd;
+        --brand-soft: rgba(0, 102, 230, 0.08);
+        --pitch-bg: #eef5f0;
+        --pitch-stripe: rgba(22, 163, 74, 0.06);
+        --pitch-line: rgba(22, 163, 74, 0.28);
+        --pitch-out: rgba(217, 119, 6, 0.12);
+        --pitch-out-text: #92400e;
+        --warn-bg: rgba(217, 119, 6, 0.12);
+        --warn-border: rgba(217, 119, 6, 0.3);
+        --warn-text: #92400e;
+        --ok-bg: rgba(22, 163, 74, 0.12);
+        --ok-border: rgba(22, 163, 74, 0.3);
+        --ok-text: #15803d;
+        --shadow: 0 18px 42px rgba(0, 0, 0, 0.08);
+        color-scheme: light;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #040b18;
-          --card: #0d1e3d;
-          --border: #1e3a6e;
-          --text: #f1f5f9;
-          --muted: #9fb3d1;
-        }
+
+      html.dark {
+        --bg: #040b18;
+        --card: #0d1e3d;
+        --card-soft: #0a1833;
+        --border: #1e3a6e;
+        --border-soft: #1a3361;
+        --text: #f1f5f9;
+        --muted: #9fb3d1;
+        --brand: #0066e6;
+        --brand-hover: #1a78f0;
+        --brand-soft: rgba(56, 198, 255, 0.12);
+        --pitch-bg: #071b24;
+        --pitch-stripe: rgba(34, 197, 94, 0.06);
+        --pitch-line: rgba(148, 163, 184, 0.28);
+        --pitch-out: rgba(245, 158, 11, 0.14);
+        --pitch-out-text: #fde68a;
+        --warn-bg: rgba(245, 158, 11, 0.14);
+        --warn-border: rgba(245, 158, 11, 0.32);
+        --warn-text: #fbbf24;
+        --ok-bg: rgba(34, 197, 94, 0.14);
+        --ok-border: rgba(34, 197, 94, 0.32);
+        --ok-text: #4ade80;
+        --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        color-scheme: dark;
       }
+
       * {
         box-sizing: border-box;
       }
+
       body {
         margin: 0;
         min-height: 100dvh;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 24px 16px;
-        background: var(--bg);
+        padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+        background-color: var(--bg);
         color: var(--text);
         font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
+        position: relative;
+        overflow-x: hidden;
       }
-      .card {
+
+      .campo-fundo {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.45;
+        z-index: 0;
+        overflow: hidden;
+      }
+
+      .campo-fundo svg {
         width: 100%;
-        max-width: 380px;
-        border-radius: 20px;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .card {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 416px;
+        border-radius: 22px;
         border: 1px solid var(--border);
         background: var(--card);
-        padding: 28px 24px;
-        text-align: center;
-        box-shadow: 0 10px 30px rgba(2, 24, 73, 0.08);
+        padding: 20px;
+        box-shadow: var(--shadow);
       }
-      .badge {
-        display: inline-flex;
+
+      .topo {
+        display: flex;
         align-items: center;
-        justify-content: center;
-        width: 52px;
-        height: 52px;
-        border-radius: 16px;
-        background: linear-gradient(135deg, #021849, #0066e6);
-        color: #ffffff;
-        font-weight: 800;
-        font-size: 18px;
-        margin-bottom: 16px;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
       }
-      h1 {
-        margin: 0 0 8px;
-        font-size: 19px;
+
+      .marca {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .logo {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        object-fit: cover;
+        background: #021849;
+        border: 1px solid var(--border-soft);
+        flex-shrink: 0;
+      }
+
+      .marca-nome {
+        font-size: 15px;
         font-weight: 800;
         letter-spacing: -0.01em;
+        line-height: 1.2;
       }
-      p {
-        margin: 0 0 22px;
-        font-size: 14px;
+
+      .marca-sub {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid var(--warn-border);
+        background: var(--warn-bg);
+        color: var(--warn-text);
+        white-space: nowrap;
+      }
+
+      .pill.online {
+        border-color: var(--ok-border);
+        background: var(--ok-bg);
+        color: var(--ok-text);
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: currentColor;
+      }
+
+      /* Palco animado: campo de futebol e bola saindo pela linha lateral */
+      .palco-campo {
+        position: relative;
+        height: 108px;
+        padding: 12px;
+        border-radius: 16px;
+        border: 1px solid var(--border-soft);
+        background:
+          repeating-linear-gradient(
+            90deg,
+            var(--pitch-bg) 0px,
+            var(--pitch-bg) 28px,
+            var(--pitch-stripe) 28px,
+            var(--pitch-stripe) 56px
+          );
+        overflow: hidden;
+        margin-bottom: 16px;
+      }
+
+      .palco-campo .linha-lateral {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 88px;
+        width: 2px;
+        background: var(--pitch-line);
+      }
+
+      .palco-campo .zona-fora {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        width: 88px;
+        padding: 12px 10px;
+        background: var(--pitch-out);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+
+      .palco-campo .etiqueta-fora {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--pitch-out-text);
+      }
+
+      .palco-campo .circulo-meio {
+        position: absolute;
+        left: -26px;
+        top: 50%;
+        width: 68px;
+        height: 68px;
+        transform: translateY(-50%);
+        border-radius: 999px;
+        border: 2px solid var(--pitch-line);
+      }
+
+      .sombra-bola {
+        position: absolute;
+        bottom: 22px;
+        left: 24px;
+        width: 30px;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.22);
+        animation: sombra-sair 3.2s cubic-bezier(0.35, 0.05, 0.45, 0.95) infinite;
+      }
+
+      .bola-fora {
+        position: absolute;
+        bottom: 26px;
+        left: 22px;
+        width: 34px;
+        height: 34px;
+        animation: bola-sair 3.2s cubic-bezier(0.35, 0.05, 0.45, 0.95) infinite;
+      }
+
+      .bola-fora svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      @keyframes bola-sair {
+        0% {
+          transform: translate(0, 0) rotate(0deg);
+          opacity: 1;
+        }
+        25% {
+          transform: translate(86px, -24px) rotate(120deg);
+          opacity: 1;
+        }
+        50% {
+          transform: translate(175px, 0) rotate(240deg);
+          opacity: 1;
+        }
+        72% {
+          transform: translate(260px, -12px) rotate(360deg);
+          opacity: 1;
+        }
+        88% {
+          transform: translate(318px, 2px) rotate(430deg);
+          opacity: 0.35;
+        }
+        100% {
+          transform: translate(318px, 2px) rotate(430deg);
+          opacity: 0;
+        }
+      }
+
+      @keyframes sombra-sair {
+        0% {
+          transform: translateX(0) scale(1);
+          opacity: 0.65;
+        }
+        25% {
+          transform: translateX(86px) scale(0.75);
+          opacity: 0.35;
+        }
+        50% {
+          transform: translateX(175px) scale(1);
+          opacity: 0.65;
+        }
+        72% {
+          transform: translateX(260px) scale(0.8);
+          opacity: 0.4;
+        }
+        88%,
+        100% {
+          transform: translateX(318px) scale(0.7);
+          opacity: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .bola-fora,
+        .sombra-bola {
+          animation: none;
+          transform: translateX(262px);
+        }
+      }
+
+      h1 {
+        margin: 0 0 6px;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .descricao {
+        margin: 0 0 14px;
+        font-size: 13.5px;
         line-height: 1.5;
         color: var(--muted);
       }
-      button {
+
+      .painel-info {
+        border: 1px solid var(--border-soft);
+        background: var(--card-soft);
+        border-radius: 14px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        display: grid;
+        gap: 8px;
+      }
+
+      .linha-info {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12.5px;
+      }
+
+      .linha-label {
+        color: var(--muted);
+        flex-shrink: 0;
+      }
+
+      .linha-valor {
+        font-weight: 700;
+        text-align: right;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .acoes {
+        display: grid;
+        gap: 10px;
+      }
+
+      .btn-primario {
         width: 100%;
-        min-height: 48px;
+        min-height: 46px;
         border: 0;
         border-radius: 12px;
         background: var(--brand);
@@ -83,50 +387,353 @@
         font-size: 14px;
         font-weight: 700;
         cursor: pointer;
-        transition: background-color 150ms ease, transform 120ms ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: background-color 150ms ease, transform 120ms ease, opacity 150ms ease;
       }
-      button:active {
-        transform: scale(0.98);
-      }
-      button:hover {
+
+      .btn-primario:hover {
         background: var(--brand-hover);
       }
-      .status {
-        margin-top: 14px;
+
+      .btn-primario:active {
+        transform: scale(0.985);
+      }
+
+      .btn-primario:disabled {
+        opacity: 0.72;
+        cursor: wait;
+      }
+
+      .acoes-secundarias {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .btn-secundario {
+        min-height: 40px;
+        border-radius: 11px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 150ms ease;
+      }
+
+      .btn-secundario:hover {
+        background: var(--brand-soft);
+      }
+
+      .feedback {
+        margin: 12px 0 0;
         font-size: 12px;
+        line-height: 1.45;
         color: var(--muted);
+        text-align: center;
+        min-height: 18px;
+      }
+
+      .dicas {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border-soft);
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      .dicas strong {
+        color: var(--text);
+      }
+
+      .dicas ul {
+        margin: 5px 0 0;
+        padding-left: 18px;
+        display: grid;
+        gap: 3px;
+      }
+
+      .spinner {
+        width: 15px;
+        height: 15px;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-top-color: #ffffff;
+        border-radius: 999px;
+        animation: girar 0.75s linear infinite;
+        display: none;
+      }
+
+      .carregando .spinner {
+        display: inline-block;
+      }
+
+      @keyframes girar {
+        to {
+          transform: rotate(360deg);
+        }
       }
     </style>
   </head>
   <body>
+    <div class="campo-fundo" aria-hidden="true">
+      <svg viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice" fill="none">
+        <rect x="40" y="40" width="720" height="1120" stroke="var(--pitch-line)" stroke-width="3" />
+        <line x1="40" y1="600" x2="760" y2="600" stroke="var(--pitch-line)" stroke-width="3" />
+        <circle cx="400" cy="600" r="110" stroke="var(--pitch-line)" stroke-width="3" />
+        <circle cx="400" cy="600" r="6" fill="var(--pitch-line)" />
+        <rect x="200" y="40" width="400" height="165" stroke="var(--pitch-line)" stroke-width="3" />
+        <rect x="200" y="995" width="400" height="165" stroke="var(--pitch-line)" stroke-width="3" />
+      </svg>
+    </div>
+
     <main class="card">
-      <div class="badge" aria-hidden="true">PF</div>
-      <h1>Você está sem internet</h1>
-      <p>
-        A conexão caiu durante a troca de rede. Assim que o sinal voltar, a página recarrega sozinha ou você pode tentar agora.
+      <header class="topo">
+        <div class="marca">
+          <img
+            src="/logo-peneira.png"
+            alt="Logo Peneira FC"
+            class="logo"
+            onerror="this.style.display='none'"
+          />
+          <div>
+            <div class="marca-nome">Peneira FC</div>
+            <div class="marca-sub">Modo offline</div>
+          </div>
+        </div>
+        <span class="pill" id="pill-status">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="pill-texto">Sem internet</span>
+        </span>
+      </header>
+
+      <div class="palco-campo" aria-hidden="true">
+        <div class="circulo-meio"></div>
+        <div class="linha-lateral"></div>
+        <div class="zona-fora">
+          <span class="etiqueta-fora">Bola fora</span>
+        </div>
+        <div class="sombra-bola"></div>
+        <div class="bola-fora">
+          <svg viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="29" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+            <polygon points="32,17 43,25 39,38 25,38 21,25" fill="#0f172a" />
+            <path
+              d="M32 17V3M43 25L57 20M39 38L49 52M25 38L15 52M21 25L7 20"
+              stroke="#0f172a"
+              stroke-width="2.6"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+      </div>
+
+      <h1>Jogo paralisado — sem sinal</h1>
+      <p class="descricao">
+        A bola saiu pela lateral durante a troca de rede (Wi-Fi ↔ 4G/5G). Assim que a conexão voltar, a partida continua sozinha.
       </p>
-      <button type="button" id="btn-recarregar">Tentar novamente</button>
-      <p class="status" id="status-rede">Aguardando conexão...</p>
+
+      <section class="painel-info" aria-label="Detalhes da tentativa">
+        <div class="linha-info">
+          <span class="linha-label">Página</span>
+          <span class="linha-valor" id="info-pagina">—</span>
+        </div>
+        <div class="linha-info">
+          <span class="linha-label">Sinal do aparelho</span>
+          <span class="linha-valor" id="info-sinal">Verificando...</span>
+        </div>
+        <div class="linha-info">
+          <span class="linha-label">Última tentativa</span>
+          <span class="linha-valor" id="info-hora">—</span>
+        </div>
+      </section>
+
+      <div class="acoes">
+        <button type="button" class="btn-primario" id="btn-recarregar">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="btn-texto">Tentar reconectar</span>
+        </button>
+
+        <div class="acoes-secundarias">
+          <button type="button" class="btn-secundario" id="btn-voltar">Voltar</button>
+          <a href="/inicio" class="btn-secundario" id="btn-inicio">Ir para Início</a>
+        </div>
+      </div>
+
+      <p class="feedback" id="status-rede">Aguardando retorno da conexão...</p>
+
+      <aside class="dicas">
+        <strong>Se demorar para voltar:</strong>
+        <ul>
+          <li>Aguarde alguns segundos após trocar de Wi-Fi para 5G/4G.</li>
+          <li>Se o ícone mostrar sinal mas não abrir, ative e desative o Modo Avião.</li>
+        </ul>
+      </aside>
     </main>
+
     <script>
       (function () {
         var btn = document.getElementById("btn-recarregar");
+        var btnTexto = document.getElementById("btn-texto");
+        var btnVoltar = document.getElementById("btn-voltar");
         var status = document.getElementById("status-rede");
+        var pill = document.getElementById("pill-status");
+        var pillTexto = document.getElementById("pill-texto");
+        var infoPagina = document.getElementById("info-pagina");
+        var infoSinal = document.getElementById("info-sinal");
+        var infoHora = document.getElementById("info-hora");
+        var checando = false;
 
-        function tentarRecarregar() {
-          if (status) status.textContent = "Reconectando...";
-          window.location.reload();
+        var nomesRotas = {
+          "/inicio": "Início",
+          "/lista": "Lista do jogo",
+          "/minha-inscricao": "Minha inscrição",
+          "/times": "Times",
+          "/partidas": "Partidas",
+          "/ranking": "Ranking",
+          "/historico": "Histórico",
+          "/perfil": "Meu perfil",
+          "/gestao": "Gestão do grupo",
+          "/gestao/pendentes": "Aprovações pendentes",
+          "/gestao/membros": "Membros",
+          "/gestao/financeiro": "Financeiro",
+          "/gestao/sorteio": "Sorteio",
+          "/gestao/presenca": "Presença",
+          "/gestao/configuracoes": "Configurações",
+          "/gestao/logs": "Logs",
+          "/superadmin": "Superadmin"
+        };
+
+        function horaAtual() {
+          return new Date().toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          });
         }
 
+        function atualizarInfoPainel() {
+          var caminho = window.location.pathname || "/";
+          var nome = nomesRotas[caminho];
+          if (infoPagina) {
+            infoPagina.textContent = nome ? nome + " (" + caminho + ")" : caminho;
+          }
+
+          if (infoSinal) {
+            var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            var tipo = conn && conn.effectiveType ? " (" + String(conn.effectiveType).toUpperCase() + ")" : "";
+            infoSinal.textContent = navigator.onLine ? "Rede detectada" + tipo : "Sem rede no aparelho";
+          }
+
+          if (infoHora) {
+            infoHora.textContent = horaAtual();
+          }
+        }
+
+        function definirEstadoBotao(carregando) {
+          checando = carregando;
+          if (!btn) return;
+          btn.disabled = carregando;
+          btn.classList.toggle("carregando", carregando);
+          if (btnTexto) {
+            btnTexto.textContent = carregando ? "Testando conexão..." : "Tentar reconectar";
+          }
+        }
+
+        function marcarOnline() {
+          if (pill) pill.classList.add("online");
+          if (pillTexto) pillTexto.textContent = "Conectado";
+          if (status) status.textContent = "Conexão restabelecida! Abrindo página...";
+        }
+
+        function testarERecarregar(destino) {
+          if (checando) return;
+          definirEstadoBotao(true);
+          if (infoHora) infoHora.textContent = horaAtual();
+          if (status) status.textContent = "Verificando acesso ao servidor...";
+
+          var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          var timer = controller
+            ? window.setTimeout(function () {
+                controller.abort();
+              }, 4500)
+            : null;
+
+          fetch("/manifest.webmanifest?ping-rede=" + Date.now(), {
+            method: "GET",
+            cache: "no-store",
+            signal: controller ? controller.signal : undefined
+          })
+            .then(function (resp) {
+              if (timer) window.clearTimeout(timer);
+              if (!resp.ok) throw new Error("http_" + resp.status);
+              marcarOnline();
+              window.setTimeout(function () {
+                if (destino) {
+                  window.location.assign(destino);
+                } else {
+                  window.location.reload();
+                }
+              }, 250);
+            })
+            .catch(function () {
+              if (timer) window.clearTimeout(timer);
+              definirEstadoBotao(false);
+              atualizarInfoPainel();
+              if (pill) pill.classList.remove("online");
+              if (pillTexto) pillTexto.textContent = "Sem internet";
+              if (status) {
+                status.textContent =
+                  "Ainda sem resposta do servidor às " + horaAtual() + ". Tente novamente em instantes.";
+              }
+            });
+        }
+
+        atualizarInfoPainel();
+
         if (btn) {
-          btn.addEventListener("click", tentarRecarregar);
+          btn.addEventListener("click", function () {
+            testarERecarregar();
+          });
+        }
+
+        if (btnVoltar) {
+          if (window.history.length <= 1) {
+            btnVoltar.disabled = true;
+            btnVoltar.style.opacity = "0.5";
+          } else {
+            btnVoltar.addEventListener("click", function () {
+              window.history.back();
+            });
+          }
+        }
+
+        var btnInicio = document.getElementById("btn-inicio");
+        if (btnInicio) {
+          btnInicio.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            testarERecarregar("/inicio");
+          });
         }
 
         window.addEventListener("online", function () {
-          if (status) status.textContent = "Conexão restabelecida! Abrindo...";
-          window.setTimeout(function () {
-            window.location.reload();
-          }, 350);
+          atualizarInfoPainel();
+          testarERecarregar();
+        });
+
+        window.addEventListener("offline", function () {
+          atualizarInfoPainel();
+          if (pill) pill.classList.remove("online");
+          if (pillTexto) pillTexto.textContent = "Sem internet";
+          if (status) status.textContent = "Aguardando retorno da conexão...";
         });
       })();
     </script>
