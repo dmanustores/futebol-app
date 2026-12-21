@@ -125,6 +125,10 @@ interface GrupoDadosFieldsProps {
   idPrefixo: string;
   secao?: SecaoCamposGrupo;
   mercadoPagoSlot?: ReactNode;
+  suplentesSlot?: ReactNode;
+  podeEditarLista?: boolean;
+  podeEditarPartida?: boolean;
+  partidaEmAndamento?: boolean;
 }
 
 export function GrupoDadosFields({
@@ -134,6 +138,10 @@ export function GrupoDadosFields({
   idPrefixo,
   secao = "todos",
   mercadoPagoSlot,
+  suplentesSlot,
+  podeEditarLista = true,
+  podeEditarPartida = true,
+  partidaEmAndamento = false,
 }: GrupoDadosFieldsProps) {
   const [mapaAberto, setMapaAberto] = useState(false);
   const [acordeoes, setAcordeoes] = useState<Record<string, boolean>>({});
@@ -444,29 +452,34 @@ export function GrupoDadosFields({
   const blocoDadosFinanceiros = (
     <>
       <div className="sm:col-span-2">
-        <span className="block text-xs font-semibold text-[#1a1a2e]">
-          Formas de pagamento aceitas pelo grupo *
-        </span>
-        <p className="mb-2 text-[11px] text-[#5a6270]">
-          Sem taxa no app (comprovação manual ou acerto no local).
-        </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="mb-1.5 flex items-baseline justify-between gap-2">
+          <span className="text-xs font-semibold text-[#1a1a2e]">
+            Formas de pagamento (Taxa 0% no app) *
+          </span>
+          <span className="text-[11px] text-[#5a6270]">
+            Manual ou no local
+          </span>
+        </div>
+        <div className="divide-y divide-[#e2e8f0] overflow-hidden rounded-xl border border-[#e2e8f0] bg-[#f8fafc] dark:divide-[#1e3a6e] dark:border-[#1e3a6e] dark:bg-[#0b1e42]">
           {(
             [
               {
                 id: "pix",
                 label: "Pix manual",
-                desc: "Taxa 0% · com comprovante",
+                desc: "Com comprovante",
+                taxa: "Taxa 0%",
               },
               {
                 id: "dinheiro",
                 label: "Dinheiro no local",
-                desc: "Taxa 0% · pago na hora",
+                desc: "Pago na hora",
+                taxa: "Taxa 0%",
               },
               {
                 id: "cartao",
                 label: "Cartão no local",
-                desc: "Taxa 0% no app · pago na hora",
+                desc: "Pago na hora",
+                taxa: "Taxa 0% no app",
               },
             ] as const
           ).map((op) => {
@@ -486,26 +499,31 @@ export function GrupoDadosFields({
             return (
               <label
                 key={op.id}
-                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
+                className={`flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 transition ${
                   marcado
-                    ? "border-[#0066e6] bg-[#e8f4ff]/60"
-                    : "border-[#e2e8f0] bg-[#f8fafc] hover:border-[#cbd5e1]"
+                    ? "bg-[#e8f4ff]/70 dark:bg-[#0d224a]"
+                    : "hover:bg-white/60 dark:hover:bg-[#0f2550]/60"
                 } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
               >
-                <input
-                  type="checkbox"
-                  checked={marcado}
-                  disabled={disabled || unicaAtiva}
-                  onChange={alternar}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#0066e6]"
-                />
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold text-[#1a1a2e]">
-                    {op.label}
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={marcado}
+                    disabled={disabled || unicaAtiva}
+                    onChange={alternar}
+                    className="h-4 w-4 shrink-0 accent-[#0066e6]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+                      {op.label}
+                    </span>
+                    <span className="block text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
+                      {op.desc}
+                    </span>
                   </span>
-                  <span className="block text-[11px] text-[#5a6270]">
-                    {op.desc}
-                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  {op.taxa}
                 </span>
               </label>
             );
@@ -513,11 +531,7 @@ export function GrupoDadosFields({
         </div>
       </div>
 
-      {mercadoPagoSlot && (
-        <div className="sm:col-span-2">{mercadoPagoSlot}</div>
-      )}
-
-      <div className={`sm:col-span-2 ${mercadoPagoSlot ? "border-t border-[#e2e8f0] pt-3.5 dark:border-[#1c3259]" : ""}`}>
+      <div className="sm:col-span-2">
         <label
           htmlFor={`${idPrefixo}-chave-pix`}
           className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
@@ -574,6 +588,10 @@ export function GrupoDadosFields({
           </div>
         );
       })()}
+
+      {mercadoPagoSlot && (
+        <div className="sm:col-span-2">{mercadoPagoSlot}</div>
+      )}
     </>
   );
 
@@ -819,6 +837,129 @@ export function GrupoDadosFields({
   const badgeFinanceiro = aceitaPix ? "3 itens" : "2 itens";
   const badgeTimes = "3 itens";
   const badgeHorariosLista = "3 itens";
+  const badgePartida = "4 itens";
+
+  const blocoRegrasPartida = (
+    <>
+      <div className="flex flex-col justify-end">
+        <label
+          htmlFor={`${idPrefixo}-tempo-partida`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Tempo de partida (min)
+        </label>
+        <CampoNumeroEditavel
+          id={`${idPrefixo}-tempo-partida`}
+          valor={valores.tempo_partida_minutos ?? 10}
+          padrao={10}
+          min={1}
+          max={60}
+          disabled={disabled}
+          onChangeNumero={(n) => atualizar("tempo_partida_minutos", n)}
+        />
+      </div>
+
+      <div className="flex flex-col justify-end">
+        <label
+          htmlFor={`${idPrefixo}-limite-gols`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Limite de gols (vazio = só tempo)
+        </label>
+        <input
+          id={`${idPrefixo}-limite-gols`}
+          type="number"
+          min={0}
+          max={20}
+          disabled={disabled}
+          placeholder="Ex.: 2"
+          value={valores.limite_gols ?? ""}
+          onChange={(e) =>
+            atualizar(
+              "limite_gols",
+              e.target.value === "" || Number(e.target.value) <= 0
+                ? null
+                : Math.min(20, Number(e.target.value)),
+            )
+          }
+          className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        />
+      </div>
+
+      <div className="sm:col-span-2">
+        <label
+          htmlFor={`${idPrefixo}-regra-empate`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Em caso de empate na partida
+        </label>
+        <select
+          id={`${idPrefixo}-regra-empate`}
+          disabled={disabled}
+          value={
+            (valores.quantidade_times ?? 3) < 4 &&
+            valores.regra_empate === "saem_os_dois"
+              ? "sai_quem_estava_ganhando"
+              : (valores.regra_empate ?? "sai_quem_estava_ganhando")
+          }
+          onChange={(e) =>
+            atualizar(
+              "regra_empate",
+              e.target.value as
+                | "sai_quem_estava_ganhando"
+                | "sai_quem_entrou_por_ultimo"
+                | "saem_os_dois"
+                | "manual",
+            )
+          }
+          className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        >
+          <option value="sai_quem_estava_ganhando">
+            Quem estava ganhando (defensor) sai — desafiante fica
+          </option>
+          <option value="sai_quem_entrou_por_ultimo">
+            Quem entrou por último sai — defensor fica
+          </option>
+          {(valores.quantidade_times ?? 3) === 4 && (
+            <option value="saem_os_dois">
+              Saem os 2 times — entram os 2 de fora (4 times)
+            </option>
+          )}
+          <option value="manual">
+            FISCAL / ADM escolhe manualmente quem sai
+          </option>
+        </select>
+      </div>
+
+      <div className="sm:col-span-2">
+        <label
+          htmlFor={`${idPrefixo}-ordem-inicio`}
+          className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+        >
+          Ordem da 1ª partida do dia
+        </label>
+        <select
+          id={`${idPrefixo}-ordem-inicio`}
+          disabled={disabled}
+          value={valores.ordem_inicio_partidas ?? "sequencial"}
+          onChange={(e) =>
+            atualizar(
+              "ordem_inicio_partidas",
+              e.target.value as "sequencial" | "aleatorio",
+            )
+          }
+          className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
+        >
+          <option value="sequencial">
+            Sequencial — sempre iniciar Time A × Time B
+          </option>
+          <option value="aleatorio">
+            Aleatório — sortear o 1º confronto entre A, B e C
+          </option>
+        </select>
+      </div>
+    </>
+  );
 
   return (
     <>
@@ -958,30 +1099,59 @@ export function GrupoDadosFields({
         </div>
       ) : secao === "lista" ? (
         <div className="space-y-2.5">
-          <AcordeaoConfig
-            titulo="Times, formação e vagas"
-            badge={badgeTimes}
-            aberto={estaAberto("times")}
-            onToggle={() => alternarAcordeao("times")}
-          >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {blocoTimesEVagas}
-            </div>
-          </AcordeaoConfig>
+          {podeEditarLista && (
+            <>
+              <AcordeaoConfig
+                titulo="Times, formação e vagas"
+                badge={badgeTimes}
+                aberto={estaAberto("times")}
+                onToggle={() => alternarAcordeao("times")}
+              >
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {blocoTimesEVagas}
+                </div>
+              </AcordeaoConfig>
 
-          <AcordeaoConfig
-            titulo="Abertura, fechamento e sorteio"
-            badge={badgeHorariosLista}
-            aberto={estaAberto("horarios")}
-            onToggle={() => alternarAcordeao("horarios")}
-            alertaErro={Boolean(
-              erroCampo("hora_fechamento_lista") || erroCampo("hora_sorteio"),
-            )}
-          >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {blocoAberturaESorteio}
-            </div>
-          </AcordeaoConfig>
+              <AcordeaoConfig
+                titulo="Abertura, fechamento e sorteio"
+                badge={badgeHorariosLista}
+                aberto={estaAberto("horarios")}
+                onToggle={() => alternarAcordeao("horarios")}
+                alertaErro={Boolean(
+                  erroCampo("hora_fechamento_lista") || erroCampo("hora_sorteio"),
+                )}
+              >
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {blocoAberturaESorteio}
+                </div>
+              </AcordeaoConfig>
+            </>
+          )}
+
+          {suplentesSlot}
+
+          {podeEditarPartida && (
+            <AcordeaoConfig
+              titulo="Regras da partida"
+              badge={badgePartida}
+              aberto={estaAberto("partida")}
+              onToggle={() => alternarAcordeao("partida")}
+              alertaErro={partidaEmAndamento}
+            >
+              <div className="space-y-3.5">
+                {partidaEmAndamento && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                    Há uma partida ocorrendo agora neste grupo. Alterações nas
+                    regras abaixo valem somente a partir da{" "}
+                    <strong>próxima partida</strong>.
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {blocoRegrasPartida}
+                </div>
+              </div>
+            </AcordeaoConfig>
+          )}
         </div>
       ) : (
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -999,127 +1169,7 @@ export function GrupoDadosFields({
           </>
         )}
 
-        {mostrarPartida && (
-          <>
-        <div className="flex flex-col justify-end">
-          <label
-            htmlFor={`${idPrefixo}-tempo-partida`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Tempo de partida (min)
-          </label>
-          <CampoNumeroEditavel
-            id={`${idPrefixo}-tempo-partida`}
-            valor={valores.tempo_partida_minutos ?? 10}
-            padrao={10}
-            min={1}
-            max={60}
-            disabled={disabled}
-            onChangeNumero={(n) => atualizar("tempo_partida_minutos", n)}
-          />
-        </div>
-
-        <div className="flex flex-col justify-end">
-          <label
-            htmlFor={`${idPrefixo}-limite-gols`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Limite de gols (vazio = só tempo)
-          </label>
-          <input
-            id={`${idPrefixo}-limite-gols`}
-            type="number"
-            min={0}
-            max={20}
-            disabled={disabled}
-            placeholder="Ex.: 2"
-            value={valores.limite_gols ?? ""}
-            onChange={(e) =>
-              atualizar(
-                "limite_gols",
-                e.target.value === "" || Number(e.target.value) <= 0
-                  ? null
-                  : Math.min(20, Number(e.target.value)),
-              )
-            }
-            className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          />
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`${idPrefixo}-regra-empate`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Em caso de empate na partida
-          </label>
-          <select
-            id={`${idPrefixo}-regra-empate`}
-            disabled={disabled}
-            value={
-              (valores.quantidade_times ?? 3) < 4 &&
-              valores.regra_empate === "saem_os_dois"
-                ? "sai_quem_estava_ganhando"
-                : (valores.regra_empate ?? "sai_quem_estava_ganhando")
-            }
-            onChange={(e) =>
-              atualizar(
-                "regra_empate",
-                e.target.value as
-                  | "sai_quem_estava_ganhando"
-                  | "sai_quem_entrou_por_ultimo"
-                  | "saem_os_dois"
-                  | "manual",
-              )
-            }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          >
-            <option value="sai_quem_estava_ganhando">
-              Quem estava ganhando (defensor) sai — desafiante fica
-            </option>
-            <option value="sai_quem_entrou_por_ultimo">
-              Quem entrou por último sai — defensor fica
-            </option>
-            {(valores.quantidade_times ?? 3) === 4 && (
-              <option value="saem_os_dois">
-                Saem os 2 times — entram os 2 de fora (4 times)
-              </option>
-            )}
-            <option value="manual">
-              FISCAL / ADM escolhe manualmente quem sai
-            </option>
-          </select>
-        </div>
-
-        <div className="sm:col-span-2">
-          <label
-            htmlFor={`${idPrefixo}-ordem-inicio`}
-            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
-          >
-            Ordem da 1ª partida do dia
-          </label>
-          <select
-            id={`${idPrefixo}-ordem-inicio`}
-            disabled={disabled}
-            value={valores.ordem_inicio_partidas ?? "sequencial"}
-            onChange={(e) =>
-              atualizar(
-                "ordem_inicio_partidas",
-                e.target.value as "sequencial" | "aleatorio",
-              )
-            }
-            className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white focus:ring-2 focus:ring-[#0066e6]/20 disabled:bg-[#f1f5f9] disabled:text-[#5a6270]"
-          >
-            <option value="sequencial">
-              Sequencial — sempre iniciar Time A × Time B
-            </option>
-            <option value="aleatorio">
-              Aleatório — sortear o 1º confronto entre A, B e C
-            </option>
-          </select>
-        </div>
-          </>
-        )}
+        {mostrarPartida && blocoRegrasPartida}
       </div>
       )}
 
