@@ -21,6 +21,23 @@ describe("Sugestões de novidades a partir do STATUS.md", () => {
     assert.equal(itens[1].tituloBruto, "Formas de pagamento aceitas por grupo");
   });
 
+  it("remove [CONCLUÍDO] do título e captura descrição de sub-bullets indentados", () => {
+    const md = `
+## Estrutura de Banco e Testes
+
+- **Unificação do Mercado Pago (\`src/components/Card.tsx\`) \`[CONCLUÍDO]\`:**
+  - Migration \`0037_mp.sql\` aplicada no banco.
+  - Config do Mercado Pago movida para dentro de Pix e formas de pagamento. Validado com \`npx tsc --noEmit\`.
+`;
+    const itens = extrairEntregasRecentesStatusMd(md, 10);
+    assert.equal(itens.length, 1);
+    assert.equal(itens[0].tituloBruto, "Unificação do Mercado Pago");
+    assert.equal(
+      itens[0].resumoBruto,
+      "Config do Mercado Pago movida para dentro de Pix e formas de pagamento.",
+    );
+  });
+
   it("sugere próxima versão corretamente", () => {
     assert.equal(sugerirProximaVersao(null), "v1.1");
     assert.equal(sugerirProximaVersao("v1.2"), "v1.3");

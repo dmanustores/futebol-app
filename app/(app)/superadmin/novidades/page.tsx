@@ -196,7 +196,7 @@ export default function SuperadminNovidadesPage() {
         </p>
       </div>
 
-      <section className="rounded-2xl border border-[#bfdbfe] bg-[#f8fbff] p-5 shadow-sm">
+      <section className="rounded-2xl border border-[#bfdbfe] bg-[#f8fbff] p-5 shadow-sm dark:border-[#1e3a6e] dark:bg-[#0d2147]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="flex items-center gap-1.5 text-base font-semibold text-[#021849]">
@@ -225,7 +225,7 @@ export default function SuperadminNovidadesPage() {
         </div>
 
         {sugestoes.length > 0 && (
-          <div className="mt-4 space-y-3 border-t border-[#dbeafe] pt-4">
+          <div className="mt-4 space-y-3 border-t border-[#dbeafe] pt-4 dark:border-[#1e3a6e]">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-medium text-[#475569]">
                 Marque os itens para compor o rascunho ({selecionadas.size}/
@@ -242,7 +242,7 @@ export default function SuperadminNovidadesPage() {
                 >
                   Marcar tudo
                 </button>
-                <span className="text-[#cbd5e1]">|</span>
+                <span className="text-[#cbd5e1] dark:text-[#274884]">|</span>
                 <button
                   type="button"
                   onClick={() => atualizarSelecao(new Set())}
@@ -261,8 +261,8 @@ export default function SuperadminNovidadesPage() {
                     <label
                       className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
                         marcado
-                          ? "border-[#0066e6] bg-white shadow-xs"
-                          : "border-[#e2e8f0] bg-white/70 opacity-80 hover:opacity-100"
+                          ? "border-[#0066e6] bg-[#ffffff] shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
+                          : "border-[#e2e8f0] bg-[#ffffff]/70 opacity-80 hover:opacity-100 dark:border-[#1e3a6e] dark:bg-[#071633]/70"
                       }`}
                     >
                       <input
@@ -384,7 +384,7 @@ export default function SuperadminNovidadesPage() {
             Nenhuma novidade publicada ainda.
           </p>
         ) : (
-          <ul className="divide-y divide-[#eef2f6]">
+          <ul className="divide-y divide-[#e2e8f0]">
             {comunicados.map((c) => (
               <li
                 key={c.id}
@@ -396,7 +396,7 @@ export default function SuperadminNovidadesPage() {
                       {c.titulo}
                     </p>
                     {c.versao && (
-                      <span className="rounded bg-[#eef2f6] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5a6270]">
+                      <span className="rounded bg-[#f1f5f9] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5a6270]">
                         {c.versao}
                       </span>
                     )}
@@ -424,7 +424,7 @@ export default function SuperadminNovidadesPage() {
                     href={c.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-500/20"
                   >
                     <WhatsappIcon className="h-4.5 w-4.5 shrink-0" />
                     <span>WhatsApp</span>
@@ -433,7 +433,7 @@ export default function SuperadminNovidadesPage() {
                     type="button"
                     disabled={acaoId === c.id}
                     onClick={() => alternarAtivo(c)}
-                    className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] px-3 py-2 text-xs font-medium text-[#5a6270] hover:bg-[#f8fafc] disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] px-3 py-2 text-xs font-medium text-[#5a6270] hover:bg-[#f1f5f9] disabled:opacity-50"
                   >
                     {c.ativo ? "Encerrar" : "Reativar"}
                   </button>

@@ -146,13 +146,24 @@ body {
 .dark .bg-\[\#faf9f6\] {
   background-color: #0c1d3a;
 }
+.dark .bg-white\/70,
+.dark .bg-white\/80,
+.dark .bg-white\/90 {
+  background-color: rgba(12, 29, 58, 0.85);
+}
+.dark .bg-\[\#f8fbff\],
+.dark .bg-\[\#eef6ff\] {
+  background-color: #0d2147;
+}
 .dark .bg-\[\#f8fafc\],
 .dark .bg-\[\#eff1f4\],
 .dark .bg-zinc-50 {
   background-color: #071633;
 }
 .dark .bg-\[\#f1f5f9\],
-.dark .bg-zinc-100 {
+.dark .bg-\[\#eef2f6\],
+.dark .bg-zinc-100,
+.dark .bg-zinc-200 {
   background-color: #0a1e3a;
 }
 .dark .bg-\[\#e2e8f0\],
@@ -166,14 +177,20 @@ body {
 .dark .bg-\[\#e2e8f0\]\/70 {
   background-color: #071636;
 }
+.dark .hover\:bg-white:hover,
+.dark .hover\:bg-white\/60:hover,
 .dark .hover\:bg-\[\#f4f7fc\]:hover,
 .dark .hover\:bg-\[\#f2f4f8\]:hover,
+.dark .hover\:bg-\[\#f8fafc\]:hover,
 .dark .hover\:bg-\[\#f1f5f9\]:hover,
 .dark .hover\:bg-zinc-50:hover,
 .dark .active\:bg-\[\#f4f7fc\]:active,
 .dark .active\:bg-\[\#f1f5f9\]:active {
   background-color: #18366b;
 }
+.dark .hover\:bg-\[\#e8f4ff\]:hover,
+.dark .hover\:bg-\[\#dbeafe\]:hover,
+.dark .hover\:bg-\[\#d8ebff\]:hover,
 .dark .hover\:bg-\[\#d6ebff\]:hover {
   background-color: rgba(0, 102, 230, 0.28);
 }
@@ -188,7 +205,8 @@ body {
 .dark .border-zinc-300 {
   border-color: #274884;
 }
-.dark .border-\[\#bfdbfe\] {
+.dark .border-\[\#bfdbfe\],
+.dark .border-\[\#dbeafe\] {
   border-color: rgba(0, 102, 230, 0.3);
 }
 .dark .hover\:border-\[\#cbd5e1\]:hover {
@@ -198,6 +216,7 @@ body {
   --tw-ring-color: #1e3a6e;
 }
 .dark .divide-\[\#f1f5f9\] > :not(:last-child),
+.dark .divide-\[\#eef2f6\] > :not(:last-child),
 .dark .divide-\[\#e2e8f0\] > :not(:last-child),
 .dark .divide-zinc-200 > :not(:last-child) {
   border-color: #1e3a6e;
@@ -236,6 +255,11 @@ body {
 .dark .bg-emerald-100 {
   background-color: rgba(16, 185, 129, 0.12);
 }
+.dark .hover\:bg-emerald-100:hover,
+.dark .hover\:bg-emerald-100\/70:hover,
+.dark .hover\:bg-emerald-200:hover {
+  background-color: rgba(16, 185, 129, 0.22);
+}
 .dark .border-emerald-200,
 .dark .border-emerald-300 {
   border-color: rgba(16, 185, 129, 0.3);
@@ -250,9 +274,19 @@ body {
 
 .dark .bg-amber-50,
 .dark .bg-amber-50\/40,
+.dark .bg-amber-50\/70,
+.dark .bg-amber-50\/90,
 .dark .bg-amber-100,
 .dark .bg-amber-200 {
   background-color: rgba(245, 158, 11, 0.12);
+}
+.dark .hover\:bg-amber-50:hover,
+.dark .hover\:bg-amber-100:hover,
+.dark .hover\:bg-amber-100\/80:hover,
+.dark .hover\:bg-amber-200:hover,
+.dark .hover\:bg-amber-200\/70:hover,
+.dark .active\:bg-amber-100\/70:active {
+  background-color: rgba(245, 158, 11, 0.22);
 }
 .dark .border-amber-200,
 .dark .border-amber-300 {
@@ -273,7 +307,9 @@ body {
 .dark .bg-red-100 {
   background-color: rgba(239, 68, 68, 0.12);
 }
+.dark .hover\:bg-red-50:hover,
 .dark .hover\:bg-red-100:hover,
+.dark .hover\:bg-red-200:hover,
 .dark .active\:bg-red-100:active {
   background-color: rgba(239, 68, 68, 0.2);
 }
@@ -291,6 +327,30 @@ body {
 .dark .hover\:text-red-950:hover,
 .dark .hover\:text-red-900:hover {
   color: #ffffff;
+}
+
+.dark .bg-blue-50,
+.dark .bg-blue-100 {
+  background-color: rgba(59, 130, 246, 0.16);
+}
+.dark .border-blue-200,
+.dark .border-blue-300 {
+  border-color: rgba(96, 165, 250, 0.35);
+}
+.dark .text-blue-950,
+.dark .text-blue-900,
+.dark .text-blue-800,
+.dark .text-blue-700 {
+  color: #93c5fd;
+}
+
+.dark .bg-indigo-50,
+.dark .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.18);
+}
+.dark .text-indigo-800,
+.dark .text-indigo-700 {
+  color: #a5b4fc;
 }
 
 /* Inputs e selects no modo escuro */

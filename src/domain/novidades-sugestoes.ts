@@ -117,6 +117,7 @@ export function extrairEntregasRecentesStatusMd(
   const linhas = markdown.split(/\r?\n/);
   const entregas: EntregaStatusBruta[] = [];
   let dentroSecaoRelevante = false;
+  let entregaAtual: EntregaStatusBruta | null = null;
 
   for (const linha of linhas) {
     if (linha.startsWith("## ")) {
@@ -125,34 +126,65 @@ export function extrairEntregasRecentesStatusMd(
         tituloSecao.includes("correções recentes") ||
         tituloSecao.includes("alterações de interface") ||
         tituloSecao.includes("estrutura de banco");
+      entregaAtual = null;
       continue;
     }
 
     if (!dentroSecaoRelevante) continue;
 
     const matchBullet = linha.match(/^- \*\*([^*]+)\*\*:?\s*(.*)$/);
-    if (!matchBullet) continue;
+    if (matchBullet) {
+      const tituloLimpo = matchBullet[1]
+        .replace(/\s*\([^)]*\)\s*/g, " ")
+        .replace(/`?\[(?:CONCLU[IÍ]DO|EM ANDAMENTO)\]`?/gi, "")
+        .replace(/`/g, "")
+        .replace(/:\s*$/, "")
+        .replace(/\s+/g, " ")
+        .trim();
 
-    const tituloLimpo = matchBullet[1]
-      .replace(/\s*\([^)]*\)\s*/g, " ")
-      .replace(/:\s*$/, "")
-      .replace(/\s+/g, " ")
-      .trim();
+      const resumoLimpo = matchBullet[2]
+        .replace(/`?\[(?:CONCLU[IÍ]DO|EM ANDAMENTO)\]`?/gi, "")
+        .replace(/`[^`]+`/g, "")
+        .replace(/\*\*/g, "")
+        .replace(/\s*Validado com .*$/i, "")
+        .replace(/^:\s*/, "")
+        .replace(/\s+/g, " ")
+        .trim();
 
-    const resumoLimpo = matchBullet[2]
-      .replace(/`[^`]+`/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+      if (
+        !tituloLimpo ||
+        tituloLimpo.toLowerCase().includes("validação pós-edição")
+      ) {
+        entregaAtual = null;
+        continue;
+      }
 
-    if (!tituloLimpo || tituloLimpo.toLowerCase().includes("validação pós-edição")) {
+      entregaAtual = {
+        id: `item-${entregas.length + 1}`,
+        tituloBruto: tituloLimpo.slice(0, 120),
+        resumoBruto: resumoLimpo.slice(0, 320),
+      };
+      entregas.push(entregaAtual);
       continue;
     }
 
-    entregas.push({
-      id: `item-${entregas.length + 1}`,
-      tituloBruto: tituloLimpo.slice(0, 120),
-      resumoBruto: resumoLimpo.slice(0, 320),
-    });
+    const matchSubBullet = linha.match(/^\s{2,}-\s+(.*)$/);
+    if (matchSubBullet && entregaAtual) {
+      const textoLimpo = matchSubBullet[1]
+        .replace(/`[^`]+`/g, "")
+        .replace(/\*\*/g, "")
+        .replace(/\s*Validado com .*$/i, "")
+        .replace(/\(\s*\)/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (textoLimpo && !/^migration\s/i.test(textoLimpo)) {
+        const combinado = entregaAtual.resumoBruto
+          ? `${entregaAtual.resumoBruto} ${textoLimpo}`
+          : textoLimpo;
+        entregaAtual.resumoBruto = combinado.slice(0, 320);
+      }
+    }
   }
 
   return entregas.slice(-limite).reverse();
