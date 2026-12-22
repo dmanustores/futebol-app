@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, Search, X } from "lucide-react";
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  Check,
+  Search,
+  X,
+} from "lucide-react";
 import { formatarTelefone } from "@/src/lib/telefone";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
@@ -93,6 +99,10 @@ export function MembrosGestaoClient() {
   const [filtroCobranca, setFiltroCobranca] = useState<
     "todos" | "mensalista" | "avulso"
   >("todos");
+  const [ordenarPor, setOrdenarPor] = useState<"nome" | "estrelas" | "status">(
+    "nome",
+  );
+  const [ordemDirecao, setOrdemDirecao] = useState<"asc" | "desc">("asc");
 
   const grupoAtual = useMemo(
     () => grupos.find((g) => g.id === grupoId) ?? null,
@@ -142,6 +152,45 @@ export function MembrosGestaoClient() {
       }
 
       return true;
+    }).sort((a, b) => {
+      const fator = ordemDirecao === "asc" ? 1 : -1;
+      const compararNome = (x: MembroItem, y: MembroItem) => {
+        const cmp = x.usuario.nome.localeCompare(y.usuario.nome, "pt-BR", {
+          sensitivity: "base",
+        });
+        if (cmp !== 0) return cmp;
+        return x.apelido.localeCompare(y.apelido, "pt-BR", {
+          sensitivity: "base",
+        });
+      };
+
+      if (ordenarPor === "estrelas" && podeVerEstrelas) {
+        const aTemNota = a.posicao !== "goleiro" && a.estrelas != null;
+        const bTemNota = b.posicao !== "goleiro" && b.estrelas != null;
+        if (aTemNota && bTemNota) {
+          const diff = ((a.estrelas ?? 0) - (b.estrelas ?? 0)) * fator;
+          if (diff !== 0) return diff;
+          return compararNome(a, b);
+        }
+        if (aTemNota !== bTemNota) return aTemNota ? -1 : 1;
+        // Sem nota antes de goleiro quando ambos não possuem estrelas
+        if (a.posicao !== b.posicao) return a.posicao === "linha" ? -1 : 1;
+        return compararNome(a, b);
+      }
+
+      if (ordenarPor === "status") {
+        const pesoStatus = (m: MembroItem) => {
+          if (m.papel_adm) return 1;
+          if (m.papel_fiscal) return 2;
+          if (m.posicao === "goleiro") return 3;
+          return 4;
+        };
+        const diff = (pesoStatus(a) - pesoStatus(b)) * fator;
+        if (diff !== 0) return diff;
+        return compararNome(a, b);
+      }
+
+      return compararNome(a, b) * fator;
     });
   }, [
     membros,
@@ -151,6 +200,8 @@ export function MembrosGestaoClient() {
     filtroStatus,
     filtroEstrelas,
     podeVerEstrelas,
+    ordenarPor,
+    ordemDirecao,
   ]);
 
   const temFiltroAtivo =
@@ -661,13 +712,7 @@ export function MembrosGestaoClient() {
             )}
 
             <div className="mb-4 space-y-2.5 border-b border-[#f1f5f9] pb-4 dark:border-[#1e3a6e]">
-              <div
-                className={`grid grid-cols-1 gap-2.5 ${
-                  podeVerEstrelas
-                    ? "sm:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem]"
-                    : "sm:grid-cols-[minmax(0,1fr)_10.5rem]"
-                }`}
-              >
+              <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto]">
                 <div className="relative">
                   <Search
                     size={16}
@@ -695,49 +740,126 @@ export function MembrosGestaoClient() {
                   )}
                 </div>
 
-                <div
-                  className={`grid gap-2.5 ${
-                    podeVerEstrelas ? "grid-cols-2 sm:contents" : "grid-cols-1 sm:contents"
-                  }`}
-                >
-                  <select
-                    value={filtroStatus}
-                    onChange={(e) =>
-                      setFiltroStatus(
-                        e.target.value as
-                          | "todos"
-                          | "adm"
-                          | "fiscal"
-                          | "goleiro"
-                          | "linha",
-                      )
-                    }
-                    aria-label="Filtrar por status"
-                    className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#1a1a2e] outline-none transition-colors focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
-                  >
-                    <option value="todos">Status: Todos</option>
-                    <option value="adm">ADM</option>
-                    <option value="fiscal">Fiscal</option>
-                    <option value="goleiro">Goleiro</option>
-                    <option value="linha">Linha</option>
-                  </select>
-
-                  {podeVerEstrelas && (
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                  {/* Ordenação antes dos filtros */}
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:items-center">
                     <select
-                      value={filtroEstrelas}
-                      onChange={(e) => setFiltroEstrelas(e.target.value)}
-                      aria-label="Filtrar por estrelas"
-                      className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-semibold text-[#1a1a2e] outline-none transition-colors focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
+                      value={ordenarPor}
+                      onChange={(e) => {
+                        const novo = e.target.value as
+                          | "nome"
+                          | "estrelas"
+                          | "status";
+                        setOrdenarPor(novo);
+                        setOrdemDirecao(novo === "estrelas" ? "desc" : "asc");
+                      }}
+                      aria-label="Ordenar membros por"
+                      className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-2 text-xs font-semibold text-[#1a1a2e] outline-none transition-colors focus:border-[#0066e6] focus:bg-white sm:w-40 dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
                     >
-                      <option value="todas">Estrelas: Todas</option>
-                      <option value="5">5 ★</option>
-                      <option value="4">4 ★</option>
-                      <option value="3">3 ★</option>
-                      <option value="2">2 ★</option>
-                      <option value="1">1 ★</option>
-                      <option value="sem_nota">Sem nota</option>
+                      <option value="nome">Ordenar: Nome</option>
+                      {podeVerEstrelas && (
+                        <option value="estrelas">Ordenar: Estrelas</option>
+                      )}
+                      <option value="status">Ordenar: Status</option>
                     </select>
-                  )}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOrdemDirecao((prev) =>
+                          prev === "asc" ? "desc" : "asc",
+                        )
+                      }
+                      aria-label={
+                        ordemDirecao === "asc"
+                          ? "Ordem crescente — tocar para inverter para decrescente"
+                          : "Ordem decrescente — tocar para inverter para crescente"
+                      }
+                      title={
+                        ordemDirecao === "asc"
+                          ? "Ordem crescente (clique para decrescente)"
+                          : "Ordem decrescente (clique para crescente)"
+                      }
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs font-bold text-[#1a1a2e] transition-colors hover:border-[#0066e6] hover:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:hover:border-[#38c6ff]"
+                    >
+                      {ordemDirecao === "asc" ? (
+                        <ArrowUpNarrowWide
+                          size={15}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                          className="text-[#0066e6] dark:text-[#38c6ff]"
+                        />
+                      ) : (
+                        <ArrowDownWideNarrow
+                          size={15}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                          className="text-[#0066e6] dark:text-[#38c6ff]"
+                        />
+                      )}
+                      <span>
+                        {ordenarPor === "nome"
+                          ? ordemDirecao === "asc"
+                            ? "A–Z"
+                            : "Z–A"
+                          : ordenarPor === "estrelas"
+                            ? ordemDirecao === "asc"
+                              ? "1→5"
+                              : "5→1"
+                            : ordemDirecao === "asc"
+                              ? "Cresc."
+                              : "Decresc."}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Filtros */}
+                  <div
+                    className={`grid gap-2.5 ${
+                      podeVerEstrelas
+                        ? "grid-cols-2 sm:flex sm:items-center"
+                        : "grid-cols-1 sm:flex sm:items-center"
+                    }`}
+                  >
+                    <select
+                      value={filtroStatus}
+                      onChange={(e) =>
+                        setFiltroStatus(
+                          e.target.value as
+                            | "todos"
+                            | "adm"
+                            | "fiscal"
+                            | "goleiro"
+                            | "linha",
+                        )
+                      }
+                      aria-label="Filtrar por status"
+                      className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-2 text-xs font-semibold text-[#1a1a2e] outline-none transition-colors focus:border-[#0066e6] focus:bg-white sm:w-36 dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
+                    >
+                      <option value="todos">Status: Todos</option>
+                      <option value="adm">ADM</option>
+                      <option value="fiscal">Fiscal</option>
+                      <option value="goleiro">Goleiro</option>
+                      <option value="linha">Linha</option>
+                    </select>
+
+                    {podeVerEstrelas && (
+                      <select
+                        value={filtroEstrelas}
+                        onChange={(e) => setFiltroEstrelas(e.target.value)}
+                        aria-label="Filtrar por estrelas"
+                        className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-2 text-xs font-semibold text-[#1a1a2e] outline-none transition-colors focus:border-[#0066e6] focus:bg-white sm:w-36 dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
+                      >
+                        <option value="todas">Estrelas: Todas</option>
+                        <option value="5">5 ★</option>
+                        <option value="4">4 ★</option>
+                        <option value="3">3 ★</option>
+                        <option value="2">2 ★</option>
+                        <option value="1">1 ★</option>
+                        <option value="sem_nota">Sem nota</option>
+                      </select>
+                    )}
+                  </div>
                 </div>
               </div>
 
