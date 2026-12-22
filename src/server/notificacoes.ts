@@ -543,3 +543,70 @@ export async function notificarSuperadminsPush(params: {
     console.error("Falha ao enviar alerta push para Superadmin:", err);
   }
 }
+
+/**
+ * Envia 1 notificação Web Push curta para todos os usuários ativos
+ * com inscrição registrada quando um comunicado de novidade é publicado.
+ */
+export async function notificarComunicadoNovidadePush(params: {
+  titulo: string;
+  mensagem: string;
+  url?: string;
+}): Promise<void> {
+  if (!configurarVapid()) return;
+
+  try {
+    const db = getDb();
+    const { data: usuariosAtivos } = await db
+      .from("usuarios")
+      .select("id")
+      .eq("status", "ativo");
+
+    const ids = (usuariosAtivos ?? []).map((u) => u.id as string);
+    if (ids.length === 0) return;
+
+    const { data: subs } = await db
+      .from("push_subscriptions")
+      .select("id, endpoint, p256dh, auth")
+      .in("usuario_id", ids);
+
+    if (!subs || subs.length === 0) return;
+
+    const payload = JSON.stringify({
+      title: params.titulo.trim().slice(0, 70) || "✨ Novidade no Peneira FC",
+      body:
+        params.mensagem.trim().slice(0, 140) ||
+        "Toque para ver as novidades no app.",
+      url: params.url || "/inicio",
+    });
+
+    const expiradas: string[] = [];
+    await Promise.allSettled(
+      subs.map(async (sub) => {
+        try {
+          await sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            payload,
+          );
+        } catch (err: unknown) {
+          const statusCode =
+            typeof err === "object" && err !== null && "statusCode" in err
+              ? Number((err as { statusCode?: number }).statusCode)
+              : 0;
+          if (statusCode === 404 || statusCode === 410) {
+            expiradas.push(sub.id);
+          }
+        }
+      }),
+    );
+
+    if (expiradas.length > 0) {
+      await db.from("push_subscriptions").delete().in("id", expiradas);
+    }
+  } catch (err) {
+    console.error("Falha ao enviar push de novidade para usuários:", err);
+  }
+}

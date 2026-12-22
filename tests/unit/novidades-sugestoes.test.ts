@@ -11,6 +11,7 @@ import {
   ordenarProvedoresRotacao,
   simplificarSugestaoParaLeigo,
   sugerirProximaVersao,
+  sugerirTextoPushNovidade,
 } from "../../src/domain/novidades-sugestoes.ts";
 
 describe("Sugestões de novidades a partir do STATUS.md", () => {
@@ -331,6 +332,30 @@ describe("Sugestões de novidades a partir do STATUS.md", () => {
       r2.mensagem.includes(
         "• Mais > Feedback — Menu Feedback: Envie sugestões direto pelo app.",
       ),
+    );
+  });
+
+  it("gera sugestão curta de Web Push sem flood para 1 ou várias publicações", () => {
+    const push1 = sugerirTextoPushNovidade([
+      {
+        titulo: "Nova barra de menus flutuante",
+        mensagem:
+          "Início: A barra de navegação no celular agora fica flutuando e recolhe ao rolar a página para dar mais espaço na tela.",
+      },
+    ]);
+    assert.ok(push1.titulo.startsWith("✨ "));
+    assert.ok(push1.titulo.length <= 60);
+    assert.ok(push1.mensagem.length <= 130);
+
+    const pushVarios = sugerirTextoPushNovidade([
+      { titulo: "Novidades (Parte 1/2)", mensagem: "Item A\nItem B" },
+      { titulo: "Novidades (Parte 2/2)", mensagem: "Item C" },
+      { titulo: "Melhorias de segurança", mensagem: "Estabilidade." },
+    ]);
+    assert.equal(pushVarios.titulo, "✨ Novidades no Peneira FC");
+    assert.equal(
+      pushVarios.mensagem,
+      "Tem 3 novidades no app. Toque para ver o que mudou!",
     );
   });
 });

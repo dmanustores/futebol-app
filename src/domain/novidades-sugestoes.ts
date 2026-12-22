@@ -812,3 +812,43 @@ export function montarRascunhoNovidadeSelecionada(
   }
   return { titulo: primeira.titulo, mensagem: primeira.mensagem };
 }
+
+/**
+ * Gera sugestão curta e sem flood para notificação Web Push no celular
+ * a partir dos rascunhos prontos para publicação.
+ */
+export function sugerirTextoPushNovidade(
+  rascunhos: ReadonlyArray<{ titulo: string; mensagem: string }>,
+): { titulo: string; mensagem: string } {
+  const validos = rascunhos.filter(
+    (r) => r.titulo.trim().length > 0 || r.mensagem.trim().length > 0,
+  );
+  if (validos.length === 0) {
+    return { titulo: "", mensagem: "" };
+  }
+
+  if (validos.length === 1) {
+    const unico = validos[0];
+    const tituloBase = unico.titulo.trim() || "Novidade no Peneira FC";
+    const tituloComEmoji = tituloBase.startsWith("✨")
+      ? tituloBase
+      : `✨ ${tituloBase}`;
+    const msgLimpa = unico.mensagem
+      .replace(/^[•\-\s]+/gm, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    return {
+      titulo: truncarFraseLimpa(tituloComEmoji, 60),
+      mensagem: truncarFraseLimpa(
+        msgLimpa || "Toque para ver a novidade no app.",
+        130,
+      ),
+    };
+  }
+
+  return {
+    titulo: "✨ Novidades no Peneira FC",
+    mensagem: `Tem ${validos.length} novidades no app. Toque para ver o que mudou!`,
+  };
+}

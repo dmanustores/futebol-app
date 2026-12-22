@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { Bell, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { Toast } from "@/src/components/Toast";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
   montarPublicacoesNovidadeSelecionada,
+  sugerirTextoPushNovidade,
   type CategoriaSugestaoNovidade,
   type SugestaoNovidadeItem,
 } from "@/src/domain/novidades-sugestoes";
@@ -46,6 +47,10 @@ export default function SuperadminNovidadesPage() {
   const [rascunhos, setRascunhos] = useState<RascunhoFormItem[]>([
     criarRascunhoVazio(),
   ]);
+  const [notificarPush, setNotificarPush] = useState(true);
+  const [pushTitulo, setPushTitulo] = useState("");
+  const [pushMensagem, setPushMensagem] = useState("");
+  const [pushEditadoManual, setPushEditadoManual] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [publicando, setPublicando] = useState(false);
   const [acaoId, setAcaoId] = useState<string | null>(null);
@@ -95,6 +100,13 @@ export default function SuperadminNovidadesPage() {
     };
   }, []);
 
+  function atualizarSugestaoPushAutomatica(listaRascunhos: RascunhoFormItem[]) {
+    if (pushEditadoManual) return;
+    const sugestao = sugerirTextoPushNovidade(listaRascunhos);
+    setPushTitulo(sugestao.titulo);
+    setPushMensagem(sugestao.mensagem);
+  }
+
   function aplicarRascunhosDeSelecao(
     lista: SugestaoNovidadeItem[],
     ids: Set<string>,
@@ -102,17 +114,24 @@ export default function SuperadminNovidadesPage() {
     const escolhidos = lista.filter((s) => ids.has(s.id));
     const publicacoes = montarPublicacoesNovidadeSelecionada(escolhidos);
     if (publicacoes.length === 0) {
-      setRascunhos([criarRascunhoVazio()]);
+      const vazios = [criarRascunhoVazio()];
+      setRascunhos(vazios);
+      setPushEditadoManual(false);
+      setPushTitulo("");
+      setPushMensagem("");
       return;
     }
-    setRascunhos(
-      publicacoes.map((p, idx) => ({
-        id: `pub-${idx}-${p.categoria}`,
-        titulo: p.titulo,
-        mensagem: p.mensagem,
-        categoria: p.categoria,
-      })),
-    );
+    const novos = publicacoes.map((p, idx) => ({
+      id: `pub-${idx}-${p.categoria}`,
+      titulo: p.titulo,
+      mensagem: p.mensagem,
+      categoria: p.categoria,
+    }));
+    setRascunhos(novos);
+    setPushEditadoManual(false);
+    const sugestao = sugerirTextoPushNovidade(novos);
+    setPushTitulo(sugestao.titulo);
+    setPushMensagem(sugestao.mensagem);
   }
 
   async function publicar(e: React.FormEvent) {
@@ -123,6 +142,7 @@ export default function SuperadminNovidadesPage() {
     try {
       for (let i = 0; i < rascunhos.length; i++) {
         const item = rascunhos[i];
+        const ehUltimo = i === rascunhos.length - 1;
         const res = await fetch("/api/superadmin/comunicados", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -130,6 +150,13 @@ export default function SuperadminNovidadesPage() {
             titulo: item.titulo,
             versao: versao || undefined,
             mensagem: item.mensagem,
+            enviarPush: notificarPush && ehUltimo,
+            ...(notificarPush && ehUltimo
+              ? {
+                  pushTitulo: pushTitulo.trim() || undefined,
+                  pushMensagem: pushMensagem.trim() || undefined,
+                }
+              : {}),
           }),
         });
         const data = await res.json();
@@ -151,6 +178,9 @@ export default function SuperadminNovidadesPage() {
       setVersao("");
       setSelecionadas(new Set());
       setRascunhos([criarRascunhoVazio()]);
+      setPushTitulo("");
+      setPushMensagem("");
+      setPushEditadoManual(false);
       setToastTipo("sucesso");
       setToastMsg(
         publicados > 1
@@ -257,15 +287,32 @@ export default function SuperadminNovidadesPage() {
     campo: "titulo" | "mensagem",
     valor: string,
   ) {
-    setRascunhos((atual) =>
-      atual.map((r) => (r.id === id ? { ...r, [campo]: valor } : r)),
-    );
+    setRascunhos((atual) => {
+      const proximo = atual.map((r) =>
+        r.id === id ? { ...r, [campo]: valor } : r,
+      );
+      atualizarSugestaoPushAutomatica(proximo);
+      return proximo;
+    });
   }
 
   function removerRascunho(id: string) {
-    setRascunhos((atual) =>
-      atual.length > 1 ? atual.filter((r) => r.id !== id) : atual,
-    );
+    setRascunhos((atual) => {
+      if (atual.length <= 1) return atual;
+      const proximo = atual.filter((r) => r.id !== id);
+      atualizarSugestaoPushAutomatica(proximo);
+      return proximo;
+    });
+  }
+
+  function alternarNotificarPush(ativo: boolean) {
+    setNotificarPush(ativo);
+    if (ativo && !pushTitulo.trim() && !pushMensagem.trim()) {
+      const sugestao = sugerirTextoPushNovidade(rascunhos);
+      setPushTitulo(sugestao.titulo);
+      setPushMensagem(sugestao.mensagem);
+      setPushEditadoManual(false);
+    }
   }
 
   const sugestoesUso = sugestoes.filter((s) => s.categoria !== "sistema");
@@ -597,6 +644,106 @@ export default function SuperadminNovidadesPage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="rounded-xl border border-[#bfdbfe] bg-[#eef6ff] p-3.5 dark:border-[#1e3a6e] dark:bg-[#0d2147]">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={notificarPush}
+                onChange={(e) => alternarNotificarPush(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#0066e6]"
+              />
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#021849] dark:text-[#f0f4f9]">
+                  <Bell
+                    size={14}
+                    strokeWidth={ICON_STROKE}
+                    className="text-[#0066e6] dark:text-[#7cc4ff]"
+                    aria-hidden="true"
+                  />
+                  Notificar no celular dos jogadores (Web Push)
+                </span>
+                <p className="mt-0.5 text-[11px] text-[#475569] dark:text-[#9fb3d1]">
+                  Envia apenas 1 aviso curto na tela do celular (mesmo que o
+                  lote tenha várias partes), sem gerar flood.
+                </p>
+              </div>
+            </label>
+
+            {notificarPush && (
+              <div className="mt-3 space-y-2.5 border-t border-[#bfdbfe]/70 pt-3 dark:border-[#1e3a6e]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#0066e6] dark:text-[#7cc4ff]">
+                    Prévia curta da notificação no celular
+                  </span>
+                  {pushEditadoManual && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sugestao = sugerirTextoPushNovidade(rascunhos);
+                        setPushTitulo(sugestao.titulo);
+                        setPushMensagem(sugestao.mensagem);
+                        setPushEditadoManual(false);
+                      }}
+                      className="text-[11px] font-semibold text-[#0066e6] hover:underline"
+                    >
+                      Sugerir curto de novo
+                    </button>
+                  )}
+                </div>
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="novidade-push-titulo"
+                      className="text-[11px] font-semibold text-[#1a1a2e]"
+                    >
+                      Título no celular
+                    </label>
+                    <span className="text-[11px] tabular-nums text-[#64748b] dark:text-[#94a3b8]">
+                      {pushTitulo.length}/70
+                    </span>
+                  </div>
+                  <input
+                    id="novidade-push-titulo"
+                    type="text"
+                    maxLength={70}
+                    placeholder="Ex.: ✨ Novidades no Peneira FC"
+                    value={pushTitulo}
+                    onChange={(e) => {
+                      setPushEditadoManual(true);
+                      setPushTitulo(e.target.value);
+                    }}
+                    className="w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs outline-none focus:border-[#0066e6] dark:bg-[#071633]"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="novidade-push-mensagem"
+                      className="text-[11px] font-semibold text-[#1a1a2e]"
+                    >
+                      Texto curto no celular
+                    </label>
+                    <span className="text-[11px] tabular-nums text-[#64748b] dark:text-[#94a3b8]">
+                      {pushMensagem.length}/140
+                    </span>
+                  </div>
+                  <input
+                    id="novidade-push-mensagem"
+                    type="text"
+                    maxLength={140}
+                    placeholder="Ex.: Tem novidade no app. Toque para ver o que mudou!"
+                    value={pushMensagem}
+                    onChange={(e) => {
+                      setPushEditadoManual(true);
+                      setPushMensagem(e.target.value);
+                    }}
+                    className="w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs outline-none focus:border-[#0066e6] dark:bg-[#071633]"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <button

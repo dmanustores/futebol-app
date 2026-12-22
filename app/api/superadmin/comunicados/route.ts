@@ -1,9 +1,12 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/src/server/db";
 import { exigirSuperadmin, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
-import { gerarLinkWhatsapp } from "@/src/server/notificacoes";
+import {
+  gerarLinkWhatsapp,
+  notificarComunicadoNovidadePush,
+} from "@/src/server/notificacoes";
 
 const criarComunicadoSchema = z.object({
   titulo: z
@@ -22,6 +25,9 @@ const criarComunicadoSchema = z.object({
     .max(30)
     .optional()
     .transform((v) => (v && v.length > 0 ? v : null)),
+  enviarPush: z.boolean().optional().default(false),
+  pushTitulo: z.string().trim().max(80).optional(),
+  pushMensagem: z.string().trim().max(160).optional(),
 });
 
 function textoWhatsappComunicado(c: {
@@ -96,7 +102,8 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
-  const { titulo, mensagem, versao } = parsed.data;
+  const { titulo, mensagem, versao, enviarPush, pushTitulo, pushMensagem } =
+    parsed.data;
 
   const { data: criado, error } = await db
     .from("comunicados_sistema")
@@ -114,12 +121,22 @@ export async function POST(request: Request) {
     return jsonErro("Não foi possível publicar a novidade.", 500, "falha_banco");
   }
 
-  await registrarLog({
-    usuarioId: auth.dados.id,
-    acao: "comunicado_novidade_publicado",
-    entidade: "comunicados_sistema",
-    entidadeId: criado.id,
-    depois: { titulo, versao },
+  after(async () => {
+    await registrarLog({
+      usuarioId: auth.dados.id,
+      acao: "comunicado_novidade_publicado",
+      entidade: "comunicados_sistema",
+      entidadeId: criado.id,
+      depois: { titulo, versao, enviarPush },
+    });
+
+    if (enviarPush) {
+      await notificarComunicadoNovidadePush({
+        titulo: pushTitulo || `✨ ${titulo}`,
+        mensagem: pushMensagem || mensagem,
+        url: "/inicio",
+      });
+    }
   });
 
   return jsonOk(
