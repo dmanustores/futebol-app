@@ -21,6 +21,7 @@ import {
   type SlotAlocacaoTime,
   type TimeLetra,
 } from "@/src/domain/partidas";
+import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { iniciarPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
 import {
@@ -336,6 +337,11 @@ export async function GET(
     (jogo.fim_prorrogado_em as string | null) ??
     rodada.dataHoraFimJogo.toISOString();
 
+  const limitesLista = calcularLimitesListaGrupo(grupo?.config);
+  const vagasPorTime = goleirosFixosSorteio
+    ? limitesLista.jogadoresLinhaPorTime
+    : limitesLista.jogadoresPorTime;
+
   return jsonOk({
     jogoId: jogo.id,
     grupo: {
@@ -344,6 +350,7 @@ export async function GET(
       plano: planoGrupo,
     },
     configPartidas,
+    vagasPorTime,
     fimJogoPrevistoIso: fimPrevistoIso,
     fimProrrogado: Boolean(jogo.fim_prorrogado_em),
     horaFimJogoConfigurada: rodada.horaFimJogoConfigurada,
