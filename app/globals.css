@@ -2,15 +2,15 @@
 @custom-variant dark (&:is(.dark, .dark *));
 
 :root {
-  --background: #f2f4f8;
+  --background: #e4eaf3;
   --foreground: #0f172a;
   --brand-navy: #021849;
   --brand-navy-elevated: #0a2a6b;
   --brand-primary: #0066e6;
   --brand-primary-hover: #0052bd;
-  --surface-card: #faf9f6;
-  --surface-border: #d5dbe6;
-  --surface-subtle: #eff1f4;
+  --surface-card: #ffffff;
+  --surface-border: #cbd5e1;
+  --surface-subtle: #eef2f8;
   color-scheme: light;
 }
 
@@ -379,30 +379,33 @@ body {
   color: #6b84ad;
 }
 
-/* ReforÃ§o de contraste entre fundo, cartÃµes, caixas internas e bordas no modo claro */
+/* Reforço de contraste entre fundo, cartões, caixas internas e bordas no modo claro */
 html:not(.dark) .bg-\[\#f4f7fc\],
 html:not(.dark) .bg-\[\#f2f4f8\] {
-  background-color: #f2f4f8;
+  background-color: #e4eaf3;
 }
 html:not(.dark) .bg-\[\#f8fafc\],
 html:not(.dark) .bg-\[\#eff1f4\] {
-  background-color: #eff1f4;
+  background-color: #eef2f8;
 }
 html:not(.dark) .bg-\[\#f1f5f9\] {
-  background-color: #e8edf3;
+  background-color: #e2e8f0;
 }
 html:not(.dark) .border-\[\#e2e8f0\],
 html:not(.dark) .border-\[\#d5dbe6\] {
-  border-color: #d5dbe6;
+  border-color: #cbd5e1;
 }
 html:not(.dark) .border-\[\#cbd5e1\],
 html:not(.dark) .border-zinc-300 {
-  border-color: #bcc7d4;
+  border-color: #94a3b8;
 }
 html:not(.dark) .border-\[\#f1f5f9\],
 html:not(.dark) .divide-\[\#f1f5f9\] > :not(:last-child),
 html:not(.dark) .divide-\[\#e2e8f0\] > :not(:last-child) {
-  border-color: #dde4ec;
+  border-color: #cbd5e1;
+}
+html:not(.dark) .text-\[\#5a6270\] {
+  color: #3f4a5c;
 }
 }
 
@@ -427,4 +430,29 @@ html:not(.dark) .divide-\[\#e2e8f0\] > :not(:last-child) {
 }
 .dark .payment-theme .payment-header {
   background: linear-gradient(to bottom right, var(--payment-header-from), var(--payment-header-via), var(--payment-header-to));
+}
+
+@keyframes tiltToPortrait {
+  0%, 15% {
+    transform: rotate(-90deg);
+    opacity: 0.75;
+  }
+  55%, 80% {
+    transform: rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-90deg);
+    opacity: 0.75;
+  }
+}
+
+.animate-tilt-portrait {
+  animation: tiltToPortrait 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 960px) {
+  .orientation-lock-overlay {
+    display: flex;
+  }
 }

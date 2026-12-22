@@ -542,6 +542,34 @@ export const camposConfigGrupoSchema = z.object({
         .array(z.string().trim().min(1).max(300))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
         .optional(),
+      artilheiro: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      garcom: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      paredao: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      ranking: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      fregues: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      placar: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
+      resenha: z
+        .array(z.string().trim().min(1).max(300))
+        .max(MAX_VARIANTES_MENSAGEM_BOT)
+        .optional(),
       clima_temporal: z
         .array(z.string().trim().min(1).max(300))
         .max(MAX_VARIANTES_MENSAGEM_BOT)
@@ -885,6 +913,13 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     "pendentes_cobranca",
     "pendentes_zerado",
     "local",
+    "artilheiro",
+    "garcom",
+    "paredao",
+    "ranking",
+    "fregues",
+    "placar",
+    "resenha",
     "clima_temporal",
     "clima_garoa",
     "clima_calor",

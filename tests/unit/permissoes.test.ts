@@ -4,6 +4,8 @@ import {
   aplicarCascataHierarquia,
   aplicarPresetFiscal,
   criarPermissoesPadrao,
+  formatarResponsaveisPermissao,
+  obterVisibilidadePapeisPermissao,
   resolverPermissoesGrupo,
   temAlgumaPermissaoGestao,
   temPermissaoGestao,
@@ -221,5 +223,32 @@ describe("Domínio de Permissões e Acessos", () => {
     const visivel = sanitizarAvaliacaoPorPermissao(avaliacao, true);
     assert.equal(visivel.penalidades?.total, 42);
     assert.equal(visivel.alocacoes[0].estrelas, 5);
+  });
+
+  it("omite Fiscal das mensagens do sorteio quando sortear não está liberado para Fiscal", () => {
+    const padrao = criarPermissoesPadrao();
+    const visComFiscal = obterVisibilidadePapeisPermissao(padrao, "sorteio.gerenciar");
+    assert.deepEqual(visComFiscal, { adm: true, fiscal: true });
+    assert.equal(formatarResponsaveisPermissao(visComFiscal), "ADM ou Fiscal");
+    assert.equal(
+      formatarResponsaveisPermissao(visComFiscal, { fiscalMaiusculo: true }),
+      "ADM ou FISCAL",
+    );
+
+    const semFiscal = aplicarCascataHierarquia(
+      padrao,
+      { fiscal: { "sorteio.gerenciar": false } },
+      "adm",
+    );
+    const visSemFiscal = obterVisibilidadePapeisPermissao(
+      semFiscal,
+      "sorteio.gerenciar",
+    );
+    assert.deepEqual(visSemFiscal, { adm: true, fiscal: false });
+    assert.equal(formatarResponsaveisPermissao(visSemFiscal), "ADM");
+    assert.equal(
+      formatarResponsaveisPermissao(visSemFiscal, { fiscalMaiusculo: true }),
+      "ADM",
+    );
   });
 });

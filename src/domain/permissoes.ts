@@ -445,3 +445,36 @@ export function temVisibilidadeJogador(
   }
   return Boolean(opcoes.permissoes.jogador[chave]);
 }
+
+export interface VisibilidadeGestaoPapeis {
+  adm: boolean;
+  fiscal: boolean;
+}
+
+/**
+ * Indica quais papéis de gestão locais do grupo (ADM / Fiscal) têm acesso a uma chave,
+ * respeitando a hierarquia em que o Fiscal só possui a permissão se o ADM também possuir.
+ */
+export function obterVisibilidadePapeisPermissao(
+  permissoes: PermissoesGrupoConfig,
+  chave: ChavePermissaoGestao,
+): VisibilidadeGestaoPapeis {
+  const adm = Boolean(permissoes.adm[chave]);
+  const fiscal = adm && Boolean(permissoes.fiscal[chave]);
+  return { adm, fiscal };
+}
+
+/**
+ * Formata o rótulo textual de quem pode operar determinada ação no grupo
+ * ("ADM ou Fiscal", "ADM" ou "Superadmin") para mensagens e avisos na UI.
+ */
+export function formatarResponsaveisPermissao(
+  visibilidade: VisibilidadeGestaoPapeis | null | undefined,
+  opcoes?: { fiscalMaiusculo?: boolean; fallback?: string },
+): string {
+  if (!visibilidade) return opcoes?.fallback ?? "ADM";
+  const labelFiscal = opcoes?.fiscalMaiusculo ? "FISCAL" : "Fiscal";
+  if (visibilidade.adm && visibilidade.fiscal) return `ADM ou ${labelFiscal}`;
+  if (visibilidade.adm) return "ADM";
+  return "Superadmin";
+}

@@ -65,38 +65,92 @@ const RODAPES_BOLEIROS = {
     "🔥 Ainda tem vaga sobrando — para de fazer cera e confirma!",
     "⚡ Quem dormir no ponto vai assistir de longe!",
     "📢 Tá faltando gente! Confirma logo e fecha essa pelada.",
+    "👟 Chuteira no pé e dedo no app! Garante tua vaga antes que feche.",
+    "🏃‍♂️ Corre que ainda dá tempo de entrar no time titular!",
   ],
   lista_pendentes: [
     "⏳ Olha a ampulheta rodando aí — paga o Pix antes de perder a vaga!",
     "💸 Tem gente pendente na lista! Paga logo pra não virar suplente.",
+    "🚨 Lista cheia, mas com boleto aberto! Quem bobear roda pro banco.",
   ],
   lista_lotada: [
     "🏟️ Casa cheia! Quem ficou de fora agora só torcendo pra alguém arregar.",
     "🔒 Lista lotada! Entra na suplência que sempre tem alguém que pipoca.",
+    "🎟️ Ingressos esgotados! Só entra na suplência se alguém der migué.",
+    "🔥 Vestiário lotado e todo mundo confirmado — hoje o bicho vai pegar!",
   ],
   times: [
     "🍺 Perna de pau bem distribuído — reclamou, paga a cerveja!",
     "🧤 Escalação na mesa! Quem chorar vai pro gol.",
     "⚽ Times fechados! Agora é resolver na bola, sem choro no vestiário.",
+    "📋 Prancheta fechada! Se perder hoje não tem desculpa de panelinha.",
+    "🔥 Confronto desenhado! Agora é entrar em campo e mostrar serviço.",
   ],
   pix: [
     '💸 Copia a chave e manda o Pix — sem migué de "esqueci a carteira"!',
     "✅ Pagou, jogou. Sem calote no vestiário!",
     "🔑 Chave na mão! Manda o comprovante no app pra garantir a vaga.",
+    "🏦 Faz o Pix certinho, craque — o ADM tá de olho no caixa do grupo!",
   ],
   pendentes_cobranca: [
     "💸 Alô departamento de calote! O Pix tá esperando no app antes que a vaga rode.",
     "⏳ Olha o relógio, craque! Manda o comprovante no app pra não virar suplente.",
     "🚨 Quem deixar pra última hora vai assistir da arquibancada — acerta o Pix no app!",
+    "🧾 O caixa do grupo não aceita promessa! Regulariza o Pix no app.",
   ],
   pendentes_zerado: [
     "🏆 Milagre no vestiário! Todo mundo pagou em dia hoje — zero calote!",
     "✅ Caixa limpo! Nenhum pendente na lista, hoje o ADM dorme tranquilo.",
+    "💚 Pagamento 100% em dia! Só falta a bola rolar.",
   ],
   local: [
     "⏰ Chega no horário! Atrasado começa no banco.",
     "📍 Sem desculpa de trânsito, o mapa tá aí em cima!",
     "👟 Chuteira no pé e pontualidade, craque!",
+    "🚗 Sai cedo de casa pra não perder o aquecimento!",
+  ],
+  artilheiro: [
+    "🎯 Quem tá lá em cima só empurra pro gol — e tem atacante passando fome na tabela!",
+    "⚽ Fome de gol! Enquanto uns guardam todo jogo, outros só acertam a trave.",
+    "🔥 Artilharia pegando fogo! Bora ver quem vai buscar o líder na próxima pelada.",
+    "🥅 Chute calibrado! Quem não tá nessa lista precisa treinar finalização.",
+  ],
+  garcom: [
+    "🍽️ Bandeja pronta! Sem esses caras o artilheiro passava fome.",
+    "🎩 Visão de jogo! Tem camisa 10 servindo de graça enquanto uns fominhas só chutam pro mato.",
+    "🤝 Passe açucarado! Agradece ao garçom antes de sair comemorando sozinho.",
+    "📐 Cruzamento na medida — só faltou o atacante não furar!",
+  ],
+  paredao: [
+    "🧤 Muralha fechada! Tem goleiro fazendo milagre e atacante chorando.",
+    "🧱 Fechou o gol! Quem tá no topo merece até desconto no churrasco.",
+    "😮‍💨 Vida de goleiro é ingrata — salva dez bolas e o pessoal só lembra da que entrou.",
+    "🛡️ Paredão em campo! Se passar da zaga, ainda tem que vencer o dono da meta.",
+  ],
+  ranking: [
+    "🏆 Quem tá no G5 só anda de nariz empinado no vestiário!",
+    "📈 Aproveitamento de gente grande! O resto da turma tá correndo atrás do prejuízo.",
+    "👑 Tabela não mente! Quem quer moral no grupo tem que ganhar dentro das quatro linhas.",
+    "⚡ Disputa acirrada! Uma rodada ruim e já despenca na classificação.",
+  ],
+  fregues: [
+    "🫠 Freguês bom é freguês fiel — voltou pra apanhar de novo e ainda pagou a quadra!",
+    "😂 Já pode pedir música no Fantástico de tanto que perdeu! Próxima pelada tem revanche.",
+    "📦 Pacote completo de derrota! O time vencedor já tá até cobrando aluguel.",
+    "🤡 Hoje não deu nem pro cheiro — melhor ir direto pra resenha do pós-jogo!",
+  ],
+  placar: [
+    "📊 Tá tudo registrado na súmula — sem inventar placar no grupo!",
+    "🏟️ Resumo da última batalha! Quem ganhou comemora, quem perdeu treina mais.",
+    "⚽ Placar oficial na tela! Próxima rodada é hora de tirar a diferença.",
+    "🔥 Teve gol, teve resenha e teve choro — tudo como manda a pelada!",
+  ],
+  resenha: [
+    "🎙️ Dizem que fulano treinou a semana inteira... e na hora H isolou a primeira bola no estacionamento!",
+    "🍺 Regra número 1 da pelada: quem perde o gol feito embaixo da trave paga a primeira rodada.",
+    "🩺 Cuidado com a lesão misteriosa que só aparece quando o time tá perdendo de três!",
+    "🤡 Atacante que só joga parado na banheira já tem cadeira cativa no vestiário.",
+    "⚡ Passe errado nunca é culpa de quem chutou — no manual do boleiro, a culpa é sempre da grama!",
   ],
 };
 const COOLDOWN_GLOBAL_GRUPO_MS = 10_000; // 10s entre quaisquer respostas no grupo
@@ -186,6 +240,39 @@ function normalizarComando(texto) {
     case "previsao":
     case "previsaotempo":
       return "clima";
+    case "artilheiro":
+    case "artilheiros":
+    case "artilharia":
+    case "gols":
+      return "artilheiro";
+    case "garcom":
+    case "garcons":
+    case "assistencia":
+    case "assistencias":
+      return "garcom";
+    case "paredao":
+    case "goleiro":
+    case "goleiros":
+      return "paredao";
+    case "ranking":
+    case "tabela":
+    case "lider":
+      return "ranking";
+    case "fregues":
+    case "freguesia":
+    case "lanterna":
+    case "zoacao":
+    case "zoeira":
+      return "fregues";
+    case "placar":
+    case "placares":
+    case "resultado":
+    case "resultados":
+    case "ultimo":
+      return "placar";
+    case "resenha":
+    case "boleiro":
+      return "resenha";
     case "ajuda":
     case "comandos":
     case "menu":
@@ -1427,6 +1514,523 @@ async function responderPendentes(supabase, grupo, cfg) {
   return linhas.join("\n");
 }
 
+function medalhaPosicao(idx) {
+  if (idx === 0) return "🥇";
+  if (idx === 1) return "🥈";
+  if (idx === 2) return "🥉";
+  return `${idx + 1}.`;
+}
+
+function obterAnoAtualGrupo(fuso = "America/Sao_Paulo") {
+  try {
+    const anoStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: fuso,
+      year: "numeric",
+    }).format(new Date());
+    const parsed = Number(anoStr);
+    return Number.isInteger(parsed) && parsed >= 2020 ? parsed : new Date().getFullYear();
+  } catch {
+    return new Date().getFullYear();
+  }
+}
+
+async function buscarEstatisticasTemporadaGrupo(supabase, grupoId, fuso) {
+  const ano = obterAnoAtualGrupo(fuso);
+  const inicioAno = `${ano}-01-01`;
+
+  const [membrosRes, statsRes] = await Promise.all([
+    supabase
+      .from("membros")
+      .select("id, apelido, posicao, mostrar_no_ranking")
+      .eq("grupo_id", grupoId)
+      .eq("status", "ativo"),
+    supabase
+      .from("estatisticas_rodada")
+      .select(
+        "membro_id, papel, partidas, vitorias, empates, derrotas, gols, assistencias, gols_sofridos",
+      )
+      .eq("grupo_id", grupoId)
+      .gte("data_jogo", inicioAno),
+  ]);
+
+  if (membrosRes.error || statsRes.error) {
+    console.error(
+      "[bot] Erro ao consultar estatisticas da temporada:",
+      membrosRes.error?.message || statsRes.error?.message,
+    );
+    return { ano, jogadores: [] };
+  }
+
+  const mapaMembros = new Map();
+  for (const m of membrosRes.data ?? []) {
+    if (m.mostrar_no_ranking === false) continue;
+    mapaMembros.set(m.id, {
+      membroId: m.id,
+      apelido: m.apelido || "Jogador",
+      posicao: m.posicao === "goleiro" ? "goleiro" : "linha",
+      partidas: 0,
+      vitorias: 0,
+      empates: 0,
+      derrotas: 0,
+      gols: 0,
+      assistencias: 0,
+      golsSofridos: 0,
+      partidasGoleiro: 0,
+    });
+  }
+
+  for (const r of statsRes.data ?? []) {
+    const item = mapaMembros.get(r.membro_id);
+    if (!item) continue;
+    const p = Number(r.partidas) || 0;
+    item.partidas += p;
+    item.vitorias += Number(r.vitorias) || 0;
+    item.empates += Number(r.empates) || 0;
+    item.derrotas += Number(r.derrotas) || 0;
+    item.gols += Number(r.gols) || 0;
+    item.assistencias += Number(r.assistencias) || 0;
+    item.golsSofridos += Number(r.gols_sofridos) || 0;
+    if (r.papel === "goleiro") {
+      item.partidasGoleiro += p;
+    }
+  }
+
+  return { ano, jogadores: Array.from(mapaMembros.values()) };
+}
+
+async function buscarUltimaRodadaComPartidas(supabase, grupoId) {
+  const { data: jogos, error: errJogos } = await supabase
+    .from("jogos")
+    .select("id, data_hora, status")
+    .eq("grupo_id", grupoId)
+    .order("data_hora", { ascending: false })
+    .limit(6);
+
+  if (errJogos || !jogos?.length) return null;
+
+  for (const jogo of jogos) {
+    const { data: partidas, error: errPart } = await supabase
+      .from("partidas")
+      .select("numero, time_casa, time_visitante, gols_casa, gols_visitante, vencedor, status")
+      .eq("jogo_id", jogo.id)
+      .eq("status", "encerrada")
+      .order("numero", { ascending: true });
+
+    if (!errPart && partidas && partidas.length > 0) {
+      return { jogo, partidas };
+    }
+  }
+
+  return null;
+}
+
+function resumirTabelaTimesRodada(partidas) {
+  const tabela = new Map();
+  const garantir = (letra) => {
+    if (!letra || letra === "empate") return null;
+    if (!tabela.has(letra)) {
+      tabela.set(letra, {
+        time: letra,
+        pontos: 0,
+        jogos: 0,
+        vitorias: 0,
+        empates: 0,
+        derrotas: 0,
+        golsPro: 0,
+        golsContra: 0,
+      });
+    }
+    return tabela.get(letra);
+  };
+
+  for (const p of partidas) {
+    const casa = garantir(p.time_casa);
+    const vis = garantir(p.time_visitante);
+    const gc = Number(p.gols_casa) || 0;
+    const gv = Number(p.gols_visitante) || 0;
+    if (casa) {
+      casa.jogos += 1;
+      casa.golsPro += gc;
+      casa.golsContra += gv;
+    }
+    if (vis) {
+      vis.jogos += 1;
+      vis.golsPro += gv;
+      vis.golsContra += gc;
+    }
+
+    if (p.vencedor === p.time_casa && casa && vis) {
+      casa.pontos += 3;
+      casa.vitorias += 1;
+      vis.derrotas += 1;
+    } else if (p.vencedor === p.time_visitante && casa && vis) {
+      vis.pontos += 3;
+      vis.vitorias += 1;
+      casa.derrotas += 1;
+    } else if (casa && vis) {
+      casa.pontos += 1;
+      casa.empates += 1;
+      vis.pontos += 1;
+      vis.empates += 1;
+    }
+  }
+
+  return Array.from(tabela.values()).sort((a, b) => {
+    if (b.pontos !== a.pontos) return b.pontos - a.pontos;
+    if (b.vitorias !== a.vitorias) return b.vitorias - a.vitorias;
+    const saldoA = a.golsPro - a.golsContra;
+    const saldoB = b.golsPro - b.golsContra;
+    if (saldoB !== saldoA) return saldoB - saldoA;
+    return b.golsPro - a.golsPro;
+  });
+}
+
+async function responderArtilheiro(supabase, grupo, cfg) {
+  const { ano, jogadores } = await buscarEstatisticasTemporadaGrupo(
+    supabase,
+    grupo.id,
+    grupo.fuso || "America/Sao_Paulo",
+  );
+  const top = jogadores
+    .filter((j) => j.gols > 0)
+    .sort((a, b) => {
+      if (b.gols !== a.gols) return b.gols - a.gols;
+      if (b.assistencias !== a.assistencias) return b.assistencias - a.assistencias;
+      return a.partidas - b.partidas;
+    })
+    .slice(0, 5);
+
+  if (top.length === 0) {
+    return [
+      `⚽ *Artilharia ${ano} — ${grupo.nome}*`,
+      "🥅 Nenhum gol registrado na temporada ainda — tá todo mundo com o pé torto!",
+    ].join("\n");
+  }
+
+  const linhas = [`⚽ *Artilharia ${ano} — ${grupo.nome}*`, ""];
+  top.forEach((j, idx) => {
+    linhas.push(
+      `${medalhaPosicao(idx)} *${j.apelido}* — ${j.gols} gol(s) (${j.partidas} j)`,
+    );
+  });
+
+  if (ehPlanoBoleiro(cfg)) {
+    const rodape = sortearFraseComando(
+      `${grupo.id}:artilheiro`,
+      obterRodapesComando(cfg, "artilheiro"),
+    );
+    if (rodape) linhas.push("", rodape);
+  }
+  return linhas.join("\n");
+}
+
+async function responderGarcom(supabase, grupo, cfg) {
+  const { ano, jogadores } = await buscarEstatisticasTemporadaGrupo(
+    supabase,
+    grupo.id,
+    grupo.fuso || "America/Sao_Paulo",
+  );
+  const top = jogadores
+    .filter((j) => j.assistencias > 0)
+    .sort((a, b) => {
+      if (b.assistencias !== a.assistencias) return b.assistencias - a.assistencias;
+      if (b.gols !== a.gols) return b.gols - a.gols;
+      return a.partidas - b.partidas;
+    })
+    .slice(0, 5);
+
+  if (top.length === 0) {
+    return [
+      `🍽️ *Garçons ${ano} — ${grupo.nome}*`,
+      "😅 Nenhuma assistência registrada na temporada ainda — só tem fominha em campo!",
+    ].join("\n");
+  }
+
+  const linhas = [`🍽️ *Garçons ${ano} — ${grupo.nome}*`, ""];
+  top.forEach((j, idx) => {
+    linhas.push(
+      `${medalhaPosicao(idx)} *${j.apelido}* — ${j.assistencias} assist(s) (${j.partidas} j)`,
+    );
+  });
+
+  if (ehPlanoBoleiro(cfg)) {
+    const rodape = sortearFraseComando(
+      `${grupo.id}:garcom`,
+      obterRodapesComando(cfg, "garcom"),
+    );
+    if (rodape) linhas.push("", rodape);
+  }
+  return linhas.join("\n");
+}
+
+async function responderParedao(supabase, grupo, cfg) {
+  const { ano, jogadores } = await buscarEstatisticasTemporadaGrupo(
+    supabase,
+    grupo.id,
+    grupo.fuso || "America/Sao_Paulo",
+  );
+  const goleiros = jogadores
+    .filter((j) => j.partidasGoleiro > 0)
+    .map((j) => ({
+      ...j,
+      mediaSofridos: j.golsSofridos / j.partidasGoleiro,
+    }))
+    .sort((a, b) => {
+      if (a.mediaSofridos !== b.mediaSofridos) return a.mediaSofridos - b.mediaSofridos;
+      if (b.partidasGoleiro !== a.partidasGoleiro) {
+        return b.partidasGoleiro - a.partidasGoleiro;
+      }
+      return b.vitorias - a.vitorias;
+    })
+    .slice(0, 5);
+
+  if (goleiros.length === 0) {
+    return [
+      `🧤 *Paredões ${ano} — ${grupo.nome}*`,
+      "🥅 Ainda não há partidas de goleiro registradas na temporada.",
+    ].join("\n");
+  }
+
+  const linhas = [`🧤 *Paredões ${ano} — ${grupo.nome}*`, ""];
+  goleiros.forEach((g, idx) => {
+    linhas.push(
+      `${medalhaPosicao(idx)} *${g.apelido}* — ${g.mediaSofridos.toFixed(2).replace(".", ",")} gol/j (${g.golsSofridos} em ${g.partidasGoleiro} j)`,
+    );
+  });
+
+  if (ehPlanoBoleiro(cfg)) {
+    const rodape = sortearFraseComando(
+      `${grupo.id}:paredao`,
+      obterRodapesComando(cfg, "paredao"),
+    );
+    if (rodape) linhas.push("", rodape);
+  }
+  return linhas.join("\n");
+}
+
+async function responderRanking(supabase, grupo, cfg) {
+  const { ano, jogadores } = await buscarEstatisticasTemporadaGrupo(
+    supabase,
+    grupo.id,
+    grupo.fuso || "America/Sao_Paulo",
+  );
+  const tabela = jogadores
+    .filter((j) => j.partidas > 0)
+    .map((j) => ({
+      ...j,
+      aproveitamento: Math.round(
+        ((j.vitorias * 3 + j.empates) / (j.partidas * 3)) * 100,
+      ),
+    }))
+    .sort((a, b) => {
+      if (b.vitorias !== a.vitorias) return b.vitorias - a.vitorias;
+      if (b.aproveitamento !== a.aproveitamento) return b.aproveitamento - a.aproveitamento;
+      return b.gols - a.gols;
+    })
+    .slice(0, 5);
+
+  if (tabela.length === 0) {
+    return [
+      `🏆 *Ranking ${ano} — ${grupo.nome}*`,
+      "📊 Ainda não há partidas computadas nesta temporada.",
+    ].join("\n");
+  }
+
+  const linhas = [`🏆 *Ranking ${ano} — ${grupo.nome}*`, ""];
+  tabela.forEach((j, idx) => {
+    linhas.push(
+      `${medalhaPosicao(idx)} *${j.apelido}* — ${j.vitorias}V · ${j.aproveitamento}% aprov. (${j.partidas} j)`,
+    );
+  });
+
+  if (ehPlanoBoleiro(cfg)) {
+    const rodape = sortearFraseComando(
+      `${grupo.id}:ranking`,
+      obterRodapesComando(cfg, "ranking"),
+    );
+    if (rodape) linhas.push("", rodape);
+  }
+  return linhas.join("\n");
+}
+
+async function responderFregues(supabase, grupo, cfg) {
+  const fuso = grupo.fuso || "America/Sao_Paulo";
+  const ultima = await buscarUltimaRodadaComPartidas(supabase, grupo.id);
+
+  if (!ultima) {
+    const { ano, jogadores } = await buscarEstatisticasTemporadaGrupo(
+      supabase,
+      grupo.id,
+      fuso,
+    );
+    const lanternas = jogadores
+      .filter((j) => j.partidas >= 2)
+      .map((j) => ({
+        ...j,
+        aproveitamento: Math.round(
+          ((j.vitorias * 3 + j.empates) / (j.partidas * 3)) * 100,
+        ),
+      }))
+      .sort((a, b) => {
+        if (a.aproveitamento !== b.aproveitamento) return a.aproveitamento - b.aproveitamento;
+        return b.derrotas - a.derrotas;
+      })
+      .slice(0, 3);
+
+    if (lanternas.length === 0) {
+      return [
+        `🤡 *Freguesia — ${grupo.nome}*`,
+        "📊 Ainda não há rodadas encerradas suficientes pra apontar o freguês!",
+      ].join("\n");
+    }
+
+    const linhas = [`🤡 *Lanterna da Temporada ${ano} — ${grupo.nome}*`, ""];
+    lanternas.forEach((j, idx) => {
+      linhas.push(
+        `${idx + 1}. *${j.apelido}* — ${j.derrotas}D / ${j.partidas} j (${j.aproveitamento}% aprov.)`,
+      );
+    });
+    if (ehPlanoBoleiro(cfg)) {
+      const rodape = sortearFraseComando(
+        `${grupo.id}:fregues`,
+        obterRodapesComando(cfg, "fregues"),
+      );
+      if (rodape) linhas.push("", rodape);
+    }
+    return linhas.join("\n");
+  }
+
+  const tabela = resumirTabelaTimesRodada(ultima.partidas);
+  const campeao = tabela[0];
+  const lanterna = tabela[tabela.length - 1];
+
+  let maiorGoleada = null;
+  for (const p of ultima.partidas) {
+    const diff = Math.abs((Number(p.gols_casa) || 0) - (Number(p.gols_visitante) || 0));
+    if (!maiorGoleada || diff > maiorGoleada.diff) {
+      maiorGoleada = { ...p, diff };
+    }
+  }
+
+  const { data: sorteio } = await supabase
+    .from("sorteios")
+    .select("id")
+    .eq("jogo_id", ultima.jogo.id)
+    .in("status", ["confirmado", "desatualizado"])
+    .order("versao", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  let jogadoresLanterna = [];
+  if (sorteio && lanterna) {
+    const { data: aloc } = await supabase
+      .from("sorteio_alocacoes")
+      .select(
+        "papel, inscricao:inscricoes!inner(eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido))",
+      )
+      .eq("sorteio_id", sorteio.id)
+      .eq("time", lanterna.time);
+
+    jogadoresLanterna = (aloc ?? []).map((a) => {
+      const insc = Array.isArray(a.inscricao) ? a.inscricao[0] : a.inscricao;
+      return obterNomeInscricao(insc);
+    });
+  }
+
+  const linhas = [
+    `🤡 *Resenha da Freguesia — ${grupo.nome}*`,
+    `📅 ${formatarDataHora(ultima.jogo.data_hora, fuso)}`,
+    "",
+  ];
+
+  if (campeao) {
+    linhas.push(
+      `🏆 *Dono da pelada:* Time ${campeao.time} (${campeao.pontos} pts · ${campeao.vitorias}V)`,
+    );
+  }
+  if (lanterna && (!campeao || lanterna.time !== campeao.time)) {
+    linhas.push(
+      `🏮 *Freguês do dia:* Time ${lanterna.time} (${lanterna.pontos} pts · ${lanterna.derrotas}D · saldo ${lanterna.golsPro - lanterna.golsContra})`,
+    );
+  }
+  if (maiorGoleada && maiorGoleada.diff > 0) {
+    linhas.push(
+      `💥 *Maior atropelo:* Time ${maiorGoleada.time_casa} ${maiorGoleada.gols_casa} x ${maiorGoleada.gols_visitante} Time ${maiorGoleada.time_visitante}`,
+    );
+  }
+  if (jogadoresLanterna.length > 0) {
+    linhas.push("", `🫣 *Elenco do Time ${lanterna.time}:* ${jogadoresLanterna.join(", ")}`);
+  }
+
+  if (ehPlanoBoleiro(cfg)) {
+    const rodape = sortearFraseComando(
+      `${grupo.id}:fregues`,
+      obterRodapesComando(cfg, "fregues"),
+    );
+    if (rodape) linhas.push("", rodape);
+  }
+  return linhas.join("\n");
+}
+
+async function responderPlacar(supabase, grupo, cfg) {
+  const fuso = grupo.fuso || "America/Sao_Paulo";
+  const ultima = await buscarUltimaRodadaComPartidas(supabase, grupo.id);
+
+  if (!ultima) {
+    return [
+      `📊 *Placares — ${grupo.nome}*`,
+      "⚽ Ainda não há partidas encerradas registradas para mostrar o placar.",
+    ].join("\n");
+  }
+
+  const tabela = resumirTabelaTimesRodada(ultima.partidas);
+  const exibidas = ultima.partidas.slice(-10);
+
+  const linhas = [
+    `📊 *Placares da última rodada — ${grupo.nome}*`,
+    `📅 ${formatarDataHora(ultima.jogo.data_hora, fuso)}`,
+    "",
+  ];
+
+  if (ultima.partidas.length > exibidas.length) {
+    linhas.push(`_(Mostrando as últimas ${exibidas.length} de ${ultima.partidas.length} partidas)_`);
+  }
+
+  for (const p of exibidas) {
+    linhas.push(
+      `• Jogo ${p.numero}: *Time ${p.time_casa}* ${p.gols_casa} x ${p.gols_visitante} *Time ${p.time_visitante}*`,
+    );
+  }
+
+  if (tabela.length > 0) {
+    linhas.push("", "*Classificação do dia:*");
+    tabela.forEach((t, idx) => {
+      const saldo = t.golsPro - t.golsContra;
+      const saldoStr = saldo > 0 ? `+${saldo}` : `${saldo}`;
+      linhas.push(
+        `${medalhaPosicao(idx)} *Time ${t.time}* — ${t.pontos} pts (${t.vitorias}V ${t.empates}E ${t.derrotas}D · SG ${saldoStr})`,
+      );
+    });
+  }
+
+  if (ehPlanoBoleiro(cfg)) {
+    const rodape = sortearFraseComando(
+      `${grupo.id}:placar`,
+      obterRodapesComando(cfg, "placar"),
+    );
+    if (rodape) linhas.push("", rodape);
+  }
+  return linhas.join("\n");
+}
+
+function responderResenha(grupo, cfg) {
+  const frase = sortearFraseComando(
+    `${grupo.id}:resenha`,
+    obterRodapesComando(cfg, "resenha"),
+  );
+  return [`🎙️ *Resenha de vestiário — ${grupo.nome}*`, "", frase].join("\n");
+}
+
 function responderAjuda(grupo, cfg) {
   const boleiro = ehPlanoBoleiro(cfg);
   const { aceitaPix } = obterFormasPagamentoGrupo(cfg);
@@ -1445,6 +2049,13 @@ function responderAjuda(grupo, cfg) {
       : []),
     "• *!local* ou *!horario* — ver local, mapa e horário",
     "• *!clima* — ver previsão do tempo no horário do jogo",
+    "• *!artilheiro* — top 5 artilheiros da temporada",
+    "• *!garcom* — top 5 em assistências da temporada",
+    "• *!paredao* — ranking dos goleiros da temporada",
+    "• *!ranking* — classificação geral da temporada",
+    "• *!fregues* — zoar o lanterna e maior atropelo da rodada",
+    "• *!placar* — placares da última rodada encerrada",
+    "• *!resenha* — frase aleatória de vestiário",
     "• *!ajuda* — mostrar esta lista de comandos",
     ...(boleiro
       ? ["", "🟨 _Usa com moderação, senão toma cartão amarelo do anti-spam!_"]
@@ -1535,6 +2146,20 @@ export async function tratarComandoGrupo({
       return responderLocal(supabase, grupo, cfg);
     case "clima":
       return responderClima(supabase, grupo, cfg);
+    case "artilheiro":
+      return responderArtilheiro(supabase, grupo, cfg);
+    case "garcom":
+      return responderGarcom(supabase, grupo, cfg);
+    case "paredao":
+      return responderParedao(supabase, grupo, cfg);
+    case "ranking":
+      return responderRanking(supabase, grupo, cfg);
+    case "fregues":
+      return responderFregues(supabase, grupo, cfg);
+    case "placar":
+      return responderPlacar(supabase, grupo, cfg);
+    case "resenha":
+      return responderResenha(grupo, cfg);
     case "ajuda":
       return responderAjuda(grupo, cfg);
     default:

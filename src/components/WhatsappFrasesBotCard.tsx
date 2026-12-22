@@ -135,6 +135,13 @@ type GrupoComandoId =
   | "pix"
   | "pendentes"
   | "local"
+  | "artilheiro"
+  | "garcom"
+  | "paredao"
+  | "ranking"
+  | "fregues"
+  | "placar"
+  | "resenha"
   | "clima";
 
 interface SituacaoComandoItem {
@@ -227,6 +234,90 @@ const GRUPOS_COMANDOS_BOT: ReadonlyArray<{
         chave: "local",
         rotulo: "Local e horário",
         quando: "Rodapé exibido abaixo do endereço, horário e link do mapa.",
+      },
+    ],
+  },
+  {
+    id: "artilheiro",
+    titulo: "!artilheiro",
+    subtitulo: "Rodapé do top 5 artilheiros da temporada",
+    situacoes: [
+      {
+        chave: "artilheiro",
+        rotulo: "Artilharia da temporada",
+        quando: "Zoeira exibida no rodapé do comando !artilheiro / !gols.",
+      },
+    ],
+  },
+  {
+    id: "garcom",
+    titulo: "!garcom",
+    subtitulo: "Rodapé do top 5 em assistências",
+    situacoes: [
+      {
+        chave: "garcom",
+        rotulo: "Garçons da temporada",
+        quando: "Frase exibida no rodapé do comando !garcom / !assistencias.",
+      },
+    ],
+  },
+  {
+    id: "paredao",
+    titulo: "!paredao",
+    subtitulo: "Rodapé do ranking de goleiros",
+    situacoes: [
+      {
+        chave: "paredao",
+        rotulo: "Paredões da temporada",
+        quando: "Frase exibida no rodapé do comando !paredao / !goleiros.",
+      },
+    ],
+  },
+  {
+    id: "ranking",
+    titulo: "!ranking",
+    subtitulo: "Rodapé da classificação geral",
+    situacoes: [
+      {
+        chave: "ranking",
+        rotulo: "Classificação da temporada",
+        quando: "Frase exibida no rodapé do comando !ranking / !tabela.",
+      },
+    ],
+  },
+  {
+    id: "fregues",
+    titulo: "!fregues",
+    subtitulo: "Zoeira para o time lanterna / perdedor",
+    situacoes: [
+      {
+        chave: "fregues",
+        rotulo: "Freguesia e lanterna",
+        quando: "Zoeira exibida no rodapé de !fregues / !lanterna / !zoacao.",
+      },
+    ],
+  },
+  {
+    id: "placar",
+    titulo: "!placar",
+    subtitulo: "Rodapé dos placares da última rodada",
+    situacoes: [
+      {
+        chave: "placar",
+        rotulo: "Placares da rodada",
+        quando: "Frase exibida no rodapé do comando !placar / !resultados.",
+      },
+    ],
+  },
+  {
+    id: "resenha",
+    titulo: "!resenha",
+    subtitulo: "Frases aleatórias de vestiário",
+    situacoes: [
+      {
+        chave: "resenha",
+        rotulo: "Resenha boleira",
+        quando: "Frases sorteadas quando alguém manda !resenha / !boleiro.",
       },
     ],
   },

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
+import { OrientationLockOverlay } from "@/src/components/OrientationLockOverlay";
 import { RadarErrosClient } from "@/src/components/RadarErrosClient";
 import { ServiceWorkerRegistrar } from "@/src/components/ServiceWorkerRegistrar";
 import "./globals.css";
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-screen flex flex-col bg-[#f4f7fc] text-[#1a1a2e] transition-colors duration-200 dark:bg-[#040b18] dark:text-[#f1f5f9]">
         <ServiceWorkerRegistrar />
         <RadarErrosClient />
+        <OrientationLockOverlay />
         {children}
       </body>
     </html>

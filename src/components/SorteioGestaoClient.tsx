@@ -35,6 +35,8 @@ import {
   type NomesTimesJogo,
 } from "@/src/domain/coletes";
 import {
+  formatarResponsaveisPermissao,
+  obterVisibilidadePapeisPermissao,
   resolverPermissoesGrupo,
   temPermissaoGestao,
 } from "@/src/domain/permissoes";
@@ -758,13 +760,36 @@ export function SorteioGestaoClient() {
   const podeExcluirColetes = Boolean(
     permsApi?.podeExcluirColetes ?? permsApi?.podeLiberarIncompleto,
   );
-  const labelVisibilidadeSorteio = permsApi?.visibilidadeTela
-    ? permsApi.visibilidadeTela.adm && permsApi.visibilidadeTela.fiscal
+  const grupoSelecionado = useMemo(
+    () => grupos.find((g) => g.id === grupoId) ?? null,
+    [grupos, grupoId],
+  );
+  const visibilidadeSorteio = useMemo(
+    () =>
+      permsApi?.visibilidadeTela ??
+      obterVisibilidadePapeisPermissao(
+        resolverPermissoesGrupo(grupoSelecionado?.config?.permissoes),
+        "sorteio.gerenciar",
+      ),
+    [permsApi?.visibilidadeTela, grupoSelecionado],
+  );
+  const labelVisibilidadeSorteio =
+    visibilidadeSorteio.adm && visibilidadeSorteio.fiscal
       ? "ADM · Fiscal"
-      : permsApi.visibilidadeTela.adm
+      : visibilidadeSorteio.adm
         ? "ADM"
-        : "Superadmin"
-    : "ADM · Fiscal";
+        : "Superadmin";
+  const textoResponsaveisSorteio = formatarResponsaveisPermissao(
+    visibilidadeSorteio,
+  );
+  const textoResponsaveisSorteioMaiusculo = formatarResponsaveisPermissao(
+    visibilidadeSorteio,
+    { fiscalMaiusculo: true },
+  );
+  const verboPodemSortear =
+    visibilidadeSorteio.adm && visibilidadeSorteio.fiscal
+      ? "já podem"
+      : "já pode";
   const alocadosMap = new Map(
     (dados?.alocacoes ?? []).map((a) => [a.inscricaoId, a]),
   );
@@ -1455,7 +1480,7 @@ export function SorteioGestaoClient() {
 
             {!sorteioAutomaticoLiberado && (
               <p className="text-xs font-medium text-[#5a6270]">
-                Sorteio automático sozinho às {horarioSorteioAutomatico} com a lista completa ({vagasTitulares}/{vagasTitulares}); ADM ou Fiscal já podem sortear manualmente.
+                Sorteio automático sozinho às {horarioSorteioAutomatico} com a lista completa ({vagasTitulares}/{vagasTitulares}); {textoResponsaveisSorteio} {verboPodemSortear} sortear manualmente.
               </p>
             )}
 
@@ -1927,7 +1952,7 @@ export function SorteioGestaoClient() {
                       }`}
                     >
                       {dados.sorteio.status === "rascunho"
-                        ? "Aguardando aprovação (ADM ou FISCAL)"
+                        ? `Aguardando aprovação (${textoResponsaveisSorteioMaiusculo})`
                         : dados.sorteio.status === "confirmado"
                           ? "Aprovado"
                           : dados.sorteio.status === "substituido"

@@ -29,6 +29,13 @@ export type ComandoRodapeBot =
   | "pendentes_cobranca"
   | "pendentes_zerado"
   | "local"
+  | "artilheiro"
+  | "garcom"
+  | "paredao"
+  | "ranking"
+  | "fregues"
+  | "placar"
+  | "resenha"
   | "clima_temporal"
   | "clima_garoa"
   | "clima_calor"
@@ -151,38 +158,92 @@ export const COMANDOS_RODAPES_BOLEIROS: Record<
     "🔥 Ainda tem vaga sobrando — para de fazer cera e confirma!",
     "⚡ Quem dormir no ponto vai assistir de longe!",
     "📢 Tá faltando gente! Confirma logo e fecha essa pelada.",
+    "👟 Chuteira no pé e dedo no app! Garante tua vaga antes que feche.",
+    "🏃‍♂️ Corre que ainda dá tempo de entrar no time titular!",
   ],
   lista_pendentes: [
     "⏳ Olha a ampulheta rodando aí — paga o Pix antes de perder a vaga!",
     "💸 Tem gente pendente na lista! Paga logo pra não virar suplente.",
+    "🚨 Lista cheia, mas com boleto aberto! Quem bobear roda pro banco.",
   ],
   lista_lotada: [
     "🏟️ Casa cheia! Quem ficou de fora agora só torcendo pra alguém arregar.",
     "🔒 Lista lotada! Entra na suplência que sempre tem alguém que pipoca.",
+    "🎟️ Ingressos esgotados! Só entra na suplência se alguém der migué.",
+    "🔥 Vestiário lotado e todo mundo confirmado — hoje o bicho vai pegar!",
   ],
   times: [
     "🍺 Perna de pau bem distribuído — reclamou, paga a cerveja!",
     "🧤 Escalação na mesa! Quem chorar vai pro gol.",
     "⚽ Times fechados! Agora é resolver na bola, sem choro no vestiário.",
+    "📋 Prancheta fechada! Se perder hoje não tem desculpa de panelinha.",
+    "🔥 Confronto desenhado! Agora é entrar em campo e mostrar serviço.",
   ],
   pix: [
     '💸 Copia a chave e manda o Pix — sem migué de "esqueci a carteira"!',
     "✅ Pagou, jogou. Sem calote no vestiário!",
     "🔑 Chave na mão! Manda o comprovante no app pra garantir a vaga.",
+    "🏦 Faz o Pix certinho, craque — o ADM tá de olho no caixa do grupo!",
   ],
   pendentes_cobranca: [
     "💸 Alô departamento de calote! O Pix tá esperando no app antes que a vaga rode.",
     "⏳ Olha o relógio, craque! Manda o comprovante no app pra não virar suplente.",
     "🚨 Quem deixar pra última hora vai assistir da arquibancada — acerta o Pix no app!",
+    "🧾 O caixa do grupo não aceita promessa! Regulariza o Pix no app.",
   ],
   pendentes_zerado: [
     "🏆 Milagre no vestiário! Todo mundo pagou em dia hoje — zero calote!",
     "✅ Caixa limpo! Nenhum pendente na lista, hoje o ADM dorme tranquilo.",
+    "💚 Pagamento 100% em dia! Só falta a bola rolar.",
   ],
   local: [
     "⏰ Chega no horário! Atrasado começa no banco.",
     "📍 Sem desculpa de trânsito, o mapa tá aí em cima!",
     "👟 Chuteira no pé e pontualidade, craque!",
+    "🚗 Sai cedo de casa pra não perder o aquecimento!",
+  ],
+  artilheiro: [
+    "🎯 Quem tá lá em cima só empurra pro gol — e tem atacante passando fome na tabela!",
+    "⚽ Fome de gol! Enquanto uns guardam todo jogo, outros só acertam a trave.",
+    "🔥 Artilharia pegando fogo! Bora ver quem vai buscar o líder na próxima pelada.",
+    "🥅 Chute calibrado! Quem não tá nessa lista precisa treinar finalização.",
+  ],
+  garcom: [
+    "🍽️ Bandeja pronta! Sem esses caras o artilheiro passava fome.",
+    "🎩 Visão de jogo! Tem camisa 10 servindo de graça enquanto uns fominhas só chutam pro mato.",
+    "🤝 Passe açucarado! Agradece ao garçom antes de sair comemorando sozinho.",
+    "📐 Cruzamento na medida — só faltou o atacante não furar!",
+  ],
+  paredao: [
+    "🧤 Muralha fechada! Tem goleiro fazendo milagre e atacante chorando.",
+    "🧱 Fechou o gol! Quem tá no topo merece até desconto no churrasco.",
+    "😮‍💨 Vida de goleiro é ingrata — salva dez bolas e o pessoal só lembra da que entrou.",
+    "🛡️ Paredão em campo! Se passar da zaga, ainda tem que vencer o dono da meta.",
+  ],
+  ranking: [
+    "🏆 Quem tá no G5 só anda de nariz empinado no vestiário!",
+    "📈 Aproveitamento de gente grande! O resto da turma tá correndo atrás do prejuízo.",
+    "👑 Tabela não mente! Quem quer moral no grupo tem que ganhar dentro das quatro linhas.",
+    "⚡ Disputa acirrada! Uma rodada ruim e já despenca na classificação.",
+  ],
+  fregues: [
+    "🫠 Freguês bom é freguês fiel — voltou pra apanhar de novo e ainda pagou a quadra!",
+    "😂 Já pode pedir música no Fantástico de tanto que perdeu! Próxima pelada tem revanche.",
+    "📦 Pacote completo de derrota! O time vencedor já tá até cobrando aluguel.",
+    "🤡 Hoje não deu nem pro cheiro — melhor ir direto pra resenha do pós-jogo!",
+  ],
+  placar: [
+    "📊 Tá tudo registrado na súmula — sem inventar placar no grupo!",
+    "🏟️ Resumo da última batalha! Quem ganhou comemora, quem perdeu treina mais.",
+    "⚽ Placar oficial na tela! Próxima rodada é hora de tirar a diferença.",
+    "🔥 Teve gol, teve resenha e teve choro — tudo como manda a pelada!",
+  ],
+  resenha: [
+    "🎙️ Dizem que fulano treinou a semana inteira... e na hora H isolou a primeira bola no estacionamento!",
+    "🍺 Regra número 1 da pelada: quem perde o gol feito embaixo da trave paga a primeira rodada.",
+    "🩺 Cuidado com a lesão misteriosa que só aparece quando o time tá perdendo de três!",
+    "🤡 Atacante que só joga parado na banheira já tem cadeira cativa no vestiário.",
+    "⚡ Passe errado nunca é culpa de quem chutou — no manual do boleiro, a culpa é sempre da grama!",
   ],
   clima_temporal: [
     "⛈️ Previsão de temporal! Campo vai virar piscina — quem não sabe nadar fica no banco!",

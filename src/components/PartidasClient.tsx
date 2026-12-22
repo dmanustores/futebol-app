@@ -8,7 +8,6 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Flag,
-  Goal,
   History,
   Lock,
   Mic,
@@ -152,13 +151,6 @@ function obterLetrasTimes(quantidadeTimes = 3): TimeLetra[] {
   if (quantidadeTimes <= 2) return ["A", "B"];
   if (quantidadeTimes >= 4) return ["A", "B", "C", "D"];
   return ["A", "B", "C"];
-}
-
-function formatarMinSeg(totalSegundos: number): string {
-  const s = Math.max(0, Math.floor(totalSegundos));
-  const min = Math.floor(s / 60);
-  const seg = s % 60;
-  return `${String(min).padStart(2, "0")}:${String(seg).padStart(2, "0")}`;
 }
 
 function BolinhaCor({
@@ -1161,9 +1153,7 @@ export function PartidasClient() {
           tipo: ultimoLanceGolContra ? "gol_contra" : "gol",
           time_beneficiado: ultimoLanceTime,
           autor_inscricao_id: ultimoLanceAutorId || null,
-          assistencia_inscricao_id: ultimoLanceGolContra
-            ? null
-            : ultimoLanceAssistId || null,
+          assistencia_inscricao_id: ultimoLanceAssistId || null,
         }),
       });
       const json = await res.json();
@@ -1201,28 +1191,6 @@ export function PartidasClient() {
         `⚽ Gol no último lance registrado (${json.gols_casa}×${json.gols_visitante})!`,
       );
       await recarregarPartidas(jogoId);
-    } finally {
-      setProcessando(false);
-    }
-  }
-
-  async function desfazerGol(eventoId: string) {
-    if (processando || !dados?.partidaAtiva) return;
-    setProcessando(true);
-    try {
-      const res = await fetch(
-        `/api/partidas/${dados.partidaAtiva.id}/eventos/${eventoId}`,
-        { method: "DELETE" },
-      );
-      if (res.ok) {
-        setToastTipo("sucesso");
-        setToastMsg("Gol removido.");
-        if (jogoId) {
-          await recarregarPartidas(jogoId);
-        } else {
-          await carregar(grupoId);
-        }
-      }
     } finally {
       setProcessando(false);
     }
@@ -1343,9 +1311,6 @@ export function PartidasClient() {
   const nomesTimes = dados?.nomesTimes ?? {};
   const coresAtivas = (dados?.coletesCores ?? []).filter((c) => c.ativo);
   const partidaAtiva = dados?.partidaAtiva ?? null;
-  const eventosPartidaAtiva = partidaAtiva
-    ? (dados?.eventos ?? []).filter((e) => e.partida_id === partidaAtiva.id)
-    : [];
   const encerradas = (dados?.partidas ?? []).filter(
     (p) => p.status === "encerrada",
   );
@@ -1887,9 +1852,9 @@ export function PartidasClient() {
                   </div>
 
                   <div className="flex flex-col items-center justify-center self-center px-1">
-                    <div className="flex items-center gap-2 text-4xl font-black tracking-tight text-[#1a1a2e] tabular-nums sm:gap-3 sm:text-5xl">
+                    <div className="flex items-center gap-2 rounded-2xl border border-[#cbd5e1] bg-[#eef2f8] px-3.5 py-2 text-4xl font-black tracking-tight text-[#021849] tabular-nums shadow-inner dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] sm:gap-3 sm:px-4 sm:text-5xl">
                       <span>{partidaAtiva.gols_casa}</span>
-                      <span className="text-xs font-bold uppercase text-[#475569]">
+                      <span className="text-xs font-extrabold uppercase text-[#475569] dark:text-[#9fb3d1]">
                         vs
                       </span>
                       <span>{partidaAtiva.gols_visitante}</span>
@@ -1932,16 +1897,131 @@ export function PartidasClient() {
                   )}
               </div>
 
-              {/* Cronômetro isolado em componente próprio */}
-              <CronometroPartidaCard
-                partidaAtiva={partidaAtiva}
-                regraEmpate={dados.configPartidas.regra_empate}
-                nomesTimes={nomesTimes}
-              />
+              {/* Cronômetro isolado em componente próprio (substituído temporariamente pelo painel de gol para evitar rolagem) */}
+              {dados.permissoes.podeControlar && timeGolAberto && timeAlvoGol ? (
+                <div className="space-y-2.5 rounded-2xl border border-[#bfdbfe] bg-[#e8f4ff]/70 p-3.5 text-xs dark:border-[#1e3a6e] dark:bg-[#071633]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-extrabold text-[#021849] dark:text-[#7cc4ff]">
+                      <BolinhaCor
+                        letra={timeGolAberto}
+                        nomesTimes={nomesTimes}
+                      />
+                      Gol para {obterNomeTime(timeGolAberto, nomesTimes)}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                          partidaAtiva.status === "pausada"
+                            ? "bg-amber-400 text-slate-950"
+                            : "bg-red-600 text-white"
+                        }`}
+                      >
+                        {partidaAtiva.status === "pausada" ? "Pausada" : "Ao vivo"}
+                      </span>
+                      <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#1a1a2e]">
+                        <input
+                          type="checkbox"
+                          checked={golContra}
+                          onChange={(e) => {
+                            setGolContra(e.target.checked);
+                            setAutorGolId("");
+                            setAssistGolId("");
+                          }}
+                        />
+                        Gol contra
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <select
+                      value={autorGolId}
+                      onChange={(e) => setAutorGolId(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-medium text-[#1a1a2e]"
+                    >
+                      <option value="">
+                        {golContra
+                          ? "Quem fez contra (opcional)"
+                          : "Autor do gol (opcional)"}
+                      </option>
+                      {jogadoresDoTimeGol.map((j) => (
+                        <option key={j.inscricaoId} value={j.inscricaoId}>
+                          {j.apelido}
+                          {j.time !== timeAlvoGol ? " (emprestado)" : ""}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={assistGolId}
+                      onChange={(e) => setAssistGolId(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-medium text-[#1a1a2e]"
+                    >
+                      <option value="">Assistência (opcional)</option>
+                      {(golContra
+                        ? (dados?.jogadoresTimes ?? []).filter(
+                            (j) =>
+                              j.time === timeGolAberto ||
+                              (partidaAtiva &&
+                                ((timeGolAberto === partidaAtiva.time_casa &&
+                                  j.inscricaoId ===
+                                    partidaAtiva.goleiro_casa_inscricao_id) ||
+                                  (timeGolAberto ===
+                                    partidaAtiva.time_visitante &&
+                                    j.inscricaoId ===
+                                      partidaAtiva.goleiro_visitante_inscricao_id))),
+                          )
+                        : jogadoresDoTimeGol.filter(
+                            (j) => j.inscricaoId !== autorGolId,
+                          )
+                      ).map((j) => (
+                        <option key={j.inscricaoId} value={j.inscricaoId}>
+                          {j.apelido}
+                          {!golContra && j.time !== timeAlvoGol
+                            ? " (emprestado)"
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 sm:flex">
+                    <button
+                      type="button"
+                      disabled={processando}
+                      onClick={() =>
+                        void registrarGol({
+                          timeBeneficiado: timeGolAberto,
+                          tipo: golContra ? "gol_contra" : "gol",
+                          autorId: autorGolId || null,
+                          assistId: assistGolId || null,
+                        })
+                      }
+                      className="h-10 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white hover:bg-[#0052bd]"
+                    >
+                      Confirmar gol
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTimeGolAberto(null)}
+                      className="h-10 rounded-xl border border-[#cbd5e1] bg-white px-4 text-xs font-semibold text-[#5a6270]"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <CronometroPartidaCard
+                  partidaAtiva={partidaAtiva}
+                  regraEmpate={dados.configPartidas.regra_empate}
+                  nomesTimes={nomesTimes}
+                />
+              )}
 
               {/* Controles de Fiscal / ADM */}
               {dados.permissoes.podeControlar && (
                 <div className="space-y-2.5 border-t border-[#f1f5f9] pt-3.5">
+
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
@@ -1989,98 +2069,6 @@ export function PartidasClient() {
                       </span>
                     </button>
                   </div>
-
-                  {/* Painel de seleção de autor e assistência */}
-                  {timeGolAberto && timeAlvoGol && (
-                    <div className="space-y-2.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/70 p-3.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 font-bold text-[#021849] dark:text-[#7cc4ff]">
-                          <BolinhaCor
-                            letra={timeGolAberto}
-                            nomesTimes={nomesTimes}
-                          />
-                          Gol para {obterNomeTime(timeGolAberto, nomesTimes)}
-                        </span>
-                        <label className="flex items-center gap-1.5 text-xs font-medium text-[#1a1a2e]">
-                          <input
-                            type="checkbox"
-                            checked={golContra}
-                            onChange={(e) => {
-                              setGolContra(e.target.checked);
-                              setAutorGolId("");
-                              setAssistGolId("");
-                            }}
-                          />
-                          Gol contra
-                        </label>
-                      </div>
-
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <select
-                          value={autorGolId}
-                          onChange={(e) => setAutorGolId(e.target.value)}
-                          className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-medium text-[#1a1a2e]"
-                        >
-                          <option value="">Autor do gol (opcional)</option>
-                          {jogadoresDoTimeGol.map((j) => (
-                            <option key={j.inscricaoId} value={j.inscricaoId}>
-                              {j.apelido}
-                              {j.time !== timeAlvoGol ? " (emprestado)" : ""}
-                            </option>
-                          ))}
-                        </select>
-
-                        {!golContra && (
-                          <select
-                            value={assistGolId}
-                            onChange={(e) => setAssistGolId(e.target.value)}
-                            className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-xs font-medium text-[#1a1a2e]"
-                          >
-                            <option value="">Assistência (opcional)</option>
-                            {jogadoresDoTimeGol
-                              .filter((j) => j.inscricaoId !== autorGolId)
-                              .map((j) => (
-                                <option
-                                  key={j.inscricaoId}
-                                  value={j.inscricaoId}
-                                >
-                                  {j.apelido}
-                                  {j.time !== timeAlvoGol
-                                    ? " (emprestado)"
-                                    : ""}
-                                </option>
-                              ))}
-                          </select>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 sm:flex">
-                        <button
-                          type="button"
-                          disabled={processando}
-                          onClick={() =>
-                            void registrarGol({
-                              timeBeneficiado: timeGolAberto,
-                              tipo: golContra ? "gol_contra" : "gol",
-                              autorId: autorGolId || null,
-                              assistId:
-                                !golContra && assistGolId ? assistGolId : null,
-                            })
-                          }
-                          className="h-10 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white hover:bg-[#0052bd]"
-                        >
-                          Confirmar gol
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTimeGolAberto(null)}
-                          className="h-10 rounded-xl border border-[#cbd5e1] bg-white px-4 text-xs font-semibold text-[#5a6270]"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Ações secundárias padronizadas: 2 colunas + encerrar largura total no mobile */}
                   <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
@@ -2180,68 +2168,7 @@ export function PartidasClient() {
                 </div>
               )}
 
-              {/* Linha do tempo de eventos da partida */}
-              <div className="border-t border-[#f1f5f9] pt-3.5">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#5a6270]">
-                  Linha do tempo — Partida #{partidaAtiva.numero}
-                </p>
-                {eventosPartidaAtiva.length === 0 ? (
-                  <p className="text-xs text-[#475569]">
-                    Nenhum gol marcado ainda.
-                  </p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {eventosPartidaAtiva.map((ev) => (
-                      <li
-                        key={ev.id}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-[#f8fafc] px-3 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                            <span className="inline-flex items-center gap-1.5 font-bold text-[#1a1a2e]">
-                              <Goal size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0 text-[#0066e6]" aria-hidden="true" />
-                              <span>
-                                {ev.autor_apelido ??
-                                  obterNomeTime(ev.time_beneficiado, nomesTimes)}
-                                {ev.tipo === "gol_contra" ? " (contra)" : ""}
-                              </span>
-                            </span>
-                            {ev.assistencia_apelido && (
-                              <span className="text-[#5a6270]">
-                                · Assist.: {ev.assistencia_apelido}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[#5a6270]">
-                            <span className="font-mono">
-                              {formatarMinSeg(ev.segundo_partida)}
-                            </span>
-                            <span>·</span>
-                            <BolinhaCor
-                              letra={ev.time_beneficiado}
-                              nomesTimes={nomesTimes}
-                              tamanho="h-2 w-2"
-                            />
-                            <span>
-                              {obterNomeTime(ev.time_beneficiado, nomesTimes)}
-                            </span>
-                          </div>
-                        </div>
-                        {dados.permissoes.podeControlar && (
-                          <button
-                            type="button"
-                            disabled={processando}
-                            onClick={() => desfazerGol(ev.id)}
-                            className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
-                          >
-                            Desfazer
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              {/* Linha do tempo oculta durante a partida rolando para manter foco nos controles */}
             </section>
           ) : dados.partidasDiaEncerradas ? (
             /* Card de Partidas do dia encerradas + opção de Reabrir apenas para ADM */
@@ -2472,22 +2399,35 @@ export function PartidasClient() {
                         ))}
                       </select>
 
-                      {!ultimoLanceGolContra && (
-                        <select
-                          value={ultimoLanceAssistId}
-                          onChange={(e) => setUltimoLanceAssistId(e.target.value)}
-                          className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-                        >
-                          <option value="">Assistência (opcional)</option>
-                          {jogadoresUltimoLance
-                            .filter((j) => j.inscricaoId !== ultimoLanceAutorId)
-                            .map((j) => (
-                              <option key={j.inscricaoId} value={j.inscricaoId}>
-                                {j.apelido}
-                              </option>
-                            ))}
-                        </select>
-                      )}
+                      <select
+                        value={ultimoLanceAssistId}
+                        onChange={(e) => setUltimoLanceAssistId(e.target.value)}
+                        className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-medium text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                      >
+                        <option value="">Assistência (opcional)</option>
+                        {(ultimoLanceGolContra && ultimoLanceTime
+                          ? (dados?.jogadoresTimes ?? []).filter(
+                              (j) =>
+                                j.time === ultimoLanceTime ||
+                                (ultimaPartidaEncerrada &&
+                                  ((ultimoLanceTime ===
+                                    ultimaPartidaEncerrada.time_casa &&
+                                    j.inscricaoId ===
+                                      ultimaPartidaEncerrada.goleiro_casa_inscricao_id) ||
+                                    (ultimoLanceTime ===
+                                      ultimaPartidaEncerrada.time_visitante &&
+                                      j.inscricaoId ===
+                                        ultimaPartidaEncerrada.goleiro_visitante_inscricao_id))),
+                            )
+                          : jogadoresUltimoLance.filter(
+                              (j) => j.inscricaoId !== ultimoLanceAutorId,
+                            )
+                        ).map((j) => (
+                          <option key={j.inscricaoId} value={j.inscricaoId}>
+                            {j.apelido}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     <div className="flex gap-2">
@@ -3166,7 +3106,8 @@ export function PartidasClient() {
             )
           )}
 
-          {/* Classificação do dia */}
+          {/* Classificação do dia (oculta com partida rolando para manter foco nos controles) */}
+          {!partidaAtiva && (
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
             {encerradas.length > 0 &&
               (() => {
@@ -3310,9 +3251,10 @@ export function PartidasClient() {
                     : "sai o vencedor anterior."}
             </p>
           </section>
+          )}
 
-          {/* Artilharia e assistências */}
-          {dados.ranking.length > 0 && (
+          {/* Artilharia e assistências (oculta com partida rolando) */}
+          {!partidaAtiva && dados.ranking.length > 0 && (
             <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
               <h2 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#1a1a2e] sm:text-sm">
                 Artilharia e assistências
@@ -3347,8 +3289,9 @@ export function PartidasClient() {
             </section>
           )}
 
-          {/* Prorrogação do horário de término do dia (evita encerramento automático) */}
-          {!dados.partidasDiaEncerradas &&
+          {/* Prorrogação do horário de término do dia (evita encerramento automático; oculta com partida rolando) */}
+          {!partidaAtiva &&
+            !dados.partidasDiaEncerradas &&
             dados.permissoes.podeControlar &&
             dados.fimJogoPrevistoIso && (
               <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">

@@ -23,6 +23,10 @@ import { Toast } from "@/src/components/Toast";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import {
+  formatarResponsaveisPermissao,
+  type VisibilidadeGestaoPapeis,
+} from "@/src/domain/permissoes";
 import { obterTimesAtivos, type TimeLetra } from "@/src/domain/sorteio/tipos";
 
 interface GrupoItem {
@@ -63,6 +67,7 @@ interface TimesData {
   jogoDataHora: string;
   quantidadeTimes?: number;
   podeGestao: boolean;
+  visibilidadeTela?: VisibilidadeGestaoPapeis;
   partidaIniciada?: boolean;
   sorteioAutomaticoLiberado?: boolean;
   horarioSorteioAutomatico?: string;
@@ -176,6 +181,7 @@ export function TimesClient() {
           jogoDataHora: jsonSort.jogo?.data_hora ?? "",
           quantidadeTimes: jsonSort.limites?.quantidadeTimes ?? 3,
           podeGestao: Boolean(jsonSort.permissoes?.podeGestao),
+          visibilidadeTela: jsonSort.permissoes?.visibilidadeTela,
           partidaIniciada: Boolean(jsonSort.partidaIniciada),
           sorteioAutomaticoLiberado: jsonSort.sorteioAutomaticoLiberado,
           horarioSorteioAutomatico: jsonSort.horarioSorteioAutomatico,
@@ -513,6 +519,11 @@ export function TimesClient() {
     }
   }
 
+  const textoResponsaveisSorteio = formatarResponsaveisPermissao(
+    dados?.visibilidadeTela,
+    { fiscalMaiusculo: true },
+  );
+
   const partidaIniciada = Boolean(dados?.partidaIniciada);
   const qtdAutomaticos = dados?.qtdAutomaticos ?? 0;
   const limiteAutomaticos = dados?.limiteAutomaticos ?? 2;
@@ -633,7 +644,7 @@ export function TimesClient() {
               ? "Já há partida iniciada nesta rodada. O sorteio está bloqueado apenas para visualização."
               : dados?.podeGestao
                 ? `Realize e confirme o sorteio em Gestão → Sorteio para publicar os ${times.length} times da rodada.`
-                : `Assim que o ADM ou FISCAL confirmar o sorteio da rodada, os ${times.length} times aparecerão aqui.`}
+                : `Assim que o ${textoResponsaveisSorteio} confirmar o sorteio da rodada, os ${times.length} times aparecerão aqui.`}
           </p>
           {dados?.podeGestao && !partidaIniciada && (
             <div className="pt-1">
@@ -749,7 +760,7 @@ export function TimesClient() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
               <span>
                 Sorteio desatualizado: houve alteração na lista de titulares
-                após a confirmação. Aguarde o ajuste do FISCAL ou ADM.
+                após a confirmação. Aguarde o ajuste do {textoResponsaveisSorteio}.
               </span>
               {dados.podeGestao && !partidaIniciada && (
                 <Link

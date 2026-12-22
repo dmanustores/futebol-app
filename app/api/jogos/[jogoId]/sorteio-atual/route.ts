@@ -11,6 +11,7 @@ import {
   sanitizarAvaliacaoPorPermissao,
 } from "@/src/domain/sorteio/tipos";
 import {
+  obterVisibilidadePapeisPermissao,
   resolverPermissoesGrupo,
   temPermissaoGestao,
 } from "@/src/domain/permissoes";
@@ -133,9 +134,12 @@ export async function GET(
   const podeExcluirColetes = podeEditarColetes;
   const podeLiberarIncompleto = podeGestao;
 
-  const admVerTela = Boolean(permissoesGrupo.adm["sorteio.gerenciar"]);
-  const fiscalVerTela =
-    admVerTela && Boolean(permissoesGrupo.fiscal["sorteio.gerenciar"]);
+  const visibilidadeTela = obterVisibilidadePapeisPermissao(
+    permissoesGrupo,
+    "sorteio.gerenciar",
+  );
+  const admVerTela = visibilidadeTela.adm;
+  const fiscalVerTela = visibilidadeTela.fiscal;
 
   if (!podeGestao) {
     const { data: ultimo } = await db
@@ -155,6 +159,10 @@ export async function GET(
         jogo: jogoPayload,
         nomesTimes,
         limites,
+        permissoes: {
+          podeGestao: false,
+          visibilidadeTela,
+        },
         sorteio: null,
         alocacoes: [],
       });
@@ -190,6 +198,10 @@ export async function GET(
       jogo: jogoPayload,
       nomesTimes,
       limites,
+      permissoes: {
+        podeGestao: false,
+        visibilidadeTela,
+      },
       sorteio: {
         id: ultimo.id,
         jogo_id: ultimo.jogo_id,

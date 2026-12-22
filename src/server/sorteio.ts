@@ -15,10 +15,14 @@ import {
   type JogadorSorteio,
   type TimeLetra,
 } from "@/src/domain/sorteio/tipos";
+import {
+  formatarResponsaveisPermissao,
+  obterVisibilidadePapeisPermissao,
+} from "@/src/domain/permissoes";
 import { validarRegrasDuras } from "@/src/domain/sorteio/validar";
 import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
-import { jsonErro } from "@/src/server/guards";
+import { jsonErro, obterPermissoesDoGrupo } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import {
   criarAvisoENotificar,
@@ -363,17 +367,24 @@ export async function marcarSorteioDesatualizadoSeConfirmado(
           depois: { status: "desatualizado" },
         }),
       ),
-      obterFiscaisEAdmsDoGrupo(grupoId).then((fiscaisAdms) =>
-        criarAvisoENotificar({
+      Promise.all([
+        obterFiscaisEAdmsDoGrupo(grupoId),
+        obterPermissoesDoGrupo(grupoId),
+      ]).then(([fiscaisAdms, permissoesGrupo]) => {
+        const visSorteio = obterVisibilidadePapeisPermissao(
+          permissoesGrupo,
+          "sorteio.gerenciar",
+        );
+        const responsaveis = formatarResponsaveisPermissao(visSorteio);
+        return criarAvisoENotificar({
           grupoId,
           tipo: "sorteio_desatualizado",
-          texto:
-            "⚠️ O sorteio ficou desatualizado após alteração na lista de titulares. Fiscal ou ADM precisa revisar os times.",
+          texto: `⚠️ O sorteio ficou desatualizado após alteração na lista de titulares. ${responsaveis} precisa revisar os times.`,
           tituloPush: "Sorteio desatualizado",
           urlPush: `/gestao/sorteio?grupoId=${grupoId}`,
           destinatariosUsuarioIds: fiscaisAdms,
-        }),
-      ),
+        });
+      }),
     ]);
   });
 
