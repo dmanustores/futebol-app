@@ -42,11 +42,13 @@ html {
   max-width: 100%;
   background-color: var(--background);
   -webkit-text-size-adjust: 100%;
+  overscroll-behavior-x: none;
 }
 
 body {
   max-width: 100%;
   background-color: var(--background);
+  overscroll-behavior-x: none;
 }
 
 @layer base {

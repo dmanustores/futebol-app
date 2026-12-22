@@ -16,7 +16,11 @@ export async function GET(req: NextRequest) {
   const rotacaoParsed = rotacaoRaw !== null ? Number.parseInt(rotacaoRaw, 10) : 0;
   const indiceRotacao =
     Number.isFinite(rotacaoParsed) && rotacaoParsed >= 0 ? rotacaoParsed : 0;
+  const incluirAnteriores =
+    req.nextUrl.searchParams.get("incluirAnteriores") === "1";
 
-  const resultado = await gerarSugestoesNovidades(indiceRotacao);
+  const resultado = await gerarSugestoesNovidades(indiceRotacao, {
+    incluirAnteriores,
+  });
   return jsonOk(resultado);
 }

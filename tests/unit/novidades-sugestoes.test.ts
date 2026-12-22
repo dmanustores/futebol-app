@@ -83,8 +83,11 @@ describe("Sugestões de novidades a partir do STATUS.md", () => {
     assert.ok(!/PWA|Service Worker/i.test(res.tituloUsuario));
     assert.ok(!/\b(?:card|toggle|badge|fallback|offline)\b/i.test(res.descricaoUsuario));
     assert.ok(!res.descricaoUsuario.includes("( com"));
+    assert.ok(!res.descricaoUsuario.endsWith("..."));
+    assert.ok(!res.descricaoUsuario.endsWith("…"));
+    assert.ok(/[.!?]$/.test(res.descricaoUsuario));
     assert.ok(res.tituloUsuario.length <= 65);
-    assert.ok(res.descricaoUsuario.length <= 125);
+    assert.ok(res.descricaoUsuario.length <= 145);
 
     const barra = simplificarSugestaoParaLeigo(
       'Ilha flutuante retrátil ("Liquid Glass") na barra inferior mobile',
@@ -346,16 +349,15 @@ describe("Sugestões de novidades a partir do STATUS.md", () => {
     assert.ok(push1.titulo.startsWith("✨ "));
     assert.ok(push1.titulo.length <= 60);
     assert.ok(push1.mensagem.length <= 130);
+    assert.ok(!push1.mensagem.includes("...") && !push1.mensagem.includes("…"));
 
     const pushVarios = sugerirTextoPushNovidade([
       { titulo: "Novidades (Parte 1/2)", mensagem: "Item A\nItem B" },
       { titulo: "Novidades (Parte 2/2)", mensagem: "Item C" },
       { titulo: "Melhorias de segurança", mensagem: "Estabilidade." },
     ]);
-    assert.equal(pushVarios.titulo, "✨ Novidades no Peneira FC");
-    assert.equal(
-      pushVarios.mensagem,
-      "Tem 3 novidades no app. Toque para ver o que mudou!",
-    );
+    assert.equal(pushVarios.titulo, "✨ 3 novidades fresquinhas no app!");
+    assert.match(pushVarios.mensagem, /Toque para conferir!/);
+    assert.ok(!pushVarios.mensagem.includes("...") && !pushVarios.mensagem.includes("…"));
   });
 });

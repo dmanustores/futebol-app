@@ -144,6 +144,7 @@ export function AppNav({
   const [ilhaCompacta, setIlhaCompacta] = useState(false);
   const ultimoScrollRef = useRef(0);
   const drawerMaisRef = useRef<HTMLDivElement>(null);
+  const drawerPushAtivoRef = useRef(false);
   const { total: totalPendentes, abrirModal: abrirModalPendentes } =
     usePendentesNotificacao();
   const { grupos: gruposCtx } = useGrupos();
@@ -171,10 +172,46 @@ export function AppNav({
   });
 
   useEffect(() => {
-    if (!menuMaisAberto) return;
+    if (!menuMaisAberto) {
+      if (
+        drawerPushAtivoRef.current &&
+        typeof window !== "undefined" &&
+        (window.history.state as { __peneiraDrawerMais?: boolean } | null)
+          ?.__peneiraDrawerMais
+      ) {
+        drawerPushAtivoRef.current = false;
+        window.history.back();
+      }
+      return;
+    }
+
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
+
+    if (typeof window === "undefined") return;
+    if (!drawerPushAtivoRef.current) {
+      const estadoAtual =
+        window.history.state && typeof window.history.state === "object"
+          ? window.history.state
+          : {};
+      window.history.pushState(
+        { ...estadoAtual, __peneiraDrawerMais: true },
+        "",
+      );
+      drawerPushAtivoRef.current = true;
+    }
+
+    function aoPopState() {
+      if (!drawerPushAtivoRef.current) return;
+      drawerPushAtivoRef.current = false;
+      setMenuMaisAberto(false);
+    }
+
+    window.addEventListener("popstate", aoPopState);
+    return () => {
+      window.removeEventListener("popstate", aoPopState);
+    };
   }, [menuMaisAberto]);
 
   useEffect(() => {
@@ -183,6 +220,7 @@ export function AppNav({
     }
     function aoAbrirFeedback(event: Event) {
       const custom = event as CustomEvent<FeedbackInicialPayload>;
+      drawerPushAtivoRef.current = false;
       setMenuMaisAberto(false);
       setFeedbackInicial(custom.detail ?? null);
       setFeedbackChave((k) => k + 1);
@@ -336,6 +374,7 @@ export function AppNav({
   async function alternarModo(novoModo: "superadmin" | "jogador") {
     if (alternandoModo || novoModo === modoVisualizacao) return;
     setAlternandoModo(true);
+    drawerPushAtivoRef.current = false;
     setMenuMaisAberto(false);
     try {
       const res = await fetch("/api/me/modo", {
@@ -380,6 +419,7 @@ export function AppNav({
     }
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      drawerPushAtivoRef.current = false;
       setMenuMaisAberto(false);
       router.replace("/login");
       router.refresh();
@@ -396,7 +436,18 @@ export function AppNav({
     );
   }
 
+  function ehAbaPrincipal(href: string) {
+    return (
+      href === "/inicio" ||
+      href === "/lista" ||
+      href === "/times" ||
+      href === "/partidas" ||
+      href === "/ranking"
+    );
+  }
+
   function aoClicarNav(href: string) {
+    drawerPushAtivoRef.current = false;
     setMenuMaisAberto(false);
     setIlhaCompacta(false);
     if (typeof window === "undefined") return;
@@ -416,6 +467,7 @@ export function AppNav({
       <aside className="hidden w-64 shrink-0 flex-col border-r border-[#e2e8f0] bg-white px-4 py-3.5 text-[#0f172a] dark:border-[#1e3a6e] dark:bg-[#021849] dark:text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
         <Link
           href="/inicio"
+          replace
           onClick={() => aoClicarNav("/inicio")}
           className="mb-3.5 flex items-center gap-3 rounded-xl px-1 py-0.5 transition hover:opacity-95"
         >
@@ -444,6 +496,7 @@ export function AppNav({
                   <Link
                     key={item.href}
                     href={item.href}
+                    replace={ehAbaPrincipal(item.href)}
                     onClick={() => aoClicarNav(item.href)}
                     className={`flex min-h-[2.375rem] items-center gap-3 rounded-xl px-3 py-1.5 text-sm font-medium transition ${
                       ativo
@@ -616,6 +669,7 @@ export function AppNav({
       <header className="fixed inset-x-0 top-0 z-30 box-content flex h-14 items-center justify-between border-b border-[#e2e8f0] bg-white px-4 pt-[env(safe-area-inset-top)] text-[#0f172a] shadow-xs dark:border-[#24437a] dark:bg-[#071633] dark:text-white dark:shadow-[0_4px_20px_rgba(0,0,0,0.55)] lg:hidden">
         <Link
           href="/inicio"
+          replace
           onClick={() => aoClicarNav("/inicio")}
           className="flex min-h-11 min-w-0 items-center gap-2.5"
         >
@@ -764,6 +818,7 @@ export function AppNav({
                   <Link
                     key={item.href}
                     href={item.href}
+                    replace={ehAbaPrincipal(item.href)}
                     onClick={() => aoClicarNav(item.href)}
                     className={`relative flex min-h-14 items-start gap-2.5 rounded-2xl border p-3 transition ${
                       ativo
@@ -835,6 +890,7 @@ export function AppNav({
                 <Link
                   key={item.href}
                   href={item.href}
+                  replace
                   onClick={() => aoClicarNav(item.href)}
                   aria-current={ativo ? "page" : undefined}
                   className="relative flex min-w-0 flex-col items-center justify-end rounded-full text-xs transition-all duration-300 active:scale-95"
@@ -902,6 +958,7 @@ export function AppNav({
               <Link
                 key={item.href}
                 href={item.href}
+                replace
                 onClick={() => aoClicarNav(item.href)}
                 aria-current={ativo ? "page" : undefined}
                 className={`relative flex min-w-0 flex-col items-center justify-center rounded-full py-1.5 text-xs transition-all duration-300 active:scale-95 ${

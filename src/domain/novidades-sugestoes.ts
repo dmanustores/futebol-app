@@ -111,6 +111,7 @@ export interface EntregaStatusBruta {
   resumoBruto: string;
   categoriaSugerida: CategoriaSugestaoNovidade;
   areaSistema: string;
+  dataIso?: string;
 }
 
 export interface SugestaoNovidadeItem {
@@ -346,29 +347,68 @@ function limparSobrasMarkdown(texto: string): string {
 }
 
 /**
- * Trunca um texto sem cortar palavras no meio, preferindo fechar em fim de frase.
+ * Fecha um texto dentro do limite como frase completa, sem nunca terminar em "..." ou "…".
  */
-export function truncarFraseLimpa(texto: string, limite: number): string {
-  const limpo = texto.replace(/\s+/g, " ").trim();
-  if (limpo.length <= limite) return limpo;
+export function fecharFraseCompleta(
+  texto: string,
+  limite: number,
+  adicionarPontoFinal = true,
+): string {
+  const limpo = texto.replace(/\s+/g, " ").replace(/[…]+$/g, "").replace(/\.{3,}$/g, "").trim();
+  if (!limpo) return "";
 
-  const trecho = limpo.slice(0, limite);
+  const finalizar = (t: string) => {
+    const semSobra = t
+      .replace(/[\s,.;:/\\\-–—]+$/, "")
+      .replace(/\s+\b(?:e|ou|de|da|do|das|dos|em|no|na|nos|nas|com|para|por|que|a|o|as|os)$/i, "")
+      .replace(/[\s,.;:/\\\-–—]+$/, "")
+      .trim();
+    if (!semSobra) return "";
+    if (!adicionarPontoFinal) return semSobra;
+    return /[.!?]$/.test(semSobra) ? semSobra : `${semSobra}.`;
+  };
+
+  if (limpo.length <= limite) {
+    if (!adicionarPontoFinal) return limpo;
+    return /[.!?]$/.test(limpo) ? limpo : `${limpo}.`;
+  }
+
+  const margem = adicionarPontoFinal ? Math.max(10, limite - 1) : limite;
+  const trecho = limpo.slice(0, margem);
+
+  // 1. Tenta fechar no fim de uma frase inteira dentro do limite
   const ultimoPonto = Math.max(
     trecho.lastIndexOf(". "),
     trecho.lastIndexOf("! "),
     trecho.lastIndexOf("? "),
     trecho.endsWith(".") ? trecho.length - 1 : -1,
   );
-  if (ultimoPonto >= 40) {
+  if (ultimoPonto >= 28) {
     return trecho.slice(0, ultimoPonto + 1).trim();
   }
 
-  const margem = Math.max(1, limite - 1);
-  const sub = limpo.slice(0, margem);
-  const ultimoEspaco = sub.lastIndexOf(" ");
-  const corte = ultimoEspaco > 20 ? sub.slice(0, ultimoEspaco) : sub;
-  const semPontuacaoSolta = corte.replace(/[\s,.;:/\\\-–—]+$/, "").trim();
-  return `${semPontuacaoSolta}…`;
+  // 2. Tenta fechar antes de uma vírgula, travessão ou ponto e vírgula
+  const ultimaPausa = Math.max(
+    trecho.lastIndexOf(", "),
+    trecho.lastIndexOf("; "),
+    trecho.lastIndexOf(" — "),
+    trecho.lastIndexOf(" - "),
+  );
+  if (ultimaPausa >= 32) {
+    return finalizar(trecho.slice(0, ultimaPausa));
+  }
+
+  // 3. Recua até o último espaço e limpa conectivos finais soltos
+  const ultimoEspaco = trecho.lastIndexOf(" ");
+  const corte = ultimoEspaco > 20 ? trecho.slice(0, ultimoEspaco) : trecho;
+  return finalizar(corte);
+}
+
+/**
+ * Mantida por compatibilidade: agora fecha frase completa sem reticências.
+ */
+export function truncarFraseLimpa(texto: string, limite: number): string {
+  return fecharFraseCompleta(texto, limite, false);
 }
 
 /**
@@ -450,8 +490,8 @@ export function simplificarSugestaoParaLeigo(
   }
 
   return {
-    tituloUsuario: truncarFraseLimpa(titulo || "Nova melhoria no app", 65),
-    descricaoUsuario: truncarFraseLimpa(descricao, 125),
+    tituloUsuario: fecharFraseCompleta(titulo || "Nova melhoria no app", 65, false),
+    descricaoUsuario: fecharFraseCompleta(descricao, 145, true),
   };
 }
 
@@ -521,6 +561,13 @@ export function extrairEntregasRecentesStatusMd(
 
     const matchBullet = linha.match(/^- \*\*([^*]+)\*\*:?\s*(.*)$/);
     if (matchBullet) {
+      const matchDataBr = `${matchBullet[1]} ${matchBullet[2]}`.match(
+        /\b(\d{2})\/(\d{2})\/(\d{4})\b/,
+      );
+      const dataIso = matchDataBr
+        ? `${matchDataBr[3]}-${matchDataBr[2]}-${matchDataBr[1]}`
+        : undefined;
+
       const tituloLimpo = limparSobrasMarkdown(
         matchBullet[1].replace(/\s*\([^)]*\)\s*/g, " "),
       )
@@ -544,10 +591,11 @@ export function extrairEntregasRecentesStatusMd(
 
       entregaAtual = {
         id: `item-${entregas.length + 1}`,
-        tituloBruto: truncarFraseLimpa(tituloLimpo, 120),
-        resumoBruto: truncarFraseLimpa(resumoLimpo, 260),
+        tituloBruto: fecharFraseCompleta(tituloLimpo, 120, false),
+        resumoBruto: fecharFraseCompleta(resumoLimpo, 260, Boolean(resumoLimpo)),
         categoriaSugerida,
         areaSistema,
+        dataIso,
       };
       entregas.push(entregaAtual);
       continue;
@@ -563,7 +611,7 @@ export function extrairEntregasRecentesStatusMd(
         const combinado = entregaAtual.resumoBruto
           ? `${entregaAtual.resumoBruto} ${textoLimpo}`
           : textoLimpo;
-        entregaAtual.resumoBruto = truncarFraseLimpa(combinado, 260);
+        entregaAtual.resumoBruto = fecharFraseCompleta(combinado, 260, true);
         entregaAtual.categoriaSugerida = classificarCategoriaEntrega(
           entregaAtual.tituloBruto,
           entregaAtual.resumoBruto,
@@ -814,7 +862,7 @@ export function montarRascunhoNovidadeSelecionada(
 }
 
 /**
- * Gera sugestão curta e sem flood para notificação Web Push no celular
+ * Gera sugestão curta, completa (sem "...") e curiosa para notificação Web Push no celular
  * a partir dos rascunhos prontos para publicação.
  */
 export function sugerirTextoPushNovidade(
@@ -833,22 +881,22 @@ export function sugerirTextoPushNovidade(
     const tituloComEmoji = tituloBase.startsWith("✨")
       ? tituloBase
       : `✨ ${tituloBase}`;
-    const msgLimpa = unico.mensagem
-      .replace(/^[•\-\s]+/gm, "")
-      .replace(/\s+/g, " ")
-      .trim();
+
+    const partes = unico.mensagem.split(":");
+    const caminho = partes.length > 1 ? partes[0].trim() : "";
+    const msgCurta =
+      caminho && caminho.length <= 35
+        ? `Tem novidade esperando por você em ${caminho}. Toque para conferir!`
+        : "Acabou de chegar novidade no Peneira FC pra melhorar sua pelada. Toque e veja!";
 
     return {
-      titulo: truncarFraseLimpa(tituloComEmoji, 60),
-      mensagem: truncarFraseLimpa(
-        msgLimpa || "Toque para ver a novidade no app.",
-        130,
-      ),
+      titulo: fecharFraseCompleta(tituloComEmoji, 60, false),
+      mensagem: fecharFraseCompleta(msgCurta, 130, true),
     };
   }
 
   return {
-    titulo: "✨ Novidades no Peneira FC",
-    mensagem: `Tem ${validos.length} novidades no app. Toque para ver o que mudou!`,
+    titulo: `✨ ${validos.length} novidades fresquinhas no app!`,
+    mensagem: `Acabamos de liberar ${validos.length} melhorias no Peneira FC pra deixar a pelada ainda melhor. Toque para conferir!`,
   };
 }

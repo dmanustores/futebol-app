@@ -127,13 +127,13 @@ function normalizarPalavrasChave(texto: string): Set<string> {
 }
 
 function pareceJaPublicado(
-  titulo: string,
-  comunicadosRecentes: ReadonlyArray<{ titulo: string }>,
+  textoEntrega: string,
+  comunicadosRecentes: ReadonlyArray<{ titulo: string; mensagem?: string | null }>,
 ): boolean {
-  const palavras = normalizarPalavrasChave(titulo);
+  const palavras = normalizarPalavrasChave(textoEntrega);
   if (palavras.size === 0) return false;
   for (const c of comunicadosRecentes) {
-    const pub = normalizarPalavrasChave(c.titulo);
+    const pub = normalizarPalavrasChave(`${c.titulo} ${c.mensagem ?? ""}`);
     let comuns = 0;
     for (const p of palavras) {
       if (pub.has(p)) comuns += 1;
@@ -143,6 +143,49 @@ function pareceJaPublicado(
     }
   }
   return false;
+}
+
+function extrairDataSp(iso: string): string | null {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(dt);
+}
+
+function filtrarEntregasNaoPublicadas(
+  entregas: EntregaStatusBruta[],
+  comunicadosRecentes: ReadonlyArray<{
+    titulo: string;
+    mensagem?: string | null;
+    criado_em: string;
+  }>,
+): { pendentes: EntregaStatusBruta[]; ocultadas: number } {
+  if (comunicadosRecentes.length === 0) {
+    return { pendentes: entregas, ocultadas: 0 };
+  }
+  const dataCorteUltimo = extrairDataSp(comunicadosRecentes[0].criado_em);
+  const pendentes: EntregaStatusBruta[] = [];
+  let ocultadas = 0;
+
+  for (const e of entregas) {
+    const anteriorUltimoComunicado =
+      Boolean(e.dataIso && dataCorteUltimo && e.dataIso < dataCorteUltimo);
+    const jaCoberta = pareceJaPublicado(
+      `${e.tituloBruto} ${e.resumoBruto}`,
+      comunicadosRecentes,
+    );
+    if (anteriorUltimoComunicado || jaCoberta) {
+      ocultadas += 1;
+      continue;
+    }
+    pendentes.push(e);
+  }
+
+  return { pendentes, ocultadas };
 }
 
 function construirFallbackLocal(
@@ -406,41 +449,58 @@ async function tentarProvedor(
 
 export async function gerarSugestoesNovidades(
   indiceRotacao = 0,
+  opcoes?: { incluirAnteriores?: boolean },
 ): Promise<{
   sugestoes: SugestaoNovidadeItem[];
   versaoSugerida: string;
   ultimoComunicado: { titulo: string; versao: string | null; criado_em: string } | null;
   fonte: "ia" | "local";
   provedor: ProvedorIaTexto | "local";
+  ocultadasPorJaPublicadas: number;
+  semNovidadesNovas: boolean;
 }> {
   const db = getDb();
+  const incluirAnteriores = Boolean(opcoes?.incluirAnteriores);
 
   const [statusMdResult, comunicadosRes] = await Promise.all([
     readFile(path.join(process.cwd(), "STATUS.md"), "utf-8").catch(() => ""),
     db
       .from("comunicados_sistema")
-      .select("titulo, versao, criado_em")
+      .select("titulo, mensagem, versao, criado_em")
       .order("criado_em", { ascending: false })
-      .limit(8),
+      .limit(15),
   ]);
 
-  const entregas = deduplicarEntregasSimilares(
+  const todasEntregas = deduplicarEntregasSimilares(
     extrairEntregasRecentesStatusMd(statusMdResult, 28),
   ).slice(0, 20);
   const comunicadosRecentes = comunicadosRes.data ?? [];
-  const ultimoComunicado = comunicadosRecentes[0] ?? null;
+  const ultimoComunicado = comunicadosRecentes[0]
+    ? {
+        titulo: comunicadosRecentes[0].titulo,
+        versao: comunicadosRecentes[0].versao,
+        criado_em: comunicadosRecentes[0].criado_em,
+      }
+    : null;
   const versaoSugerida = sugerirProximaVersao(ultimoComunicado?.versao);
 
-  if (entregas.length === 0) {
+  const { pendentes, ocultadas } = incluirAnteriores
+    ? { pendentes: todasEntregas, ocultadas: 0 }
+    : filtrarEntregasNaoPublicadas(todasEntregas, comunicadosRecentes);
+
+  if (pendentes.length === 0) {
     return {
       sugestoes: [],
       versaoSugerida,
       ultimoComunicado,
       fonte: "local",
       provedor: "local",
+      ocultadasPorJaPublicadas: ocultadas,
+      semNovidadesNovas: !incluirAnteriores && ocultadas > 0,
     };
   }
 
+  const entregas = pendentes;
   const fallback = construirFallbackLocal(entregas, comunicadosRecentes);
 
   const disponiveis: ProvedorIaTexto[] = [];
@@ -455,6 +515,8 @@ export async function gerarSugestoesNovidades(
       ultimoComunicado,
       fonte: "local",
       provedor: "local",
+      ocultadasPorJaPublicadas: ocultadas,
+      semNovidadesNovas: false,
     };
   }
 
@@ -470,6 +532,8 @@ export async function gerarSugestoesNovidades(
       ultimoComunicado,
       fonte: "local",
       provedor: "local",
+      ocultadasPorJaPublicadas: ocultadas,
+      semNovidadesNovas: false,
     };
   }
 
@@ -499,8 +563,8 @@ Analise TODAS as ENTREGAS REAIS abaixo (não corte itens relevantes do dia) e se
 
 REGRAS OBRIGATÓRIAS:
 1. Use SOMENTE funcionalidades que existem nas ENTREGAS REAIS abaixo. Nunca invente recursos.
-2. "tituloUsuario": de 3 a 6 palavras (máximo 60 caracteres), direto ao ponto. Sem "Fase 1/2/3" e sem termos técnicos.
-3. "descricaoUsuario": 1 única frase curta e simples (máximo 120 caracteres) dizendo o que mudou na prática para quem usa o app.
+2. "tituloUsuario": de 3 a 6 palavras (máximo 60 caracteres), direto ao ponto. Sem "Fase 1/2/3", sem reticências e sem termos técnicos.
+3. "descricaoUsuario": 1 única frase COMPLETA terminando com ponto final (máximo 135 caracteres) dizendo o que mudou na prática para quem usa o app. Nunca corte com reticências (...).
 4. "caminhoMenu": use EXATAMENTE um dos caminhos da lista MENUS OFICIAIS (onde o usuário clica para ver a novidade).
 5. PROIBIDO usar jargões técnicos como: PWA, Service Worker, webhook, HMAC, fail-closed, acordeão, card, badge, API, migration, schema, RLS, idempotente, fallback, refatoração, toggle, OAuth, try/catch, ephemeralMessage.
 6. Agrupe entregas repetidas do mesmo recurso em 1 único item, mas mantenha todas as novidades distintas visíveis.
@@ -529,6 +593,8 @@ ${entregasTexto}`;
         ultimoComunicado,
         fonte: "ia",
         provedor,
+        ocultadasPorJaPublicadas: ocultadas,
+        semNovidadesNovas: false,
       };
     }
   }
@@ -539,5 +605,7 @@ ${entregasTexto}`;
     ultimoComunicado,
     fonte: "local",
     provedor: "local",
+    ocultadasPorJaPublicadas: ocultadas,
+    semNovidadesNovas: false,
   };
 }

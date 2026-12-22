@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Bell, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Bell, ChevronRight, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { Toast } from "@/src/components/Toast";
+import { useDialogA11y } from "@/src/components/useDialogA11y";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
@@ -60,6 +61,11 @@ export default function SuperadminNovidadesPage() {
   const [abaSugestoes, setAbaSugestoes] =
     useState<CategoriaSugestaoNovidade>("uso");
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
+  const [semNovidadesNovas, setSemNovidadesNovas] = useState(false);
+  const [ocultadasPorJaPublicadas, setOcultadasPorJaPublicadas] = useState(0);
+  const [modalMaisAberto, setModalMaisAberto] = useState(false);
+  const modalMaisRef = useRef<HTMLDivElement>(null);
+  const fecharModalMaisRef = useRef<HTMLButtonElement>(null);
   const [fonteSugestoes, setFonteSugestoes] = useState<"ia" | "local" | null>(
     null,
   );
@@ -67,6 +73,13 @@ export default function SuperadminNovidadesPage() {
     "groq" | "openrouter" | "gemini" | "local" | null
   >(null);
   const [contadorRotacao, setContadorRotacao] = useState(0);
+
+  useDialogA11y({
+    aberto: modalMaisAberto,
+    onFechar: () => setModalMaisAberto(false),
+    containerRef: modalMaisRef,
+    initialFocusRef: fecharModalMaisRef,
+  });
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
@@ -220,14 +233,16 @@ export default function SuperadminNovidadesPage() {
     }
   }
 
-  async function analisarComIa() {
+  async function analisarComIa(incluirAnteriores = false) {
     setAnalisandoIa(true);
+    setModalMaisAberto(false);
     const rotacaoAtual = contadorRotacao;
     setContadorRotacao((v) => v + 1);
     try {
-      const res = await fetch(
-        `/api/superadmin/comunicados/sugestoes?rotacao=${rotacaoAtual}`,
-      );
+      const url = incluirAnteriores
+        ? `/api/superadmin/comunicados/sugestoes?rotacao=${rotacaoAtual}&incluirAnteriores=1`
+        : `/api/superadmin/comunicados/sugestoes?rotacao=${rotacaoAtual}`;
+      const res = await fetch(url);
       const data = await res.json();
       if (!res.ok) {
         setToastTipo("erro");
@@ -239,6 +254,8 @@ export default function SuperadminNovidadesPage() {
         ? data.sugestoes
         : [];
       setSugestoes(lista);
+      setSemNovidadesNovas(Boolean(data.semNovidadesNovas));
+      setOcultadasPorJaPublicadas(Number(data.ocultadasPorJaPublicadas ?? 0));
       setFonteSugestoes(data.fonte ?? "local");
       setProvedorSugestoes(data.provedor ?? (data.fonte === "ia" ? "gemini" : "local"));
 
@@ -258,7 +275,7 @@ export default function SuperadminNovidadesPage() {
 
       aplicarRascunhosDeSelecao(lista, padrao);
 
-      if (lista.length === 0) {
+      if (lista.length === 0 && !data.semNovidadesNovas) {
         setToastTipo("erro");
         setToastMsg("Nenhuma entrega recente encontrada para sugerir.");
       }
@@ -315,16 +332,62 @@ export default function SuperadminNovidadesPage() {
     }
   }
 
+  const LIMITE_VISIVEL_LISTA = 4;
   const sugestoesUso = sugestoes.filter((s) => s.categoria !== "sistema");
   const sugestoesSistema = sugestoes.filter((s) => s.categoria === "sistema");
   const sugestoesAbaAtiva =
     abaSugestoes === "uso" ? sugestoesUso : sugestoesSistema;
+  const sugestoesVisiveis = sugestoesAbaAtiva.slice(0, LIMITE_VISIVEL_LISTA);
+  const sugestoesRestantes = sugestoesAbaAtiva.slice(LIMITE_VISIVEL_LISTA);
   const selecionadasUsoCount = sugestoesUso.filter((s) =>
     selecionadas.has(s.id),
   ).length;
   const selecionadasSistemaCount = sugestoesSistema.filter((s) =>
     selecionadas.has(s.id),
   ).length;
+
+  function renderizarItemSugestao(item: SugestaoNovidadeItem) {
+    const marcado = selecionadas.has(item.id);
+    const ehSistema = item.categoria === "sistema";
+    return (
+      <li key={item.id}>
+        <label
+          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
+            marcado
+              ? "border-[#0066e6] bg-white shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
+              : "border-[#e2e8f0] bg-white/80 hover:bg-white dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:hover:bg-[#0b1f47]"
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={marcado}
+            onChange={() => alternarItemSugestao(item.id)}
+            className="mt-1 h-4 w-4 accent-[#0066e6]"
+          />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-sm font-semibold text-[#021849] dark:text-[#f0f4f9]">
+              {item.tituloUsuario}
+            </p>
+            <p className="text-xs leading-relaxed text-[#475569] dark:text-[#9fb3d1]">
+              {item.descricaoUsuario}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-xs font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
+                {ehSistema ? item.areaSistema || "Segurança" : item.caminhoMenu}
+              </span>
+              <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold uppercase text-[#475569] dark:bg-[#132952] dark:text-[#c5d5e9]">
+                {ehSistema
+                  ? "Sistema"
+                  : item.publicoAlvo === "gestao"
+                    ? "ADM / Fiscal"
+                    : "Jogadores"}
+              </span>
+            </div>
+          </div>
+        </label>
+      </li>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -360,13 +423,36 @@ export default function SuperadminNovidadesPage() {
           <button
             type="button"
             disabled={analisandoIa}
-            onClick={analisarComIa}
+            onClick={() => void analisarComIa(false)}
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
           >
             <Sparkles size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
             {analisandoIa ? "Analisando..." : "Analisar novidades com IA"}
           </button>
         </div>
+
+        {semNovidadesNovas && sugestoes.length === 0 && (
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#bfdbfe] bg-white p-4 dark:border-[#1e3a6e] dark:bg-[#081636] sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-[#021849] dark:text-[#f0f4f9]">
+                Tudo em dia desde a última publicação!
+              </p>
+              <p className="text-xs text-[#5a6270] dark:text-[#9fb3d1]">
+                {ocultadasPorJaPublicadas > 0
+                  ? `${ocultadasPorJaPublicadas} entrega(s) anterior(es) já publicada(s) foram puladas para economizar créditos de IA.`
+                  : "Nenhuma novidade pendente encontrada."}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={analisandoIa}
+              onClick={() => void analisarComIa(true)}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-[#cbd5e1] px-3 py-2 text-xs font-semibold text-[#0066e6] hover:bg-[#f8fafc] disabled:opacity-60 dark:border-[#274884] dark:text-[#7cc4ff]"
+            >
+              Ver entregas anteriores também
+            </button>
+          </div>
+        )}
 
         {sugestoes.length > 0 && (
           <div className="mt-4 space-y-3 border-t border-[#dbeafe] pt-4 dark:border-[#1e3a6e]">
@@ -468,6 +554,12 @@ export default function SuperadminNovidadesPage() {
               </p>
             )}
 
+            {ocultadasPorJaPublicadas > 0 && (
+              <p className="text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
+                {ocultadasPorJaPublicadas} entrega(s) já publicada(s) ou anterior(es) foram ocultadas automaticamente.
+              </p>
+            )}
+
             {sugestoesAbaAtiva.length === 0 ? (
               <p className="rounded-xl border border-[#e2e8f0] bg-white/80 p-4 text-center text-xs text-[#5a6270] dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:text-[#9fb3d1]">
                 {abaSugestoes === "uso"
@@ -475,52 +567,26 @@ export default function SuperadminNovidadesPage() {
                   : "Nenhum ajuste interno de sistema ou segurança detectado nesta análise."}
               </p>
             ) : (
-              <ul className="space-y-2">
-                {sugestoesAbaAtiva.map((item) => {
-                  const marcado = selecionadas.has(item.id);
-                  const ehSistema = item.categoria === "sistema";
-                  return (
-                    <li key={item.id}>
-                      <label
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
-                          marcado
-                            ? "border-[#0066e6] bg-white shadow-xs dark:border-[#3b82f6] dark:bg-[#081636]"
-                            : "border-[#e2e8f0] bg-white/80 hover:bg-white dark:border-[#1e3a6e] dark:bg-[#071633]/90 dark:hover:bg-[#0b1f47]"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={marcado}
-                          onChange={() => alternarItemSugestao(item.id)}
-                          className="mt-1 h-4 w-4 accent-[#0066e6]"
-                        />
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <p className="text-sm font-semibold text-[#021849] dark:text-[#f0f4f9]">
-                            {item.tituloUsuario}
-                          </p>
-                          <p className="text-xs leading-relaxed text-[#475569] dark:text-[#9fb3d1]">
-                            {item.descricaoUsuario}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-xs font-semibold text-[#0066e6] dark:bg-[#0066e6]/25 dark:text-[#7cc4ff]">
-                              {ehSistema
-                                ? item.areaSistema || "Segurança"
-                                : item.caminhoMenu}
-                            </span>
-                            <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold uppercase text-[#475569] dark:bg-[#132952] dark:text-[#c5d5e9]">
-                              {ehSistema
-                                ? "Sistema"
-                                : item.publicoAlvo === "gestao"
-                                  ? "ADM / Fiscal"
-                                  : "Jogadores"}
-                            </span>
-                          </div>
-                        </div>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <ul className="space-y-2">
+                  {sugestoesVisiveis.map((item) => renderizarItemSugestao(item))}
+                </ul>
+                {sugestoesRestantes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setModalMaisAberto(true)}
+                    className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-white px-3.5 py-2 text-xs font-semibold text-[#0066e6] transition hover:bg-[#eef6ff] dark:border-[#1e3a6e] dark:bg-[#081636] dark:text-[#7cc4ff]"
+                  >
+                    <span>
+                      Ver mais {sugestoesRestantes.length}{" "}
+                      {sugestoesRestantes.length === 1
+                        ? "item anterior"
+                        : "itens anteriores"}
+                    </span>
+                    <ChevronRight size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  </button>
+                )}
+              </>
             )}
           </div>
         )}
@@ -833,6 +899,48 @@ export default function SuperadminNovidadesPage() {
           </ul>
         )}
       </section>
+
+      {modalMaisAberto && sugestoesRestantes.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Entregas anteriores"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setModalMaisAberto(false);
+          }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#021849]/60 p-4 backdrop-blur-[2px] sm:items-center"
+        >
+          <div
+            ref={modalMaisRef}
+            tabIndex={-1}
+            className="w-full max-w-lg space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0d1e3d]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-[#021849] dark:text-white">
+                {abaSugestoes === "uso"
+                  ? "Mais novidades de uso"
+                  : "Mais itens de sistema e segurança"}
+              </h3>
+              <span className="text-xs font-semibold text-[#475569] dark:text-[#9fb3d1]">
+                {sugestoesRestantes.length} itens
+              </span>
+            </div>
+
+            <ul className="max-h-[58vh] space-y-2 overflow-y-auto pr-1">
+              {sugestoesRestantes.map((item) => renderizarItemSugestao(item))}
+            </ul>
+
+            <button
+              ref={fecharModalMaisRef}
+              type="button"
+              onClick={() => setModalMaisAberto(false)}
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052bd]"
+            >
+              Concluir seleção
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
