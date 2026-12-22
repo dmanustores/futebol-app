@@ -460,6 +460,77 @@ html:not(.dark) .text-\[\#5a6270\] {
   animation: tiltToPortrait 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+@keyframes peneiraLoaderRotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes peneiraLoaderDash {
+  0% {
+    stroke-dasharray: 18 160;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 105 160;
+    stroke-dashoffset: -38;
+  }
+  100% {
+    stroke-dasharray: 18 160;
+    stroke-dashoffset: -158;
+  }
+}
+
+@keyframes peneiraLoaderPulse {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes peneiraLoaderGlow {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.65;
+  }
+}
+
+.animate-peneira-ring {
+  animation: peneiraLoaderRotate 1.6s linear infinite;
+}
+
+.animate-peneira-dash {
+  animation: peneiraLoaderDash 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-peneira-ball {
+  animation: peneiraLoaderPulse 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-peneira-glow {
+  animation: peneiraLoaderGlow 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-peneira-ring,
+  .animate-peneira-dash,
+  .animate-peneira-ball,
+  .animate-peneira-glow {
+    animation: none;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 960px) {
   .orientation-lock-overlay {
     display: flex;
