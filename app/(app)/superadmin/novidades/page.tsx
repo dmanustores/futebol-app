@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, ChevronRight, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
+import { AutoGrowTextarea } from "@/src/components/AutoGrowTextarea";
 import { Toast } from "@/src/components/Toast";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
@@ -690,7 +691,7 @@ export default function SuperadminNovidadesPage() {
                       {rascunho.mensagem.length}/1000
                     </span>
                   </div>
-                  <textarea
+                  <AutoGrowTextarea
                     id={`novidade-mensagem-${rascunho.id}`}
                     required
                     minLength={10}

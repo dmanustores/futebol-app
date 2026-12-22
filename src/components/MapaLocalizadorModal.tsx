@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 import type L from "leaflet";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
@@ -394,19 +394,38 @@ export function MapaLocalizadorModal({
 
         <div className="space-y-3 overflow-y-auto p-4 sm:p-5">
           <div className="flex flex-wrap gap-2">
-            <input
-              type="text"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void pesquisarEndereco();
-                }
-              }}
-              placeholder="Buscar rua, arena, bairro ou cidade (ex.: R. Benedito Eleutério, Bauru)..."
-              className="min-w-48 flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
-            />
+            <div className="relative min-w-48 flex-1">
+              <Search
+                size={16}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#5a6270] dark:text-[#9fb3d1]"
+              />
+              <input
+                type="search"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void pesquisarEndereco();
+                  }
+                }}
+                placeholder="Buscar rua, arena, bairro ou cidade (ex.: R. Benedito Eleutério, Bauru)..."
+                aria-label="Buscar rua, arena, bairro ou cidade"
+                className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] py-2 pr-10 pl-9 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white [&::-webkit-search-cancel-button]:appearance-none dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
+              />
+              {busca && (
+                <button
+                  type="button"
+                  onClick={() => setBusca("")}
+                  aria-label="Limpar busca de endereço"
+                  className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#5a6270] transition-colors hover:bg-[#e2e8f0]/60 hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:bg-[#1e3a6e]/50 dark:hover:text-white"
+                >
+                  <X size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => void pesquisarEndereco()}

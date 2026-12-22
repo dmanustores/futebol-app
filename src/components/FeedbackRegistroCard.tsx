@@ -17,6 +17,7 @@ import {
   ICON_SIZE,
   ICON_STROKE,
 } from "@/src/components/uiTokens";
+import { AutoGrowTextarea } from "@/src/components/AutoGrowTextarea";
 import {
   resumirDispositivo,
   resumirRelatoLocalmente,
@@ -398,14 +399,14 @@ export function FeedbackRegistroCard({
                 >
                   Nota interna (só superadmin)
                 </label>
-                <input
+                <AutoGrowTextarea
                   id={`nota-${id}`}
-                  type="text"
+                  rows={1}
                   maxLength={1000}
                   value={notaEditada}
                   onChange={(e) => onNotaChange(e.target.value)}
                   placeholder={notaPlaceholder}
-                  className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm text-[#1a1a2e]"
+                  className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2.5 text-sm text-[#1a1a2e]"
                 />
               </div>
               <button

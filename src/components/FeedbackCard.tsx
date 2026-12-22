@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
+import { AutoGrowTextarea } from "@/src/components/AutoGrowTextarea";
 import { lerRotasRecentes } from "@/src/components/RotaRastreador";
 import {
   BUTTON_BASE,
@@ -417,7 +418,7 @@ export function FeedbackModal({
                   {mensagem.length}/1000
                 </span>
               </div>
-              <textarea
+              <AutoGrowTextarea
                 ref={textareaRef}
                 id={textareaId}
                 rows={3}

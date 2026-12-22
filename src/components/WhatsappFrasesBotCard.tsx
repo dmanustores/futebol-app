@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AutoGrowTextarea } from "@/src/components/AutoGrowTextarea";
 import {
   ChevronDown,
   ChevronRight,
@@ -793,7 +794,7 @@ export function WhatsappFrasesBotCard({
                                 </button>
                               )}
                             </div>
-                            <textarea
+                            <AutoGrowTextarea
                               rows={2}
                               maxLength={500}
                               disabled={salvando || !ativoEvento}
@@ -1048,7 +1049,7 @@ export function WhatsappFrasesBotCard({
                                         </button>
                                       )}
                                     </div>
-                                    <textarea
+                                    <AutoGrowTextarea
                                       rows={2}
                                       maxLength={300}
                                       disabled={salvando}

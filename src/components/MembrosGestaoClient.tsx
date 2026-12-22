@@ -681,14 +681,14 @@ export function MembrosGestaoClient() {
                     onChange={(e) => setBuscaNome(e.target.value)}
                     placeholder="Buscar por nome ou apelido..."
                     aria-label="Pesquisar membro por nome ou apelido"
-                    className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] py-2 pr-9 pl-9 text-sm text-[#1a1a2e] placeholder:text-[#5a6270] outline-none transition-colors focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:placeholder:text-[#9fb3d1] dark:focus:border-[#38c6ff]"
+                    className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] py-2 pr-10 pl-9 text-sm text-[#1a1a2e] placeholder:text-[#5a6270] outline-none transition-colors focus:border-[#0066e6] focus:bg-white [&::-webkit-search-cancel-button]:appearance-none dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:placeholder:text-[#9fb3d1] dark:focus:border-[#38c6ff]"
                   />
                   {buscaNome && (
                     <button
                       type="button"
                       onClick={() => setBuscaNome("")}
                       aria-label="Limpar busca por nome"
-                      className="tap-target absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1 text-[#5a6270] hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:text-white"
+                      className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#5a6270] transition-colors hover:bg-[#e2e8f0]/60 hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:bg-[#1e3a6e]/50 dark:hover:text-white"
                     >
                       <X size={15} strokeWidth={2} aria-hidden="true" />
                     </button>

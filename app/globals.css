@@ -60,6 +60,10 @@ body {
     -webkit-appearance: none;
     appearance: none;
   }
+
+  textarea {
+    field-sizing: content;
+  }
 }
 
 body {
@@ -108,14 +112,17 @@ body {
   outline-color: var(--brand-primary) !important;
 }
 
-/* Expande a Ã¡rea de toque/clique de links inline para >=44px sem alterar o visual */
-.tap-target {
-  position: relative;
-}
-.tap-target::after {
-  content: "";
-  position: absolute;
-  inset: -0.75rem -0.5rem;
+/* Expande a área de toque/clique de links inline para >=44px sem alterar o visual.
+   Em @layer components para não sobrescrever utilitários Tailwind como `absolute` ou `fixed`. */
+@layer components {
+  .tap-target {
+    position: relative;
+  }
+  .tap-target::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -0.5rem;
+  }
 }
 
 /* Respeita usuÃ¡rios que preferem movimento reduzido sem destruir feedbacks de estado */

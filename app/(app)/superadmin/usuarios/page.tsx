@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Search, X } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { formatarTelefone } from "@/src/lib/telefone";
@@ -214,13 +215,35 @@ export default function SuperadminUsuariosPage() {
         }}
         className="flex flex-col gap-2 sm:flex-row"
       >
-        <input
-          type="text"
-          placeholder="Buscar por nome ou telefone..."
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-        />
+        <div className="relative min-w-0 flex-1">
+          <Search
+            size={16}
+            strokeWidth={2}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#5a6270] dark:text-[#9fb3d1]"
+          />
+          <input
+            type="search"
+            placeholder="Buscar por nome ou telefone..."
+            aria-label="Buscar usuário por nome ou telefone"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-white py-2.5 pr-10 pl-9 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] [&::-webkit-search-cancel-button]:appearance-none dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
+          />
+          {busca && (
+            <button
+              type="button"
+              onClick={() => {
+                setBusca("");
+                void carregar("");
+              }}
+              aria-label="Limpar busca de usuários"
+              className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#5a6270] transition-colors hover:bg-[#e2e8f0]/60 hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:bg-[#1e3a6e]/50 dark:hover:text-white"
+            >
+              <X size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         <button
           type="submit"
           className="rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd]"

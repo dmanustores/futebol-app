@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Search, X } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { PixMercadoPagoCard } from "@/src/components/PixMercadoPagoCard";
@@ -1395,15 +1396,38 @@ export function MinhaInscricaoClient() {
                                     Membros titulares com Pix pendente
                                   </p>
                                   {outrosTitularesPendentes.length > 6 && (
-                                    <input
-                                      type="search"
-                                      value={buscaPixConjunto}
-                                      onChange={(e) =>
-                                        setBuscaPixConjunto(e.target.value)
-                                      }
-                                      placeholder="Buscar jogador pelo apelido..."
-                                      className="w-full rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1.5 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-                                    />
+                                    <div className="relative">
+                                      <Search
+                                        size={14}
+                                        strokeWidth={2}
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[#5a6270] dark:text-[#9fb3d1]"
+                                      />
+                                      <input
+                                        type="search"
+                                        value={buscaPixConjunto}
+                                        onChange={(e) =>
+                                          setBuscaPixConjunto(e.target.value)
+                                        }
+                                        placeholder="Buscar jogador pelo apelido..."
+                                        aria-label="Buscar jogador pelo apelido"
+                                        className="min-h-9 w-full rounded-lg border border-[#cbd5e1] bg-[#f8fafc] py-1.5 pr-8 pl-8 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] [&::-webkit-search-cancel-button]:appearance-none dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f1f5f9] dark:focus:border-[#38c6ff]"
+                                      />
+                                      {buscaPixConjunto && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setBuscaPixConjunto("")}
+                                          aria-label="Limpar busca de jogador"
+                                          className="absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[#5a6270] transition-colors hover:bg-[#e2e8f0]/60 hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:bg-[#1e3a6e]/50 dark:hover:text-white"
+                                        >
+                                          <X
+                                            size={13}
+                                            strokeWidth={2}
+                                            aria-hidden="true"
+                                          />
+                                        </button>
+                                      )}
+                                    </div>
                                   )}
                                   <div className="max-h-40 space-y-1 overflow-y-auto pr-0.5">
                                     {outrosTitularesFiltrados.map((t) => {
