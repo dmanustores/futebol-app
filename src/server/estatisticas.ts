@@ -95,7 +95,7 @@ export async function consolidarEstatisticasJogo(
       partidaIds.length > 0
         ? db
             .from("partida_eventos")
-            .select("tipo, autor_inscricao_id, assistencia_inscricao_id")
+            .select("tipo, time_beneficiado, autor_inscricao_id, assistencia_inscricao_id")
             .in("partida_id", partidaIds)
         : Promise.resolve({ data: [], error: null }),
     ]);
@@ -135,6 +135,7 @@ export async function consolidarEstatisticasJogo(
 
     const eventos: EventoRodadaEntrada[] = (eventosRes.data ?? []).map((e) => ({
       tipo: e.tipo as "gol" | "gol_contra",
+      timeBeneficiado: (e.time_beneficiado as TimeLetra | null) ?? null,
       autorInscricaoId: (e.autor_inscricao_id as string | null) ?? null,
       assistenciaInscricaoId:
         (e.assistencia_inscricao_id as string | null) ?? null,

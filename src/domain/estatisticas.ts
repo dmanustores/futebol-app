@@ -28,6 +28,7 @@ export interface PartidaRodadaEntrada {
 
 export interface EventoRodadaEntrada {
   tipo: "gol" | "gol_contra";
+  timeBeneficiado?: TimeLetra | null;
   autorInscricaoId: string | null;
   assistenciaInscricaoId: string | null;
 }
@@ -105,17 +106,38 @@ export function calcularEstatisticasRodadaJogo(params: {
     return Array.from(presencaMap.values());
   }
 
+  const timePorInscricao = new Map<string, TimeLetra | "FIXO">(
+    params.alocacoes.map((a) => [a.inscricaoId, a.time]),
+  );
+  const ehEmprestadoNoEvento = (
+    inscricaoId: string | null,
+    timeBeneficiado?: TimeLetra | null,
+  ) => {
+    if (!inscricaoId || !timeBeneficiado) return false;
+    const timeOriginal = timePorInscricao.get(inscricaoId);
+    return Boolean(
+      timeOriginal && timeOriginal !== "FIXO" && timeOriginal !== timeBeneficiado,
+    );
+  };
+
   const golsPorInscricao = new Map<string, number>();
   const assistenciasPorInscricao = new Map<string, number>();
 
   for (const ev of params.eventos) {
-    if (ev.tipo === "gol" && ev.autorInscricaoId) {
+    if (
+      ev.tipo === "gol" &&
+      ev.autorInscricaoId &&
+      !ehEmprestadoNoEvento(ev.autorInscricaoId, ev.timeBeneficiado)
+    ) {
       golsPorInscricao.set(
         ev.autorInscricaoId,
         (golsPorInscricao.get(ev.autorInscricaoId) ?? 0) + 1,
       );
     }
-    if (ev.assistenciaInscricaoId) {
+    if (
+      ev.assistenciaInscricaoId &&
+      !ehEmprestadoNoEvento(ev.assistenciaInscricaoId, ev.timeBeneficiado)
+    ) {
       assistenciasPorInscricao.set(
         ev.assistenciaInscricaoId,
         (assistenciasPorInscricao.get(ev.assistenciaInscricaoId) ?? 0) + 1,

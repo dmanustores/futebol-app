@@ -241,4 +241,33 @@ describe("Estatísticas por rodada (base permanente)", () => {
     assert.equal(g2.derrotas, 2);
     assert.equal(g2.golsSofridos, 5);
   });
+
+  it("ignora gols e assistências no ranking individual quando o jogador atuou emprestado em outro time", () => {
+    const linhas = calcularEstatisticasRodadaJogo({
+      alocacoes: [
+        { inscricaoId: "i1", membroId: "m1", time: "A", papel: "linha" },
+        { inscricaoId: "i2", membroId: "m2", time: "B", papel: "linha" },
+        { inscricaoId: "i3", membroId: "m3", time: "C", papel: "linha" },
+      ],
+      titularesSemAlocacao: [],
+      partidasEncerradas: [
+        { timeCasa: "A", timeVisitante: "B", golsCasa: 2, golsVisitante: 1, vencedor: "A" },
+      ],
+      eventos: [
+        // m1 fez gol e deu assistência pelo próprio time A -> conta
+        { tipo: "gol", timeBeneficiado: "A", autorInscricaoId: "i1", assistenciaInscricaoId: null },
+        // m3 (do Time C) estava emprestado no Time B: fez gol no B e deu assistência no A -> não conta no ranking individual
+        { tipo: "gol", timeBeneficiado: "B", autorInscricaoId: "i3", assistenciaInscricaoId: "i2" },
+        { tipo: "gol", timeBeneficiado: "A", autorInscricaoId: "i1", assistenciaInscricaoId: "i3" },
+      ],
+    });
+
+    const m1 = linhas.find((l) => l.membroId === "m1");
+    const m2 = linhas.find((l) => l.membroId === "m2");
+    const m3 = linhas.find((l) => l.membroId === "m3");
+    assert.equal(m1?.gols, 2);
+    assert.equal(m2?.assistencias, 1);
+    assert.equal(m3?.gols, 0);
+    assert.equal(m3?.assistencias, 0);
+  });
 });

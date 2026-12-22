@@ -348,6 +348,7 @@ export function calcularClassificacaoDia(
 export function calcularRankingJogadores(
   eventos: Array<{
     tipo: "gol" | "gol_contra";
+    time_beneficiado?: TimeLetra | null;
     autor_inscricao_id: string | null;
     assistencia_inscricao_id: string | null;
   }>,
@@ -359,6 +360,17 @@ export function calcularRankingJogadores(
 ): LinhaRankingJogador[] {
   const mapa = new Map<string, LinhaRankingJogador>();
   const infoMap = new Map(jogadores.map((j) => [j.inscricaoId, j]));
+
+  const ehEmprestadoNoEvento = (
+    id: string | null,
+    timeBeneficiado?: TimeLetra | null,
+  ) => {
+    if (!id || !timeBeneficiado) return false;
+    const timeOriginal = infoMap.get(id)?.time;
+    return Boolean(
+      timeOriginal && timeOriginal !== "FIXO" && timeOriginal !== timeBeneficiado,
+    );
+  };
 
   const garantir = (id: string) => {
     let item = mapa.get(id);
@@ -377,10 +389,17 @@ export function calcularRankingJogadores(
   };
 
   for (const ev of eventos) {
-    if (ev.tipo === "gol" && ev.autor_inscricao_id) {
+    if (
+      ev.tipo === "gol" &&
+      ev.autor_inscricao_id &&
+      !ehEmprestadoNoEvento(ev.autor_inscricao_id, ev.time_beneficiado)
+    ) {
       garantir(ev.autor_inscricao_id).gols += 1;
     }
-    if (ev.assistencia_inscricao_id) {
+    if (
+      ev.assistencia_inscricao_id &&
+      !ehEmprestadoNoEvento(ev.assistencia_inscricao_id, ev.time_beneficiado)
+    ) {
       garantir(ev.assistencia_inscricao_id).assistencias += 1;
     }
   }
