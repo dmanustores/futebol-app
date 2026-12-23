@@ -807,13 +807,27 @@ export function FinanceiroGestaoClient() {
                         Jogo atual
                       </p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs font-extrabold text-[#1a1a2e] dark:text-white">
-                        <span>{pagosJogo} ok</span>
-                        {(pendenciasJogo > 0 || alertasAdm > 0) && (
-                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                            ·{" "}
-                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
-                            {pendenciasJogo + alertasAdm}
+                        {!dados ? (
+                          <span className="text-[#5a6270] dark:text-[#94a3b8]">
+                            Sem partida
                           </span>
+                        ) : pagosJogo === 0 &&
+                          pendenciasJogo === 0 &&
+                          alertasAdm === 0 ? (
+                          <span className="text-[#5a6270] dark:text-[#94a3b8]">
+                            —
+                          </span>
+                        ) : (
+                          <>
+                            {pagosJogo > 0 && <span>{pagosJogo} ok</span>}
+                            {(pendenciasJogo > 0 || alertasAdm > 0) && (
+                              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                                {pagosJogo > 0 ? "· " : ""}
+                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
+                                {pendenciasJogo + alertasAdm} pend.
+                              </span>
+                            )}
+                          </>
                         )}
                       </p>
                     </button>
