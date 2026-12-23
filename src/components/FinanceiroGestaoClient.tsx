@@ -4,7 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CloudRain, CreditCard, History, TrendingUp, Users, Wallet, X } from "lucide-react";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
-import { formatarDataHoraFuso, formatarHoraFuso } from "@/src/domain/tempo";
+import {
+  formatarDataHoraCurtaFuso,
+  formatarDataHoraFuso,
+  formatarHoraFuso,
+} from "@/src/domain/tempo";
 import { AppLoader } from "@/src/components/AppLoader";
 import { CaixaMensalClient } from "@/src/components/CaixaMensalClient";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
@@ -47,6 +51,7 @@ interface PagamentoItem {
   motivo_estorno: string | null;
   credito_gerado?: boolean;
   credito_status?: "disponivel" | "utilizado" | null;
+  credito_criado_em?: string | null;
   pode_gerar_credito?: boolean;
   apelido: string;
   nome: string;
@@ -1168,8 +1173,10 @@ export function FinanceiroGestaoClient() {
                                     </p>
                                     <p className="truncate text-xs text-[#3f4a5c] dark:text-[#94a3b8]">
                                       {formaTexto} ·{" "}
-                                      {formatarDataHoraFuso(
-                                        p.data_hora_pix,
+                                      {formatarDataHoraCurtaFuso(
+                                        p.estornado && p.credito_criado_em
+                                          ? p.credito_criado_em
+                                          : p.data_hora_pix,
                                         fuso,
                                       )}
                                     </p>

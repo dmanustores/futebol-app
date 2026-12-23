@@ -78,20 +78,26 @@ export async function GET(
       .order("criado_em", { ascending: false }),
     db
       .from("creditos_membros")
-      .select("origem_inscricao_id, status")
+      .select("origem_inscricao_id, status, criado_em")
       .eq("origem_jogo_id", jogoId)
       .neq("status", "estornado"),
   ]);
 
   const inscricoes = inscricoesRes.data;
   const pagamentosRows = pagamentosRes.data ?? [];
-  const creditoPorInscricao = new Map<string, "disponivel" | "utilizado">();
+  const creditoPorInscricao = new Map<
+    string,
+    { status: "disponivel" | "utilizado"; criado_em: string | null }
+  >();
   for (const c of creditosRes.data ?? []) {
     if (
       c.origem_inscricao_id &&
       (c.status === "disponivel" || c.status === "utilizado")
     ) {
-      creditoPorInscricao.set(c.origem_inscricao_id, c.status);
+      creditoPorInscricao.set(c.origem_inscricao_id, {
+        status: c.status,
+        criado_em: (c.criado_em as string | null) ?? null,
+      });
     }
   }
 
@@ -124,9 +130,11 @@ export async function GET(
       ? (urlsPorPath.get(p.comprovante_path) ?? null)
       : null;
 
-    const creditoStatus = p.estornado
+    const creditoInfo = p.estornado
       ? (creditoPorInscricao.get(p.inscricao_id) ?? null)
       : null;
+    const creditoStatus = creditoInfo?.status ?? null;
+    const creditoCriadoEm = creditoInfo?.criado_em ?? null;
     const podeGerarCredito =
       Boolean(insc && !insc.credito_utilizado_id && obterMembroDestinoCredito(insc));
 
@@ -158,6 +166,7 @@ export async function GET(
       motivo_estorno: p.motivo_estorno,
       credito_gerado: Boolean(creditoStatus),
       credito_status: creditoStatus,
+      credito_criado_em: creditoCriadoEm,
       pode_gerar_credito: podeGerarCredito,
       criado_em: p.criado_em,
       apelido: apelidoPag,
