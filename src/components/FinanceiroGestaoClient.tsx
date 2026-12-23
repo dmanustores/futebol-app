@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CloudRain, CreditCard, Users, Wallet, X } from "lucide-react";
+import { CloudRain, CreditCard, History, TrendingUp, Users, Wallet, X } from "lucide-react";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
 import { formatarDataHoraFuso, formatarHoraFuso } from "@/src/domain/tempo";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -157,29 +157,42 @@ export function FinanceiroGestaoClient() {
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [secaoAtiva, setSecaoAtiva] = useState<
-    "caixa" | "jogo" | "creditos" | "mensalidades" | null
+    "caixa" | "jogo" | "creditos" | "mensalidades" | "historico" | null
   >(() => {
     const aba = searchParams.get("aba");
     return aba === "caixa" ||
       aba === "jogo" ||
       aba === "creditos" ||
-      aba === "mensalidades"
+      aba === "mensalidades" ||
+      aba === "historico"
       ? aba
       : null;
   });
   const [fuso, setFuso] = useState("America/Sao_Paulo");
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
-  const [jogoAtualId, setJogoAtualId] = useState<string | null>(null);
   const [rodadasAnteriores, setRodadasAnteriores] = useState<
     RodadaAnteriorItem[]
   >([]);
-  const [rodadaSelecionadaId, setRodadaSelecionadaId] =
-    useState<string>("atual");
+  const [historicoRodadaId, setHistoricoRodadaId] = useState<string>("");
+  const [dadosHistorico, setDadosHistorico] =
+    useState<FinanceiroResponse | null>(null);
+  const [carregandoHistorico, setCarregandoHistorico] = useState(false);
+  const [filtroHistorico, setFiltroHistorico] = useState<
+    "todos" | "pagos" | "estornados"
+  >("todos");
   const [dadosUltimaEncerrada, setDadosUltimaEncerrada] =
     useState<FinanceiroResponse | null>(null);
-  const [carregandoRodada, setCarregandoRodada] = useState(false);
   const [creditosDados, setCreditosDados] =
     useState<CreditosGrupoResponse | null>(null);
+  const [caixaResumo, setCaixaResumo] = useState<{
+    ano: number;
+    mes: number;
+    status: "aberto" | "fechado" | null;
+    saldoInicial: number;
+    totalEntradas: number;
+    totalSaidas: number;
+    saldoAtual: number;
+  } | null>(null);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [acaoId, setAcaoId] = useState<string | null>(null);
   const [comprovanteAberto, setComprovanteAberto] =
@@ -194,6 +207,10 @@ export function FinanceiroGestaoClient() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
   const [filtroPagamentos, setFiltroPagamentos] = useState<"todos" | "desistentes">("todos");
+  const [filtroCreditos, setFiltroCreditos] = useState<
+    "disponivel" | "utilizado" | "todos"
+  >("disponivel");
+  const [buscaCreditos, setBuscaCreditos] = useState("");
 
   const { setVoltarOverride } = useGestaoVoltarOverride();
 
@@ -220,15 +237,47 @@ export function FinanceiroGestaoClient() {
 
   const carregar = useCallback(async (idGrupo: string) => {
     const seq = ++loadSeqRef.current;
-    setRodadaSelecionadaId("atual");
     setDadosUltimaEncerrada(null);
+    setDadosHistorico(null);
+    setHistoricoRodadaId("");
     try {
-      const [resJogo, resCred, resRodadas] = await Promise.all([
+      const [resJogo, resCred, resRodadas, resCaixa] = await Promise.all([
         fetch(`/api/grupos/${idGrupo}/jogo-atual`),
         fetch(`/api/grupos/${idGrupo}/creditos`),
         fetch(`/api/grupos/${idGrupo}/financeiro/rodadas`),
+        fetch(`/api/grupos/${idGrupo}/caixa`),
       ]);
       if (seq !== loadSeqRef.current) return;
+
+      if (resCaixa.ok) {
+        const jsonCaixa = (await resCaixa.json()) as {
+          periodo?: { ano: number; mes: number };
+          caixaMes?: { status: "aberto" | "fechado" } | null;
+          resumo?: {
+            saldoInicial: number;
+            totalEntradas: number;
+            totalSaidas: number;
+            saldoAtual: number;
+          } | null;
+        };
+        if (seq === loadSeqRef.current) {
+          setCaixaResumo(
+            jsonCaixa.periodo
+              ? {
+                  ano: jsonCaixa.periodo.ano,
+                  mes: jsonCaixa.periodo.mes,
+                  status: jsonCaixa.caixaMes?.status ?? null,
+                  saldoInicial: Number(jsonCaixa.resumo?.saldoInicial ?? 0),
+                  totalEntradas: Number(jsonCaixa.resumo?.totalEntradas ?? 0),
+                  totalSaidas: Number(jsonCaixa.resumo?.totalSaidas ?? 0),
+                  saldoAtual: Number(jsonCaixa.resumo?.saldoAtual ?? 0),
+                }
+              : null,
+          );
+        }
+      } else if (seq === loadSeqRef.current) {
+        setCaixaResumo(null);
+      }
 
       if (resCred.ok) {
         const jsonCred = (await resCred.json()) as CreditosGrupoResponse;
@@ -248,16 +297,17 @@ export function FinanceiroGestaoClient() {
       }
       if (seq === loadSeqRef.current) {
         setRodadasAnteriores(listaRodadas);
+        if (listaRodadas.length > 0) {
+          setHistoricoRodadaId(listaRodadas[0].id);
+        }
       }
 
       const jsonJogo = await resJogo.json();
       if (seq !== loadSeqRef.current) return;
       if (!resJogo.ok || !jsonJogo.jogo?.id) {
-        setJogoAtualId(null);
         setDados(null);
         return;
       }
-      setJogoAtualId(jsonJogo.jogo.id as string);
       setFuso(jsonJogo.grupo?.fuso || "America/Sao_Paulo");
 
       const resFin = await fetch(`/api/jogos/${jsonJogo.jogo.id}/financeiro`);
@@ -288,7 +338,11 @@ export function FinanceiroGestaoClient() {
         );
         if (seq !== loadSeqRef.current) return;
         if (resUltima.ok) {
-          setDadosUltimaEncerrada((await resUltima.json()) as FinanceiroResponse);
+          const ultimaJson = (await resUltima.json()) as FinanceiroResponse;
+          setDadosUltimaEncerrada(ultimaJson);
+          if (listaRodadas[0]?.id === ultimaEncerrada.id) {
+            setDadosHistorico(ultimaJson);
+          }
         }
       }
     } catch {
@@ -303,37 +357,60 @@ export function FinanceiroGestaoClient() {
     }
   }, []);
 
-  const selecionarRodada = useCallback(
-    async (destino: string) => {
-      const alvoId = destino === "atual" ? jogoAtualId : destino;
-      if (!alvoId) return;
-      const seq = ++loadSeqRef.current;
-      setRodadaSelecionadaId(destino);
-      setCarregandoRodada(true);
-      try {
-        const resFin = await fetch(`/api/jogos/${alvoId}/financeiro`);
-        if (seq !== loadSeqRef.current) return;
-        const jsonFin = await resFin.json();
-        if (seq !== loadSeqRef.current) return;
-        if (!resFin.ok) {
-          setToastTipo("erro");
-          setToastMsg(jsonFin.erro || "Erro ao carregar rodada.");
-          return;
-        }
-        setDados(jsonFin as FinanceiroResponse);
-      } catch {
-        if (seq === loadSeqRef.current) {
-          setToastTipo("erro");
-          setToastMsg("Erro de conexão.");
-        }
-      } finally {
-        if (seq === loadSeqRef.current) {
-          setCarregandoRodada(false);
-        }
+  const carregarHistoricoRodada = useCallback(async (rodadaId: string) => {
+    if (!rodadaId) return;
+    setHistoricoRodadaId(rodadaId);
+    setCarregandoHistorico(true);
+    try {
+      const resFin = await fetch(`/api/jogos/${rodadaId}/financeiro`);
+      const jsonFin = await resFin.json();
+      if (!resFin.ok) {
+        setToastTipo("erro");
+        setToastMsg(jsonFin.erro || "Erro ao carregar histórico da rodada.");
+        return;
+      }
+      setDadosHistorico(jsonFin as FinanceiroResponse);
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão.");
+    } finally {
+      setCarregandoHistorico(false);
+    }
+  }, []);
+
+  const abrirHistoricoRodada = useCallback(
+    (rodadaId?: string) => {
+      const alvo = rodadaId || historicoRodadaId || rodadasAnteriores[0]?.id;
+      setSecaoAtiva("historico");
+      if (alvo && dadosHistorico?.jogo.id !== alvo) {
+        void carregarHistoricoRodada(alvo);
       }
     },
-    [jogoAtualId],
+    [carregarHistoricoRodada, dadosHistorico?.jogo.id, historicoRodadaId, rodadasAnteriores],
   );
+
+  useEffect(() => {
+    if (
+      secaoAtiva !== "historico" ||
+      !historicoRodadaId ||
+      dadosHistorico?.jogo.id === historicoRodadaId
+    ) {
+      return;
+    }
+    let cancelado = false;
+    fetch(`/api/jogos/${historicoRodadaId}/financeiro`)
+      .then(async (res) => {
+        if (!res.ok || cancelado) return;
+        const json = (await res.json()) as FinanceiroResponse;
+        if (!cancelado) {
+          setDadosHistorico(json);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelado = true;
+    };
+  }, [secaoAtiva, historicoRodadaId, dadosHistorico?.jogo.id]);
 
   useEffect(() => {
     if (!grupoId) return;
@@ -473,9 +550,8 @@ export function FinanceiroGestaoClient() {
     }
   }
 
-  const modoSomenteLeitura = rodadaSelecionadaId !== "atual";
+  const modoSomenteLeitura = false;
   const rodadaAtualSemDados =
-    !modoSomenteLeitura &&
     dados !== null &&
     dados.pagamentos.length === 0 &&
     dados.resumo.quantidadePagosPix === 0 &&
@@ -490,16 +566,20 @@ export function FinanceiroGestaoClient() {
         ? "Pagamentos do Jogo"
         : secaoAtiva === "creditos"
           ? "Créditos de Cancelamento"
-          : "Financeiro";
+          : secaoAtiva === "historico"
+            ? "Histórico de Rodadas"
+            : "Financeiro";
 
   const subtituloPagina =
     secaoAtiva === "caixa"
       ? "Abertura, entradas, saídas e fechamento mensal do grupo."
       : secaoAtiva === "jogo"
-        ? "Comprovantes Pix, pagamentos no local, contestação e estornos."
+        ? "Comprovantes Pix, pagamentos no local, contestação e estornos da rodada atual."
         : secaoAtiva === "creditos"
           ? "Créditos gerados em partidas canceladas e histórico de utilização."
-          : "Controle de caixa mensal, pagamentos do jogo atual e créditos.";
+          : secaoAtiva === "historico"
+            ? "Resumo em linhas das rodadas anteriores dos últimos 90 dias."
+            : "Controle de caixa mensal, pagamentos do jogo atual, créditos e histórico.";
 
   return (
     <div className="space-y-6">
@@ -581,26 +661,208 @@ export function FinanceiroGestaoClient() {
         )}
       </ConfirmDialog>
 
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e]">
-          {tituloPagina}
-        </h1>
-        <p className="mt-1 text-sm text-[#5a6270]">{subtituloPagina}</p>
-      </div>
+      {secaoAtiva !== null && (
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1a1a2e] dark:text-white">
+            {tituloPagina}
+          </h1>
+          <p className="mt-1 text-sm text-[#5a6270] dark:text-[#94a3b8]">
+            {subtituloPagina}
+          </p>
+        </div>
+      )}
 
-      {/* Seções do Financeiro no padrão de cards do Painel de Gestão */}
+      {/* Menu principal do Financeiro no padrão de cabeçalho + 2 colunas do Painel de Gestão + Dashboard minimalista */}
       {secaoAtiva === null ? (
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-4">
+          <header className="rounded-2xl border border-[#bfdbfe] bg-gradient-to-br from-[#e8f4ff] to-white p-5 shadow-sm dark:border-[#1e3a5f] dark:from-[#0a224d] dark:to-[#07152e] sm:p-6">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#0066e6] dark:text-[#38bdf8]">
+              FINANCEIRO
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#021849] dark:text-white">
+              {tituloPagina}
+            </h1>
+            <p className="mt-1 text-sm text-[#475569] dark:text-[#cbd5e1]">
+              {subtituloPagina}
+            </p>
+          </header>
+
+          {/* Dashboard financeiro minimalista animado */}
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm dark:border-[#1e3a5f] dark:bg-[#0d1c36] sm:p-5">
+            {(() => {
+              const entradas = caixaResumo?.totalEntradas ?? 0;
+              const saidas = caixaResumo?.totalSaidas ?? 0;
+              const baseFluxo = Math.max(entradas + saidas, 1);
+              const pctEntradas = Math.min(
+                100,
+                Math.round((entradas / baseFluxo) * 100),
+              );
+              const pctSaidas = Math.min(
+                100 - pctEntradas,
+                Math.round((saidas / baseFluxo) * 100),
+              );
+              const pendenciasJogo =
+                (dados?.resumo.quantidadePendentes ?? 0) +
+                (dados?.resumo.quantidadeContestados ?? 0);
+              const pagosJogo =
+                (dados?.resumo.quantidadePagosPix ?? 0) +
+                (dados?.resumo.quantidadeLocal ?? 0);
+              const alertasAdm = (dados?.pagamentos ?? []).filter(
+                (p) => Boolean(p.alerta_adm) && !p.estornado,
+              ).length;
+
+              return (
+                <div className="space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6] dark:bg-[#13294b] dark:text-[#38bdf8]">
+                        <TrendingUp
+                          size={16}
+                          strokeWidth={ICON_STROKE}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                          Saldo em caixa
+                          {caixaResumo
+                            ? ` · ${String(caixaResumo.mes).padStart(2, "0")}/${caixaResumo.ano}`
+                            : ""}
+                        </p>
+                        <p
+                          className={`text-xl font-extrabold tracking-tight ${
+                            (caixaResumo?.saldoAtual ?? 0) >= 0
+                              ? "text-[#021849] dark:text-white"
+                              : "text-red-600 dark:text-red-400"
+                          }`}
+                        >
+                          {caixaResumo ? real(caixaResumo.saldoAtual) : "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {caixaResumo && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                          caixaResumo.status === "aberto"
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/50 dark:text-emerald-300"
+                            : caixaResumo.status === "fechado"
+                              ? "border-[#cbd5e1] bg-[#f8fafc] text-[#475569] dark:border-[#334155] dark:bg-[#1e293b] dark:text-[#cbd5e1]"
+                              : "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/50 dark:text-amber-300"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            caixaResumo.status === "aberto"
+                              ? "animate-pulse bg-emerald-500"
+                              : caixaResumo.status === "fechado"
+                                ? "bg-slate-400"
+                                : "bg-amber-500"
+                          }`}
+                        />
+                        {caixaResumo.status === "aberto"
+                          ? "Caixa aberto"
+                          : caixaResumo.status === "fechado"
+                            ? "Mês fechado"
+                            : "Não aberto"}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Barra proporcional animada: Entradas vs Saídas */}
+                  <div className="space-y-1.5">
+                    <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#f1f5f9] dark:bg-[#162a4c]">
+                      <div
+                        className="h-full bg-[#0066e6] transition-all duration-700 ease-out dark:bg-[#38bdf8]"
+                        style={{
+                          width:
+                            entradas + saidas > 0 ? `${pctEntradas}%` : "0%",
+                        }}
+                      />
+                      <div
+                        className="h-full bg-rose-500 transition-all duration-700 ease-out dark:bg-rose-400"
+                        style={{
+                          width: entradas + saidas > 0 ? `${pctSaidas}%` : "0%",
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                      <span className="text-[#0066e6] dark:text-[#38bdf8]">
+                        Entradas: {caixaResumo ? real(entradas) : "—"}
+                      </span>
+                      <span className="text-rose-600 dark:text-rose-400">
+                        Saídas: {caixaResumo ? real(saidas) : "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Indicadores rápidos clicáveis */}
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setSecaoAtiva("jogo")}
+                      className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2 text-left transition hover:border-[#0066e6]/40 dark:border-[#1e3a5f] dark:bg-[#081326] dark:hover:border-[#38bdf8]/40"
+                    >
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                        Jogo atual
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs font-extrabold text-[#1a1a2e] dark:text-white">
+                        <span>{pagosJogo} ok</span>
+                        {(pendenciasJogo > 0 || alertasAdm > 0) && (
+                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                            ·{" "}
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
+                            {pendenciasJogo + alertasAdm}
+                          </span>
+                        )}
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSecaoAtiva("creditos")}
+                      className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2 text-left transition hover:border-emerald-400/60 dark:border-[#1e3a5f] dark:bg-[#081326]"
+                    >
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                        Créditos
+                      </p>
+                      <p className="mt-0.5 truncate text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                        {creditosDados
+                          ? `${creditosDados.resumo.quantidadeDisponivel} · ${real(creditosDados.resumo.totalDisponivel)}`
+                          : "—"}
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSecaoAtiva("caixa")}
+                      className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2 text-left transition hover:border-[#0066e6]/40 dark:border-[#1e3a5f] dark:bg-[#081326]"
+                    >
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                        Abertura
+                      </p>
+                      <p className="mt-0.5 truncate text-xs font-extrabold text-[#1a1a2e] dark:text-white">
+                        {caixaResumo ? real(caixaResumo.saldoInicial) : "—"}
+                      </p>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+          </section>
+
+          <section className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => setSecaoAtiva("caixa")}
             className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+              <span className="icon-futuristic-blue flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#0066e6] dark:text-[#38bdf8]">
                 <Wallet
                   size={ICON_SIZE.md}
                   strokeWidth={ICON_STROKE}
+                  className="icon-futuristic-svg"
                   aria-hidden="true"
                 />
               </span>
@@ -624,10 +886,11 @@ export function FinanceiroGestaoClient() {
             className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+              <span className="icon-futuristic-blue flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#0066e6] dark:text-[#38bdf8]">
                 <CreditCard
                   size={ICON_SIZE.md}
                   strokeWidth={ICON_STROKE}
+                  className="icon-futuristic-svg"
                   aria-hidden="true"
                 />
               </span>
@@ -651,10 +914,11 @@ export function FinanceiroGestaoClient() {
             className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <span className="icon-futuristic-emerald flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-emerald-700 dark:text-emerald-400">
                 <CloudRain
                   size={ICON_SIZE.md}
                   strokeWidth={ICON_STROKE}
+                  className="icon-futuristic-svg"
                   aria-hidden="true"
                 />
               </span>
@@ -680,10 +944,11 @@ export function FinanceiroGestaoClient() {
             className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <span className="icon-futuristic-emerald flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-emerald-700 dark:text-emerald-400">
                 <Users
                   size={ICON_SIZE.md}
                   strokeWidth={ICON_STROKE}
+                  className="icon-futuristic-svg"
                   aria-hidden="true"
                 />
               </span>
@@ -700,7 +965,228 @@ export function FinanceiroGestaoClient() {
               </p>
             </div>
           </button>
+
+          <button
+            type="button"
+            onClick={() => abrirHistoricoRodada()}
+            className="group relative col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="icon-futuristic-amber flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-amber-700 dark:text-amber-400">
+                <History
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE}
+                  className="icon-futuristic-svg"
+                  aria-hidden="true"
+                />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
+                  Histórico de Rodadas
+                </p>
+                <p className="mt-0.5 truncate text-xs leading-snug text-[#5a6270]">
+                  {rodadasAnteriores.length > 0
+                    ? `${rodadasAnteriores.length} rodada(s) nos últimos 90 dias`
+                    : "Resumo em linhas dos últimos 90 dias"}
+                </p>
+              </div>
+            </div>
+            <span className="shrink-0 text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+              →
+            </span>
+          </button>
         </section>
+        </div>
+      ) : secaoAtiva === "historico" ? (
+        carregando || carregandoHistorico ? (
+          <AppLoader mensagem="Carregando histórico financeiro..." />
+        ) : rodadasAnteriores.length === 0 ? (
+          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270] dark:border-[#1e3a5f] dark:bg-[#0d1c36] dark:text-[#94a3b8]">
+            Nenhuma rodada anterior encontrada nos últimos 90 dias.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#0d1c36]">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <label
+                    htmlFor="financeiro-seletor-historico"
+                    className="block text-xs font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]"
+                  >
+                    Histórico financeiro (últimos 90 dias)
+                  </label>
+                  <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                    Visualização em linhas sem exposição de comprovantes ou códigos E2E.
+                  </p>
+                </div>
+                <select
+                  id="financeiro-seletor-historico"
+                  value={historicoRodadaId}
+                  onChange={(e) => void carregarHistoricoRodada(e.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-[#eef2f8] px-3 py-2 text-sm font-semibold text-[#0f172a] outline-none focus:border-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] sm:w-auto sm:min-w-[16rem]"
+                >
+                  {rodadasAnteriores.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {formatarDataHoraFuso(r.data_hora, fuso)} ·{" "}
+                      {formatarStatusRodada(r.status)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </section>
+
+            {dadosHistorico && (
+              <>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5 dark:border-[#1e3a5f] dark:bg-[#0d1c36]">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                      Pix
+                    </p>
+                    <p className="mt-1 text-base font-extrabold text-[#0066e6] dark:text-[#38bdf8] sm:text-lg">
+                      {real(dadosHistorico.resumo.totalPixArrecadado)}
+                    </p>
+                    <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                      {dadosHistorico.resumo.quantidadePagosPix} pago(s)
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5 dark:border-[#1e3a5f] dark:bg-[#0d1c36]">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                      No local
+                    </p>
+                    <p className="mt-1 text-base font-extrabold text-[#021849] dark:text-white sm:text-lg">
+                      {real(dadosHistorico.resumo.totalLocalPrevisto)}
+                    </p>
+                    <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                      {dadosHistorico.resumo.quantidadeLocal} titular(es)
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5 dark:border-[#1e3a5f] dark:bg-[#0d1c36]">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                      Estornados
+                    </p>
+                    <p className="mt-1 text-base font-extrabold text-amber-600 dark:text-amber-400 sm:text-lg">
+                      {real(dadosHistorico.resumo.totalEstornado)}
+                    </p>
+                    <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                      {dadosHistorico.pagamentos.filter((p) => p.estornado).length}{" "}
+                      registro(s)
+                    </p>
+                  </div>
+                </div>
+
+                <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#0d1c36] sm:p-5">
+                  {(() => {
+                    const linhasFiltradas = dadosHistorico.pagamentos.filter(
+                      (p) => {
+                        if (filtroHistorico === "pagos") {
+                          return !p.estornado && !p.contestado;
+                        }
+                        if (filtroHistorico === "estornados") {
+                          return p.estornado || p.contestado;
+                        }
+                        return true;
+                      },
+                    );
+                    return (
+                      <>
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e] dark:text-white">
+                            Registros da rodada ({linhasFiltradas.length})
+                          </h2>
+                          <div className="inline-flex rounded-xl border border-[#cbd5e1] bg-[#eef2f8] p-0.5 dark:border-[#1e3a5f] dark:bg-[#081326]">
+                            {(
+                              [
+                                { id: "todos", label: "Todos" },
+                                { id: "pagos", label: "Pagos" },
+                                { id: "estornados", label: "Estornados" },
+                              ] as const
+                            ).map((tab) => (
+                              <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setFiltroHistorico(tab.id)}
+                                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                                  filtroHistorico === tab.id
+                                    ? "bg-[#0066e6] text-white shadow-xs"
+                                    : "text-[#3f4a5c] hover:text-[#0f172a] dark:text-[#94a3b8] dark:hover:text-white"
+                                }`}
+                              >
+                                {tab.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {linhasFiltradas.length === 0 ? (
+                          <p className="rounded-xl bg-[#eef2f8] p-4 text-center text-xs text-[#3f4a5c] dark:bg-[#081326] dark:text-[#94a3b8]">
+                            Nenhum registro encontrado para este filtro.
+                          </p>
+                        ) : (
+                          <ul className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a5f]">
+                            {linhasFiltradas.map((p) => {
+                              const formaTexto =
+                                p.origem === "mercadopago"
+                                  ? "Mercado Pago"
+                                  : p.pix_conjunto_lote_id
+                                    ? "Pix conjunto"
+                                    : "Pix manual";
+                              const statusTexto = p.estornado
+                                ? p.credito_gerado
+                                  ? "Estornado · Crédito"
+                                  : "Estornado"
+                                : p.contestado
+                                  ? "Contestado"
+                                  : "Pago";
+                              const statusBadge = p.estornado
+                                ? "border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
+                                : p.contestado
+                                  ? "border-rose-300 bg-rose-100 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+                                  : "border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300";
+
+                              return (
+                                <li
+                                  key={p.id}
+                                  className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-bold text-[#0f172a] dark:text-white">
+                                      {p.apelido}
+                                    </p>
+                                    <p className="truncate text-xs text-[#3f4a5c] dark:text-[#94a3b8]">
+                                      {formaTexto} ·{" "}
+                                      {formatarDataHoraFuso(
+                                        p.data_hora_pix,
+                                        fuso,
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="shrink-0 text-right">
+                                    <p className="text-sm font-extrabold text-[#0f172a] dark:text-white">
+                                      {real(p.valor)}
+                                    </p>
+                                    <span
+                                      className={`mt-0.5 inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusBadge}`}
+                                    >
+                                      {statusTexto}
+                                    </span>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+
+                        <p className="mt-3 text-[11px] text-[#3f4a5c] dark:text-[#94a3b8]">
+                          Dados sensíveis (imagem do comprovante, código E2E e nome de terceiros) não são exibidos no histórico.
+                        </p>
+                      </>
+                    );
+                  })()}
+                </section>
+              </>
+            )}
+          </div>
+        )
       ) : secaoAtiva === "mensalidades" ? (
         grupoId ? (
           <MensalidadesGestaoClient
@@ -737,91 +1223,178 @@ export function FinanceiroGestaoClient() {
             Nenhum crédito registrado neste grupo.
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-emerald-300 bg-white p-4 dark:border-emerald-500/50 dark:bg-[#0d1c36]">
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                  Disponíveis ({creditosDados.resumo.quantidadeDisponivel})
-                </p>
-                <p className="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">
-                  {real(creditosDados.resumo.totalDisponivel)}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-[#93c5fd] bg-white p-4 dark:border-sky-500/50 dark:bg-[#0d1c36]">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0066e6] dark:text-sky-300">
-                  Já utilizados ({creditosDados.resumo.quantidadeUtilizado})
-                </p>
-                <p className="mt-1 text-xl font-extrabold text-[#0066e6] dark:text-sky-300">
-                  {real(creditosDados.resumo.totalUtilizado)}
-                </p>
-              </div>
-            </div>
+          (() => {
+            const termo = buscaCreditos.trim().toLowerCase();
+            const creditosPorStatus = creditosDados.creditos.filter((c) =>
+              filtroCreditos === "todos" ? true : c.status === filtroCreditos,
+            );
+            const creditosFiltrados = termo
+              ? creditosPorStatus.filter(
+                  (c) =>
+                    c.apelido.toLowerCase().includes(termo) ||
+                    c.nome.toLowerCase().includes(termo) ||
+                    c.motivo.toLowerCase().includes(termo),
+                )
+              : creditosPorStatus;
 
-            <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 sm:p-5">
-              <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                Histórico de créditos ({creditosDados.creditos.length})
-              </h2>
-              {creditosDados.creditos.length === 0 ? (
-                <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
-                  Nenhum crédito gerado até o momento.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[#f1f5f9]">
-                  {creditosDados.creditos.map((c) => (
-                    <li
-                      key={c.id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-bold text-[#1a1a2e]">
-                          {c.apelido}{" "}
-                          <span className="text-xs font-normal text-[#5a6270]">
-                            ({c.nome})
-                          </span>
-                        </p>
-                        <p className="text-xs text-[#5a6270]">
-                          {c.motivo}
-                          {c.origem_jogo_data
-                            ? ` · Jogo ${formatarDataHoraFuso(c.origem_jogo_data, fuso)}`
-                            : ""}
-                        </p>
-                        {c.status === "utilizado" && c.utilizado_em && (
-                          <p className="mt-1 inline-flex items-center gap-1 rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0052bd] dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300">
-                            ✓ Abatido em{" "}
-                            {c.utilizado_jogo_data
-                              ? formatarDataHoraFuso(c.utilizado_jogo_data, fuso)
-                              : formatarDataHoraFuso(c.utilizado_em, fuso)}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="font-extrabold text-[#1a1a2e]">
-                          {real(c.valor)}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                            c.status === "disponivel"
-                              ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-500/20 dark:text-emerald-200"
-                              : c.status === "utilizado"
-                                ? "border-[#93c5fd] bg-[#e8f4ff] text-[#0052bd] dark:border-sky-500/50 dark:bg-sky-500/20 dark:text-sky-200"
-                                : "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/50 dark:bg-amber-500/20 dark:text-amber-200"
-                          }`}
+            const tituloLista =
+              filtroCreditos === "disponivel"
+                ? `Créditos disponíveis (${creditosFiltrados.length})`
+                : filtroCreditos === "utilizado"
+                  ? `Créditos utilizados (${creditosFiltrados.length})`
+                  : `Histórico de créditos (${creditosFiltrados.length})`;
+
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setFiltroCreditos("disponivel")}
+                    className={`rounded-2xl border p-4 text-left transition ${
+                      filtroCreditos === "disponivel"
+                        ? "border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/30 dark:border-emerald-400 dark:bg-emerald-950/40 dark:ring-emerald-400/30"
+                        : "border-emerald-300 bg-white hover:bg-emerald-50/40 dark:border-emerald-500/50 dark:bg-[#0d1c36] dark:hover:bg-emerald-950/20"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      Disponíveis ({creditosDados.resumo.quantidadeDisponivel})
+                    </p>
+                    <p className="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">
+                      {real(creditosDados.resumo.totalDisponivel)}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFiltroCreditos("utilizado")}
+                    className={`rounded-2xl border p-4 text-left transition ${
+                      filtroCreditos === "utilizado"
+                        ? "border-[#0066e6] bg-[#e8f4ff]/70 ring-2 ring-[#0066e6]/30 dark:border-sky-400 dark:bg-sky-950/40 dark:ring-sky-400/30"
+                        : "border-[#93c5fd] bg-white hover:bg-[#e8f4ff]/40 dark:border-sky-500/50 dark:bg-[#0d1c36] dark:hover:bg-sky-950/20"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#0066e6] dark:text-sky-300">
+                      Já utilizados ({creditosDados.resumo.quantidadeUtilizado})
+                    </p>
+                    <p className="mt-1 text-xl font-extrabold text-[#0066e6] dark:text-sky-300">
+                      {real(creditosDados.resumo.totalUtilizado)}
+                    </p>
+                  </button>
+                </div>
+
+                <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#0d1c36] sm:p-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e] dark:text-white">
+                      {tituloLista}
+                    </h2>
+                    <div className="inline-flex rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] p-0.5 dark:border-[#1e3a5f] dark:bg-[#081326]">
+                      {(
+                        [
+                          { id: "disponivel", label: "Disponíveis" },
+                          { id: "utilizado", label: "Utilizados" },
+                          { id: "todos", label: "Todos" },
+                        ] as const
+                      ).map((abaFiltro) => {
+                        const ativo = filtroCreditos === abaFiltro.id;
+                        return (
+                          <button
+                            key={abaFiltro.id}
+                            type="button"
+                            onClick={() => setFiltroCreditos(abaFiltro.id)}
+                            className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                              ativo
+                                ? "bg-[#0066e6] text-white shadow-sm"
+                                : "text-[#5a6270] hover:text-[#1a1a2e] dark:text-[#94a3b8] dark:hover:text-white"
+                            }`}
+                          >
+                            {abaFiltro.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {creditosDados.creditos.length > 3 && (
+                    <div className="mb-3">
+                      <input
+                        type="search"
+                        value={buscaCreditos}
+                        onChange={(e) => setBuscaCreditos(e.target.value)}
+                        placeholder="Buscar por jogador ou motivo..."
+                        aria-label="Buscar créditos por jogador ou motivo"
+                        className="w-full rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] placeholder:text-[#94a3b8] focus:border-[#0066e6] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-white dark:placeholder:text-[#64748b]"
+                      />
+                    </div>
+                  )}
+
+                  {creditosFiltrados.length === 0 ? (
+                    <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270] dark:bg-[#081326] dark:text-[#94a3b8]">
+                      {termo
+                        ? "Nenhum crédito encontrado para esta busca."
+                        : filtroCreditos === "disponivel"
+                          ? "Nenhum crédito disponível no momento."
+                          : filtroCreditos === "utilizado"
+                            ? "Nenhum crédito utilizado até o momento."
+                            : "Nenhum crédito gerado até o momento."}
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]">
+                      {creditosFiltrados.map((c) => (
+                        <li
+                          key={c.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
                         >
-                          {c.status === "disponivel"
-                            ? "Disponível"
-                            : c.status === "utilizado"
-                              ? "Utilizado"
-                              : "Estornado"}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#1a1a2e] dark:text-white">
+                              {c.apelido}{" "}
+                              <span className="text-xs font-normal text-[#5a6270] dark:text-[#94a3b8]">
+                                ({c.nome})
+                              </span>
+                            </p>
+                            <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                              {c.motivo}
+                              {c.origem_jogo_data
+                                ? ` · Jogo ${formatarDataHoraFuso(c.origem_jogo_data, fuso)}`
+                                : ""}
+                            </p>
+                            {c.status === "utilizado" && c.utilizado_em && (
+                              <p className="mt-1 inline-flex items-center gap-1 rounded-lg border border-[#bfdbfe] bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-semibold text-[#0052bd] dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300">
+                                ✓ Abatido em{" "}
+                                {c.utilizado_jogo_data
+                                  ? formatarDataHoraFuso(c.utilizado_jogo_data, fuso)
+                                  : formatarDataHoraFuso(c.utilizado_em, fuso)}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="font-extrabold text-[#1a1a2e] dark:text-white">
+                              {real(c.valor)}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                                c.status === "disponivel"
+                                  ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-500/20 dark:text-emerald-200"
+                                  : c.status === "utilizado"
+                                    ? "border-[#93c5fd] bg-[#e8f4ff] text-[#0052bd] dark:border-sky-500/50 dark:bg-sky-500/20 dark:text-sky-200"
+                                    : "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/50 dark:bg-amber-500/20 dark:text-amber-200"
+                              }`}
+                            >
+                              {c.status === "disponivel"
+                                ? "Disponível"
+                                : c.status === "utilizado"
+                                  ? "Utilizado"
+                                  : "Estornado"}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </div>
+            );
+          })()
         )
-      ) : carregando || carregandoRodada ? (
+      ) : carregando ? (
         <AppLoader mensagem="Carregando pagamentos do jogo..." />
       ) : !dados ? (
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 text-sm text-[#5a6270]">
@@ -829,59 +1402,26 @@ export function FinanceiroGestaoClient() {
         </div>
       ) : (
         <>
-          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#0d1c36]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <label
-                  htmlFor="financeiro-seletor-rodada"
-                  className="block text-xs font-bold uppercase tracking-wider text-[#5a6270]"
-                >
-                  Rodada selecionada
-                </label>
-                <p className="mt-0.5 text-xs text-[#5a6270]">
-                  Consulte a rodada atual ou visualize rodadas anteriores dos
-                  últimos 90 dias.
+                <p className="text-xs font-bold uppercase tracking-wider text-[#0066e6] dark:text-[#38bdf8]">
+                  Rodada atual
+                </p>
+                <p className="mt-0.5 text-sm font-extrabold text-[#0f172a] dark:text-white">
+                  {formatarDataHoraFuso(dados.jogo.data_hora, fuso)}
                 </p>
               </div>
-              <select
-                id="financeiro-seletor-rodada"
-                value={rodadaSelecionadaId}
-                onChange={(e) => selecionarRodada(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-semibold text-[#1a1a2e] outline-none focus:border-[#0066e6] sm:w-auto sm:min-w-[16rem]"
-              >
-                <option value="atual">
-                  Rodada atual (
-                  {formatarDataHoraFuso(
-                    dados.jogo.data_hora,
-                    fuso,
-                  )}
-                  )
-                </option>
-                {rodadasAnteriores.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {formatarDataHoraFuso(r.data_hora, fuso)} ·{" "}
-                    {formatarStatusRodada(r.status)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {modoSomenteLeitura && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
-                <span>
-                  <strong>Rodada anterior ({formatarStatusRodada(dados.jogo.status)}):</strong>{" "}
-                  contestações ficam desabilitadas; você ainda pode registrar
-                  estorno com opção de crédito.
-                </span>
+              {rodadasAnteriores.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => selecionarRodada("atual")}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100 lg:min-h-9"
+                  onClick={() => abrirHistoricoRodada(rodadasAnteriores[0]?.id)}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-[#eef2f8] px-3 py-1.5 text-xs font-bold text-[#021849] transition hover:border-[#0066e6] hover:text-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] dark:hover:border-[#38bdf8]"
                 >
-                  Voltar para rodada atual
+                  Ver histórico →
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </section>
 
           {rodadaAtualSemDados && (
@@ -926,11 +1466,11 @@ export function FinanceiroGestaoClient() {
                     <button
                       type="button"
                       onClick={() =>
-                        selecionarRodada(dadosUltimaEncerrada.jogo.id)
+                        abrirHistoricoRodada(dadosUltimaEncerrada.jogo.id)
                       }
                       className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd]"
                     >
-                      Abrir última rodada
+                      Abrir no histórico
                     </button>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2 text-xs">

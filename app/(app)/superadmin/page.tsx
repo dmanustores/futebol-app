@@ -117,8 +117,10 @@ export default function SuperadminHubPage() {
             className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 transition hover:border-[#cbd5e1] active:scale-[0.98]"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
-                <SuperadminCardIcon name={card.icon} />
+              <span className="icon-futuristic-blue flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#0066e6] dark:text-[#38bdf8]">
+                <span className="icon-futuristic-svg flex items-center justify-center">
+                  <SuperadminCardIcon name={card.icon} />
+                </span>
               </span>
               <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
                 →
@@ -142,10 +144,11 @@ export default function SuperadminHubPage() {
           className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
         >
           <div className="flex w-full items-start justify-between gap-2">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+            <span className="icon-futuristic-blue flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#0066e6] dark:text-[#38bdf8]">
               <ShieldCheck
                 size={ICON_SIZE.md}
                 strokeWidth={ICON_STROKE}
+                className="icon-futuristic-svg"
                 aria-hidden
               />
             </span>

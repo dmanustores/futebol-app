@@ -117,6 +117,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   const [obsAbertura, setObsAbertura] = useState("");
 
   // Formulário de movimentação
+  const [formMovAberto, setFormMovAberto] = useState(false);
   const [tipoMov, setTipoMov] = useState<"saida" | "entrada">("saida");
   const [categoriaMov, setCategoriaMov] = useState<string>("aluguel_campo");
   const [valorMov, setValorMov] = useState("");
@@ -830,34 +831,91 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
             </div>
           )}
 
-          {/* Formulário de nova movimentação (ADM + mês aberto) */}
+          {/* Barra visual animada do fluxo do mês */}
+          {dados.resumo && (
+            <div className="rounded-2xl border border-[#e2e8f0] bg-white px-4 py-3 dark:border-[#1e3a5f] dark:bg-[#0d1c36]">
+              {(() => {
+                const disponivelBruto = Math.max(
+                  dados.resumo.saldoInicial + dados.resumo.totalEntradas,
+                  0.01,
+                );
+                const pctSaida = Math.min(
+                  100,
+                  Math.round((dados.resumo.totalSaidas / disponivelBruto) * 100),
+                );
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#5a6270] dark:text-[#94a3b8]">
+                      <span>Saídas sobre recursos do mês</span>
+                      <span className="font-bold text-[#1a1a2e] dark:text-white">
+                        {pctSaida}% utilizado
+                      </span>
+                    </div>
+                    <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#e8f4ff] dark:bg-[#162a4c]">
+                      <div
+                        className={`h-full transition-all duration-700 ease-out ${
+                          pctSaida > 85
+                            ? "bg-rose-600 dark:bg-rose-400"
+                            : "bg-[#0066e6] dark:bg-[#38bdf8]"
+                        }`}
+                        style={{ width: `${pctSaida}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {/* Formulário retrátil de nova movimentação (ADM + mês aberto) */}
           {dados.permissoes.podeGerenciarAdm &&
             dados.caixaMes.status === "aberto" && (
-              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 space-y-4">
+              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#0d1c36] sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                    Registrar movimentação
-                  </h2>
-                  <div className="inline-flex rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] p-1">
-                    <button
-                      type="button"
-                      onClick={() => trocarTipoMov("saida")}
-                      className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
-                        tipoMov === "saida"
-                          ? "bg-red-700 text-white shadow-sm"
-                          : "text-[#5a6270] hover:text-[#1a1a2e]"
-                      }`}
-                    >
-                      Saída (Aluguel / Despesa)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => trocarTipoMov("entrada")}
-                      className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
-                        tipoMov === "entrada"
-                          ? "bg-[#0066e6] text-white shadow-sm"
-                          : "text-[#5a6270] hover:text-[#1a1a2e]"
-                      }`}
+                  <div>
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e] dark:text-white">
+                      Movimentações manuais
+                    </h2>
+                    <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                      Lance aluguel do campo, despesas ou entradas extras.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormMovAberto((v) => !v)}
+                    className={`inline-flex min-h-10 items-center rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                      formMovAberto
+                        ? "border border-[#cbd5e1] bg-[#f8fafc] text-[#475569] hover:bg-[#f1f5f9] dark:border-[#334155] dark:bg-[#081326] dark:text-[#cbd5e1]"
+                        : "bg-[#0066e6] text-white shadow-sm hover:bg-[#0052bd]"
+                    }`}
+                  >
+                    {formMovAberto ? "Fechar formulário" : "+ Nova movimentação"}
+                  </button>
+                </div>
+
+                {formMovAberto && (
+                  <div className="mt-4 space-y-4 border-t border-[#f1f5f9] pt-4 dark:border-[#1e3a5f]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex rounded-xl border border-[#e2e8f0] bg-[#f4f7fc] p-1 dark:border-[#1e3a5f] dark:bg-[#081326]">
+                        <button
+                          type="button"
+                          onClick={() => trocarTipoMov("saida")}
+                          className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                            tipoMov === "saida"
+                              ? "bg-red-700 text-white shadow-sm"
+                              : "text-[#5a6270] hover:text-[#1a1a2e] dark:text-[#94a3b8] dark:hover:text-white"
+                          }`}
+                        >
+                          Saída (Aluguel / Despesa)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => trocarTipoMov("entrada")}
+                          className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                            tipoMov === "entrada"
+                              ? "bg-[#0066e6] text-white shadow-sm"
+                              : "text-[#5a6270] hover:text-[#1a1a2e] dark:text-[#94a3b8] dark:hover:text-white"
+                          }`}
                     >
                       Entrada (Local / Extra)
                     </button>
@@ -962,6 +1020,8 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     </button>
                   </div>
                 </form>
+                  </div>
+                )}
               </section>
             )}
 

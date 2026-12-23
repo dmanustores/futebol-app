@@ -42,10 +42,11 @@ function AcessoRapidoConteudo({ grupos }: Props) {
           className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0066e6] via-[#0055cc] to-[#023c94] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
         >
           <div className="flex items-center justify-between">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 shadow-[0_0_12px_rgba(255,255,255,0.12)]">
               <ClipboardList
                 size={ICON_SIZE.md}
                 strokeWidth={ICON_STROKE}
+                className="icon-futuristic-svg"
                 aria-hidden="true"
               />
             </span>
@@ -69,10 +70,11 @@ function AcessoRapidoConteudo({ grupos }: Props) {
           className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#053b73] via-[#075094] to-[#0b6ec2] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
         >
           <div className="flex items-center justify-between">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 shadow-[0_0_12px_rgba(255,255,255,0.12)]">
               <CheckCircle2
                 size={ICON_SIZE.md}
                 strokeWidth={ICON_STROKE}
+                className="icon-futuristic-svg"
                 aria-hidden="true"
               />
             </span>
@@ -98,10 +100,11 @@ function AcessoRapidoConteudo({ grupos }: Props) {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-[#38c6ff] ring-1 ring-[#38c6ff]/35">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-[#38c6ff] ring-1 ring-[#38c6ff]/45 shadow-[0_0_14px_rgba(56,198,255,0.22)]">
               <Shield
                 size={ICON_SIZE.md}
                 strokeWidth={ICON_STROKE}
+                className="icon-futuristic-svg"
                 aria-hidden="true"
               />
             </span>
@@ -128,10 +131,11 @@ function AcessoRapidoConteudo({ grupos }: Props) {
             className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d3b66] via-[#0f5288] to-[#1474b8] p-4 text-white shadow-sm transition active:scale-[0.98] hover:shadow-md"
           >
             <div className="flex items-center justify-between">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 shadow-[0_0_12px_rgba(255,255,255,0.12)]">
                 <Clock3
                   size={ICON_SIZE.md}
                   strokeWidth={ICON_STROKE}
+                  className="icon-futuristic-svg"
                   aria-hidden="true"
                 />
               </span>

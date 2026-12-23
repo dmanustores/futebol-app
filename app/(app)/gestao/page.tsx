@@ -79,11 +79,14 @@ export default function GestaoHubPage() {
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                     mostrarBadge
-                      ? "bg-amber-400 text-[#021849]"
-                      : "bg-[#e8f4ff] text-[#0066e6]"
+                      ? "icon-futuristic-amber text-amber-700 dark:text-amber-400"
+                      : "icon-futuristic-blue text-[#0066e6] dark:text-[#38bdf8]"
                   }`}
                 >
-                  <GestaoIcon name={aba.icon} className="h-5 w-5" />
+                  <GestaoIcon
+                    name={aba.icon}
+                    className="icon-futuristic-svg h-5 w-5"
+                  />
                 </span>
                 {mostrarBadge ? (
                   <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-extrabold text-white">
