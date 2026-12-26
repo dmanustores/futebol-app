@@ -251,4 +251,38 @@ describe("Domínio de Permissões e Acessos", () => {
       "ADM",
     );
   });
+
+  it("separa mem.estrelas de mem.editar e mem.admin e migra grupos legados", () => {
+    const padrao = criarPermissoesPadrao();
+    assert.equal(padrao.adm["mem.estrelas"], true);
+    assert.equal(padrao.fiscal["mem.estrelas"], false);
+    assert.equal(padrao.fiscal["mem.editar"], false);
+    assert.equal(padrao.fiscal["mem.admin"], false);
+
+    // ADM pode liberar apenas mem.estrelas para o Fiscal sem liberar dados cadastrais nem reset de senha
+    const soEstrelas = aplicarCascataHierarquia(
+      padrao,
+      { fiscal: { "mem.estrelas": true } },
+      "adm",
+    );
+    assert.equal(
+      temPermissaoGestao({ papelFiscal: true, permissoes: soEstrelas }, "mem.estrelas"),
+      true,
+    );
+    assert.equal(
+      temPermissaoGestao({ papelFiscal: true, permissoes: soEstrelas }, "mem.editar"),
+      false,
+    );
+    assert.equal(
+      temPermissaoGestao({ papelFiscal: true, permissoes: soEstrelas }, "mem.admin"),
+      false,
+    );
+
+    // Migração legada: grupo antigo com mem.editar=true sem mem.estrelas explícito herda mem.estrelas=true
+    const legado = resolverPermissoesGrupo({
+      fiscal: { "mem.editar": true },
+    });
+    assert.equal(legado.fiscal["mem.estrelas"], true);
+    assert.equal(legado.fiscal["mem.editar"], true);
+  });
 });

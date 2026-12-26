@@ -64,7 +64,9 @@ export function MembrosGestaoClient() {
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
   const [membros, setMembros] = useState<MembroItem[]>([]);
   const [podeEditar, setPodeEditar] = useState(false);
+  const [podeEditarEstrelas, setPodeEditarEstrelas] = useState(false);
   const [podeAdmin, setPodeAdmin] = useState(false);
+  const [podeAlterarPapeis, setPodeAlterarPapeis] = useState(false);
   const [podeVerEstrelas, setPodeVerEstrelas] = useState(false);
   const [carregando, setCarregando] = useState(() => grupos.length > 0);
   const [salvandoIds, setSalvandoIds] = useState<Record<string, boolean>>({});
@@ -223,8 +225,10 @@ export function MembrosGestaoClient() {
           setErro(null);
           setMembros(data.membros ?? []);
           setPodeVerEstrelas(Boolean(data.permissoes?.podeVerEstrelas));
+          setPodeEditarEstrelas(Boolean(data.permissoes?.podeEditarEstrelas));
           setPodeEditar(Boolean(data.permissoes?.podeEditar));
           setPodeAdmin(Boolean(data.permissoes?.podeAdmin));
+          setPodeAlterarPapeis(Boolean(data.permissoes?.podeAlterarPapeis));
         }
       })
       .catch(() => {
@@ -1089,7 +1093,7 @@ export function MembrosGestaoClient() {
                         <span className="text-xs text-[#5a6270]">
                           Estrelas:
                         </span>
-                        {podeEditar ? (
+                        {podeEditarEstrelas ? (
                           <select
                             aria-label={`Estrelas de ${m.apelido}`}
                             disabled={Boolean(salvandoIds[m.id])}
@@ -1119,13 +1123,13 @@ export function MembrosGestaoClient() {
                       />
                     ))}
 
-                  {podeAdmin && (
+                  {(podeAlterarPapeis || podeAdmin) && (
                     <div
                       role="group"
                       aria-label={`Ações de ${m.apelido}`}
                       className="inline-flex w-full sm:w-auto flex-nowrap items-stretch divide-x divide-[#cbd5e1] overflow-hidden rounded-xl border border-[#cbd5e1] bg-[#f8fafc] dark:divide-[#1e3a6e] dark:border-[#1e3a6e] dark:bg-[#071633]"
                     >
-                      {!m.papel_adm && (
+                      {podeAlterarPapeis && !m.papel_adm && (
                         <button
                           type="button"
                           disabled={Boolean(salvandoIds[m.id])}
@@ -1151,37 +1155,41 @@ export function MembrosGestaoClient() {
                         </button>
                       )}
 
-                      <button
-                        type="button"
-                        disabled={Boolean(salvandoIds[m.id])}
-                        aria-pressed={m.papel_adm}
-                        title={m.papel_adm ? "Remover Admin" : "Tornar Admin"}
-                        onClick={() => alternarPapel(m, "papel_adm")}
-                        className={`inline-flex min-h-10 flex-1 sm:flex-initial items-center justify-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-55 ${
-                          m.papel_adm
-                            ? "bg-[#e8f4ff] text-[#0066e6] dark:bg-[#0066e6]/30 dark:text-[#7cc4ff]"
-                            : "text-[#1a1a2e] hover:bg-[#f1f5f9] dark:text-[#f1f5f9] dark:hover:bg-[#132952]"
-                        }`}
-                      >
-                        {m.papel_adm && (
-                          <Check
-                            size={13}
-                            strokeWidth={2.5}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>Admin</span>
-                      </button>
+                      {podeAlterarPapeis && (
+                        <button
+                          type="button"
+                          disabled={Boolean(salvandoIds[m.id])}
+                          aria-pressed={m.papel_adm}
+                          title={m.papel_adm ? "Remover Admin" : "Tornar Admin"}
+                          onClick={() => alternarPapel(m, "papel_adm")}
+                          className={`inline-flex min-h-10 flex-1 sm:flex-initial items-center justify-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-55 ${
+                            m.papel_adm
+                              ? "bg-[#e8f4ff] text-[#0066e6] dark:bg-[#0066e6]/30 dark:text-[#7cc4ff]"
+                              : "text-[#1a1a2e] hover:bg-[#f1f5f9] dark:text-[#f1f5f9] dark:hover:bg-[#132952]"
+                          }`}
+                        >
+                          {m.papel_adm && (
+                            <Check
+                              size={13}
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>Admin</span>
+                        </button>
+                      )}
 
-                      <button
-                        type="button"
-                        disabled={Boolean(salvandoIds[m.id])}
-                        title="Resetar senha"
-                        onClick={() => resetarSenha(m)}
-                        className="inline-flex min-h-10 flex-1 sm:flex-initial items-center justify-center whitespace-nowrap px-2.5 py-1.5 text-xs font-semibold text-[#5a6270] transition-colors hover:bg-[#f1f5f9] hover:text-[#1a1a2e] disabled:opacity-55 dark:text-[#cbd5e1] dark:hover:bg-[#132952] dark:hover:text-white"
-                      >
-                        Reset Senha
-                      </button>
+                      {podeAdmin && (
+                        <button
+                          type="button"
+                          disabled={Boolean(salvandoIds[m.id])}
+                          title="Resetar senha"
+                          onClick={() => resetarSenha(m)}
+                          className="inline-flex min-h-10 flex-1 sm:flex-initial items-center justify-center whitespace-nowrap px-2.5 py-1.5 text-xs font-semibold text-[#5a6270] transition-colors hover:bg-[#f1f5f9] hover:text-[#1a1a2e] disabled:opacity-55 dark:text-[#cbd5e1] dark:hover:bg-[#132952] dark:hover:text-white"
+                        >
+                          Reset Senha
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

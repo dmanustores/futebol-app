@@ -8,6 +8,7 @@ export type ChavePermissaoGestao =
   | "fin.contestar_estornar"
   | "fin.caixa"
   | "tela.membros"
+  | "mem.estrelas"
   | "mem.editar"
   | "mem.admin"
   | "tela.presenca"
@@ -103,8 +104,9 @@ export const CATALOGO_PERMISSOES_GESTAO: GrupoCatalogoGestao[] = [
     titulo: "Membros, Presença e Logs",
     itens: [
       { key: "tela.membros", label: "Acessar Membros (/gestao/membros — vê telefones e estrelas)", padraoAdm: true, padraoFiscal: false },
-      { key: "mem.editar", label: "Editar dados, apelido, posição e estrelas", padraoAdm: true, padraoFiscal: false },
-      { key: "mem.admin", label: "Alterar papéis ADM/Fiscal, resetar senha e inativar", padraoAdm: true, padraoFiscal: false },
+      { key: "mem.estrelas", label: "Editar estrelas dos membros", padraoAdm: true, padraoFiscal: false },
+      { key: "mem.editar", label: "Editar nome, apelido, telefone e posição", padraoAdm: true, padraoFiscal: false },
+      { key: "mem.admin", label: "Resetar senha e inativar membros", padraoAdm: true, padraoFiscal: false },
       { key: "tela.presenca", label: "Acessar Presença e marcar faltas (/gestao/presenca)", padraoAdm: true, padraoFiscal: true },
       { key: "mem.advertencias", label: "Aplicar e revogar advertências", padraoAdm: true, padraoFiscal: false },
       { key: "tela.logs", label: "Acessar Logs de auditoria (/gestao/logs)", padraoAdm: true, padraoFiscal: true },
@@ -272,8 +274,12 @@ function resolverValorGestaoComLegado(
         algumDe(["lista.inscrever_outro", "lista.remover_outro", "lista.trocar_pgto"]) ??
         padrao
       );
+    case "mem.estrelas":
+      return typeof rawMap["mem.editar"] === "boolean"
+        ? (rawMap["mem.editar"] as boolean)
+        : padrao;
     case "mem.admin":
-      return algumDe(["mem.papeis", "mem.senha_inativar"]) ?? padrao;
+      return algumDe(["mem.senha_inativar", "mem.papeis"]) ?? padrao;
     case "sorteio.gerenciar": {
       if (rawMap["tela.sorteio"] === false) return false;
       const acao = algumDe(["sort.gerar", "sort.extras_confirmar"]);

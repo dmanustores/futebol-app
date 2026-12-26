@@ -25,12 +25,17 @@ export async function GET(
   ]);
   if (!auth.ok) return auth.resposta;
 
-  const { ctxPerm } = auth.dados;
+  const { ctxPerm, usuario, membro: solicitante } = auth.dados;
   const podeVerTelaMembros = temPermissaoGestao(ctxPerm, "tela.membros");
+  const podeEditarEstrelas = temPermissaoGestao(ctxPerm, "mem.estrelas");
   const podeVerEstrelas =
-    podeVerTelaMembros && temPermissaoGestao(ctxPerm, "sort.ver_estrelas");
+    podeVerTelaMembros &&
+    (temPermissaoGestao(ctxPerm, "sort.ver_estrelas") || podeEditarEstrelas);
   const podeEditar = temPermissaoGestao(ctxPerm, "mem.editar");
   const podeAdmin = temPermissaoGestao(ctxPerm, "mem.admin");
+  const podeAlterarPapeis = Boolean(
+    usuario.is_superadmin || solicitante?.papel_adm,
+  );
 
   const { data, error } = await getDb()
     .from("membros")
@@ -90,8 +95,10 @@ export async function GET(
     permissoes: {
       podeVerTelaMembros,
       podeVerEstrelas,
+      podeEditarEstrelas,
       podeEditar,
       podeAdmin,
+      podeAlterarPapeis,
     },
   });
 }

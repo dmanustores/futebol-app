@@ -811,30 +811,33 @@ export function FinanceiroGestaoClient() {
                       <p className="text-[10px] font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
                         Jogo atual
                       </p>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs font-extrabold text-[#1a1a2e] dark:text-white">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-extrabold text-[#1a1a2e] dark:text-white">
                         {!dados ? (
-                          <span className="text-[#5a6270] dark:text-[#94a3b8]">
+                          <span className="whitespace-nowrap text-[#5a6270] dark:text-[#94a3b8]">
                             Sem partida
                           </span>
                         ) : pagosJogo === 0 &&
                           pendenciasJogo === 0 &&
                           alertasAdm === 0 ? (
-                          <span className="text-[#5a6270] dark:text-[#94a3b8]">
+                          <span className="whitespace-nowrap text-[#5a6270] dark:text-[#94a3b8]">
                             —
                           </span>
                         ) : (
                           <>
-                            {pagosJogo > 0 && <span>{pagosJogo} ok</span>}
+                            {pagosJogo > 0 && (
+                              <span className="whitespace-nowrap">
+                                {pagosJogo} ok
+                              </span>
+                            )}
                             {(pendenciasJogo > 0 || alertasAdm > 0) && (
-                              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                                {pagosJogo > 0 ? "· " : ""}
-                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-400">
+                                <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-500" />
                                 {pendenciasJogo + alertasAdm} pend.
                               </span>
                             )}
                           </>
                         )}
-                      </p>
+                      </div>
                     </button>
 
                     <button
