@@ -19,7 +19,11 @@ import { useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
-import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
+import {
+  resolverPermissoesGrupo,
+  temAcessoTelaFinanceiro,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
 import type { GrupoConfigDados } from "@/src/schemas/grupos";
 
 interface GrupoItem {
@@ -149,19 +153,53 @@ export function FinanceiroGestaoClient() {
   const grupos = useMemo(
     () =>
       (gruposCtx as GrupoItem[]).filter((g) =>
-        temPermissaoGestao(
-          {
-            papelAdm: Boolean(g.papel_adm),
-            papelFiscal: Boolean(g.papel_fiscal),
-            permissoes: resolverPermissoesGrupo(g.config?.permissoes),
-          },
-          "tela.financeiro",
-        ),
+        temAcessoTelaFinanceiro({
+          papelAdm: Boolean(g.papel_adm),
+          papelFiscal: Boolean(g.papel_fiscal),
+          permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+        }),
       ),
     [gruposCtx],
   );
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
-  const [secaoAtiva, setSecaoAtiva] = useState<
+  const grupoSelecionado = useMemo(
+    () => grupos.find((g) => g.id === grupoId) ?? null,
+    [grupos, grupoId],
+  );
+  const {
+    podeVerCaixa,
+    podeVerJogo,
+    podeVerCreditos,
+    podeVerMensalidades,
+    podeVerHistorico,
+  } = useMemo(() => {
+    if (!grupoSelecionado) {
+      return {
+        podeVerCaixa: false,
+        podeVerJogo: false,
+        podeVerCreditos: false,
+        podeVerMensalidades: false,
+        podeVerHistorico: false,
+      };
+    }
+    const ctx = {
+      papelAdm: Boolean(grupoSelecionado.papel_adm),
+      papelFiscal: Boolean(grupoSelecionado.papel_fiscal),
+      permissoes: resolverPermissoesGrupo(grupoSelecionado.config?.permissoes),
+    };
+    const telaFin = temPermissaoGestao(ctx, "tela.financeiro");
+    const aprovar = temPermissaoGestao(ctx, "fin.aprovar_pix");
+    const contestar = temPermissaoGestao(ctx, "fin.contestar_estornar");
+    const caixa = temPermissaoGestao(ctx, "fin.caixa");
+    return {
+      podeVerCaixa: telaFin || caixa,
+      podeVerJogo: telaFin || aprovar || contestar,
+      podeVerCreditos: telaFin,
+      podeVerMensalidades: telaFin,
+      podeVerHistorico: telaFin,
+    };
+  }, [grupoSelecionado]);
+  const [secaoSelecionada, setSecaoAtiva] = useState<
     "caixa" | "jogo" | "creditos" | "mensalidades" | "historico" | null
   >(() => {
     const aba = searchParams.get("aba");
@@ -173,6 +211,22 @@ export function FinanceiroGestaoClient() {
       ? aba
       : null;
   });
+  const secaoAtiva:
+    | "caixa"
+    | "jogo"
+    | "creditos"
+    | "mensalidades"
+    | "historico"
+    | null =
+    !grupoSelecionado || secaoSelecionada === null
+      ? null
+      : (secaoSelecionada === "caixa" && podeVerCaixa) ||
+          (secaoSelecionada === "jogo" && podeVerJogo) ||
+          (secaoSelecionada === "creditos" && podeVerCreditos) ||
+          (secaoSelecionada === "mensalidades" && podeVerMensalidades) ||
+          (secaoSelecionada === "historico" && podeVerHistorico)
+        ? secaoSelecionada
+        : null;
   const [fuso, setFuso] = useState("America/Sao_Paulo");
   const [dados, setDados] = useState<FinanceiroResponse | null>(null);
   const [rodadasAnteriores, setRodadasAnteriores] = useState<
@@ -240,127 +294,136 @@ export function FinanceiroGestaoClient() {
     setToastMsg(msg);
   }, []);
 
-  const carregar = useCallback(async (idGrupo: string) => {
-    const seq = ++loadSeqRef.current;
-    setDadosUltimaEncerrada(null);
-    setDadosHistorico(null);
-    setHistoricoRodadaId("");
-    try {
-      const [resJogo, resCred, resRodadas, resCaixa] = await Promise.all([
-        fetch(`/api/grupos/${idGrupo}/jogo-atual`),
-        fetch(`/api/grupos/${idGrupo}/creditos`),
-        fetch(`/api/grupos/${idGrupo}/financeiro/rodadas`),
-        fetch(`/api/grupos/${idGrupo}/caixa`),
-      ]);
-      if (seq !== loadSeqRef.current) return;
-
-      if (resCaixa.ok) {
-        const jsonCaixa = (await resCaixa.json()) as {
-          periodo?: { ano: number; mes: number };
-          caixaMes?: { status: "aberto" | "fechado" } | null;
-          resumo?: {
-            saldoInicial: number;
-            totalEntradas: number;
-            totalSaidas: number;
-            saldoAtual: number;
-          } | null;
-        };
-        if (seq === loadSeqRef.current) {
-          setCaixaResumo(
-            jsonCaixa.periodo
-              ? {
-                  ano: jsonCaixa.periodo.ano,
-                  mes: jsonCaixa.periodo.mes,
-                  status: jsonCaixa.caixaMes?.status ?? null,
-                  saldoInicial: Number(jsonCaixa.resumo?.saldoInicial ?? 0),
-                  totalEntradas: Number(jsonCaixa.resumo?.totalEntradas ?? 0),
-                  totalSaidas: Number(jsonCaixa.resumo?.totalSaidas ?? 0),
-                  saldoAtual: Number(jsonCaixa.resumo?.saldoAtual ?? 0),
-                }
-              : null,
-          );
-        }
-      } else if (seq === loadSeqRef.current) {
-        setCaixaResumo(null);
-      }
-
-      if (resCred.ok) {
-        const jsonCred = (await resCred.json()) as CreditosGrupoResponse;
-        if (seq === loadSeqRef.current) {
-          setCreditosDados(jsonCred);
-        }
-      } else {
-        setCreditosDados(null);
-      }
-
-      let listaRodadas: RodadaAnteriorItem[] = [];
-      if (resRodadas.ok) {
-        const jsonRodadas = (await resRodadas.json()) as {
-          rodadas?: RodadaAnteriorItem[];
-        };
-        listaRodadas = jsonRodadas.rodadas ?? [];
-      }
-      if (seq === loadSeqRef.current) {
-        setRodadasAnteriores(listaRodadas);
-        if (listaRodadas.length > 0) {
-          setHistoricoRodadaId(listaRodadas[0].id);
-        }
-      }
-
-      const jsonJogo = await resJogo.json();
-      if (seq !== loadSeqRef.current) return;
-      if (!resJogo.ok || !jsonJogo.jogo?.id) {
-        setDados(null);
-        return;
-      }
-      setFuso(jsonJogo.grupo?.fuso || "America/Sao_Paulo");
-
-      const resFin = await fetch(`/api/jogos/${jsonJogo.jogo.id}/financeiro`);
-      if (seq !== loadSeqRef.current) return;
-      const jsonFin = await resFin.json();
-      if (seq !== loadSeqRef.current) return;
-      if (!resFin.ok) {
-        setToastTipo("erro");
-        setToastMsg(jsonFin.erro || "Erro ao carregar financeiro.");
-        return;
-      }
-      const finAtual = jsonFin as FinanceiroResponse;
-      setDados(finAtual);
-
-      const atualVazia =
-        finAtual.pagamentos.length === 0 &&
-        finAtual.resumo.quantidadePagosPix === 0 &&
-        finAtual.resumo.quantidadeLocal === 0 &&
-        finAtual.resumo.quantidadePendentes === 0 &&
-        finAtual.resumo.quantidadeContestados === 0;
-
-      const ultimaEncerrada = listaRodadas.find(
-        (r) => r.status === "encerrado",
-      );
-      if (atualVazia && ultimaEncerrada) {
-        const resUltima = await fetch(
-          `/api/jogos/${ultimaEncerrada.id}/financeiro`,
-        );
+  const carregar = useCallback(
+    async (idGrupo: string) => {
+      const seq = ++loadSeqRef.current;
+      setDadosUltimaEncerrada(null);
+      setDadosHistorico(null);
+      setHistoricoRodadaId("");
+      try {
+        const [resJogo, resCred, resRodadas, resCaixa] = await Promise.all([
+          podeVerJogo ? fetch(`/api/grupos/${idGrupo}/jogo-atual`) : Promise.resolve(null),
+          podeVerCreditos ? fetch(`/api/grupos/${idGrupo}/creditos`) : Promise.resolve(null),
+          podeVerHistorico
+            ? fetch(`/api/grupos/${idGrupo}/financeiro/rodadas`)
+            : Promise.resolve(null),
+          podeVerCaixa ? fetch(`/api/grupos/${idGrupo}/caixa`) : Promise.resolve(null),
+        ]);
         if (seq !== loadSeqRef.current) return;
-        if (resUltima.ok) {
-          const ultimaJson = (await resUltima.json()) as FinanceiroResponse;
-          setDadosUltimaEncerrada(ultimaJson);
-          if (listaRodadas[0]?.id === ultimaEncerrada.id) {
-            setDadosHistorico(ultimaJson);
+
+        if (resCaixa && resCaixa.ok) {
+          const jsonCaixa = (await resCaixa.json()) as {
+            periodo?: { ano: number; mes: number };
+            caixaMes?: { status: "aberto" | "fechado" } | null;
+            resumo?: {
+              saldoInicial: number;
+              totalEntradas: number;
+              totalSaidas: number;
+              saldoAtual: number;
+            } | null;
+          };
+          if (seq === loadSeqRef.current) {
+            setCaixaResumo(
+              jsonCaixa.periodo
+                ? {
+                    ano: jsonCaixa.periodo.ano,
+                    mes: jsonCaixa.periodo.mes,
+                    status: jsonCaixa.caixaMes?.status ?? null,
+                    saldoInicial: Number(jsonCaixa.resumo?.saldoInicial ?? 0),
+                    totalEntradas: Number(jsonCaixa.resumo?.totalEntradas ?? 0),
+                    totalSaidas: Number(jsonCaixa.resumo?.totalSaidas ?? 0),
+                    saldoAtual: Number(jsonCaixa.resumo?.saldoAtual ?? 0),
+                  }
+                : null,
+            );
+          }
+        } else if (seq === loadSeqRef.current) {
+          setCaixaResumo(null);
+        }
+
+        if (resCred && resCred.ok) {
+          const jsonCred = (await resCred.json()) as CreditosGrupoResponse;
+          if (seq === loadSeqRef.current) {
+            setCreditosDados(jsonCred);
+          }
+        } else {
+          setCreditosDados(null);
+        }
+
+        let listaRodadas: RodadaAnteriorItem[] = [];
+        if (resRodadas && resRodadas.ok) {
+          const jsonRodadas = (await resRodadas.json()) as {
+            rodadas?: RodadaAnteriorItem[];
+          };
+          listaRodadas = jsonRodadas.rodadas ?? [];
+        }
+        if (seq === loadSeqRef.current) {
+          setRodadasAnteriores(listaRodadas);
+          if (listaRodadas.length > 0) {
+            setHistoricoRodadaId(listaRodadas[0].id);
           }
         }
+
+        if (!resJogo) {
+          setDados(null);
+          return;
+        }
+        const jsonJogo = await resJogo.json();
+        if (seq !== loadSeqRef.current) return;
+        if (!resJogo.ok || !jsonJogo.jogo?.id) {
+          setDados(null);
+          return;
+        }
+        setFuso(jsonJogo.grupo?.fuso || "America/Sao_Paulo");
+
+        const resFin = await fetch(`/api/jogos/${jsonJogo.jogo.id}/financeiro`);
+        if (seq !== loadSeqRef.current) return;
+        const jsonFin = await resFin.json();
+        if (seq !== loadSeqRef.current) return;
+        if (!resFin.ok) {
+          setToastTipo("erro");
+          setToastMsg(jsonFin.erro || "Erro ao carregar financeiro.");
+          return;
+        }
+        const finAtual = jsonFin as FinanceiroResponse;
+        setDados(finAtual);
+
+        const atualVazia =
+          finAtual.pagamentos.length === 0 &&
+          finAtual.resumo.quantidadePagosPix === 0 &&
+          finAtual.resumo.quantidadeLocal === 0 &&
+          finAtual.resumo.quantidadePendentes === 0 &&
+          finAtual.resumo.quantidadeContestados === 0;
+
+        const ultimaEncerrada = listaRodadas.find(
+          (r) => r.status === "encerrado",
+        );
+        if (atualVazia && ultimaEncerrada && podeVerHistorico) {
+          const resUltima = await fetch(
+            `/api/jogos/${ultimaEncerrada.id}/financeiro`,
+          );
+          if (seq !== loadSeqRef.current) return;
+          if (resUltima.ok) {
+            const ultimaJson = (await resUltima.json()) as FinanceiroResponse;
+            setDadosUltimaEncerrada(ultimaJson);
+            if (listaRodadas[0]?.id === ultimaEncerrada.id) {
+              setDadosHistorico(ultimaJson);
+            }
+          }
+        }
+      } catch {
+        if (seq === loadSeqRef.current) {
+          setToastTipo("erro");
+          setToastMsg("Erro de conexão.");
+        }
+      } finally {
+        if (seq === loadSeqRef.current) {
+          setCarregando(false);
+        }
       }
-    } catch {
-      if (seq === loadSeqRef.current) {
-        setToastTipo("erro");
-        setToastMsg("Erro de conexão.");
-      }
-    } finally {
-      if (seq === loadSeqRef.current) {
-        setCarregando(false);
-      }
-    }
-  }, []);
+    },
+    [podeVerCaixa, podeVerCreditos, podeVerHistorico, podeVerJogo],
+  );
 
   const carregarHistoricoRodada = useCallback(async (rodadaId: string) => {
     if (!rodadaId) return;
@@ -692,7 +755,8 @@ export function FinanceiroGestaoClient() {
             </p>
           </header>
 
-          {/* Dashboard financeiro minimalista animado */}
+          {/* Dashboard financeiro minimalista animado (somente se tem acesso ao caixa) */}
+          {podeVerCaixa && (
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm dark:border-[#1e3a5f] dark:bg-[#0d1c36] sm:p-5">
             {(() => {
               const entradas = caixaResumo?.totalEntradas ?? 0;
@@ -803,6 +867,7 @@ export function FinanceiroGestaoClient() {
 
                   {/* Indicadores rápidos clicáveis */}
                   <div className="grid grid-cols-3 gap-2 pt-1">
+                    {podeVerJogo && (
                     <button
                       type="button"
                       onClick={() => setSecaoAtiva("jogo")}
@@ -839,7 +904,9 @@ export function FinanceiroGestaoClient() {
                         )}
                       </div>
                     </button>
+                    )}
 
+                    {podeVerCreditos && (
                     <button
                       type="button"
                       onClick={() => setSecaoAtiva("creditos")}
@@ -854,6 +921,7 @@ export function FinanceiroGestaoClient() {
                           : "—"}
                       </p>
                     </button>
+                    )}
 
                     <button
                       type="button"
@@ -872,8 +940,10 @@ export function FinanceiroGestaoClient() {
               );
             })()}
           </section>
+          )}
 
           <section className="grid grid-cols-2 gap-3">
+          {podeVerCaixa && (
           <button
             type="button"
             onClick={() => setSecaoAtiva("caixa")}
@@ -901,7 +971,9 @@ export function FinanceiroGestaoClient() {
               </p>
             </div>
           </button>
+          )}
 
+          {podeVerJogo && (
           <button
             type="button"
             onClick={() => setSecaoAtiva("jogo")}
@@ -929,7 +1001,9 @@ export function FinanceiroGestaoClient() {
               </p>
             </div>
           </button>
+          )}
 
+          {podeVerCreditos && (
           <button
             type="button"
             onClick={() => setSecaoAtiva("creditos")}
@@ -959,7 +1033,9 @@ export function FinanceiroGestaoClient() {
               </p>
             </div>
           </button>
+          )}
 
+          {podeVerMensalidades && (
           <button
             type="button"
             onClick={() => setSecaoAtiva("mensalidades")}
@@ -987,7 +1063,9 @@ export function FinanceiroGestaoClient() {
               </p>
             </div>
           </button>
+          )}
 
+          {podeVerHistorico && (
           <button
             type="button"
             onClick={() => abrirHistoricoRodada()}
@@ -1017,6 +1095,7 @@ export function FinanceiroGestaoClient() {
               →
             </span>
           </button>
+          )}
         </section>
         </div>
       ) : secaoAtiva === "historico" ? (

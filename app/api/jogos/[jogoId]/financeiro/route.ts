@@ -13,7 +13,6 @@ import {
   jsonOk,
   obterMembroDoGrupo,
   obterPermissoesDoGrupo,
-  verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { criarUrlsVisualizacaoComprovantes } from "@/src/server/storage";
@@ -54,13 +53,20 @@ export async function GET(
     executarTickGrupo(jogo.grupo_id),
   ]);
 
-  const auth = verificarPermissaoAcaoMembro(
+  const ctxPerm = construirContextoPermissaoGrupo(
     sessaoRes.dados,
     membro,
     permissoesGrupo,
-    "tela.financeiro",
   );
-  if (!auth.ok) return auth.resposta;
+  const podeTelaFinanceiro = temPermissaoGestao(ctxPerm, "tela.financeiro");
+  const podeAprovarPix = temPermissaoGestao(ctxPerm, "fin.aprovar_pix");
+  const podeContestarEstornar = temPermissaoGestao(
+    ctxPerm,
+    "fin.contestar_estornar",
+  );
+  if (!podeTelaFinanceiro && !podeAprovarPix && !podeContestarEstornar) {
+    return jsonErro("sem_permissao", 403);
+  }
 
   const [inscricoesRes, pagamentosRes, creditosRes] = await Promise.all([
     db
@@ -249,16 +255,6 @@ export async function GET(
     };
   });
 
-  const ctxPerm = construirContextoPermissaoGrupo(
-    auth.dados.usuario,
-    auth.dados.membro,
-    permissoesGrupo,
-  );
-  const podeAprovarPix = temPermissaoGestao(ctxPerm, "fin.aprovar_pix");
-  const podeContestarEstornar = temPermissaoGestao(
-    ctxPerm,
-    "fin.contestar_estornar",
-  );
   const podeGerenciarCaixa = temPermissaoGestao(ctxPerm, "fin.caixa");
   const podeGerenciarAdm = podeAprovarPix || podeContestarEstornar;
 

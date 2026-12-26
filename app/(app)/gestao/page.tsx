@@ -7,19 +7,26 @@ import { ABAS_GESTAO, GestaoIcon } from "@/src/components/GestaoTabs";
 import { PageContainer } from "@/src/components/PageContainer";
 import {
   resolverPermissoesGrupo,
+  temAcessoTelaConfiguracoes,
   temAcessoTelaFinanceiro,
   temAcessoTelaMembros,
   temAcessoTelaPresenca,
+  temAcessoTelaSorteio,
   temPermissaoGestao,
   type ChavePermissaoGestao,
 } from "@/src/domain/permissoes";
 
 const MAPA_CHAVE_ABA: Record<
   string,
-  ChavePermissaoGestao | "configuracoes" | "membros" | "financeiro" | "presenca"
+  | ChavePermissaoGestao
+  | "configuracoes"
+  | "membros"
+  | "financeiro"
+  | "presenca"
+  | "sorteio"
 > = {
   "/gestao/pendentes": "pend.gerenciar",
-  "/gestao/sorteio": "sorteio.gerenciar",
+  "/gestao/sorteio": "sorteio",
   "/gestao/configuracoes": "configuracoes",
   "/gestao/membros": "membros",
   "/gestao/presenca": "presenca",
@@ -41,17 +48,11 @@ export default function GestaoHubPage() {
         papelFiscal: Boolean(g.papel_fiscal),
         permissoes: perms,
       };
-      if (chave === "configuracoes") {
-        return (
-          temPermissaoGestao(ctx, "cfg.grupo") ||
-          temPermissaoGestao(ctx, "cfg.convidados") ||
-          temPermissaoGestao(ctx, "cfg.bot") ||
-          temPermissaoGestao(ctx, "cfg.editar_jogador")
-        );
-      }
+      if (chave === "configuracoes") return temAcessoTelaConfiguracoes(ctx);
       if (chave === "membros") return temAcessoTelaMembros(ctx);
       if (chave === "financeiro") return temAcessoTelaFinanceiro(ctx);
       if (chave === "presenca") return temAcessoTelaPresenca(ctx);
+      if (chave === "sorteio") return temAcessoTelaSorteio(ctx);
       return temPermissaoGestao(ctx, chave);
     });
   });

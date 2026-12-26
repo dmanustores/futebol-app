@@ -6,7 +6,10 @@ import { AppLoader } from "@/src/components/AppLoader";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
-import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
+import {
+  resolverPermissoesGrupo,
+  temAcessoTelaPresenca,
+} from "@/src/domain/permissoes";
 import type { GrupoConfigDados } from "@/src/schemas/grupos";
 import { Toast } from "@/src/components/Toast";
 
@@ -49,7 +52,7 @@ interface PresencaResponse {
   titulares: TitularPresenca[];
   advertenciasAtivas: AdvertenciaItem[];
   membrosAtivos: Array<{ id: string; apelido: string }>;
-  permissoes: { podeGerenciarAdm: boolean };
+  permissoes: { podeVerPresenca?: boolean; podeGerenciarAdm: boolean };
 }
 
 export function PresencaGestaoClient() {
@@ -60,14 +63,11 @@ export function PresencaGestaoClient() {
   const grupos = useMemo(
     () =>
       (gruposCtx as GrupoItem[]).filter((g) =>
-        temPermissaoGestao(
-          {
-            papelAdm: Boolean(g.papel_adm),
-            papelFiscal: Boolean(g.papel_fiscal),
-            permissoes: resolverPermissoesGrupo(g.config?.permissoes),
-          },
-          "tela.presenca",
-        ),
+        temAcessoTelaPresenca({
+          papelAdm: Boolean(g.papel_adm),
+          papelFiscal: Boolean(g.papel_fiscal),
+          permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+        }),
       ),
     [gruposCtx],
   );
@@ -359,6 +359,7 @@ export function PresencaGestaoClient() {
       ) : (
         <>
           {/* Lista de titulares para presença */}
+          {dados.permissoes.podeVerPresenca !== false && (
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
             {dados.jogo ? (
               <>
@@ -453,6 +454,7 @@ export function PresencaGestaoClient() {
               <p className="text-sm text-[#5a6270]">Nenhum jogo encontrado.</p>
             )}
           </section>
+          )}
 
           {/* Advertências ativas */}
           <section className="space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5">

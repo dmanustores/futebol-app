@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -49,7 +49,11 @@ import {
   type SubsecaoBot,
 } from "@/src/components/WhatsappBotConfigCard";
 import { PermissoesGrupoCard } from "@/src/components/PermissoesGrupoCard";
-import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
+import {
+  resolverPermissoesGrupo,
+  temAcessoTelaConfiguracoes,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
 
 interface GrupoItem {
   id: string;
@@ -91,10 +95,21 @@ export function ConfiguracoesGrupoClient() {
   const [subsecaoBot, setSubsecaoBot] = useState<SubsecaoBot | null>(null);
   const [acordeaoSuplentesAberto, setAcordeaoSuplentesAberto] = useState(false);
   const { grupos: gruposCtx, inicializado: gruposInicializados } = useGrupos();
+  const gruposPermitidos = useMemo(
+    () =>
+      (gruposCtx as GrupoItem[]).filter((g) =>
+        temAcessoTelaConfiguracoes({
+          papelAdm: Boolean(g.papel_adm),
+          papelFiscal: Boolean(g.papel_fiscal),
+          permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+        }),
+      ),
+    [gruposCtx],
+  );
   const [gruposExtras, setGruposExtras] = useState<GrupoItem[] | null>(null);
-  const grupos = gruposExtras ?? (gruposCtx as GrupoItem[]);
+  const grupos = gruposExtras ?? gruposPermitidos;
   const setGrupos = (updater: (prev: GrupoItem[]) => GrupoItem[]) =>
-    setGruposExtras((prev) => updater(prev ?? (gruposCtx as GrupoItem[])));
+    setGruposExtras((prev) => updater(prev ?? gruposPermitidos));
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoParam);
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
   const [form, setForm] = useState<GrupoFormValores>(GRUPO_FORM_INICIAL);
@@ -497,7 +512,7 @@ export function ConfiguracoesGrupoClient() {
 
   async function salvarListaEConvidados(e: React.FormEvent) {
     e.preventDefault();
-    if (podeEditar) {
+    if (podeEditarLista || podeEditarPartida) {
       await salvarConfigGrupo();
       return;
     }

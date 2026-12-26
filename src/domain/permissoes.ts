@@ -469,6 +469,31 @@ export function temAcessoTelaPresenca(opcoes: ContextoPermissaoGrupo): boolean {
   );
 }
 
+export function temAcessoTelaSorteio(opcoes: ContextoPermissaoGrupo): boolean {
+  return (
+    temPermissaoGestao(opcoes, "sorteio.gerenciar") ||
+    temPermissaoGestao(opcoes, "sort.estrelas_jogo") ||
+    temPermissaoGestao(opcoes, "col.gerenciar")
+  );
+}
+
+export function temAcessoTelaConfiguracoes(
+  opcoes: ContextoPermissaoGrupo,
+): boolean {
+  if (opcoes.modoJogadorSimulado) {
+    return false;
+  }
+  if (opcoes.isSuperadmin || opcoes.papelAdm) {
+    return true;
+  }
+  return (
+    temPermissaoGestao(opcoes, "cfg.grupo") ||
+    temPermissaoGestao(opcoes, "cfg.convidados") ||
+    temPermissaoGestao(opcoes, "cfg.bot") ||
+    temPermissaoGestao(opcoes, "cfg.editar_jogador")
+  );
+}
+
 export function temVisibilidadeJogador(
   opcoes: ContextoPermissaoGrupo,
   chave: ChavePermissaoJogador,

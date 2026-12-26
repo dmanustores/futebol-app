@@ -7,7 +7,12 @@ import {
   type CaixaMesRow,
 } from "@/src/server/caixa";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoAcao,
+  exigirPermissaoAlgumaAcao,
+  jsonErro,
+  jsonOk,
+} from "@/src/server/guards";
 import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
@@ -23,7 +28,10 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoAcao(grupoId, "tela.financeiro");
+  const auth = await exigirPermissaoAlgumaAcao(grupoId, [
+    "tela.financeiro",
+    "fin.caixa",
+  ]);
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();

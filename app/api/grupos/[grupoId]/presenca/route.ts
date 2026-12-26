@@ -5,8 +5,7 @@ import {
 } from "@/src/domain/presenca";
 import { getDb } from "@/src/server/db";
 import {
-  construirContextoPermissaoGrupo,
-  exigirPermissaoAcao,
+  exigirPermissaoAlgumaAcao,
   jsonErro,
   jsonOk,
 } from "@/src/server/guards";
@@ -24,8 +23,17 @@ export async function GET(
   await connection();
   const { grupoId } = await context.params;
 
-  const auth = await exigirPermissaoAcao(grupoId, "tela.presenca");
+  const auth = await exigirPermissaoAlgumaAcao(grupoId, [
+    "tela.presenca",
+    "mem.advertencias",
+  ]);
   if (!auth.ok) return auth.resposta;
+
+  const podeVerPresenca = temPermissaoGestao(auth.dados.ctxPerm, "tela.presenca");
+  const podeGerenciarAdm = temPermissaoGestao(
+    auth.dados.ctxPerm,
+    "mem.advertencias",
+  );
 
   const db = getDb();
   const [grupoRes, jogosRes, advRes, membrosAtivosRes] = await Promise.all([
@@ -77,7 +85,7 @@ export async function GET(
     presenca: "presente" | "falta" | null;
   }> = [];
 
-  if (jogoEscolhido) {
+  if (jogoEscolhido && podeVerPresenca) {
     const { data: rows } = await db
       .from("inscricoes")
       .select(
@@ -116,16 +124,7 @@ export async function GET(
     };
   });
 
-  const membrosAtivos = membrosAtivosRes.data;
-
-  const podeGerenciarAdm = temPermissaoGestao(
-    construirContextoPermissaoGrupo(
-      auth.dados.usuario,
-      auth.dados.membro,
-      auth.dados.permissoes,
-    ),
-    "mem.advertencias",
-  );
+  const membrosAtivos = podeGerenciarAdm ? membrosAtivosRes.data : [];
 
   return jsonOk({
     grupo: { id: grupo.id, nome: grupo.nome, fuso },
@@ -147,6 +146,7 @@ export async function GET(
     advertenciasAtivas,
     membrosAtivos: membrosAtivos ?? [],
     permissoes: {
+      podeVerPresenca,
       podeGerenciarAdm,
     },
   });

@@ -13,6 +13,7 @@ import {
 import {
   obterVisibilidadePapeisPermissao,
   resolverPermissoesGrupo,
+  temAcessoTelaSorteio,
   temPermissaoGestao,
 } from "@/src/domain/permissoes";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
@@ -125,11 +126,11 @@ export async function GET(
   };
 
   const podeGestao = temPermissaoGestao(ctxPerm, "sorteio.gerenciar");
+  const podeAcessoTela = temAcessoTelaSorteio(ctxPerm);
   const podeGerarSorteio = podeGestao;
   const podeConfirmarOuExtras = podeGestao;
   const podeVerEstrelas = temPermissaoGestao(ctxPerm, "sort.ver_estrelas");
-  const podeEstrelasConvidado =
-    podeVerEstrelas && temPermissaoGestao(ctxPerm, "sort.estrelas_jogo");
+  const podeEstrelasConvidado = temPermissaoGestao(ctxPerm, "sort.estrelas_jogo");
   const podeEditarColetes = temPermissaoGestao(ctxPerm, "col.gerenciar");
   const podeExcluirColetes = podeEditarColetes;
   const podeLiberarIncompleto = podeGestao;
@@ -141,7 +142,7 @@ export async function GET(
   const admVerTela = visibilidadeTela.adm;
   const fiscalVerTela = visibilidadeTela.fiscal;
 
-  if (!podeGestao) {
+  if (!podeAcessoTela) {
     const { data: ultimo } = await db
       .from("sorteios")
       .select(
@@ -337,15 +338,20 @@ export async function GET(
     );
   }
 
-  const avaliacao = sorteioAlvo
-    ? (detalhesPorSorteio[sorteioAlvo.id] ?? null)
-    : null;
-  const titularesLista = podeVerEstrelas
-    ? titulares
-    : titulares.map((t) => ({ ...t, estrelas: null }));
-  const suplentesConvidadosLista = podeVerEstrelas
-    ? suplentesConvidados
-    : suplentesConvidados.map((s) => ({ ...s, estrelas: null }));
+  const avaliacao =
+    podeGestao && sorteioAlvo ? (detalhesPorSorteio[sorteioAlvo.id] ?? null) : null;
+  const podeVerListaParticipantes = podeGestao || podeEstrelasConvidado;
+  const mostrarEstrelasParticipantes = podeVerEstrelas || podeEstrelasConvidado;
+  const titularesLista = !podeVerListaParticipantes
+    ? []
+    : mostrarEstrelasParticipantes
+      ? titulares
+      : titulares.map((t) => ({ ...t, estrelas: null }));
+  const suplentesConvidadosLista = !podeVerListaParticipantes
+    ? []
+    : mostrarEstrelasParticipantes
+      ? suplentesConvidados
+      : suplentesConvidados.map((s) => ({ ...s, estrelas: null }));
   const titularesIrregulares = titularesLista.filter(
     (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
   ).length;
@@ -407,8 +413,8 @@ export async function GET(
       titulares,
       configSorteio,
     ),
-    sorteios: listaSorteiosVisiveis,
-    detalhesPorSorteio,
+    sorteios: podeGestao ? listaSorteiosVisiveis : [],
+    detalhesPorSorteio: podeGestao ? detalhesPorSorteio : {},
     sorteio: avaliacao?.sorteio ?? null,
     alocacoes: avaliacao?.alocacoes ?? [],
     validacaoDura: avaliacao?.validacaoDura ?? null,

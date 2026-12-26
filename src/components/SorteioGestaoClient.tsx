@@ -38,7 +38,7 @@ import {
   formatarResponsaveisPermissao,
   obterVisibilidadePapeisPermissao,
   resolverPermissoesGrupo,
-  temPermissaoGestao,
+  temAcessoTelaSorteio,
 } from "@/src/domain/permissoes";
 import { avaliarSugestaoGoleirosFixos } from "@/src/domain/sorteio/gerar";
 import {
@@ -185,14 +185,11 @@ export function SorteioGestaoClient() {
     () =>
       (gruposCtx as GrupoContextoItem[]).filter((g) => {
         const perms = resolverPermissoesGrupo(g.config?.permissoes);
-        return temPermissaoGestao(
-          {
-            papelAdm: Boolean(g.papel_adm),
-            papelFiscal: Boolean(g.papel_fiscal),
-            permissoes: perms,
-          },
-          "sorteio.gerenciar",
-        );
+        return temAcessoTelaSorteio({
+          papelAdm: Boolean(g.papel_adm),
+          papelFiscal: Boolean(g.papel_fiscal),
+          permissoes: perms,
+        });
       }),
     [gruposCtx],
   );
@@ -752,14 +749,16 @@ export function SorteioGestaoClient() {
     permsApi?.podeVerEstrelas ?? podeGestaoTela,
   );
   const podeEstrelasConvidado = Boolean(
-    podeVerEstrelas && (permsApi?.podeEstrelasConvidado ?? podeGestaoTela),
+    permsApi?.podeEstrelasConvidado ?? podeGestaoTela,
   );
   const podeEditarColetes = Boolean(
     permsApi?.podeEditarColetes ?? podeGestaoTela,
   );
   const podeExcluirColetes = Boolean(
-    permsApi?.podeExcluirColetes ?? permsApi?.podeLiberarIncompleto,
+    permsApi?.podeExcluirColetes ?? podeEditarColetes,
   );
+  const apenasColetes =
+    podeEditarColetes && !podeGerarSorteio && !podeEstrelasConvidado;
   const grupoSelecionado = useMemo(
     () => grupos.find((g) => g.id === grupoId) ?? null,
     [grupos, grupoId],
@@ -1458,6 +1457,7 @@ export function SorteioGestaoClient() {
               </button>
               )}
 
+              {podeEditarColetes && !apenasColetes && (
               <button
                 type="button"
                 aria-expanded={coletesAberto}
@@ -1476,15 +1476,16 @@ export function SorteioGestaoClient() {
                   <ChevronDown size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 )}
               </button>
+              )}
             </div>
 
-            {!sorteioAutomaticoLiberado && (
+            {podeGerarSorteio && !sorteioAutomaticoLiberado && (
               <p className="text-xs font-medium text-[#5a6270]">
                 Sorteio automático sozinho às {horarioSorteioAutomatico} com a lista completa ({vagasTitulares}/{vagasTitulares}); {textoResponsaveisSorteio} {verboPodemSortear} sortear manualmente.
               </p>
             )}
 
-            {sorteioAntecipadoLiberado && !cotaAutomaticoEsgotada && (
+            {podeGerarSorteio && sorteioAntecipadoLiberado && !cotaAutomaticoEsgotada && (
               <p className="text-xs font-medium text-emerald-700">
                 Liberado antecipadamente (todos pagos, sem suplentes).
               </p>
@@ -1586,7 +1587,7 @@ export function SorteioGestaoClient() {
           </section>
           )}
 
-          {!partidaIniciada && coletesAberto && grupoId && (
+          {!partidaIniciada && podeEditarColetes && (coletesAberto || apenasColetes) && grupoId && (
             <CoresColetesCard
               grupoId={grupoId}
               podeGerenciar={podeEditarColetes}

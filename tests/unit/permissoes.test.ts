@@ -7,7 +7,11 @@ import {
   formatarResponsaveisPermissao,
   obterVisibilidadePapeisPermissao,
   resolverPermissoesGrupo,
+  temAcessoTelaConfiguracoes,
+  temAcessoTelaFinanceiro,
   temAcessoTelaMembros,
+  temAcessoTelaPresenca,
+  temAcessoTelaSorteio,
   temAlgumaPermissaoGestao,
   temPermissaoGestao,
   temVisibilidadeJogador,
@@ -294,5 +298,48 @@ describe("Domínio de Permissões e Acessos", () => {
     });
     assert.equal(legado.fiscal["mem.estrelas"], true);
     assert.equal(legado.fiscal["mem.editar"], true);
+  });
+
+  it("libera acesso à tela correspondente sempre que qualquer sub-permissão estiver ativa", () => {
+    const padrao = criarPermissoesPadrao();
+    const fiscalZero = aplicarPresetFiscal(padrao.adm, "somente_leitura");
+    fiscalZero["tela.financeiro"] = false;
+    fiscalZero["tela.logs"] = false;
+    const baseZero = { ...padrao, fiscal: fiscalZero };
+
+    // Sem nenhuma permissão, Fiscal não acessa nenhuma das telas
+    assert.equal(temAcessoTelaFinanceiro({ papelFiscal: true, permissoes: baseZero }), false);
+    assert.equal(temAcessoTelaPresenca({ papelFiscal: true, permissoes: baseZero }), false);
+    assert.equal(temAcessoTelaSorteio({ papelFiscal: true, permissoes: baseZero }), false);
+    assert.equal(temAcessoTelaConfiguracoes({ papelFiscal: true, permissoes: baseZero }), false);
+
+    // Apenas fin.caixa libera acesso ao menu/tela Financeiro
+    const soCaixa = { ...baseZero, fiscal: { ...fiscalZero, "fin.caixa": true } };
+    assert.equal(temAcessoTelaFinanceiro({ papelFiscal: true, permissoes: soCaixa }), true);
+
+    // Apenas mem.advertencias libera acesso ao menu/tela Presença
+    const soAdv = { ...baseZero, fiscal: { ...fiscalZero, "mem.advertencias": true } };
+    assert.equal(temAcessoTelaPresenca({ papelFiscal: true, permissoes: soAdv }), true);
+
+    // Apenas col.gerenciar ou sort.estrelas_jogo libera acesso ao menu/tela Sorteio
+    const soColetes = { ...baseZero, fiscal: { ...fiscalZero, "col.gerenciar": true } };
+    assert.equal(temAcessoTelaSorteio({ papelFiscal: true, permissoes: soColetes }), true);
+    const soEstrelasJogo = { ...baseZero, fiscal: { ...fiscalZero, "sort.estrelas_jogo": true } };
+    assert.equal(temAcessoTelaSorteio({ papelFiscal: true, permissoes: soEstrelasJogo }), true);
+
+    // Apenas cfg.convidados libera acesso ao menu/tela Configurações
+    const soConvidados = { ...baseZero, fiscal: { ...fiscalZero, "cfg.convidados": true } };
+    assert.equal(temAcessoTelaConfiguracoes({ papelFiscal: true, permissoes: soConvidados }), true);
+
+    // ADM sempre pode acessar Configurações (aba Permissões), mas nunca no modo jogador simulado
+    assert.equal(temAcessoTelaConfiguracoes({ papelAdm: true, permissoes: baseZero }), true);
+    assert.equal(
+      temAcessoTelaConfiguracoes({
+        papelAdm: true,
+        modoJogadorSimulado: true,
+        permissoes: baseZero,
+      }),
+      false,
+    );
   });
 });
