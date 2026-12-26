@@ -20,6 +20,7 @@
 
 ### 1. Autenticação, Contas e Perfil `[CONCLUÍDO]`
 - Login, logout, cadastro por código de convite (`/login`, `/cadastro/[codigoConvite]`) e troca de senha obrigatória/voluntária (`/trocar-senha`).
+- Desbloqueio automático de tentativas falhas de login (`desbloquearTentativasLogin` em `src/server/auth/rate-limit.ts`) ao gerar senha temporária via ADM ou Superadmin.
 - Aceite de Termos de Uso (`/termos`, `/api/me/aceitar-termo`).
 - Perfil do jogador (`/perfil`) com edição de apelido, posição preferida, número da camisa (`1..99`), visibilidade no ranking (`mostrar_no_ranking`, `/api/me/perfil-ranking`), tema claro/escuro (`/api/me/modo`), "Meu histórico" (presença e pagamento), visualização de status do termo e autoexclusão LGPD (`/api/me/excluir-conta`).
 - Controle de papéis por grupo (`adm`, `fiscal`, `membro`) e `superadmin` global.

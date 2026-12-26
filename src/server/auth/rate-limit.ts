@@ -61,3 +61,13 @@ export async function registrarTentativaLogin(
     sucesso,
   });
 }
+
+/**
+ * Zera a contagem de falhas consecutivas ao resetar a senha manualmente,
+ * evitando que o usuário continue bloqueado após receber senha temporária.
+ */
+export async function desbloquearTentativasLogin(
+  telefone: string,
+): Promise<void> {
+  await registrarTentativaLogin(telefone, true);
+}

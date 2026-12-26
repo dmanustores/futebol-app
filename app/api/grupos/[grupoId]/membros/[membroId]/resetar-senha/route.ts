@@ -1,4 +1,5 @@
 import { getDb } from "@/src/server/db";
+import { desbloquearTentativasLogin } from "@/src/server/auth/rate-limit";
 import { gerarSenhaTemporaria, hashSenha } from "@/src/server/auth/senha";
 import { revogarSessoesUsuario } from "@/src/server/auth/sessao";
 import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
@@ -15,7 +16,7 @@ export async function POST(
   const db = getDb();
   const { data: membro, error: erroBusca } = await db
     .from("membros")
-    .select("id, usuario_id, status, usuarios!inner(is_superadmin)")
+    .select("id, usuario_id, status, usuarios!inner(is_superadmin, telefone)")
     .eq("id", membroId)
     .eq("grupo_id", grupoId)
     .maybeSingle();
@@ -69,6 +70,9 @@ export async function POST(
 
   if (erroUpdate) return jsonErro("falha_banco", 500);
 
+  if (usuarioAlvo?.telefone) {
+    await desbloquearTentativasLogin(usuarioAlvo.telefone);
+  }
   await revogarSessoesUsuario(membro.usuario_id);
 
   await registrarLog({
