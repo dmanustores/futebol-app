@@ -442,6 +442,33 @@ export function temAlgumaPermissaoGestao(
   return TODAS_CHAVES_GESTAO.some((chave) => temPermissaoGestao(opcoes, chave));
 }
 
+export function temAcessoTelaMembros(opcoes: ContextoPermissaoGrupo): boolean {
+  return (
+    temPermissaoGestao(opcoes, "tela.membros") ||
+    temPermissaoGestao(opcoes, "mem.estrelas") ||
+    temPermissaoGestao(opcoes, "mem.editar") ||
+    temPermissaoGestao(opcoes, "mem.admin")
+  );
+}
+
+export function temAcessoTelaFinanceiro(
+  opcoes: ContextoPermissaoGrupo,
+): boolean {
+  return (
+    temPermissaoGestao(opcoes, "tela.financeiro") ||
+    temPermissaoGestao(opcoes, "fin.aprovar_pix") ||
+    temPermissaoGestao(opcoes, "fin.contestar_estornar") ||
+    temPermissaoGestao(opcoes, "fin.caixa")
+  );
+}
+
+export function temAcessoTelaPresenca(opcoes: ContextoPermissaoGrupo): boolean {
+  return (
+    temPermissaoGestao(opcoes, "tela.presenca") ||
+    temPermissaoGestao(opcoes, "mem.advertencias")
+  );
+}
+
 export function temVisibilidadeJogador(
   opcoes: ContextoPermissaoGrupo,
   chave: ChavePermissaoJogador,

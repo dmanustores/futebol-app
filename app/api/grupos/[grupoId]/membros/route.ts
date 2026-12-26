@@ -5,7 +5,10 @@ import {
   jsonErro,
   jsonOk,
 } from "@/src/server/guards";
-import { temPermissaoGestao } from "@/src/domain/permissoes";
+import {
+  temAcessoTelaMembros,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
 
 /**
  * GET /api/grupos/[grupoId]/membros
@@ -21,18 +24,23 @@ export async function GET(
 
   const auth = await exigirPermissaoAlgumaAcao(grupoId, [
     "tela.membros",
+    "mem.estrelas",
+    "mem.editar",
+    "mem.admin",
     "lista.inscritos",
   ]);
   if (!auth.ok) return auth.resposta;
 
   const { ctxPerm, usuario, membro: solicitante } = auth.dados;
-  const podeVerTelaMembros = temPermissaoGestao(ctxPerm, "tela.membros");
+  const podeVerTelaMembros = temAcessoTelaMembros(ctxPerm);
   const podeEditarEstrelas = temPermissaoGestao(ctxPerm, "mem.estrelas");
+  const podeEditar = temPermissaoGestao(ctxPerm, "mem.editar");
+  const podeAdmin = temPermissaoGestao(ctxPerm, "mem.admin");
+  const podeVerTelefone =
+    temPermissaoGestao(ctxPerm, "tela.membros") || podeEditar;
   const podeVerEstrelas =
     podeVerTelaMembros &&
     (temPermissaoGestao(ctxPerm, "sort.ver_estrelas") || podeEditarEstrelas);
-  const podeEditar = temPermissaoGestao(ctxPerm, "mem.editar");
-  const podeAdmin = temPermissaoGestao(ctxPerm, "mem.admin");
   const podeAlterarPapeis = Boolean(
     usuario.is_superadmin || solicitante?.papel_adm,
   );
@@ -81,7 +89,7 @@ export async function GET(
       usuario: {
         id: u.id,
         nome: u.nome,
-        telefone: u.telefone,
+        telefone: podeVerTelefone ? u.telefone : "",
       },
       estrelas:
         podeVerEstrelas && item.posicao !== "goleiro" ? item.estrelas : null,

@@ -15,7 +15,7 @@ import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { Toast } from "@/src/components/Toast";
-import { resolverPermissoesGrupo, temPermissaoGestao } from "@/src/domain/permissoes";
+import { resolverPermissoesGrupo, temAcessoTelaMembros } from "@/src/domain/permissoes";
 import type { GrupoConfigDados } from "@/src/schemas/grupos";
 
 interface GrupoItem {
@@ -50,14 +50,11 @@ export function MembrosGestaoClient() {
   const grupos = useMemo(
     () =>
       (gruposCtx as GrupoItem[]).filter((g) =>
-        temPermissaoGestao(
-          {
-            papelAdm: Boolean(g.papel_adm),
-            papelFiscal: Boolean(g.papel_fiscal),
-            permissoes: resolverPermissoesGrupo(g.config?.permissoes),
-          },
-          "tela.membros",
-        ),
+        temAcessoTelaMembros({
+          papelAdm: Boolean(g.papel_adm),
+          papelFiscal: Boolean(g.papel_fiscal),
+          permissoes: resolverPermissoesGrupo(g.config?.permissoes),
+        }),
       ),
     [gruposCtx],
   );
@@ -925,7 +922,9 @@ export function MembrosGestaoClient() {
                     <span className="font-semibold text-[#1a1a2e]">
                       {m.apelido}
                     </span>{" "}
-                    · {formatarTelefone(m.usuario.telefone)}
+                    {m.usuario.telefone ? (
+                      <> · {formatarTelefone(m.usuario.telefone)}</>
+                    ) : null}
                   </p>
 
                   {podeEditar && editandoMembroId === m.id && (

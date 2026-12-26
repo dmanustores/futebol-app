@@ -7,6 +7,7 @@ import {
   formatarResponsaveisPermissao,
   obterVisibilidadePapeisPermissao,
   resolverPermissoesGrupo,
+  temAcessoTelaMembros,
   temAlgumaPermissaoGestao,
   temPermissaoGestao,
   temVisibilidadeJogador,
@@ -275,6 +276,15 @@ describe("Domínio de Permissões e Acessos", () => {
     );
     assert.equal(
       temPermissaoGestao({ papelFiscal: true, permissoes: soEstrelas }, "mem.admin"),
+      false,
+    );
+    // Mesmo com tela.membros desligado, ter mem.estrelas libera o acesso ao menu/tela de Membros
+    assert.equal(
+      temAcessoTelaMembros({ papelFiscal: true, permissoes: soEstrelas }),
+      true,
+    );
+    assert.equal(
+      temAcessoTelaMembros({ papelFiscal: true, permissoes: padrao }),
       false,
     );
 

@@ -7,17 +7,23 @@ import { ABAS_GESTAO, GestaoIcon } from "@/src/components/GestaoTabs";
 import { PageContainer } from "@/src/components/PageContainer";
 import {
   resolverPermissoesGrupo,
+  temAcessoTelaFinanceiro,
+  temAcessoTelaMembros,
+  temAcessoTelaPresenca,
   temPermissaoGestao,
   type ChavePermissaoGestao,
 } from "@/src/domain/permissoes";
 
-const MAPA_CHAVE_ABA: Record<string, ChavePermissaoGestao | "configuracoes"> = {
+const MAPA_CHAVE_ABA: Record<
+  string,
+  ChavePermissaoGestao | "configuracoes" | "membros" | "financeiro" | "presenca"
+> = {
   "/gestao/pendentes": "pend.gerenciar",
   "/gestao/sorteio": "sorteio.gerenciar",
   "/gestao/configuracoes": "configuracoes",
-  "/gestao/membros": "tela.membros",
-  "/gestao/presenca": "tela.presenca",
-  "/gestao/financeiro": "tela.financeiro",
+  "/gestao/membros": "membros",
+  "/gestao/presenca": "presenca",
+  "/gestao/financeiro": "financeiro",
   "/gestao/logs": "tela.logs",
 };
 
@@ -43,6 +49,9 @@ export default function GestaoHubPage() {
           temPermissaoGestao(ctx, "cfg.editar_jogador")
         );
       }
+      if (chave === "membros") return temAcessoTelaMembros(ctx);
+      if (chave === "financeiro") return temAcessoTelaFinanceiro(ctx);
+      if (chave === "presenca") return temAcessoTelaPresenca(ctx);
       return temPermissaoGestao(ctx, chave);
     });
   });
