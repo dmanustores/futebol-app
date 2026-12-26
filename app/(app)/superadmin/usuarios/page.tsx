@@ -291,7 +291,7 @@ export default function SuperadminUsuariosPage() {
                   ? digitos
                   : `55${digitos}`;
                 const textoWa = encodeURIComponent(
-                  `Olá ${senhaGerada.nome}! Sua senha temporária no Peneira FC é: ${senhaGerada.senha}\n\nAcesse: ${typeof window !== "undefined" ? `${window.location.origin}/login` : ""}`,
+                  `Olá ${senhaGerada.nome}! Sua senha temporária no Peneira-FC é: ${senhaGerada.senha}\n\nAcesse: ${typeof window !== "undefined" ? `${window.location.origin}/login` : ""}`,
                 );
                 return (
                   <a

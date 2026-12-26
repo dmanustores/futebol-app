@@ -622,7 +622,7 @@ export function MembrosGestaoClient() {
                   ? digitos
                   : `55${digitos}`;
                 const textoWa = encodeURIComponent(
-                  `Olá ${senhaGerada.apelido}! Sua senha temporária no Peneira FC é: ${senhaGerada.senha}\n\nAcesse: ${typeof window !== "undefined" ? `${window.location.origin}/login` : ""}`,
+                  `Olá ${senhaGerada.apelido}! Sua senha temporária no Peneira-FC é: ${senhaGerada.senha}\n\nAcesse: ${typeof window !== "undefined" ? `${window.location.origin}/login` : ""}`,
                 );
                 return (
                   <a

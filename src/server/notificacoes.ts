@@ -88,9 +88,9 @@ export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
 }
 
 const RODAPES_APP_BOLEIRO = [
-  "📲 Abre o app *Peneira FC* e confere tudo por lá, craque!",
-  "📲 Cola lá no app *Peneira FC* pra acompanhar — sem migué!",
-  "📲 Confere os detalhes direto no app *Peneira FC*!",
+  "📲 Abre o app *Peneira-FC* e confere tudo por lá, craque!",
+  "📲 Cola lá no app *Peneira-FC* pra acompanhar — sem migué!",
+  "📲 Confere os detalhes direto no app *Peneira-FC*!",
 ] as const;
 
 export function montarTextoWhatsappAvisoApp(
@@ -104,7 +104,7 @@ export function montarTextoWhatsappAvisoApp(
     ? RODAPES_APP_BOLEIRO[
         Math.floor(Math.random() * RODAPES_APP_BOLEIRO.length)
       ]
-    : "📲 Confira os detalhes no app *Peneira FC*.";
+    : "📲 Confira os detalhes no app *Peneira-FC*.";
   return `${limpo}\n\n${rodape}`;
 }
 

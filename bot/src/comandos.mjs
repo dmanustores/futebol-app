@@ -327,8 +327,8 @@ async function buscarJogoAtual(supabase, grupoId) {
 async function responderLista(supabase, grupo, cfg) {
   const jogo = await buscarJogoAtual(supabase, grupo.id);
   const chamadaAppLista = ehPlanoBoleiro(cfg)
-    ? "📲 Abre o app *Peneira FC* pra garantir ou gerenciar sua vaga!"
-    : "📲 Confira a lista completa no app *Peneira FC*.";
+    ? "📲 Abre o app *Peneira-FC* pra garantir ou gerenciar sua vaga!"
+    : "📲 Confira a lista completa no app *Peneira-FC*.";
 
   if (!jogo) {
     return [
@@ -442,8 +442,8 @@ async function responderLista(supabase, grupo, cfg) {
 async function responderTimes(supabase, grupo, cfg) {
   const jogo = await buscarJogoAtual(supabase, grupo.id);
   const chamadaAppTimes = ehPlanoBoleiro(cfg)
-    ? "📲 Confere a escalação completa lá no app *Peneira FC*!"
-    : "📲 Confira os times completos no app *Peneira FC*.";
+    ? "📲 Confere a escalação completa lá no app *Peneira-FC*!"
+    : "📲 Confira os times completos no app *Peneira-FC*.";
 
   if (!jogo) {
     return [
@@ -565,8 +565,8 @@ async function responderPix(supabase, grupo, cfg) {
   linhas.push(
     "",
     ehPlanoBoleiro(cfg)
-      ? "📲 Envie seu comprovante direto no app *Peneira FC* — sem migué!"
-      : "📲 Envie seu comprovante diretamente no app *Peneira FC*.",
+      ? "📲 Envie seu comprovante direto no app *Peneira-FC* — sem migué!"
+      : "📲 Envie seu comprovante diretamente no app *Peneira-FC*.",
   );
 
   return linhas.join("\n");
@@ -1427,8 +1427,8 @@ async function responderPendentes(supabase, grupo, cfg) {
   const jogo = await buscarJogoAtual(supabase, grupo.id);
   const boleiro = ehPlanoBoleiro(cfg);
   const chamadaApp = boleiro
-    ? "📲 Regulariza pelo app *Peneira FC* pra garantir sua vaga!"
-    : "📲 Regularize seu pagamento pelo app *Peneira FC*.";
+    ? "📲 Regulariza pelo app *Peneira-FC* pra garantir sua vaga!"
+    : "📲 Regularize seu pagamento pelo app *Peneira-FC*.";
 
   if (!jogo) {
     return `⚽ *${grupo.nome}*\nNenhuma partida agendada no momento.`;

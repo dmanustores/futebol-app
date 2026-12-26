@@ -119,6 +119,16 @@ export function WhatsappBotConfigCard({
           }
           return;
         }
+        if (data?.botDisponivel === false) {
+          setStatusBot(null);
+          if (!silencioso) {
+            setErro(
+              data.erroBot ||
+                "Servidor do bot temporariamente indisponível. Aguarde alguns segundos e tente novamente.",
+            );
+          }
+          return;
+        }
         setStatusBot(data.status ?? null);
         if (incluirGrupos && Array.isArray(data.grupos)) {
           setGruposWa(data.grupos);
@@ -147,7 +157,16 @@ export function WhatsappBotConfigCard({
     fetch(`/api/grupos/${grupoId}/whatsapp`, { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (ativo && data?.status) {
+        if (!ativo || !data) return;
+        if (data.botDisponivel === false) {
+          setStatusBot(null);
+          setErro(
+            data.erroBot ||
+              "Servidor do bot temporariamente indisponível. Aguarde alguns segundos e clique em Atualizar status.",
+          );
+          return;
+        }
+        if (data.status) {
           setStatusBot(data.status);
         }
       })

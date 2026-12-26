@@ -1,4 +1,8 @@
 import "server-only";
+import {
+  ehStatusHttpTransitorioBot,
+  executarConsultaBotComRetry,
+} from "@/src/domain/whatsapp-envio";
 import { getEnv } from "@/src/server/env";
 
 const TIMEOUT_MS = 10_000;
@@ -35,15 +39,16 @@ export function botWhatsappEstaConfigurado(): boolean {
   return obterConfigBot() !== null;
 }
 
-async function chamarBot<T>(
+async function chamarBotUmaVez<T>(
   caminho: string,
   opcoes?: { method?: "GET" | "POST"; body?: unknown },
-): Promise<{ ok: true; dados: T } | { ok: false; erro: string }> {
+): Promise<{ ok: true; dados: T } | { ok: false; erro: string; transitorio?: boolean }> {
   const cfg = obterConfigBot();
   if (!cfg) {
     return {
       ok: false,
       erro: "Bot de WhatsApp não configurado no servidor (WHATSAPP_BOT_URL e WHATSAPP_BOT_SECRET).",
+      transitorio: false,
     };
   }
 
@@ -70,7 +75,11 @@ async function chamarBot<T>(
         typeof json.erro === "string"
           ? json.erro
           : `Servidor do bot retornou HTTP ${res.status}.`;
-      return { ok: false, erro: msg };
+      return {
+        ok: false,
+        erro: msg,
+        transitorio: ehStatusHttpTransitorioBot(res.status),
+      };
     }
 
     return { ok: true, dados: json as T };
@@ -81,10 +90,28 @@ async function chamarBot<T>(
         err instanceof Error && err.name === "AbortError"
           ? "Tempo esgotado ao conectar no servidor do bot."
           : "Não foi possível conectar no servidor do bot.",
+      transitorio: true,
     };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function chamarBot<T>(
+  caminho: string,
+  opcoes?: { method?: "GET" | "POST"; body?: unknown },
+): Promise<{ ok: true; dados: T } | { ok: false; erro: string }> {
+  const metodo = opcoes?.method ?? "GET";
+  if (metodo === "GET") {
+    const res = await executarConsultaBotComRetry({
+      consultar: () => chamarBotUmaVez<T>(caminho, opcoes),
+      maxTentativas: 2,
+      esperaMs: 1200,
+    });
+    return res.ok ? res : { ok: false, erro: res.erro };
+  }
+  const res = await chamarBotUmaVez<T>(caminho, opcoes);
+  return res.ok ? res : { ok: false, erro: res.erro };
 }
 
 export async function obterStatusBotWhatsapp(instancia: string) {

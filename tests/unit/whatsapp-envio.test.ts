@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   classificarErroWhatsapp,
+  ehStatusHttpTransitorioBot,
+  executarConsultaBotComRetry,
   executarEnvioWhatsappComRetry,
 } from "../../src/domain/whatsapp-envio.ts";
 
@@ -105,5 +107,65 @@ describe("executarEnvioWhatsappComRetry", () => {
     assert.equal(res.ok, false);
     assert.equal(res.tentativas, 1);
     assert.equal(res.erro, "ID do grupo WhatsApp inválido.");
+  });
+});
+
+describe("ehStatusHttpTransitorioBot e executarConsultaBotComRetry", () => {
+  it("reconhece 502, 503 e 504 como status transitórios do servidor do bot", () => {
+    assert.equal(ehStatusHttpTransitorioBot(502), true);
+    assert.equal(ehStatusHttpTransitorioBot(503), true);
+    assert.equal(ehStatusHttpTransitorioBot(504), true);
+    assert.equal(ehStatusHttpTransitorioBot(400), false);
+    assert.equal(ehStatusHttpTransitorioBot(401), false);
+    assert.equal(ehStatusHttpTransitorioBot(404), false);
+  });
+
+  it("repete consulta GET quando ocorre erro transitório (ex.: HTTP 502) e retorna sucesso na segunda tentativa", async () => {
+    let tentativas = 0;
+    let esperouMs = 0;
+
+    const res = await executarConsultaBotComRetry({
+      consultar: async () => {
+        tentativas += 1;
+        if (tentativas === 1) {
+          return {
+            ok: false,
+            erro: "Servidor do bot retornou HTTP 502.",
+            transitorio: true,
+          };
+        }
+        return { ok: true, dados: { conectado: true } };
+      },
+      aguardar: async (ms) => {
+        esperouMs += ms;
+      },
+      esperaMs: 1200,
+    });
+
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      assert.deepEqual(res.dados, { conectado: true });
+    }
+    assert.equal(tentativas, 2);
+    assert.equal(esperouMs, 1200);
+  });
+
+  it("não repete consulta GET quando o erro não é transitório", async () => {
+    let tentativas = 0;
+
+    const res = await executarConsultaBotComRetry({
+      consultar: async () => {
+        tentativas += 1;
+        return {
+          ok: false,
+          erro: "Bot de WhatsApp não configurado no servidor.",
+          transitorio: false,
+        };
+      },
+      aguardar: async () => {},
+    });
+
+    assert.equal(res.ok, false);
+    assert.equal(tentativas, 1);
   });
 });

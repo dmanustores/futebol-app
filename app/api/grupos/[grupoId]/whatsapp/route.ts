@@ -64,7 +64,13 @@ export async function GET(
 
   const statusRes = await obterStatusBotWhatsapp(grupoId);
   if (!statusRes.ok) {
-    return jsonErro(statusRes.erro, 502, "bot_indisponivel");
+    return jsonOk({
+      servidorConfigurado: true,
+      botDisponivel: false,
+      erroBot: statusRes.erro,
+      status: null,
+      grupos: [],
+    });
   }
 
   let grupos: Array<{ id: string; subject: string; size?: number }> = [];
@@ -77,6 +83,7 @@ export async function GET(
 
   return jsonOk({
     servidorConfigurado: true,
+    botDisponivel: true,
     status: statusRes.dados,
     grupos,
   });

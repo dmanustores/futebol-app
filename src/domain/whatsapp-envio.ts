@@ -2,6 +2,58 @@ export type ResultadoEnvioWhatsapp =
   | { ok: true }
   | { ok: false; erro: string };
 
+export type ResultadoConsultaBot<T> =
+  | { ok: true; dados: T }
+  | { ok: false; erro: string; transitorio?: boolean };
+
+const STATUS_HTTP_TRANSITORIOS_BOT = new Set([502, 503, 504]);
+
+/**
+ * Indica se um código HTTP retornado pelo proxy/servidor do bot é transitório
+ * (ex.: cold start, reinício ou indisponibilidade momentânea no Render).
+ */
+export function ehStatusHttpTransitorioBot(status: number): boolean {
+  return STATUS_HTTP_TRANSITORIOS_BOT.has(status);
+}
+
+/**
+ * Executa uma consulta idempotente (GET) ao servidor do bot com retentativa
+ * automática quando ocorre erro transitório (ex.: HTTP 502/503/504 ou timeout).
+ */
+export async function executarConsultaBotComRetry<T>(params: {
+  consultar: () => Promise<ResultadoConsultaBot<T>>;
+  aguardar?: (ms: number) => Promise<void>;
+  maxTentativas?: number;
+  esperaMs?: number;
+}): Promise<ResultadoConsultaBot<T>> {
+  const maxTentativas = Math.max(1, params.maxTentativas ?? 2);
+  const esperaMs = Math.max(0, params.esperaMs ?? 1200);
+  const aguardar =
+    params.aguardar ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  let ultimoErro = "Não foi possível conectar no servidor do bot.";
+  let ultimoTransitorio = false;
+
+  for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
+    const res = await params.consultar();
+    if (res.ok) return res;
+
+    ultimoErro = res.erro;
+    ultimoTransitorio = Boolean(res.transitorio);
+
+    if (!ultimoTransitorio || tentativa >= maxTentativas) {
+      return { ok: false, erro: ultimoErro, transitorio: ultimoTransitorio };
+    }
+
+    if (esperaMs > 0) {
+      await aguardar(esperaMs);
+    }
+  }
+
+  return { ok: false, erro: ultimoErro, transitorio: ultimoTransitorio };
+}
+
 export interface ClassificacaoErroWhatsapp {
   recuperavel: boolean;
   precisaReconectar: boolean;
