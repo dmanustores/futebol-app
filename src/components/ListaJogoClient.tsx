@@ -1171,6 +1171,10 @@ export function ListaJogoClient() {
   );
   const vagasTitulares = jogo?.vagas_titulares ?? 15;
   const vagasSuplentes = jogo?.vagas_suplentes ?? 5;
+  const titularesCheios =
+    vagasTitulares > 0 && titulares.length >= vagasTitulares;
+  const suplentesCheios = suplentes.length >= vagasSuplentes;
+  const listaTotalmenteLotada = titularesCheios && suplentesCheios;
   const percentualTitulares =
     vagasTitulares > 0
       ? Math.min(100, Math.round((titulares.length / vagasTitulares) * 100))
@@ -1599,15 +1603,35 @@ export function ListaJogoClient() {
                           ? "Fechar lista manualmente"
                           : "Reabrir lista manualmente"
                       }
-                      className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-bold transition hover:opacity-85 ${statusInfo.classe}`}
+                      className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-bold transition hover:opacity-85 ${
+                        jogo.status === "aberto" && listaTotalmenteLotada
+                          ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                          : jogo.status === "aberto" && titularesCheios
+                            ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                            : statusInfo.classe
+                      }`}
                     >
-                      {statusInfo.texto}
+                      {jogo.status === "aberto" && listaTotalmenteLotada
+                        ? "Lista lotada"
+                        : jogo.status === "aberto" && titularesCheios
+                          ? "Lista cheia"
+                          : statusInfo.texto}
                     </button>
                   ) : (
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusInfo.classe}`}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        jogo.status === "aberto" && listaTotalmenteLotada
+                          ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                          : jogo.status === "aberto" && titularesCheios
+                            ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                            : statusInfo.classe
+                      }`}
                     >
-                      {statusInfo.texto}
+                      {jogo.status === "aberto" && listaTotalmenteLotada
+                        ? "Lista lotada"
+                        : jogo.status === "aberto" && titularesCheios
+                          ? "Lista cheia"
+                          : statusInfo.texto}
                     </span>
                   ))}
               </div>
@@ -1791,20 +1815,32 @@ export function ListaJogoClient() {
 
                     <button
                       type="button"
-                      disabled={processandoPresenca}
+                      disabled={processandoPresenca || listaTotalmenteLotada}
                       onClick={confirmarVouDireto}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.99] disabled:opacity-60"
+                      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-extrabold shadow-sm transition active:scale-[0.99] disabled:opacity-60 ${
+                        listaTotalmenteLotada
+                          ? "cursor-not-allowed border border-[#cbd5e1] bg-[#e2e8f0] text-[#64748b] dark:border-white/15 dark:bg-white/10 dark:text-[#94a3b8]"
+                          : titularesCheios
+                            ? "bg-amber-500 text-[#091326] hover:bg-amber-400"
+                            : "bg-emerald-500 text-white hover:bg-emerald-600"
+                      }`}
                     >
                       {processandoPresenca
                         ? "Confirmando..."
-                        : dadosJogo.minhaMensalidade?.tipo_cobranca === "mensalista" &&
-                            dadosJogo.minhaMensalidade.vencida
-                          ? "✓ Entrar como Avulso"
-                          : dadosJogo.minhaMensalidade?.tipo_cobranca === "mensalista"
-                            ? "✓ Vou jogar (Mensalista)"
-                            : dadosJogo.meuCreditoDisponivel
-                              ? "✓ Vou jogar (usar crédito)"
-                              : "✓ Vou jogar"}
+                        : listaTotalmenteLotada
+                          ? "Lista e fila de espera lotadas"
+                          : titularesCheios
+                            ? "Entrar na fila de espera"
+                            : dadosJogo.minhaMensalidade?.tipo_cobranca ===
+                                  "mensalista" &&
+                                dadosJogo.minhaMensalidade.vencida
+                              ? "✓ Entrar como Avulso"
+                              : dadosJogo.minhaMensalidade?.tipo_cobranca ===
+                                  "mensalista"
+                                ? "✓ Vou jogar (Mensalista)"
+                                : dadosJogo.meuCreditoDisponivel
+                                  ? "✓ Vou jogar (usar crédito)"
+                                  : "✓ Vou jogar"}
                     </button>
                   </div>
                 )}
@@ -1895,6 +1931,28 @@ export function ListaJogoClient() {
                 )}
 
               {dadosJogo?.minhaInscricao &&
+                dadosJogo.minhaInscricao.status_pagamento === "mensalista" && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 dark:border-emerald-400/30 dark:bg-emerald-500/15">
+                    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
+                      <span>Mensalista ✓</span>
+                      <span className="text-xs font-medium text-emerald-700/80 dark:text-emerald-100/80">
+                        · Presença confirmada
+                      </span>
+                    </span>
+                    {["aberto", "fechado"].includes(jogo.status) && (
+                      <button
+                        type="button"
+                        disabled={processandoPresenca}
+                        onClick={cancelarNaoVouDireto}
+                        className="tap-target shrink-0 text-xs font-semibold text-[#5a6270] transition hover:text-red-600 disabled:opacity-50 dark:text-[#c5d5e9]/80 dark:hover:text-red-300"
+                      >
+                        {processandoPresenca ? "Cancelando..." : "Não vou"}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+              {dadosJogo?.minhaInscricao &&
                 dadosJogo.minhaInscricao.status_pagamento === "local" && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d5dbe6] bg-white px-3.5 py-2.5 dark:border-white/15 dark:bg-white/[0.08]">
                     <span className="text-xs font-bold text-[#0f172a] dark:text-[#dbeafe]">
@@ -1944,35 +2002,95 @@ export function ListaJogoClient() {
                     : `Suplente #${dadosJogo.minhaInscricao.ordem}`
                   : "Fora da lista"}
               </p>
-              <p className="mt-0.5 text-xs text-[#5a6270]">
+              <p
+                className={`mt-0.5 text-xs ${
+                  !dadosJogo?.minhaInscricao && jogo.status === "aberto"
+                    ? listaTotalmenteLotada
+                      ? "font-bold text-rose-600 dark:text-rose-300"
+                      : titularesCheios
+                        ? "font-bold text-amber-700 dark:text-amber-300"
+                        : "text-[#5a6270]"
+                    : "text-[#5a6270]"
+                }`}
+              >
                 {dadosJogo?.minhaInscricao
                   ? dadosJogo.minhaInscricao.posicao === "goleiro"
                     ? "Goleiro"
                     : "Linha"
                   : jogo.status === "aberto"
-                    ? "Vagas abertas"
+                    ? listaTotalmenteLotada
+                      ? "Lista lotada"
+                      : titularesCheios
+                        ? "Só fila de espera"
+                        : "Vagas abertas"
                     : "Acompanhe abaixo"}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3.5">
+            <div
+              className={`rounded-2xl border p-3.5 transition ${
+                listaTotalmenteLotada
+                  ? "border-rose-300 bg-rose-50/70 dark:border-rose-400/70 dark:bg-rose-500/15"
+                  : titularesCheios
+                    ? "border-amber-300 bg-amber-50/70 dark:border-amber-400/70 dark:bg-amber-500/15"
+                    : "border-[#e2e8f0] bg-white"
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                <p
+                  className={`text-xs font-semibold uppercase tracking-wider ${
+                    listaTotalmenteLotada
+                      ? "text-rose-700 dark:text-rose-200"
+                      : titularesCheios
+                        ? "text-amber-800 dark:text-amber-200"
+                        : "text-[#5a6270]"
+                  }`}
+                >
                   Titulares
                 </p>
-                <span className="shrink-0 text-xs font-bold text-[#0066e6]">
+                <span
+                  className={`shrink-0 text-xs font-bold ${
+                    listaTotalmenteLotada
+                      ? "text-rose-700 dark:text-rose-300"
+                      : titularesCheios
+                        ? "text-amber-700 dark:text-amber-300"
+                        : "text-[#0066e6]"
+                  }`}
+                >
                   {percentualTitulares}%
                 </span>
               </div>
-              <p className="mt-1.5 text-base font-extrabold text-[#1a1a2e]">
+              <p
+                className={`mt-1.5 text-base font-extrabold ${
+                  listaTotalmenteLotada
+                    ? "text-rose-900 dark:text-rose-100"
+                    : titularesCheios
+                      ? "text-amber-900 dark:text-amber-100"
+                      : "text-[#1a1a2e]"
+                }`}
+              >
                 {titulares.length}
-                <span className="text-xs font-semibold text-[#5a6270]">
+                <span
+                  className={`text-xs font-semibold ${
+                    listaTotalmenteLotada
+                      ? "text-rose-700 dark:text-rose-300"
+                      : titularesCheios
+                        ? "text-amber-700 dark:text-amber-300"
+                        : "text-[#5a6270]"
+                  }`}
+                >
                   /{vagasTitulares}
                 </span>
               </p>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#e2e8f0]">
                 <div
-                  className="h-full rounded-full bg-[#0066e6] transition-all"
+                  className={`h-full rounded-full transition-all ${
+                    listaTotalmenteLotada
+                      ? "bg-rose-500 dark:bg-rose-400"
+                      : titularesCheios
+                        ? "bg-amber-500 dark:bg-amber-400"
+                        : "bg-[#0066e6]"
+                  }`}
                   style={{ width: `${percentualTitulares}%` }}
                 />
               </div>
@@ -2369,7 +2487,8 @@ export function ListaJogoClient() {
                         ) : null}
                         {podeRemoverAdm &&
                           !item.eh_convidado &&
-                          item.status_pagamento !== "pago" && (() => {
+                          item.status_pagamento !== "pago" &&
+                          item.status_pagamento !== "mensalista" && (() => {
                             const aceitas =
                               dadosJogo?.grupo.formas_pagamento_aceitas ?? [
                                 "pix",
