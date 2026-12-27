@@ -1235,12 +1235,12 @@ export function ConfiguracoesGrupoClient() {
                 {confirmarHorarioJogoMsg}
               </p>
             </div>
-            <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 disabled={salvando}
                 onClick={() => setConfirmarHorarioJogoMsg(null)}
-                className="inline-flex min-h-10 items-center rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-bold text-[#475569] hover:bg-[#f8fafc] dark:border-white/15 dark:bg-white/10 dark:text-[#dbeafe]"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-bold text-[#475569] hover:bg-[#f8fafc] disabled:opacity-55 dark:border-white/15 dark:bg-white/10 dark:text-[#dbeafe]"
               >
                 Cancelar
               </button>
@@ -1250,9 +1250,9 @@ export function ConfiguracoesGrupoClient() {
                 onClick={() =>
                   void salvarConfigGrupo(confirmouZerarNaSessao, "nova_lista")
                 }
-                className="inline-flex min-h-10 items-center rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-bold text-[#1a1a2e] hover:bg-[#f8fafc] dark:border-white/15 dark:bg-white/10 dark:text-white"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-bold text-[#1a1a2e] hover:bg-[#f8fafc] disabled:opacity-55 dark:border-white/15 dark:bg-white/10 dark:text-white"
               >
-                Iniciar nova lista
+                Não, iniciar nova lista
               </button>
               <button
                 type="button"
@@ -1260,7 +1260,7 @@ export function ConfiguracoesGrupoClient() {
                 onClick={() =>
                   void salvarConfigGrupo(confirmouZerarNaSessao, "manter")
                 }
-                className="inline-flex min-h-10 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0052bd]"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0052bd] disabled:opacity-55"
               >
                 {salvando ? "Salvando..." : "Sim, manter jogadores"}
               </button>

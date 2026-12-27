@@ -499,24 +499,49 @@ export async function PATCH(
       .maybeSingle();
 
     if (colisaoNovaData) {
-      const { count: qtdColisao } = await db
-        .from("inscricoes")
-        .select("id", { count: "exact", head: true })
-        .eq("jogo_id", colisaoNovaData.id)
-        .eq("situacao", "ativa");
+      const [{ count: qtdColisao }, { count: qtdSorteiosCol }, { count: qtdPartidasCol }] =
+        await Promise.all([
+          db
+            .from("inscricoes")
+            .select("id", { count: "exact", head: true })
+            .eq("jogo_id", colisaoNovaData.id)
+            .eq("situacao", "ativa"),
+          db
+            .from("sorteios")
+            .select("id", { count: "exact", head: true })
+            .eq("jogo_id", colisaoNovaData.id),
+          db
+            .from("partidas")
+            .select("id", { count: "exact", head: true })
+            .eq("jogo_id", colisaoNovaData.id),
+        ]);
 
-      if ((qtdColisao ?? 0) === 0 && colisaoNovaData.status === "agendado") {
+      if (
+        (qtdColisao ?? 0) === 0 &&
+        (qtdSorteiosCol ?? 0) === 0 &&
+        (qtdPartidasCol ?? 0) === 0 &&
+        (colisaoNovaData.status === "agendado" ||
+          colisaoNovaData.status === "aberto")
+      ) {
         await db.from("jogos").delete().eq("id", colisaoNovaData.id);
       }
     }
 
-    await db
+    const { error: erroMigrarJogo } = await db
       .from("jogos")
       .update({
         data_hora: novaDataHoraIso,
         valor: rodadaDepois.valor,
       })
       .eq("id", jogoParaMigrarHorario.id);
+
+    if (erroMigrarJogo) {
+      return jsonErro(
+        "Configuração salva, mas já existe outra lista criada para esse horário.",
+        409,
+        "conflito_jogo_horario",
+      );
+    }
 
     await db
       .from("inscricoes")
