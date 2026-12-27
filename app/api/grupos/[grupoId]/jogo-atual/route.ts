@@ -1,5 +1,8 @@
 import { connection } from "next/server";
-import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import {
+  avaliarFechamentoAutomaticoLista,
+  calcularRodadaAtual,
+} from "@/src/domain/cronograma";
 import {
   resolverStatusFinanceiroDesistente,
   selecionarDesistentesLista,
@@ -373,6 +376,34 @@ export async function GET(
       };
     }
 
+    let reabertaManualPosPrazo = false;
+    if (
+      podeLiberar &&
+      jogo.status === "aberto" &&
+      agora.getTime() >= rodada.dataHoraFechamentoLista.getTime()
+    ) {
+      const prazoFechamentoIso = rodada.dataHoraFechamentoLista.toISOString();
+      const { data: reaberturaRow } = await db
+        .from("logs")
+        .select("criado_em")
+        .eq("entidade", "jogos")
+        .eq("entidade_id", jogo.id)
+        .eq("acao", "lista_reaberta_manual")
+        .gte("criado_em", prazoFechamentoIso)
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      reabertaManualPosPrazo = avaliarFechamentoAutomaticoLista({
+        agora,
+        statusJogo: jogo.status,
+        dataHoraFechamentoLista: rodada.dataHoraFechamentoLista,
+        ultimaReaberturaManualEm: reaberturaRow?.criado_em
+          ? new Date(reaberturaRow.criado_em)
+          : null,
+      }).requerFechamentoManualPorReabertura;
+    }
+
     return jsonOk({
       grupo: grupoPayload,
       jogo: {
@@ -381,6 +412,7 @@ export async function GET(
         abertura_prevista: rodada.dataHoraAbertura.toISOString(),
         prazo_pagamento_padrao: rodada.dataHoraPrazoPagamento.toISOString(),
         hora_sorteio_padrao: rodada.dataHoraSorteio.toISOString(),
+        reaberta_manual_pos_prazo: reabertaManualPosPrazo,
         titulares: titularesLista.length,
         suplentes: suplentesLista.length,
         quantidade_times: limites.quantidadeTimes,

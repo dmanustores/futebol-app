@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { executarEmBackground } from "@/src/server/background";
 import {
+  avaliarFechamentoAutomaticoLista,
   calcularRodadaAtual,
   extrairConfigCronograma,
   TOLERANCIA_ENCERRAMENTO_JOGO_MS,
@@ -402,24 +403,39 @@ export async function executarTickGrupo(
       await Promise.all([
         db
           .from("logs")
-          .select("id")
+          .select("criado_em")
           .eq("entidade", "jogos")
           .eq("entidade_id", jogo.id)
           .eq("acao", "lista_fechada_automatico")
+          .gte("criado_em", prazoFechamentoIso)
+          .order("criado_em", { ascending: false })
           .limit(1)
           .maybeSingle(),
         db
           .from("logs")
-          .select("id")
+          .select("criado_em")
           .eq("entidade", "jogos")
           .eq("entidade_id", jogo.id)
           .eq("acao", "lista_reaberta_manual")
           .gte("criado_em", prazoFechamentoIso)
+          .order("criado_em", { ascending: false })
           .limit(1)
           .maybeSingle(),
       ]);
 
-    if (!jaFechouAuto && !reabertoDepoisPrazo) {
+    const avaliacaoFechamento = avaliarFechamentoAutomaticoLista({
+      agora,
+      statusJogo: statusFinal,
+      dataHoraFechamentoLista: rodada.dataHoraFechamentoLista,
+      ultimoFechamentoAutoEm: jaFechouAuto?.criado_em
+        ? new Date(jaFechouAuto.criado_em)
+        : null,
+      ultimaReaberturaManualEm: reabertoDepoisPrazo?.criado_em
+        ? new Date(reabertoDepoisPrazo.criado_em)
+        : null,
+    });
+
+    if (avaliacaoFechamento.deveFecharAutomaticamente) {
       const { data: fechadoAuto } = await db
         .from("jogos")
         .update({ status: "fechado" })
@@ -486,6 +502,52 @@ export async function executarTickGrupo(
           await notificarSorteio();
         } else {
           await executarEmBackground("TICK_SORTEIO_AUTO", notificarSorteio);
+        }
+      } else {
+        const dataHoraSorteioIso = rodada.dataHoraSorteio.toISOString();
+        const { data: jaNotificouBloqueio } = await db
+          .from("logs")
+          .select("id")
+          .eq("entidade", "jogos")
+          .eq("entidade_id", jogo.id)
+          .eq("acao", "sorteio_automatico_bloqueado")
+          .gte("criado_em", dataHoraSorteioIso)
+          .limit(1)
+          .maybeSingle();
+
+        if (!jaNotificouBloqueio) {
+          await registrarLog({
+            grupoId,
+            usuarioId: null,
+            acao: "sorteio_automatico_bloqueado",
+            entidade: "jogos",
+            entidadeId: jogo.id,
+            depois: {
+              codigo: gerado.codigo,
+              erro: gerado.erro,
+              horario_sorteio: rodada.horaSorteioConfigurada,
+            },
+          });
+
+          const notificarBloqueio = async () => {
+            const fiscaisAdms = await obterFiscaisEAdmsDoGrupo(grupoId);
+            await criarAvisoENotificar({
+              grupoId,
+              tipo: "sorteio_automatico_bloqueado",
+              texto: `⚠️ O sorteio automático das ${rodada.horaSorteioConfigurada} não foi gerado: ${gerado.erro}`,
+              tituloPush: "Sorteio automático não gerado",
+              urlPush: `/gestao/sorteio?grupoId=${grupoId}`,
+              gravarMural: false,
+              enviarWhatsappGrupo: false,
+              destinatariosUsuarioIds: fiscaisAdms,
+            });
+          };
+
+          if (opcoes?.forcarManutencao) {
+            await notificarBloqueio();
+          } else {
+            await executarEmBackground("TICK_SORTEIO_BLOQUEADO", notificarBloqueio);
+          }
         }
       }
     }
@@ -564,6 +626,9 @@ export async function executarTickGrupo(
     (statusFinal === "aberto" || statusFinal === "fechado")
   ) {
     const cfgGrupo = extrairConfigGrupo(grupo.config);
+    const aceitaPix =
+      Boolean(cfgGrupo.mp_pix_ativo) ||
+      (cfgGrupo.formas_pagamento_aceitas ?? ["pix"]).includes("pix");
     const eventoLembreteAtivo =
       statusFinal === "aberto" &&
       cfgGrupo.whatsapp_eventos?.lembrete_vagas !== false;
@@ -571,7 +636,7 @@ export async function executarTickGrupo(
       statusFinal === "aberto" &&
       cfgGrupo.whatsapp_eventos?.lista_completa_dia_jogo !== false;
     const eventoLembretePagamentoAtivo =
-      cfgGrupo.whatsapp_eventos?.lembrete_pagamento !== false;
+      aceitaPix && cfgGrupo.whatsapp_eventos?.lembrete_pagamento !== false;
 
     if (
       eventoLembreteAtivo ||
@@ -718,9 +783,13 @@ export async function executarTickGrupo(
             tituloPush: ehDiaDoJogo
               ? "Lista completa para o jogo de hoje!"
               : "Lista completa! Todas as vagas preenchidas",
-            texto: ehDiaDoJogo
-              ? `✅ Lista completa para o jogo de hoje (${titularesAtivos.length}/${maxTitulares} confirmados)! Caso haja inadimplentes até as ${horaPrazo}, novas vagas poderão ser liberadas para a suplência.`
-              : `✅ Lista completa (${titularesAtivos.length}/${maxTitulares} confirmados)! Os avisos de vagas foram pausados — use !lista ou !times no grupo quando quiser consultar. Caso haja desistência ou inadimplência até o prazo (${horaPrazo}), novas vagas serão liberadas.`,
+            texto: !aceitaPix
+              ? ehDiaDoJogo
+                ? `✅ Lista completa para o jogo de hoje (${titularesAtivos.length}/${maxTitulares} confirmados)! Pagamento no local na hora da partida.`
+                : `✅ Lista completa (${titularesAtivos.length}/${maxTitulares} confirmados)! Os avisos de vagas foram pausados — use !lista ou !times no grupo quando quiser consultar.`
+              : ehDiaDoJogo
+                ? `✅ Lista completa para o jogo de hoje (${titularesAtivos.length}/${maxTitulares} confirmados)! Caso haja inadimplentes até as ${horaPrazo}, novas vagas poderão ser liberadas para a suplência.`
+                : `✅ Lista completa (${titularesAtivos.length}/${maxTitulares} confirmados)! Os avisos de vagas foram pausados — use !lista ou !times no grupo quando quiser consultar. Caso haja desistência ou inadimplência até o prazo (${horaPrazo}), novas vagas serão liberadas.`,
             urlPush: `/lista?grupoId=${grupoId}`,
             variaveisTemplate: {
               titulares: String(titularesAtivos.length),

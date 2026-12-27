@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  avaliarFechamentoAutomaticoLista,
+  deveExibirPrazoPixNaLista,
   extrairConfigCronograma,
   sugerirAjusteHorariosGrupo,
   validarRegrasHorariosGrupo,
@@ -295,5 +297,54 @@ describe("Sugestão automática para ajuste simultâneo de horários conflitante
     assert.equal(pixAposJogo.valoresSugeridos.hora_fechamento_lista, "19:30");
     assert.equal(pixAposJogo.valoresSugeridos.hora_sorteio, "19:30");
     assert.equal(pixAposJogo.valoresSugeridos.hora_jogo, "22:00");
+  });
+});
+
+describe("Regras de fechamento automático vs reabertura manual e exibição do Pix na lista", () => {
+  it("fecha no novo horário configurado mesmo se já houve fechamento automático em horário anterior", () => {
+    const fechamentoAnterior = new Date("2026-12-27T17:38:00Z"); // 14:38 BRT
+    const novoPrazo = new Date("2026-12-27T21:40:00Z"); // 18:40 BRT
+    const agora = new Date("2026-12-27T21:41:00Z"); // 18:41 BRT
+
+    const res = avaliarFechamentoAutomaticoLista({
+      agora,
+      statusJogo: "aberto",
+      dataHoraFechamentoLista: novoPrazo,
+      ultimoFechamentoAutoEm: fechamentoAnterior,
+      ultimaReaberturaManualEm: null,
+    });
+    assert.equal(res.deveFecharAutomaticamente, true);
+    assert.equal(res.requerFechamentoManualPorReabertura, false);
+  });
+
+  it("não refecha automaticamente após reabertura manual pós-prazo e sinaliza fechamento manual", () => {
+    const prazo = new Date("2026-12-27T21:40:00Z");
+    const reaberturaPosPrazo = new Date("2026-12-27T21:45:00Z");
+    const agora = new Date("2026-12-27T21:50:00Z");
+
+    const res = avaliarFechamentoAutomaticoLista({
+      agora,
+      statusJogo: "aberto",
+      dataHoraFechamentoLista: prazo,
+      ultimoFechamentoAutoEm: new Date("2026-12-27T21:40:05Z"),
+      ultimaReaberturaManualEm: reaberturaPosPrazo,
+    });
+    assert.equal(res.deveFecharAutomaticamente, false);
+    assert.equal(res.requerFechamentoManualPorReabertura, true);
+  });
+
+  it("exibe prazo de Pix na lista apenas quando o grupo aceita Pix e o jogo não está agendado", () => {
+    assert.equal(
+      deveExibirPrazoPixNaLista({ statusJogo: "aberto", aceitaPix: true }),
+      true,
+    );
+    assert.equal(
+      deveExibirPrazoPixNaLista({ statusJogo: "aberto", aceitaPix: false }),
+      false,
+    );
+    assert.equal(
+      deveExibirPrazoPixNaLista({ statusJogo: "agendado", aceitaPix: true }),
+      false,
+    );
   });
 });

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, CheckCheck, Repeat, Trash2 } from "lucide-react";
+import { deveExibirPrazoPixNaLista } from "@/src/domain/cronograma";
 import { formatarDataHoraFuso, formatarHoraFuso } from "@/src/domain/tempo";
 import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -37,6 +38,7 @@ interface JogoAtualResponse {
     codigo_convite?: string;
     chave_pix?: string;
     formas_pagamento_aceitas?: Array<"pix" | "dinheiro" | "cartao">;
+    mp_pix_ativo?: boolean;
     local_nome?: string;
     local_url?: string;
     local_lat?: number | null;
@@ -54,6 +56,7 @@ interface JogoAtualResponse {
     abertura_prevista: string;
     prazo_pagamento_padrao: string;
     hora_sorteio_padrao?: string;
+    reaberta_manual_pos_prazo?: boolean;
     titulares: number;
     suplentes: number;
     quantidade_times?: number;
@@ -1140,6 +1143,21 @@ export function ListaJogoClient() {
   const temLocal = Boolean(localNome || mapaUrl);
   const prazoCompacto = (() => {
     if (!jogo) return "";
+    const formasAceitas = dadosJogo?.grupo.formas_pagamento_aceitas?.length
+      ? dadosJogo.grupo.formas_pagamento_aceitas
+      : (["pix", "dinheiro", "cartao"] as const);
+    const aceitaPixGrupo =
+      Boolean(dadosJogo?.grupo.mp_pix_ativo) || formasAceitas.includes("pix");
+    if (
+      jogo.status !== "agendado" &&
+      !deveExibirPrazoPixNaLista({
+        statusJogo: jogo.status,
+        aceitaPix: aceitaPixGrupo,
+      })
+    ) {
+      return "";
+    }
+
     const alvo = new Date(
       jogo.status === "agendado"
         ? jogo.abertura_prevista
@@ -1660,6 +1678,15 @@ export function ListaJogoClient() {
                   ))}
               </div>
             )}
+
+            {jogo.reaberta_manual_pos_prazo &&
+              dadosJogo?.permissoes.podeLiberar && (
+                <div className="mt-2.5 rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] font-medium leading-snug text-amber-900 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-200">
+                  <strong>Reaberta manualmente após o prazo:</strong> o
+                  fechamento automático não roda novamente nesta lista — feche
+                  manualmente pelo botão de status acima quando desejar.
+                </div>
+              )}
 
             {/* Linha compacta de informações: Valor + Local (com ícones de mapa) */}
             {((dadosJogo?.permissoes.podeVerPixValor ?? true) || temLocal) && (

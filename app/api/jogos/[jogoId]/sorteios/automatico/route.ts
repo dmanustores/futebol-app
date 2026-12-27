@@ -94,8 +94,21 @@ export async function POST(
       (t) => !ehStatusPagamentoRegular(t.status_pagamento),
     ).length;
     const suplentesElegiveis = await contarSuplentesElegiveisParaSorteio(jogoId);
+    const cfgObjGrupo =
+      grupo?.config &&
+      typeof grupo.config === "object" &&
+      !Array.isArray(grupo.config)
+        ? (grupo.config as {
+            mp_pix_ativo?: boolean;
+            formas_pagamento_aceitas?: string[];
+          })
+        : {};
+    const aceitaPix =
+      Boolean(cfgObjGrupo.mp_pix_ativo) ||
+      (cfgObjGrupo.formas_pagamento_aceitas ?? ["pix"]).includes("pix");
     const estadoHorario = podeIniciarSorteioAutomatico({
       agora,
+      aceitaPix,
       dataHoraPrazoPagamento: rodada.dataHoraPrazoPagamento,
       dataHoraSorteio: rodada.dataHoraSorteio,
       titularesAtivos: titulares.length,

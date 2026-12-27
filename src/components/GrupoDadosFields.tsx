@@ -599,7 +599,7 @@ export function GrupoDadosFields({
         )}
       </div>
 
-      {!mpPixAtivo && (
+      {!mpPixAtivo && formasSelecionadas.includes("pix") && (
         <div className="sm:col-span-2">
           <label
             htmlFor={`${idPrefixo}-chave-pix`}
@@ -628,7 +628,7 @@ export function GrupoDadosFields({
               htmlFor={`${idPrefixo}-hora-prazo-pix`}
               className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
             >
-              Horário limite do Pix (dia do jogo)
+              Horário de fechamento do Pix (dia do jogo)
             </label>
             <input
               id={`${idPrefixo}-hora-prazo-pix`}
@@ -897,6 +897,49 @@ export function GrupoDadosFields({
             )
           )}
         </div>
+
+        {secao === "lista" && aceitaPix && (() => {
+          const erroPixLista = erroCampo("hora_prazo_pagamento");
+          return (
+            <div className="flex min-w-0 flex-col justify-start">
+              <label
+                htmlFor={`${idPrefixo}-hora-prazo-pix-lista`}
+                className="mb-1 block text-xs font-semibold leading-4 text-[#1a1a2e] sm:flex sm:min-h-8 sm:items-end"
+              >
+                Fechamento do Pix (dia do jogo)
+              </label>
+              <input
+                id={`${idPrefixo}-hora-prazo-pix-lista`}
+                type="time"
+                disabled={disabled}
+                value={prazoPixAtual}
+                onChange={(e) =>
+                  atualizar("hora_prazo_pagamento", e.target.value || "16:00")
+                }
+                className={`h-11 w-full rounded-xl border px-3.5 text-sm text-[#1a1a2e] outline-none transition focus:bg-white focus:ring-2 disabled:bg-[#f1f5f9] disabled:text-[#5a6270] ${
+                  erroPixLista
+                    ? "border-red-400 bg-red-50/60 focus:border-red-500 focus:ring-red-500/20"
+                    : "border-[#cbd5e1] bg-[#f8fafc] focus:border-[#0066e6] focus:ring-[#0066e6]/20"
+                }`}
+              />
+              <p className="mt-1 text-xs text-[#5a6270]">
+                Padrão: <strong>16:00</strong>. Titulares com Pix pendente
+                após esse horário perdem a vaga automaticamente.
+              </p>
+              {erroPixLista && (
+                textoAvisoAjusteSimultaneo ? (
+                  <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                    {textoAvisoAjusteSimultaneo}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs font-semibold text-red-600">
+                    {erroPixLista}
+                  </p>
+                )
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-xs text-[#5a6270] sm:col-span-2">
@@ -922,9 +965,13 @@ export function GrupoDadosFields({
 
   const badgeAjustes = "5 itens";
   const badgeLocal = "2 itens";
-  const badgeFinanceiro = aceitaPix ? "3 itens" : "2 itens";
+  const badgeFinanceiro = aceitaPix
+    ? mpPixAtivo
+      ? "2 itens"
+      : "3 itens"
+    : "1 item";
   const badgeTimes = "3 itens";
-  const badgeHorariosLista = "3 itens";
+  const badgeHorariosLista = secao === "lista" && aceitaPix ? "4 itens" : "3 itens";
   const badgePartida = "4 itens";
 
   const blocoRegrasPartida = (
@@ -1206,7 +1253,9 @@ export function GrupoDadosFields({
                 aberto={estaAberto("horarios")}
                 onToggle={() => alternarAcordeao("horarios")}
                 alertaErro={Boolean(
-                  erroCampo("hora_fechamento_lista") || erroCampo("hora_sorteio"),
+                  erroCampo("hora_fechamento_lista") ||
+                    erroCampo("hora_sorteio") ||
+                    (aceitaPix && erroCampo("hora_prazo_pagamento")),
                 )}
               >
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">

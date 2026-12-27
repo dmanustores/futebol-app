@@ -358,6 +358,7 @@ export function calcularRodadaAtual(
  */
 export function podeIniciarSorteioAutomatico(params: {
   agora: Date;
+  aceitaPix?: boolean;
   dataHoraPrazoPagamento: Date;
   dataHoraSorteio: Date;
   titularesAtivos: number;
@@ -374,10 +375,11 @@ export function podeIniciarSorteioAutomatico(params: {
     | "suplentes_na_fila";
 } {
   const agoraMs = params.agora.getTime();
+  const aceitaPix = params.aceitaPix !== false;
   if (agoraMs >= params.dataHoraSorteio.getTime()) {
     return { liberado: true, antecipado: false };
   }
-  if (agoraMs < params.dataHoraPrazoPagamento.getTime()) {
+  if (aceitaPix && agoraMs < params.dataHoraPrazoPagamento.getTime()) {
     return {
       liberado: false,
       antecipado: false,
@@ -838,4 +840,65 @@ export function sugerirAjusteHorariosGrupo(params: {
     valoresSugeridos,
     camposAlterados,
   };
+}
+
+/**
+ * Avalia se a lista aberta deve ser fechada automaticamente ao atingir
+ * `dataHoraFechamentoLista`, preservando a regra de não refechar após uma
+ * reabertura manual posterior ao prazo vigente (exigindo fechamento manual).
+ */
+export function avaliarFechamentoAutomaticoLista(params: {
+  agora: Date;
+  statusJogo: string;
+  dataHoraFechamentoLista: Date;
+  ultimoFechamentoAutoEm?: Date | null;
+  ultimaReaberturaManualEm?: Date | null;
+}): {
+  deveFecharAutomaticamente: boolean;
+  requerFechamentoManualPorReabertura: boolean;
+} {
+  if (params.statusJogo !== "aberto") {
+    return {
+      deveFecharAutomaticamente: false,
+      requerFechamentoManualPorReabertura: false,
+    };
+  }
+
+  const prazoMs = params.dataHoraFechamentoLista.getTime();
+  if (params.agora.getTime() < prazoMs) {
+    return {
+      deveFecharAutomaticamente: false,
+      requerFechamentoManualPorReabertura: false,
+    };
+  }
+
+  const jaFechouNoPrazoAtual =
+    params.ultimoFechamentoAutoEm != null &&
+    params.ultimoFechamentoAutoEm.getTime() >= prazoMs;
+  const reabertoAposPrazoAtual =
+    params.ultimaReaberturaManualEm != null &&
+    params.ultimaReaberturaManualEm.getTime() >= prazoMs;
+
+  if (reabertoAposPrazoAtual) {
+    return {
+      deveFecharAutomaticamente: false,
+      requerFechamentoManualPorReabertura: true,
+    };
+  }
+
+  return {
+    deveFecharAutomaticamente: !jaFechouNoPrazoAtual,
+    requerFechamentoManualPorReabertura: false,
+  };
+}
+
+/**
+ * Só exibe o prazo compacto de Pix na tela /lista quando o jogo não está
+ * agendado e o grupo aceita Pix (manual ou Mercado Pago).
+ */
+export function deveExibirPrazoPixNaLista(params: {
+  statusJogo: string;
+  aceitaPix: boolean;
+}): boolean {
+  return params.statusJogo !== "agendado" && params.aceitaPix;
 }

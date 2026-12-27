@@ -378,6 +378,20 @@ describe("Regras de sorteio e índice de repetição (PRD seção 21)", () => {
     });
     assert.equal(horarioPadrao.liberado, true);
     assert.equal(horarioPadrao.antecipado, false);
+
+    // Sem Pix (pago na hora) e lista completa/regular -> libera mesmo antes das 16:00
+    const semPixAntes16 = podeIniciarSorteioAutomatico({
+      agora: new Date("2026-12-07T18:50:00Z"),
+      aceitaPix: false,
+      dataHoraPrazoPagamento: prazo16,
+      dataHoraSorteio: sorteio1630,
+      titularesAtivos: 15,
+      vagasTitulares: 15,
+      titularesIrregulares: 0,
+      suplentesElegiveis: 0,
+    });
+    assert.equal(semPixAntes16.liberado, true);
+    assert.equal(semPixAntes16.antecipado, true);
   });
 
   it("valida schema de troca 1x1 direta entre jogadores de times diferentes", () => {
