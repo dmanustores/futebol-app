@@ -273,6 +273,12 @@ function normalizarComando(texto) {
     case "resenha":
     case "boleiro":
       return "resenha";
+    case "app":
+    case "site":
+    case "link":
+    case "baixar":
+    case "instalar":
+      return "app";
     case "ajuda":
     case "comandos":
     case "menu":
@@ -2031,6 +2037,26 @@ function responderResenha(grupo, cfg) {
   return [`🎙️ *Resenha de vestiário — ${grupo.nome}*`, "", frase].join("\n");
 }
 
+function responderApp(grupo, cfg) {
+  const boleiro = ehPlanoBoleiro(cfg);
+  return [
+    `📲 *Peneira-FC — ${grupo.nome}*`,
+    "",
+    boleiro
+      ? "Chega de perder vaga no papo do grupo ou ficar caçando chave Pix na conversa! No app você resolve tudo em segundos:"
+      : "Acesse o app oficial do grupo para acompanhar tudo em um só lugar:",
+    "",
+    "• *Lista da semana* — confirma ou sai da vaga em 1 toque",
+    "• *Pix e comprovante* — paga e acompanha sua aprovação sem estresse",
+    "• *Times sorteados* — escalação equilibrada na palma da mão",
+    "• *Partidas e ranking* — placar ao vivo, artilharia, garçons e resenha",
+    "",
+    boleiro
+      ? "💡 _Dica de vestiário:_ abre o link abaixo no celular e salva na *Tela Inicial* pra usar igual app instalado (e ativar as notificações)!"
+      : "💡 _Dica:_ abra no navegador do celular e adicione à *Tela Inicial* para acessar como aplicativo.",
+  ].join("\n");
+}
+
 function responderAjuda(grupo, cfg) {
   const boleiro = ehPlanoBoleiro(cfg);
   const { aceitaPix } = obterFormasPagamentoGrupo(cfg);
@@ -2039,6 +2065,7 @@ function responderAjuda(grupo, cfg) {
       ? `🤖 *Manual do Boleiro — ${grupo.nome}*`
       : `🤖 *Comandos do bot — ${grupo.nome}*`,
     "",
+    "• *!app* — apresentação e link oficial do Peneira-FC",
     "• *!lista* — ver titulares, suplentes e vagas",
     "• *!times* — ver times sorteados da partida",
     ...(aceitaPix
@@ -2173,6 +2200,9 @@ export async function tratarComandoGrupo({
       break;
     case "resenha":
       resposta = responderResenha(grupo, cfg);
+      break;
+    case "app":
+      resposta = responderApp(grupo, cfg);
       break;
     case "ajuda":
       resposta = responderAjuda(grupo, cfg);

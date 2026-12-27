@@ -42,6 +42,21 @@ export type ComandoRodapeBot =
   | "clima_frio"
   | "clima_bom";
 
+export const MENSAGEM_COMANDO_APP_SISTEMA = [
+  "📲 *Peneira-FC — {grupo}*",
+  "",
+  "Chega de perder vaga no papo do grupo ou ficar caçando chave Pix na conversa! No app você resolve tudo em segundos:",
+  "",
+  "• *Lista da semana* — confirma ou sai da vaga em 1 toque",
+  "• *Pix e comprovante* — paga e acompanha sua aprovação sem estresse",
+  "• *Times sorteados* — escalação equilibrada na palma da mão",
+  "• *Partidas e ranking* — placar ao vivo, artilharia, garçons e resenha",
+  "",
+  "💡 _Dica de vestiário:_ abre o link abaixo no celular e salva na *Tela Inicial* pra usar igual app instalado (e ativar as notificações)!",
+  "",
+  "🔗 APP_URL",
+].join("\n");
+
 export const MAX_VARIANTES_MENSAGEM_BOT = 5;
 
 export const PLANOS_LABEL: Record<PlanoGrupo, string> = {

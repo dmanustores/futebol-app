@@ -1,12 +1,13 @@
 "use client";
 
-import { Fragment, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { obterComunicadosPendentesDeduplicado } from "@/src/lib/comunicados-cache";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { resolverGrupoId } from "@/src/components/GruposProvider";
+import { TextoComLinks } from "@/src/components/TextoComLinks";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
@@ -44,51 +45,6 @@ function montarWhatsappNoCliente(aviso: AvisoItem): string | null {
       ? limpo
       : `${limpo}\n\n📲 Confira os detalhes no app *Peneira-FC*.`;
   return `https://wa.me/?text=${encodeURIComponent(textoFinal)}`;
-}
-
-/**
- * Renderiza o texto do aviso com formatação segura em negrito para:
- * - Trechos entre asteriscos (*Time A:*) usados no padrão WhatsApp
- * - Prefixos de times no início da linha (Time A:, TIME B:, Time Azul:, etc.)
- */
-function renderizarTextoAviso(texto: string) {
-  const linhas = texto.split("\n");
-  return linhas.map((linha, idxLinha) => {
-    const partes = linha.split(/(\*[^*\n]+\*)/g);
-    const conteudoLinha = partes.map((parte, idxParte) => {
-      if (parte.startsWith("*") && parte.endsWith("*") && parte.length > 2) {
-        return (
-          <strong
-            key={`${idxLinha}-${idxParte}`}
-            className="font-bold text-[#021849] dark:text-white"
-          >
-            {parte.slice(1, -1)}
-          </strong>
-        );
-      }
-
-      const matchTime = parte.match(/^(\s*Time\s+[^:\n]{1,25}:)(.*)$/i);
-      if (idxParte === 0 && matchTime) {
-        return (
-          <Fragment key={`${idxLinha}-${idxParte}`}>
-            <strong className="font-bold text-[#021849] dark:text-white">
-              {matchTime[1]}
-            </strong>
-            {matchTime[2]}
-          </Fragment>
-        );
-      }
-
-      return <Fragment key={`${idxLinha}-${idxParte}`}>{parte}</Fragment>;
-    });
-
-    return (
-      <Fragment key={idxLinha}>
-        {conteudoLinha}
-        {idxLinha < linhas.length - 1 && <br />}
-      </Fragment>
-    );
-  });
 }
 
 function MuralAvisosConteudo({
@@ -223,7 +179,7 @@ function MuralAvisosConteudo({
                   <li key={a.id} className="py-3 first:pt-0 last:pb-0">
                     <div className="flex items-start justify-between gap-3">
                       <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-[#1a1a2e] dark:text-[#f1f5f9]">
-                        {renderizarTextoAviso(a.texto)}
+                        <TextoComLinks texto={a.texto} formatarNegritoMural />
                       </p>
                       {whatsappHref && (
                         <a
@@ -291,7 +247,7 @@ function MuralAvisosConteudo({
                     {n.titulo}
                   </h3>
                   <p className="whitespace-pre-line text-xs leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
-                    {n.mensagem}
+                    <TextoComLinks texto={n.mensagem} />
                   </p>
                   {(n.versao || n.criado_em) && (
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">

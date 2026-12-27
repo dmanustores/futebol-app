@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { TextoComLinks } from "@/src/components/TextoComLinks";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
 import { obterComunicadosPendentesDeduplicado } from "@/src/lib/comunicados-cache";
 import { formatarDataHoraFuso } from "@/src/domain/tempo";
@@ -115,7 +116,7 @@ export function NovidadeModalClient() {
                   {item.titulo}
                 </h2>
                 <p className="whitespace-pre-line text-xs leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
-                  {item.mensagem}
+                  <TextoComLinks texto={item.mensagem} />
                 </p>
                 {(item.versao || item.criado_em) && (
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -140,7 +141,7 @@ export function NovidadeModalClient() {
               {unica.titulo}
             </h2>
             <p className="whitespace-pre-line text-sm leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
-              {unica.mensagem}
+              <TextoComLinks texto={unica.mensagem} />
             </p>
             {(unica.versao || unica.criado_em) && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
