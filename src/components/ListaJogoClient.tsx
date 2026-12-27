@@ -53,6 +53,7 @@ interface JogoAtualResponse {
     status: string;
     abertura_prevista: string;
     prazo_pagamento_padrao: string;
+    hora_sorteio_padrao?: string;
     titulares: number;
     suplentes: number;
     quantidade_times?: number;
@@ -1157,7 +1158,21 @@ export function ListaJogoClient() {
     }).format(alvo);
     return jogo.status === "agendado"
       ? `Abertura: ${dia} · ${hora}`
-      : `Prazo Pix: ${dia} · ${hora}`;
+      : `Pix: ${hora}`;
+  })();
+  const sorteioCompacto = (() => {
+    if (!jogo || jogo.status === "agendado" || !jogo.hora_sorteio_padrao) {
+      return "";
+    }
+    const alvo = new Date(jogo.hora_sorteio_padrao);
+    if (Number.isNaN(alvo.getTime())) return "";
+    const hora = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: fuso,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(alvo);
+    return `Sorteio: ${hora}`;
   })();
   const statusInfo = jogo
     ? (STATUS_JOGO_LABEL[jogo.status] ?? {
@@ -1570,13 +1585,22 @@ export function ListaJogoClient() {
               </p>
             )}
 
-            {/* Linha de status: Prazo Pix à esquerda e Status da lista alinhado à direita */}
-            {(prazoCompacto || statusInfo) && (
+            {/* Linha de status: Pílulas Pix + Sorteio à esquerda e Status da lista à direita */}
+            {(prazoCompacto || sorteioCompacto || statusInfo) && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                {prazoCompacto ? (
-                  <span className="rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0052bd] dark:border-[#38c6ff]/35 dark:bg-[#38c6ff]/15 dark:text-[#dbeafe]">
-                    {prazoCompacto}
-                  </span>
+                {prazoCompacto || sorteioCompacto ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {prazoCompacto && (
+                      <span className="rounded-full border border-[#bfdbfe] bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0052bd] dark:border-[#38c6ff]/35 dark:bg-[#38c6ff]/15 dark:text-[#dbeafe]">
+                        {prazoCompacto}
+                      </span>
+                    )}
+                    {sorteioCompacto && (
+                      <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:border-indigo-400/35 dark:bg-indigo-500/15 dark:text-indigo-200">
+                        {sorteioCompacto}
+                      </span>
+                    )}
+                  </div>
                 ) : (
                   <span />
                 )}
