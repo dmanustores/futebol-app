@@ -1,4 +1,5 @@
 import { connection, NextResponse } from "next/server";
+import { calcularRodadaAtual } from "@/src/domain/cronograma";
 import { extrairCoresColetes } from "@/src/domain/coletes";
 import { fetchLinkMapaSeguro } from "@/src/lib/mapa-url";
 import {
@@ -247,6 +248,7 @@ export async function PATCH(
     jogadores_linha_por_time,
     vagas_suplentes,
     confirmar_zerar_sorteio,
+    acao_horario_jogo,
     promover_suplente_antes_prazo,
     credito_cancelamento_ativo,
     mensalidade_ativa,
@@ -412,6 +414,63 @@ export async function PATCH(
     }
   }
 
+  const fuso = atual.fuso || "America/Sao_Paulo";
+  const agoraCron = new Date();
+  const rodadaAntes = calcularRodadaAtual(agoraCron, configAntes, fuso);
+  const rodadaDepois = calcularRodadaAtual(agoraCron, novaConfigBruta, fuso);
+  const antigaDataHoraIso = rodadaAntes.dataHoraJogo.toISOString();
+  const novaDataHoraIso = rodadaDepois.dataHoraJogo.toISOString();
+  const mudouDataHoraJogo =
+    podeDados && antigaDataHoraIso !== novaDataHoraIso;
+
+  let jogoParaMigrarHorario: { id: string; status: string } | null = null;
+  if (mudouDataHoraJogo) {
+    const { data: jogoAnterior } = await db
+      .from("jogos")
+      .select("id, status")
+      .eq("grupo_id", grupoId)
+      .eq("data_hora", antigaDataHoraIso)
+      .in("status", ["agendado", "aberto", "fechado", "sorteado"])
+      .maybeSingle();
+
+    const candidatoJogo =
+      jogoAnterior ??
+      (
+        await db
+          .from("jogos")
+          .select("id, status")
+          .eq("grupo_id", grupoId)
+          .in("status", ["aberto", "fechado", "sorteado"])
+          .order("data_hora", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      ).data;
+
+    if (candidatoJogo) {
+      const { count: qtdInscritos } = await db
+        .from("inscricoes")
+        .select("id", { count: "exact", head: true })
+        .eq("jogo_id", candidatoJogo.id)
+        .eq("situacao", "ativa");
+
+      if ((qtdInscritos ?? 0) > 0) {
+        if (!acao_horario_jogo) {
+          return NextResponse.json(
+            {
+              error: `Existem ${qtdInscritos} jogador(es) cadastrado(s) na lista atual. Deseja manter os jogadores cadastrados no novo horário?`,
+              codigo: "requer_confirmacao_horario_jogo",
+              qtdInscritos,
+            },
+            { status: 409 },
+          );
+        }
+        if (acao_horario_jogo === "manter") {
+          jogoParaMigrarHorario = candidatoJogo;
+        }
+      }
+    }
+  }
+
   const { data: atualizado, error: erroUpdate } = await db
     .from("grupos")
     .update({
@@ -428,6 +487,46 @@ export async function PATCH(
       500,
       "falha_banco",
     );
+  }
+
+  if (jogoParaMigrarHorario) {
+    const { data: colisaoNovaData } = await db
+      .from("jogos")
+      .select("id, status")
+      .eq("grupo_id", grupoId)
+      .eq("data_hora", novaDataHoraIso)
+      .neq("id", jogoParaMigrarHorario.id)
+      .maybeSingle();
+
+    if (colisaoNovaData) {
+      const { count: qtdColisao } = await db
+        .from("inscricoes")
+        .select("id", { count: "exact", head: true })
+        .eq("jogo_id", colisaoNovaData.id)
+        .eq("situacao", "ativa");
+
+      if ((qtdColisao ?? 0) === 0 && colisaoNovaData.status === "agendado") {
+        await db.from("jogos").delete().eq("id", colisaoNovaData.id);
+      }
+    }
+
+    await db
+      .from("jogos")
+      .update({
+        data_hora: novaDataHoraIso,
+        valor: rodadaDepois.valor,
+      })
+      .eq("id", jogoParaMigrarHorario.id);
+
+    await db
+      .from("inscricoes")
+      .update({
+        prazo_pagamento: rodadaDepois.dataHoraPrazoPagamento.toISOString(),
+      })
+      .eq("jogo_id", jogoParaMigrarHorario.id)
+      .eq("situacao", "ativa")
+      .eq("status_pagamento", "pendente")
+      .not("prazo_pagamento", "is", null);
   }
 
   const configDepois = extrairConfigGrupo(atualizado.config);

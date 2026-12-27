@@ -509,3 +509,333 @@ export function validarRegrasHorariosGrupo(params: {
 
   return { valido: erros.length === 0, erros };
 }
+
+export type ReferenciaAjusteHorario =
+  | "dados"
+  | "financeiro"
+  | "lista"
+  | "auto";
+
+export interface CampoHorarioAlterado {
+  campo: CampoHorarioGrupo;
+  label: string;
+  anterior: string;
+  sugerido: string;
+}
+
+export interface ResultadoSugestaoHorarios {
+  precisaAjuste: boolean;
+  impossivelMesmoDia: boolean;
+  mensagemOriginal: string | null;
+  valoresSugeridos: {
+    hora_prazo_pagamento: string;
+    hora_fechamento_lista: string;
+    hora_sorteio: string;
+    hora_jogo: string;
+    hora_fim_jogo: string;
+  };
+  camposAlterados: CampoHorarioAlterado[];
+}
+
+function hhmmParaMinutos(valor?: string | null): number | null {
+  if (!valor) return null;
+  const trimmed = valor.trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed)) return null;
+  const { hora, minuto } = parseHoraMinuto(trimmed, 0, 0);
+  return hora * 60 + minuto;
+}
+
+function minutosParaHhmm(minutos: number): string {
+  const clamped = Math.max(0, Math.min(1439, Math.round(minutos)));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+const LABELS_HORARIO: Record<CampoHorarioGrupo, string> = {
+  hora_prazo_pagamento: "Limite do Pix",
+  hora_fechamento_lista: "Fechamento da lista",
+  hora_sorteio: "Horário do sorteio",
+  hora_jogo: "Horário do jogo",
+  hora_fim_jogo: "Término do jogo",
+};
+
+/**
+ * Quando uma alteração de horário entra em conflito com outra etapa do mesmo dia,
+ * calcula uma sugestão compatível preservando ao máximo os intervalos originais
+ * (`Pix < fechamento <= sorteio < jogo < término`).
+ */
+export function sugerirAjusteHorariosGrupo(params: {
+  aceitaPix: boolean;
+  horaPrazoPagamento?: string | null;
+  horaFechamentoLista?: string | null;
+  horaSorteio?: string | null;
+  horaJogo?: string | null;
+  horaJogoAnterior?: string | null;
+  horaFimJogo?: string | null;
+  horaFimJogoAnterior?: string | null;
+  referencia?: ReferenciaAjusteHorario;
+}): ResultadoSugestaoHorarios {
+  const minSorteioAtual = hhmmParaMinutos(params.horaSorteio) ?? 16 * 60 + 30;
+  const minFechAtual =
+    hhmmParaMinutos(params.horaFechamentoLista) ?? minSorteioAtual;
+  const minPrazoAtual = hhmmParaMinutos(params.horaPrazoPagamento) ?? 16 * 60;
+  const minJogoAtual = hhmmParaMinutos(params.horaJogo);
+  const minFimAtual = hhmmParaMinutos(params.horaFimJogo);
+  const minJogoAnt = hhmmParaMinutos(params.horaJogoAnterior);
+  const minFimAnt = hhmmParaMinutos(params.horaFimJogoAnterior);
+
+  const originais = {
+    hora_prazo_pagamento: minutosParaHhmm(minPrazoAtual),
+    hora_fechamento_lista: minutosParaHhmm(minFechAtual),
+    hora_sorteio: minutosParaHhmm(minSorteioAtual),
+    hora_jogo: minJogoAtual !== null ? minutosParaHhmm(minJogoAtual) : "",
+    hora_fim_jogo: minFimAtual !== null ? minutosParaHhmm(minFimAtual) : "",
+  };
+
+  const validacaoAtual = validarRegrasHorariosGrupo({
+    aceitaPix: params.aceitaPix,
+    horaPrazoPagamento: originais.hora_prazo_pagamento,
+    horaFechamentoLista: originais.hora_fechamento_lista,
+    horaSorteio: originais.hora_sorteio,
+    horaJogo: originais.hora_jogo || null,
+    horaFimJogo: originais.hora_fim_jogo || null,
+  });
+
+  if (validacaoAtual.valido) {
+    return {
+      precisaAjuste: false,
+      impossivelMesmoDia: false,
+      mensagemOriginal: null,
+      valoresSugeridos: originais,
+      camposAlterados: [],
+    };
+  }
+
+  const mensagemOriginal = validacaoAtual.erros[0]?.mensagem ?? null;
+  const referencia = params.referencia ?? "auto";
+  const conflitoComJogo =
+    minJogoAtual !== null &&
+    (minSorteioAtual >= minJogoAtual ||
+      minFechAtual >= minJogoAtual ||
+      (params.aceitaPix && minPrazoAtual >= minJogoAtual) ||
+      (minFimAtual !== null && minFimAtual <= minJogoAtual));
+
+  const modoEfetivo: "dados" | "financeiro" | "lista" =
+    referencia === "auto"
+      ? conflitoComJogo
+        ? "dados"
+        : "lista"
+      : referencia;
+
+  let novoPrazo = minPrazoAtual;
+  let novoFech = minFechAtual;
+  let novoSorteio = minSorteioAtual;
+  let novoJogo = minJogoAtual;
+  let novoFim = minFimAtual;
+
+  if (modoEfetivo === "dados" && novoJogo !== null) {
+    const minParaJogo = params.aceitaPix ? 2 : 1;
+    if (novoJogo < minParaJogo) {
+      return {
+        precisaAjuste: true,
+        impossivelMesmoDia: true,
+        mensagemOriginal,
+        valoresSugeridos: originais,
+        camposAlterados: [],
+      };
+    }
+
+    const gapJogoSorteio =
+      minJogoAnt !== null && minJogoAnt > minSorteioAtual
+        ? minJogoAnt - minSorteioAtual
+        : 150;
+    const gapSorteioFech =
+      minFechAtual <= minSorteioAtual ? minSorteioAtual - minFechAtual : 0;
+    const gapFechPrazo =
+      params.aceitaPix && minPrazoAtual < minFechAtual
+        ? minFechAtual - minPrazoAtual
+        : 30;
+
+    if (
+      novoSorteio >= novoJogo ||
+      (params.aceitaPix && novoSorteio < 1)
+    ) {
+      const pisoSorteio = params.aceitaPix ? 1 : 0;
+      const gapEfetivo =
+        novoJogo - gapJogoSorteio >= pisoSorteio
+          ? gapJogoSorteio
+          : Math.max(1, Math.floor(novoJogo / 2));
+      novoSorteio = Math.max(
+        pisoSorteio,
+        Math.min(novoJogo - 1, novoJogo - gapEfetivo),
+      );
+    }
+
+    if (
+      novoFech > novoSorteio ||
+      novoFech >= novoJogo ||
+      (params.aceitaPix && novoFech < 1)
+    ) {
+      const pisoFech = params.aceitaPix ? 1 : 0;
+      const candidato = novoSorteio - gapSorteioFech;
+      novoFech = Math.max(pisoFech, Math.min(novoSorteio, candidato));
+    }
+
+    if (params.aceitaPix && (novoPrazo >= novoFech || novoPrazo >= novoJogo)) {
+      const candidato = novoFech - gapFechPrazo;
+      novoPrazo =
+        candidato >= 0
+          ? Math.min(novoFech - 1, candidato)
+          : Math.max(0, Math.floor(novoFech / 2));
+    }
+
+    if (novoFim !== null && novoFim <= novoJogo) {
+      const duracaoAnt =
+        minFimAnt !== null && minJogoAnt !== null && minFimAnt > minJogoAnt
+          ? minFimAnt - minJogoAnt
+          : 120;
+      const fimCalculado = novoJogo + duracaoAnt;
+      novoFim = fimCalculado <= 1439 ? fimCalculado : null;
+    }
+  } else if (modoEfetivo === "financeiro") {
+    const maxPrazo = novoJogo !== null ? 1437 : 1438;
+    if (params.aceitaPix && novoPrazo > maxPrazo) {
+      return {
+        precisaAjuste: true,
+        impossivelMesmoDia: true,
+        mensagemOriginal,
+        valoresSugeridos: originais,
+        camposAlterados: [],
+      };
+    }
+
+    if (params.aceitaPix && novoFech <= novoPrazo) {
+      const maxFech = novoJogo !== null ? 1438 : 1439;
+      const gap = minFechAtual > minPrazoAtual ? minFechAtual - minPrazoAtual : 30;
+      novoFech = Math.min(maxFech, novoPrazo + Math.max(1, gap));
+    }
+    if (novoSorteio < novoFech) {
+      novoSorteio = novoFech;
+    }
+    if (novoJogo !== null && novoJogo <= novoSorteio) {
+      const gap =
+        minJogoAnt !== null && minJogoAnt > minSorteioAtual
+          ? minJogoAnt - minSorteioAtual
+          : 150;
+      novoJogo = Math.min(1439, Math.max(novoSorteio + 1, novoSorteio + gap));
+    }
+    if (novoFim !== null && novoJogo !== null && novoFim <= novoJogo) {
+      const duracaoAnt =
+        minFimAnt !== null && minJogoAnt !== null && minFimAnt > minJogoAnt
+          ? minFimAnt - minJogoAnt
+          : 120;
+      const fimCalculado = novoJogo + duracaoAnt;
+      novoFim = fimCalculado <= 1439 ? fimCalculado : null;
+    }
+  } else {
+    // modoEfetivo === "lista": ajusta fechamento/Pix/jogo para respeitar o horário editado
+    if (novoFech > novoSorteio) {
+      novoFech = novoSorteio;
+    }
+    if (params.aceitaPix && novoFech < 1) {
+      if (novoJogo !== null && novoJogo < 2) {
+        return {
+          precisaAjuste: true,
+          impossivelMesmoDia: true,
+          mensagemOriginal,
+          valoresSugeridos: originais,
+          camposAlterados: [],
+        };
+      }
+      novoFech = 1;
+      if (novoSorteio < 1) novoSorteio = 1;
+    }
+    if (params.aceitaPix && novoPrazo >= novoFech) {
+      const gap = minFechAtual > minPrazoAtual ? minFechAtual - minPrazoAtual : 30;
+      const candidato = novoFech - gap;
+      novoPrazo =
+        candidato >= 0
+          ? Math.min(novoFech - 1, candidato)
+          : Math.max(0, Math.floor(novoFech / 2));
+    }
+    if (novoJogo !== null && novoSorteio >= novoJogo) {
+      if (novoSorteio >= 1439) {
+        return {
+          precisaAjuste: true,
+          impossivelMesmoDia: true,
+          mensagemOriginal,
+          valoresSugeridos: originais,
+          camposAlterados: [],
+        };
+      }
+      const gap =
+        minJogoAnt !== null && minJogoAnt > minSorteioAtual
+          ? minJogoAnt - minSorteioAtual
+          : 150;
+      novoJogo = Math.min(1439, Math.max(novoSorteio + 1, novoSorteio + gap));
+      if (novoFim !== null && novoFim <= novoJogo) {
+        const duracaoAnt =
+          minFimAnt !== null && minJogoAnt !== null && minFimAnt > minJogoAnt
+            ? minFimAnt - minJogoAnt
+            : 120;
+        const fimCalculado = novoJogo + duracaoAnt;
+        novoFim = fimCalculado <= 1439 ? fimCalculado : null;
+      }
+    }
+  }
+
+  const valoresSugeridos = {
+    hora_prazo_pagamento: minutosParaHhmm(novoPrazo),
+    hora_fechamento_lista: minutosParaHhmm(novoFech),
+    hora_sorteio: minutosParaHhmm(novoSorteio),
+    hora_jogo: novoJogo !== null ? minutosParaHhmm(novoJogo) : "",
+    hora_fim_jogo: novoFim !== null ? minutosParaHhmm(novoFim) : "",
+  };
+
+  const checkFinal = validarRegrasHorariosGrupo({
+    aceitaPix: params.aceitaPix,
+    horaPrazoPagamento: valoresSugeridos.hora_prazo_pagamento,
+    horaFechamentoLista: valoresSugeridos.hora_fechamento_lista,
+    horaSorteio: valoresSugeridos.hora_sorteio,
+    horaJogo: valoresSugeridos.hora_jogo || null,
+    horaFimJogo: valoresSugeridos.hora_fim_jogo || null,
+  });
+
+  if (!checkFinal.valido) {
+    return {
+      precisaAjuste: true,
+      impossivelMesmoDia: true,
+      mensagemOriginal,
+      valoresSugeridos: originais,
+      camposAlterados: [],
+    };
+  }
+
+  const ordemCampos: CampoHorarioGrupo[] = [
+    "hora_prazo_pagamento",
+    "hora_fechamento_lista",
+    "hora_sorteio",
+    "hora_jogo",
+    "hora_fim_jogo",
+  ];
+  const camposAlterados: CampoHorarioAlterado[] = [];
+  for (const campo of ordemCampos) {
+    if (originais[campo] !== valoresSugeridos[campo]) {
+      camposAlterados.push({
+        campo,
+        label: LABELS_HORARIO[campo],
+        anterior: originais[campo],
+        sugerido: valoresSugeridos[campo],
+      });
+    }
+  }
+
+  return {
+    precisaAjuste: true,
+    impossivelMesmoDia: false,
+    mensagemOriginal,
+    valoresSugeridos,
+    camposAlterados,
+  };
+}

@@ -19,7 +19,11 @@ import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
-import { validarRegrasHorariosGrupo } from "@/src/domain/cronograma";
+import {
+  sugerirAjusteHorariosGrupo,
+  validarRegrasHorariosGrupo,
+  type CampoHorarioGrupo,
+} from "@/src/domain/cronograma";
 import {
   LEMBRETE_VAGAS_CONFIG_PADRAO,
   type LembreteVagasConfig,
@@ -69,6 +73,26 @@ type SecaoConfig =
   | "lista"
   | "bot"
   | "permissoes";
+
+interface HorariosConfigSnapshot {
+  hora_prazo_pagamento: string;
+  hora_fechamento_lista: string;
+  hora_sorteio: string;
+  hora_jogo: string;
+  hora_fim_jogo: string;
+}
+
+interface ModalAjusteHorariosState {
+  titulo: string;
+  descricao: string;
+  camposEditaveis: Array<{
+    campo: CampoHorarioGrupo;
+    label: string;
+    anterior: string;
+  }>;
+  valores: HorariosConfigSnapshot;
+  fechamentoVinculadoAoSorteio: boolean;
+}
 
 function resolverSecaoInicial(param: string | null): SecaoConfig | null {
   if (param === "dados" || param === "geral") return "dados";
@@ -160,6 +184,17 @@ export function ConfiguracoesGrupoClient() {
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
   const [partidaEmAndamento, setPartidaEmAndamento] = useState(false);
   const [confirmarZerarSorteioMsg, setConfirmarZerarSorteioMsg] = useState<string | null>(null);
+  const [confirmarHorarioJogoMsg, setConfirmarHorarioJogoMsg] = useState<string | null>(null);
+  const [confirmouZerarNaSessao, setConfirmouZerarNaSessao] = useState(false);
+  const [horariosIniciais, setHorariosIniciais] = useState<HorariosConfigSnapshot>({
+    hora_prazo_pagamento: "16:00",
+    hora_fechamento_lista: "16:30",
+    hora_sorteio: "16:30",
+    hora_jogo: "",
+    hora_fim_jogo: "",
+  });
+  const [modalAjusteHorarios, setModalAjusteHorarios] =
+    useState<ModalAjusteHorariosState | null>(null);
 
   const { setVoltarOverride } = useGestaoVoltarOverride();
   const carregandoConfig = Boolean(grupoId) && grupoCarregadoId !== grupoId;
@@ -268,6 +303,14 @@ export function ConfiguracoesGrupoClient() {
           jogadores_linha_por_time: g.config?.jogadores_linha_por_time ?? 4,
           vagas_suplentes: g.config?.vagas_suplentes ?? 5,
         });
+        setHorariosIniciais({
+          hora_prazo_pagamento: g.config?.hora_prazo_pagamento ?? "16:00",
+          hora_fechamento_lista:
+            g.config?.hora_fechamento_lista ?? g.config?.hora_sorteio ?? "16:30",
+          hora_sorteio: g.config?.hora_sorteio ?? "16:30",
+          hora_jogo: g.config?.hora_jogo ?? "",
+          hora_fim_jogo: g.config?.hora_fim_jogo ?? "",
+        });
         setPodeEditar(Boolean(data.permissoes?.podeEditar));
         setPodeEditarDados(
           data.permissoes?.podeEditarDados ?? Boolean(data.permissoes?.podeEditar),
@@ -342,21 +385,80 @@ export function ConfiguracoesGrupoClient() {
     };
   }, [grupoId]);
 
-  async function salvarConfigGrupo(confirmarZerarSorteio = false) {
+  async function salvarConfigGrupo(
+    confirmarZerarSorteio = false,
+    acaoHorarioJogo?: "manter" | "nova_lista",
+    overrideHorarios?: HorariosConfigSnapshot,
+  ) {
     if (!grupoId || !podeEditar) return;
 
+    const dadosParaSalvar: GrupoFormValores = overrideHorarios
+      ? { ...form, ...overrideHorarios }
+      : form;
+    const aceitaPixAtual =
+      Boolean(dadosParaSalvar.mp_pix_ativo) ||
+      (dadosParaSalvar.formas_pagamento_aceitas ?? ["pix"]).includes("pix");
+
     const validacaoHorarios = validarRegrasHorariosGrupo({
-      aceitaPix:
-        Boolean(form.mp_pix_ativo) ||
-        (form.formas_pagamento_aceitas ?? ["pix"]).includes("pix"),
-      horaPrazoPagamento: form.hora_prazo_pagamento,
-      horaFechamentoLista: form.hora_fechamento_lista,
-      horaSorteio: form.hora_sorteio,
-      horaJogo: form.hora_jogo,
-      horaFimJogo: form.hora_fim_jogo,
+      aceitaPix: aceitaPixAtual,
+      horaPrazoPagamento: dadosParaSalvar.hora_prazo_pagamento,
+      horaFechamentoLista: dadosParaSalvar.hora_fechamento_lista,
+      horaSorteio: dadosParaSalvar.hora_sorteio,
+      horaJogo: dadosParaSalvar.hora_jogo,
+      horaFimJogo: dadosParaSalvar.hora_fim_jogo,
     });
     if (!validacaoHorarios.valido) {
-      const msg = validacaoHorarios.erros[0]?.mensagem ?? "Conflito nos horários configurados.";
+      if (!overrideHorarios) {
+        const referencia =
+          secaoEfetiva === "dados" ||
+          secaoEfetiva === "financeiro" ||
+          secaoEfetiva === "lista"
+            ? secaoEfetiva
+            : "auto";
+        const sugestao = sugerirAjusteHorariosGrupo({
+          aceitaPix: aceitaPixAtual,
+          horaPrazoPagamento: dadosParaSalvar.hora_prazo_pagamento,
+          horaFechamentoLista: dadosParaSalvar.hora_fechamento_lista,
+          horaSorteio: dadosParaSalvar.hora_sorteio,
+          horaJogo: dadosParaSalvar.hora_jogo,
+          horaJogoAnterior: horariosIniciais.hora_jogo,
+          horaFimJogo: dadosParaSalvar.hora_fim_jogo,
+          horaFimJogoAnterior: horariosIniciais.hora_fim_jogo,
+          referencia,
+        });
+        if (
+          sugestao.precisaAjuste &&
+          !sugestao.impossivelMesmoDia &&
+          sugestao.camposAlterados.length > 0
+        ) {
+          const fechAtual =
+            dadosParaSalvar.hora_fechamento_lista ||
+            dadosParaSalvar.hora_sorteio ||
+            "16:30";
+          const sortAtual = dadosParaSalvar.hora_sorteio || "16:30";
+          setErro(null);
+          setToastMsg(null);
+          setModalAjusteHorarios({
+            titulo: "Ajustar horários juntos?",
+            descricao:
+              referencia === "dados" && dadosParaSalvar.hora_jogo
+                ? `O horário do jogo (${dadosParaSalvar.hora_jogo}) entrou em conflito com etapas já configuradas. Deseja ajustar esses horários simultaneamente para salvar?`
+                : `${sugestao.mensagemOriginal ?? "Os horários configurados entraram em conflito."} Deseja ajustar esses horários simultaneamente para salvar?`,
+            camposEditaveis: sugestao.camposAlterados.map((c) => ({
+              campo: c.campo,
+              label: c.label,
+              anterior: c.anterior,
+            })),
+            valores: sugestao.valoresSugeridos,
+            fechamentoVinculadoAoSorteio: fechAtual === sortAtual,
+          });
+          return;
+        }
+      }
+
+      const msg =
+        validacaoHorarios.erros[0]?.mensagem ??
+        "Conflito nos horários configurados.";
       setErro(msg);
       setToastTipo("erro");
       setToastMsg(msg);
@@ -391,8 +493,9 @@ export function ConfiguracoesGrupoClient() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form,
+          ...dadosParaSalvar,
           confirmar_zerar_sorteio: confirmarZerarSorteio,
+          ...(acaoHorarioJogo ? { acao_horario_jogo: acaoHorarioJogo } : {}),
           convidados_ativo: convidadosAtivo,
           convidados_limite_por_membro: convidadosLimite,
           promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,
@@ -415,6 +518,13 @@ export function ConfiguracoesGrupoClient() {
         );
         return;
       }
+      if (res.status === 409 && data.codigo === "requer_confirmacao_horario_jogo") {
+        setConfirmarHorarioJogoMsg(
+          data.error ||
+            "Existem jogadores cadastrados na lista atual. Deseja manter os jogadores no novo horário?",
+        );
+        return;
+      }
       if (!res.ok) {
         const msgErro =
           data.error || data.erro || "Não foi possível salvar os dados do grupo.";
@@ -424,6 +534,8 @@ export function ConfiguracoesGrupoClient() {
         return;
       }
       setConfirmarZerarSorteioMsg(null);
+      setConfirmarHorarioJogoMsg(null);
+      setConfirmouZerarNaSessao(false);
 
       setWhatsappVariantes(
         data.grupo?.config?.whatsapp_mensagens_variantes ??
@@ -448,6 +560,27 @@ export function ConfiguracoesGrupoClient() {
           ? data.avisoPartidaEmAndamento
           : null;
       setPartidaEmAndamento(Boolean(data.partidaEmAndamento));
+      setHorariosIniciais({
+        hora_prazo_pagamento:
+          data.grupo?.config?.hora_prazo_pagamento ??
+          dadosParaSalvar.hora_prazo_pagamento ??
+          "16:00",
+        hora_fechamento_lista:
+          data.grupo?.config?.hora_fechamento_lista ??
+          data.grupo?.config?.hora_sorteio ??
+          dadosParaSalvar.hora_fechamento_lista ??
+          "16:30",
+        hora_sorteio:
+          data.grupo?.config?.hora_sorteio ??
+          dadosParaSalvar.hora_sorteio ??
+          "16:30",
+        hora_jogo:
+          data.grupo?.config?.hora_jogo ?? dadosParaSalvar.hora_jogo ?? "",
+        hora_fim_jogo:
+          data.grupo?.config?.hora_fim_jogo ??
+          dadosParaSalvar.hora_fim_jogo ??
+          "",
+      });
       if (data.grupo?.config?.regra_empate) {
         setForm((prev) => ({
           ...prev,
@@ -773,6 +906,7 @@ export function ConfiguracoesGrupoClient() {
                       disabled={salvando}
                       idPrefixo="gestao-config-dados"
                       secao="dados"
+                      suportaAjusteSimultaneo
                     />
 
                     <button
@@ -794,6 +928,7 @@ export function ConfiguracoesGrupoClient() {
                       idPrefixo="gestao-config-financeiro"
                       secao="financeiro"
                       mpPixAtivo={Boolean(form.mp_pix_ativo)}
+                      suportaAjusteSimultaneo
                       mercadoPagoSlot={
                         <MercadoPagoConfigCard
                           grupoId={grupoId}
@@ -865,6 +1000,7 @@ export function ConfiguracoesGrupoClient() {
                         podeEditarLista={podeEditarLista}
                         podeEditarPartida={podeEditarPartida}
                         partidaEmAndamento={partidaEmAndamento}
+                        suportaAjusteSimultaneo
                         suplentesSlot={
                           podeEditarLista || podeConfigurarConvidados
                             ? (() => {
@@ -1076,9 +1212,182 @@ export function ConfiguracoesGrupoClient() {
         processando={salvando}
         onCancelar={() => setConfirmarZerarSorteioMsg(null)}
         onConfirmar={() => {
+          setConfirmouZerarNaSessao(true);
           void salvarConfigGrupo(true);
         }}
       />
+      {confirmarHorarioJogoMsg !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-confirmar-horario-jogo"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xl dark:border-[#1e3a6e] dark:bg-[#0a1938]">
+            <div>
+              <h3
+                id="titulo-confirmar-horario-jogo"
+                className="text-base font-extrabold text-[#1a1a2e] dark:text-white"
+              >
+                Manter jogadores cadastrados?
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#5a6270] dark:text-[#c5d5e9]">
+                {confirmarHorarioJogoMsg}
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={() => setConfirmarHorarioJogoMsg(null)}
+                className="inline-flex min-h-10 items-center rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-bold text-[#475569] hover:bg-[#f8fafc] dark:border-white/15 dark:bg-white/10 dark:text-[#dbeafe]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={() =>
+                  void salvarConfigGrupo(confirmouZerarNaSessao, "nova_lista")
+                }
+                className="inline-flex min-h-10 items-center rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs font-bold text-[#1a1a2e] hover:bg-[#f8fafc] dark:border-white/15 dark:bg-white/10 dark:text-white"
+              >
+                Iniciar nova lista
+              </button>
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={() =>
+                  void salvarConfigGrupo(confirmouZerarNaSessao, "manter")
+                }
+                className="inline-flex min-h-10 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0052bd]"
+              >
+                {salvando ? "Salvando..." : "Sim, manter jogadores"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {(() => {
+        if (!modalAjusteHorarios) return null;
+        const aceitaPixModal =
+          Boolean(form.mp_pix_ativo) ||
+          (form.formas_pagamento_aceitas ?? ["pix"]).includes("pix");
+        const validacaoModal = validarRegrasHorariosGrupo({
+          aceitaPix: aceitaPixModal,
+          horaPrazoPagamento: modalAjusteHorarios.valores.hora_prazo_pagamento,
+          horaFechamentoLista: modalAjusteHorarios.valores.hora_fechamento_lista,
+          horaSorteio: modalAjusteHorarios.valores.hora_sorteio,
+          horaJogo: modalAjusteHorarios.valores.hora_jogo || null,
+          horaFimJogo: modalAjusteHorarios.valores.hora_fim_jogo || null,
+        });
+
+        function atualizarCampoModal(campo: CampoHorarioGrupo, valor: string) {
+          setModalAjusteHorarios((prev) => {
+            if (!prev) return null;
+            const proximos = { ...prev.valores, [campo]: valor };
+            let vinculado = prev.fechamentoVinculadoAoSorteio;
+            if (campo === "hora_fechamento_lista") {
+              vinculado = valor === proximos.hora_sorteio;
+            } else if (
+              campo === "hora_sorteio" &&
+              valor &&
+              (vinculado || proximos.hora_fechamento_lista > valor)
+            ) {
+              proximos.hora_fechamento_lista = valor;
+            }
+            return {
+              ...prev,
+              valores: proximos,
+              fechamentoVinculadoAoSorteio: vinculado,
+            };
+          });
+        }
+
+        return (
+          <ConfirmDialog
+            aberto
+            titulo={modalAjusteHorarios.titulo}
+            descricao={modalAjusteHorarios.descricao}
+            labelConfirmar="Sim, ajustar e salvar"
+            variante="primario"
+            processando={salvando}
+            desabilitarConfirmar={!validacaoModal.valido}
+            onCancelar={() => setModalAjusteHorarios(null)}
+            onConfirmar={() => {
+              const horariosConfirmados = modalAjusteHorarios.valores;
+              setModalAjusteHorarios(null);
+              setForm((prev) => ({
+                ...prev,
+                ...horariosConfirmados,
+              }));
+              void salvarConfigGrupo(false, undefined, horariosConfirmados);
+            }}
+          >
+            <div className="space-y-2.5">
+              {modalAjusteHorarios.camposEditaveis.map((item) => (
+                <div
+                  key={item.campo}
+                  className="flex flex-col gap-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 dark:border-[#1e3a6e] dark:bg-[#08183a]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`modal-ajuste-${item.campo}`}
+                      className="text-xs font-bold text-[#1a1a2e] dark:text-[#f1f5f9]"
+                    >
+                      {item.label}
+                    </label>
+                    <span className="rounded-md bg-[#e2e8f0] px-2 py-0.5 text-[11px] font-semibold text-[#475569] dark:bg-[#163061] dark:text-[#cbd5e1]">
+                      Antes: {item.anterior || "Padrão (+2h)"}
+                    </span>
+                  </div>
+                  <input
+                    id={`modal-ajuste-${item.campo}`}
+                    type="time"
+                    disabled={salvando}
+                    value={modalAjusteHorarios.valores[item.campo]}
+                    onChange={(e) =>
+                      atualizarCampoModal(item.campo, e.target.value)
+                    }
+                    className="h-11 w-full appearance-none rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-sm font-semibold text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:ring-2 focus:ring-[#0066e6]/20 dark:border-[#274884] dark:bg-[#0d1e3d] dark:text-white"
+                  />
+                  {item.campo === "hora_fim_jogo" &&
+                    modalAjusteHorarios.valores.hora_fim_jogo === "" && (
+                      <p className="text-[11px] text-[#475569] dark:text-[#94a3b8]">
+                        Sem horário fixo: usa automaticamente +2h após o início.
+                      </p>
+                    )}
+                </div>
+              ))}
+
+              <div className="rounded-xl border border-[#e2e8f0] bg-[#f1f5f9]/70 px-3 py-2 text-xs text-[#475569] dark:border-[#1e3a6e] dark:bg-[#081633] dark:text-[#cbd5e1]">
+                <span className="font-semibold text-[#1a1a2e] dark:text-white">
+                  Nova ordem:
+                </span>{" "}
+                {aceitaPixModal && (
+                  <>
+                    Pix <strong>{modalAjusteHorarios.valores.hora_prazo_pagamento}</strong>
+                    {" → "}
+                  </>
+                )}
+                Lista <strong>{modalAjusteHorarios.valores.hora_fechamento_lista}</strong>
+                {" → "}Sorteio <strong>{modalAjusteHorarios.valores.hora_sorteio}</strong>
+                {modalAjusteHorarios.valores.hora_jogo && (
+                  <>
+                    {" → "}Jogo <strong>{modalAjusteHorarios.valores.hora_jogo}</strong>
+                  </>
+                )}
+              </div>
+
+              {!validacaoModal.valido && (
+                <p className="text-xs font-semibold text-red-600 dark:text-red-300">
+                  {validacaoModal.erros[0]?.mensagem}
+                </p>
+              )}
+            </div>
+          </ConfirmDialog>
+        );
+      })()}
     </div>
   );
 }

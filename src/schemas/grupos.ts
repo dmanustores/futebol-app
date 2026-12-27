@@ -664,6 +664,7 @@ export const atualizarGrupoConfigSchema = camposConfigGrupoSchema
       .min(2, "O nome do grupo deve ter pelo menos 2 caracteres.")
       .max(100, "O nome do grupo deve ter no máximo 100 caracteres."),
     confirmar_zerar_sorteio: z.boolean().optional().default(false),
+    acao_horario_jogo: z.enum(["manter", "nova_lista"]).optional(),
   })
   .superRefine(aplicarValidacaoHorarios);
 

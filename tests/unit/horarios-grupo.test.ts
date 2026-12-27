@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   extrairConfigCronograma,
+  sugerirAjusteHorariosGrupo,
   validarRegrasHorariosGrupo,
 } from "../../src/domain/cronograma.ts";
 
@@ -131,5 +132,168 @@ describe("Validação cruzada de horários do grupo (Pix, Fechamento, Sorteio e 
     });
     assert.equal(invalido.valido, false);
     assert.ok(invalido.erros.some((e) => e.campo === "hora_fim_jogo"));
+  });
+});
+
+describe("Sugestão automática para ajuste simultâneo de horários conflitantes", () => {
+  it("não sugere ajuste quando os horários já são válidos", () => {
+    const res = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "19:00",
+      horaJogoAnterior: "19:00",
+      referencia: "dados",
+    });
+    assert.equal(res.precisaAjuste, false);
+    assert.equal(res.impossivelMesmoDia, false);
+    assert.equal(res.camposAlterados.length, 0);
+  });
+
+  it("ajusta sorteio, fechamento e limite do Pix mantendo os intervalos ao antecipar o jogo (19:00 → 15:00)", () => {
+    const res = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "15:00",
+      horaJogoAnterior: "19:00",
+      referencia: "dados",
+    });
+    assert.equal(res.precisaAjuste, true);
+    assert.equal(res.impossivelMesmoDia, false);
+    assert.deepEqual(res.valoresSugeridos, {
+      hora_prazo_pagamento: "12:00",
+      hora_fechamento_lista: "12:30",
+      hora_sorteio: "12:30",
+      hora_jogo: "15:00",
+      hora_fim_jogo: "",
+    });
+    assert.deepEqual(
+      res.camposAlterados.map((c) => c.campo),
+      ["hora_prazo_pagamento", "hora_fechamento_lista", "hora_sorteio"],
+    );
+  });
+
+  it("não inclui limite do Pix quando Pix está desativado", () => {
+    const res = sugerirAjusteHorariosGrupo({
+      aceitaPix: false,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "15:00",
+      horaJogoAnterior: "19:00",
+      referencia: "dados",
+    });
+    assert.equal(res.precisaAjuste, true);
+    assert.equal(res.valoresSugeridos.hora_sorteio, "12:30");
+    assert.equal(res.valoresSugeridos.hora_fechamento_lista, "12:30");
+    assert.ok(
+      !res.camposAlterados.some((c) => c.campo === "hora_prazo_pagamento"),
+    );
+  });
+
+  it("ajusta corretamente para jogos de madrugada sem ultrapassar 00:00 e bloqueia apenas 00:00", () => {
+    const madrugada = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "01:30",
+      horaJogoAnterior: "19:00",
+      referencia: "dados",
+    });
+    assert.equal(madrugada.impossivelMesmoDia, false);
+    const check = validarRegrasHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: madrugada.valoresSugeridos.hora_prazo_pagamento,
+      horaFechamentoLista: madrugada.valoresSugeridos.hora_fechamento_lista,
+      horaSorteio: madrugada.valoresSugeridos.hora_sorteio,
+      horaJogo: madrugada.valoresSugeridos.hora_jogo,
+    });
+    assert.equal(check.valido, true);
+
+    const meiaNoite = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "00:00",
+      referencia: "dados",
+    });
+    assert.equal(meiaNoite.precisaAjuste, true);
+    assert.equal(meiaNoite.impossivelMesmoDia, true);
+  });
+
+  it("ajusta hora_fim_jogo quando término explícito fica menor ou igual ao novo início", () => {
+    const res = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "21:30",
+      horaJogoAnterior: "19:00",
+      horaFimJogo: "21:00",
+      horaFimJogoAnterior: "21:00",
+      referencia: "dados",
+    });
+    assert.equal(res.precisaAjuste, true);
+    assert.equal(res.impossivelMesmoDia, false);
+    assert.equal(res.valoresSugeridos.hora_fim_jogo, "23:30");
+
+    const viraDia = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "23:00",
+      horaJogoAnterior: "19:00",
+      horaFimJogo: "21:00",
+      horaFimJogoAnterior: "21:00",
+      referencia: "dados",
+    });
+    assert.equal(viraDia.impossivelMesmoDia, false);
+    assert.equal(viraDia.valoresSugeridos.hora_fim_jogo, "");
+  });
+
+  it("ajusta limites dependentes ao editar na seção de lista ou financeiro", () => {
+    const listaAntecipada = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "16:00",
+      horaFechamentoLista: "15:00",
+      horaSorteio: "15:00",
+      horaJogo: "19:00",
+      referencia: "lista",
+    });
+    assert.equal(listaAntecipada.impossivelMesmoDia, false);
+    assert.equal(listaAntecipada.valoresSugeridos.hora_prazo_pagamento, "14:30");
+
+    const pixAdiado = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "17:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "19:00",
+      referencia: "financeiro",
+    });
+    assert.equal(pixAdiado.impossivelMesmoDia, false);
+    assert.equal(pixAdiado.valoresSugeridos.hora_fechamento_lista, "17:30");
+    assert.equal(pixAdiado.valoresSugeridos.hora_sorteio, "17:30");
+    assert.equal(pixAdiado.valoresSugeridos.hora_jogo, "19:00");
+
+    const pixAposJogo = sugerirAjusteHorariosGrupo({
+      aceitaPix: true,
+      horaPrazoPagamento: "19:00",
+      horaFechamentoLista: "16:30",
+      horaSorteio: "16:30",
+      horaJogo: "19:00",
+      horaJogoAnterior: "19:00",
+      referencia: "financeiro",
+    });
+    assert.equal(pixAposJogo.impossivelMesmoDia, false);
+    assert.equal(pixAposJogo.valoresSugeridos.hora_fechamento_lista, "19:30");
+    assert.equal(pixAposJogo.valoresSugeridos.hora_sorteio, "19:30");
+    assert.equal(pixAposJogo.valoresSugeridos.hora_jogo, "22:00");
   });
 });

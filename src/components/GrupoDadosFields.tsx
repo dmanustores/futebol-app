@@ -4,7 +4,10 @@ import { useState, type ReactNode } from "react";
 import { MapPin } from "lucide-react";
 import { AcordeaoConfig } from "@/src/components/AcordeaoConfig";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
-import { validarRegrasHorariosGrupo } from "@/src/domain/cronograma";
+import {
+  sugerirAjusteHorariosGrupo,
+  validarRegrasHorariosGrupo,
+} from "@/src/domain/cronograma";
 import {
   DIAS_SEMANA,
   FORMAS_PAGAMENTO_ORDEM,
@@ -130,6 +133,7 @@ interface GrupoDadosFieldsProps {
   podeEditarLista?: boolean;
   podeEditarPartida?: boolean;
   partidaEmAndamento?: boolean;
+  suportaAjusteSimultaneo?: boolean;
 }
 
 export function GrupoDadosFields({
@@ -144,6 +148,7 @@ export function GrupoDadosFields({
   podeEditarLista = true,
   podeEditarPartida = true,
   partidaEmAndamento = false,
+  suportaAjusteSimultaneo = false,
 }: GrupoDadosFieldsProps) {
   const [mapaAberto, setMapaAberto] = useState(false);
   const [acordeoes, setAcordeoes] = useState<Record<string, boolean>>({});
@@ -205,6 +210,31 @@ export function GrupoDadosFields({
       | "hora_jogo"
       | "hora_fim_jogo",
   ) => validacaoHorarios.erros.find((e) => e.campo === campo)?.mensagem ?? null;
+
+  const sugestaoHorarios =
+    suportaAjusteSimultaneo && !validacaoHorarios.valido
+      ? sugerirAjusteHorariosGrupo({
+          aceitaPix,
+          horaPrazoPagamento: valores.hora_prazo_pagamento,
+          horaFechamentoLista: valores.hora_fechamento_lista,
+          horaSorteio: valores.hora_sorteio,
+          horaJogo: valores.hora_jogo,
+          horaFimJogo: valores.hora_fim_jogo,
+          referencia:
+            secao === "dados" || secao === "financeiro" || secao === "lista"
+              ? secao
+              : "auto",
+        })
+      : null;
+  const ajusteSimultaneoDisponivel = Boolean(
+    sugestaoHorarios &&
+      sugestaoHorarios.precisaAjuste &&
+      !sugestaoHorarios.impossivelMesmoDia &&
+      sugestaoHorarios.camposAlterados.length > 0,
+  );
+  const textoAvisoAjusteSimultaneo = ajusteSimultaneoDisponivel
+    ? `Conflito com ${sugestaoHorarios!.camposAlterados.map((c) => c.label.toLowerCase()).join(", ")}. Ao salvar, você poderá ajustar os horários juntos.`
+    : null;
 
   const formasSelecionadas =
     valores.formas_pagamento_aceitas &&
@@ -292,9 +322,15 @@ export function GrupoDadosFields({
           }`}
         />
         {!validacaoHorarios.valido && (
-          <p className="mt-1 text-xs font-semibold text-red-600">
-            {validacaoHorarios.erros[0]?.mensagem}
-          </p>
+          textoAvisoAjusteSimultaneo ? (
+            <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+              {textoAvisoAjusteSimultaneo}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs font-semibold text-red-600">
+              {validacaoHorarios.erros[0]?.mensagem}
+            </p>
+          )
         )}
       </div>
 
@@ -318,9 +354,15 @@ export function GrupoDadosFields({
           }`}
         />
         {erroCampo("hora_fim_jogo") ? (
-          <p className="mt-1 text-xs font-semibold text-red-600">
-            {erroCampo("hora_fim_jogo")}
-          </p>
+          textoAvisoAjusteSimultaneo ? (
+            <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+              {textoAvisoAjusteSimultaneo}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs font-semibold text-red-600">
+              {erroCampo("hora_fim_jogo")}
+            </p>
+          )
         ) : (
           <p className="mt-1 text-xs text-[#5a6270]">
             Padrão: 2h após o início. Evita que o dia encerre automaticamente
@@ -603,9 +645,15 @@ export function GrupoDadosFields({
               }`}
             />
             {erroPix ? (
-              <p className="mt-1 text-xs font-semibold text-red-600">
-                {erroPix}
-              </p>
+              textoAvisoAjusteSimultaneo ? (
+                <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                  {textoAvisoAjusteSimultaneo}
+                </p>
+              ) : (
+                <p className="mt-1 text-xs font-semibold text-red-600">
+                  {erroPix}
+                </p>
+              )
             ) : (
               <p className="mt-1 text-xs text-[#5a6270]">
                 Padrão: <strong>16:00</strong>. Titulares com Pix pendente
@@ -799,9 +847,15 @@ export function GrupoDadosFields({
             automaticamente para novas inscrições.
           </p>
           {erroCampo("hora_fechamento_lista") && (
-            <p className="mt-1 text-xs font-semibold text-red-600">
-              {erroCampo("hora_fechamento_lista")}
-            </p>
+            textoAvisoAjusteSimultaneo ? (
+              <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                {textoAvisoAjusteSimultaneo}
+              </p>
+            ) : (
+              <p className="mt-1 text-xs font-semibold text-red-600">
+                {erroCampo("hora_fechamento_lista")}
+              </p>
+            )
           )}
         </div>
 
@@ -832,9 +886,15 @@ export function GrupoDadosFields({
             FISCAL.
           </p>
           {erroCampo("hora_sorteio") && (
-            <p className="mt-1 text-xs font-semibold text-red-600">
-              {erroCampo("hora_sorteio")}
-            </p>
+            textoAvisoAjusteSimultaneo ? (
+              <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                {textoAvisoAjusteSimultaneo}
+              </p>
+            ) : (
+              <p className="mt-1 text-xs font-semibold text-red-600">
+                {erroCampo("hora_sorteio")}
+              </p>
+            )
           )}
         </div>
       </div>
