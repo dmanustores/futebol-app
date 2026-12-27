@@ -780,7 +780,10 @@ export function AppNav({
             )}
 
             <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 min-[360px]:gap-2.5">
-              {itensMaisMobile.map((item) => {
+              {itensMaisMobile.map((item, idx) => {
+                const expandirUltimoMais =
+                  itensMaisMobile.length % 2 === 1 &&
+                  idx === itensMaisMobile.length - 1;
                 if (item.icon === "feedback") {
                   return (
                     <button
@@ -792,7 +795,9 @@ export function AppNav({
                         setFeedbackChave((k) => k + 1);
                         setFeedbackAberto(true);
                       }}
-                      className="relative flex min-h-14 items-start gap-2.5 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-left transition active:bg-[#f1f5f9]"
+                      className={`relative flex min-h-14 items-start gap-2.5 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-left transition active:bg-[#f1f5f9] ${
+                        expandirUltimoMais ? "min-[360px]:col-span-2" : ""
+                      }`}
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#021849] ring-1 ring-[#e2e8f0]">
                         <NavIcon name={item.icon} className="h-4.5 w-4.5" />
@@ -821,6 +826,8 @@ export function AppNav({
                     replace={ehAbaPrincipal(item.href)}
                     onClick={() => aoClicarNav(item.href)}
                     className={`relative flex min-h-14 items-start gap-2.5 rounded-2xl border p-3 transition ${
+                      expandirUltimoMais ? "min-[360px]:col-span-2" : ""
+                    } ${
                       ativo
                         ? "border-[#0066e6] bg-[#e8f4ff]"
                         : mostrarBadge

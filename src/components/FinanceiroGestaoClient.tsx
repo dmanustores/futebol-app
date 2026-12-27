@@ -951,12 +951,28 @@ export function FinanceiroGestaoClient() {
           </section>
           )}
 
+          {(() => {
+            const cardsVisiveis = [
+              podeVerCaixa && "caixa",
+              podeVerJogo && "jogo",
+              podeVerCreditos && "creditos",
+              podeVerMensalidades && "mensalidades",
+              podeVerHistorico && "historico",
+            ].filter(Boolean) as string[];
+            const ultimoCard =
+              cardsVisiveis.length % 2 === 1
+                ? cardsVisiveis[cardsVisiveis.length - 1]
+                : null;
+
+            return (
           <section className="grid grid-cols-2 gap-3">
           {podeVerCaixa && (
           <button
             type="button"
             onClick={() => setSecaoAtiva("caixa")}
-            className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+            className={`group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98] ${
+              ultimoCard === "caixa" ? "col-span-2" : ""
+            }`}
           >
             <div className="flex items-start justify-between gap-2">
               <span className="icon-futuristic-blue flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#0066e6] dark:text-[#38bdf8]">
@@ -986,7 +1002,9 @@ export function FinanceiroGestaoClient() {
           <button
             type="button"
             onClick={() => setSecaoAtiva("jogo")}
-            className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+            className={`group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98] ${
+              ultimoCard === "jogo" ? "col-span-2" : ""
+            }`}
           >
             <div className="flex items-start justify-between gap-2">
               <span className="icon-futuristic-blue flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#0066e6] dark:text-[#38bdf8]">
@@ -1016,7 +1034,9 @@ export function FinanceiroGestaoClient() {
           <button
             type="button"
             onClick={() => setSecaoAtiva("creditos")}
-            className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+            className={`group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98] ${
+              ultimoCard === "creditos" ? "col-span-2" : ""
+            }`}
           >
             <div className="flex items-start justify-between gap-2">
               <span className="icon-futuristic-emerald flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-emerald-700 dark:text-emerald-400">
@@ -1048,7 +1068,9 @@ export function FinanceiroGestaoClient() {
           <button
             type="button"
             onClick={() => setSecaoAtiva("mensalidades")}
-            className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+            className={`group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98] ${
+              ultimoCard === "mensalidades" ? "col-span-2" : ""
+            }`}
           >
             <div className="flex items-start justify-between gap-2">
               <span className="icon-futuristic-emerald flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-emerald-700 dark:text-emerald-400">
@@ -1078,34 +1100,70 @@ export function FinanceiroGestaoClient() {
           <button
             type="button"
             onClick={() => abrirHistoricoRodada()}
-            className="group relative col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+            className={
+              ultimoCard === "historico"
+                ? "group relative col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+                : "group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+            }
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="icon-futuristic-amber flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-amber-700 dark:text-amber-400">
-                <History
-                  size={ICON_SIZE.md}
-                  strokeWidth={ICON_STROKE}
-                  className="icon-futuristic-svg"
-                  aria-hidden="true"
-                />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
-                  Histórico de Rodadas
-                </p>
-                <p className="mt-0.5 truncate text-xs leading-snug text-[#5a6270]">
-                  {rodadasAnteriores.length > 0
-                    ? `${rodadasAnteriores.length} rodada(s) nos últimos 90 dias`
-                    : "Resumo em linhas dos últimos 90 dias"}
-                </p>
-              </div>
-            </div>
-            <span className="shrink-0 text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
-              →
-            </span>
+            {ultimoCard === "historico" ? (
+              <>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="icon-futuristic-amber flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-amber-700 dark:text-amber-400">
+                    <History
+                      size={ICON_SIZE.md}
+                      strokeWidth={ICON_STROKE}
+                      className="icon-futuristic-svg"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
+                      Histórico de Rodadas
+                    </p>
+                    <p className="mt-0.5 truncate text-xs leading-snug text-[#5a6270]">
+                      {rodadasAnteriores.length > 0
+                        ? `${rodadasAnteriores.length} rodada(s) nos últimos 90 dias`
+                        : "Resumo em linhas dos últimos 90 dias"}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                  →
+                </span>
+              </>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="icon-futuristic-amber flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-amber-700 dark:text-amber-400">
+                    <History
+                      size={ICON_SIZE.md}
+                      strokeWidth={ICON_STROKE}
+                      className="icon-futuristic-svg"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                    →
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
+                    Histórico de Rodadas
+                  </p>
+                  <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
+                    {rodadasAnteriores.length > 0
+                      ? `${rodadasAnteriores.length} rodada(s) nos últimos 90 dias`
+                      : "Resumo em linhas dos últimos 90 dias"}
+                  </p>
+                </div>
+              </>
+            )}
           </button>
           )}
         </section>
+            );
+          })()}
         </div>
       ) : secaoAtiva === "historico" ? (
         carregando || carregandoHistorico ? (

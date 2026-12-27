@@ -141,7 +141,9 @@ export default function SuperadminHubPage() {
         <button
           type="button"
           onClick={() => setModalSegurancaAberta(true)}
-          className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98]"
+          className={`group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98] ${
+            CARDS_SUPERADMIN.length % 2 === 0 ? "col-span-2 sm:col-span-1" : ""
+          }`}
         >
           <div className="flex w-full items-start justify-between gap-2">
             <span className="icon-futuristic-blue flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#0066e6] dark:text-[#38bdf8]">

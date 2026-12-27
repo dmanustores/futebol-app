@@ -1220,7 +1220,7 @@ export function PartidasClient() {
       interimResults: boolean;
       maxAlternatives: number;
       onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-      onerror: (() => void) | null;
+      onerror: ((ev: { error?: string }) => void) | null;
       onend: (() => void) | null;
       start: () => void;
       abort?: () => void;
@@ -1289,9 +1289,15 @@ export function PartidasClient() {
         assistId: cmd.assistenciaInscricaoId,
       });
     };
-    rec.onerror = () => {
+    rec.onerror = (ev) => {
       setOuvindoVoz(false);
       setToastTipo("erro");
+      if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") {
+        setToastMsg(
+          "Permissão do microfone ou reconhecimento de voz negada. Libere nas configurações do navegador.",
+        );
+        return;
+      }
       setToastMsg("Não foi possível captar o áudio.");
     };
     rec.onend = () => {

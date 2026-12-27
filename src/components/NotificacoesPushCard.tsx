@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, CheckCircle2, Mic } from "lucide-react";
 import { NativeSwitch } from "@/src/components/NativeSwitch";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
@@ -11,6 +11,60 @@ import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoPr
 const MAX_AVISOS_PUSH = 3;
 const STORAGE_CONTADOR_PUSH_KEY = "futebol_app_push_avisos_count_v1";
 const STORAGE_SESSAO_PUSH_KEY = "futebol_app_push_aviso_sessao_v1";
+const STORAGE_MICROFONE_KEY = "futebol_app_microfone_status_v1";
+
+type StatusMicrofone = "desconhecido" | "pendente" | "concedido" | "negado" | "indisponivel";
+
+function lerStatusMicrofoneSalvo(): StatusMicrofone | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_MICROFONE_KEY);
+    if (raw === "concedido" || raw === "negado" || raw === "pendente") {
+      return raw;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function salvarStatusMicrofone(status: StatusMicrofone) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_MICROFONE_KEY, status);
+  } catch {
+    // Ignora falha de storage em navegação privada restrita
+  }
+}
+
+async function consultarStatusMicrofone(): Promise<StatusMicrofone> {
+  if (typeof window === "undefined") return "indisponivel";
+  const temMediaDevices = Boolean(navigator.mediaDevices?.getUserMedia);
+  if (!temMediaDevices) return "indisponivel";
+
+  try {
+    if (navigator.permissions?.query) {
+      const res = await navigator.permissions.query({
+        name: "microphone" as PermissionName,
+      });
+      if (res.state === "granted") {
+        salvarStatusMicrofone("concedido");
+        return "concedido";
+      }
+      if (res.state === "denied") {
+        salvarStatusMicrofone("negado");
+        return "negado";
+      }
+      if (res.state === "prompt") {
+        return lerStatusMicrofoneSalvo() === "concedido" ? "concedido" : "pendente";
+      }
+    }
+  } catch {
+    // Safari/iOS pode não suportar permissions.query({ name: "microphone" })
+  }
+
+  return lerStatusMicrofoneSalvo() ?? "pendente";
+}
 
 function lerContadorAvisosPush(): number {
   if (typeof window === "undefined") return MAX_AVISOS_PUSH;
@@ -469,6 +523,9 @@ export function NotificacoesPushCard() {
   const [modalLembreteAberto, setModalLembreteAberto] = useState(false);
   const modalLembreteRef = useRef<HTMLDivElement>(null);
   const [numeroAvisoAtual, setNumeroAvisoAtual] = useState(0);
+  const [statusMicrofone, setStatusMicrofone] =
+    useState<StatusMicrofone>("desconhecido");
+  const [processandoMic, setProcessandoMic] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
   const fecharToast = useCallback(() => setToastMsg(null), []);
@@ -487,7 +544,7 @@ export function NotificacoesPushCard() {
       "Notification" in window;
 
     async function carregarEstadoPush() {
-      const [amb, subLocal] = await Promise.all([
+      const [amb, subLocal, micStatus] = await Promise.all([
         detectarAmbiente(),
         suportado
           ? (async () => {
@@ -501,7 +558,12 @@ export function NotificacoesPushCard() {
               }
             })()
           : Promise.resolve(null),
+        consultarStatusMicrofone(),
       ]);
+
+      if (ativo) {
+        setStatusMicrofone(micStatus);
+      }
 
       const permissaoConcedida =
         typeof Notification !== "undefined" &&
@@ -580,6 +642,52 @@ export function NotificacoesPushCard() {
     };
   }, []);
 
+  const solicitarPermissaoMicrofone = useCallback(
+    async (silencioso = false): Promise<boolean> => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setStatusMicrofone("indisponivel");
+        if (!silencioso) {
+          setToastTipo("erro");
+          setToastMsg("Este navegador não permite liberar o microfone por aqui.");
+        }
+        return false;
+      }
+
+      setProcessandoMic(true);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+        setStatusMicrofone("concedido");
+        salvarStatusMicrofone("concedido");
+        if (!silencioso) {
+          setToastTipo("sucesso");
+          setToastMsg("Microfone liberado para narrar gols!");
+        }
+        return true;
+      } catch (err) {
+        const nomeErro = err instanceof Error ? err.name : "";
+        const negado =
+          nomeErro === "NotAllowedError" ||
+          nomeErro === "PermissionDeniedError";
+        const novoStatus: StatusMicrofone = negado ? "negado" : "pendente";
+        setStatusMicrofone(novoStatus);
+        salvarStatusMicrofone(novoStatus);
+        if (!silencioso) {
+          setToastTipo("erro");
+          setToastMsg(
+            negado
+              ? "Permissão do microfone negada. Libere nos ajustes do navegador."
+              : "Não foi possível liberar o microfone agora.",
+          );
+        }
+        return false;
+      } finally {
+        setProcessandoMic(false);
+      }
+    },
+    [],
+  );
+
   async function ativarPush() {
     if (!publicKey) return;
     setProcessando(true);
@@ -617,6 +725,15 @@ export function NotificacoesPushCard() {
 
       setInscrito(true);
       setMotivoAjuda(null);
+
+      // Tenta aproveitar o mesmo fluxo para liberar o microfone (narração de gol)
+      if (
+        statusMicrofone !== "concedido" &&
+        statusMicrofone !== "indisponivel"
+      ) {
+        await solicitarPermissaoMicrofone(true);
+      }
+
       setModalLembreteAberto(false);
       setToastTipo("sucesso");
       setToastMsg("Notificações ativadas!");
@@ -664,7 +781,7 @@ export function NotificacoesPushCard() {
     <>
       {modalLembreteAberto && !inscrito && !modalPendentesAberto && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="titulo-lembrete-push"
@@ -679,7 +796,7 @@ export function NotificacoesPushCard() {
           <div
             ref={modalLembreteRef}
             tabIndex={-1}
-            className="relative z-10 flex max-h-[86vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#e2e8f0] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl"
+            className="relative z-10 flex max-h-[86vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#e2e8f0] bg-white shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3 border-b border-[#e2e8f0] bg-gradient-to-r from-[#f8fbff] to-[#eef5ff] px-5 py-4 text-[#0f172a] dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
               <div>
@@ -738,6 +855,46 @@ export function NotificacoesPushCard() {
                   <p className="mt-2 text-xs opacity-80">{guiaModal.dica}</p>
                 )}
               </div>
+
+              {statusMicrofone !== "indisponivel" && (
+                <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 text-xs text-[#334155]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-bold text-[#0f172a]">
+                      <Mic
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        className="shrink-0 text-[#0066e6]"
+                        aria-hidden="true"
+                      />
+                      <span>Microfone (narrar gol por voz)</span>
+                    </div>
+                    {statusMicrofone === "concedido" && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        Liberado
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 opacity-90">
+                    {statusMicrofone === "concedido"
+                      ? "Microfone autorizado neste dispositivo para registrar gols por voz nas partidas."
+                      : statusMicrofone === "negado"
+                        ? "O microfone está bloqueado neste navegador. Libere nos ajustes do site para usar o gol por voz."
+                        : "Libere o microfone agora para evitar que o navegador peça permissão na hora de narrar o gol."}
+                  </p>
+                  {statusMicrofone !== "concedido" && (
+                    <button
+                      type="button"
+                      disabled={processandoMic}
+                      onClick={() => solicitarPermissaoMicrofone(false)}
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-[#bfdbfe] bg-white px-3 py-1.5 text-xs font-bold text-[#0052bd] transition hover:bg-[#eff6ff] disabled:opacity-60"
+                    >
+                      <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                      {processandoMic ? "Solicitando..." : "Permitir microfone"}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {numeroAvisoAtual >= MAX_AVISOS_PUSH && (
                 <p className="text-xs text-[#5a6270]">

@@ -72,14 +72,18 @@ export default function GestaoHubPage() {
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-        {abasVisiveis.map((aba) => {
+        {abasVisiveis.map((aba, idx) => {
           const mostrarBadge =
             aba.href === "/gestao/pendentes" && totalPendentes > 0;
+          const expandirUltimaLinhaMobile =
+            abasVisiveis.length % 2 === 1 && idx === abasVisiveis.length - 1;
           return (
             <Link
               key={aba.href}
               href={aba.href}
               className={`group relative flex flex-col justify-between gap-3 rounded-2xl border p-4 transition active:scale-[0.98] ${
+                expandirUltimaLinhaMobile ? "col-span-2 sm:col-span-1" : ""
+              } ${
                 mostrarBadge
                   ? "border-amber-300 bg-amber-50/70 shadow-xs"
                   : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
