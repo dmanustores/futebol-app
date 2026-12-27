@@ -2037,7 +2037,31 @@ function responderResenha(grupo, cfg) {
   return [`🎙️ *Resenha de vestiário — ${grupo.nome}*`, "", frase].join("\n");
 }
 
-function responderApp(grupo, cfg) {
+async function responderApp(supabase, grupo, cfg, urlLimpa) {
+  try {
+    const { data, error } = await supabase
+      .from("configuracoes_sistema")
+      .select("valor")
+      .eq("chave", "bot_comando_app_mensagem")
+      .maybeSingle();
+
+    if (!error && typeof data?.valor === "string" && data.valor.trim()) {
+      let texto = data.valor.trim().replaceAll("{grupo}", grupo.nome);
+      if (urlLimpa) {
+        texto = texto
+          .replaceAll("{url}", urlLimpa)
+          .replaceAll("APP_URL", urlLimpa);
+      } else {
+        texto = texto
+          .replace(/\n*🔗?\s*(?:\{url\}|APP_URL)\s*/g, "")
+          .trim();
+      }
+      return texto;
+    }
+  } catch {
+    // Fallback para a mensagem padrão em caso de erro transitório
+  }
+
   const boleiro = ehPlanoBoleiro(cfg);
   return [
     `📲 *Peneira-FC — ${grupo.nome}*`,
@@ -2202,7 +2226,7 @@ export async function tratarComandoGrupo({
       resposta = responderResenha(grupo, cfg);
       break;
     case "app":
-      resposta = responderApp(grupo, cfg);
+      resposta = await responderApp(supabase, grupo, cfg, urlLimpa);
       break;
     case "ajuda":
       resposta = responderAjuda(grupo, cfg);
