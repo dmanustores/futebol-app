@@ -67,6 +67,10 @@ export default function SuperadminNovidadesPage() {
   const [modalMaisAberto, setModalMaisAberto] = useState(false);
   const modalMaisRef = useRef<HTMLDivElement>(null);
   const fecharModalMaisRef = useRef<HTMLButtonElement>(null);
+  const [itemParaReativar, setItemParaReativar] =
+    useState<ComunicadoItem | null>(null);
+  const modalReativarRef = useRef<HTMLDivElement>(null);
+  const btnReativarNotificarRef = useRef<HTMLButtonElement>(null);
   const [fonteSugestoes, setFonteSugestoes] = useState<"ia" | "local" | null>(
     null,
   );
@@ -80,6 +84,14 @@ export default function SuperadminNovidadesPage() {
     onFechar: () => setModalMaisAberto(false),
     containerRef: modalMaisRef,
     initialFocusRef: fecharModalMaisRef,
+  });
+
+  useDialogA11y({
+    aberto: Boolean(itemParaReativar),
+    onFechar: () => setItemParaReativar(null),
+    containerRef: modalReativarRef,
+    initialFocusRef: btnReativarNotificarRef,
+    bloquearFechar: Boolean(acaoId),
   });
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -214,24 +226,46 @@ export default function SuperadminNovidadesPage() {
     }
   }
 
-  async function alternarAtivo(item: ComunicadoItem) {
+  async function executarAlternarAtivo(
+    item: ComunicadoItem,
+    notificarNovamente = false,
+  ) {
     setAcaoId(item.id);
     try {
       const res = await fetch(`/api/superadmin/comunicados/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ativo: !item.ativo }),
+        body: JSON.stringify({
+          ativo: !item.ativo,
+          ...(item.ativo ? {} : { notificarNovamente }),
+        }),
       });
       if (res.ok) {
+        setItemParaReativar(null);
         setToastTipo("sucesso");
         setToastMsg(
-          item.ativo ? "Comunicado encerrado." : "Comunicado reativado.",
+          item.ativo
+            ? "Comunicado encerrado."
+            : notificarNovamente
+              ? "Comunicado reativado e notificado para todos!"
+              : "Comunicado reativado no Mural.",
         );
         await carregar();
+      } else {
+        setToastTipo("erro");
+        setToastMsg("Não foi possível atualizar o comunicado.");
       }
     } finally {
       setAcaoId(null);
     }
+  }
+
+  function alternarAtivo(item: ComunicadoItem) {
+    if (item.ativo) {
+      void executarAlternarAtivo(item, false);
+      return;
+    }
+    setItemParaReativar(item);
   }
 
   async function analisarComIa(incluirAnteriores = false) {
@@ -939,6 +973,69 @@ export default function SuperadminNovidadesPage() {
             >
               Concluir seleção
             </button>
+          </div>
+        </div>
+      )}
+
+      {itemParaReativar && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reativar comunicado"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !acaoId) {
+              setItemParaReativar(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#021849]/60 p-4 backdrop-blur-[2px] sm:items-center"
+        >
+          <div
+            ref={modalReativarRef}
+            tabIndex={-1}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0d1e3d]"
+          >
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-[#021849] dark:text-white">
+                Reativar comunicado?
+              </h3>
+              <p className="text-xs leading-relaxed text-[#475569] dark:text-[#cbd5e1]">
+                <strong>{itemParaReativar.titulo}</strong> já foi visualizado por{" "}
+                <strong>{itemParaReativar.lidos}</strong> usuário(s). Escolha
+                como deseja reativar:
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button
+                ref={btnReativarNotificarRef}
+                type="button"
+                disabled={Boolean(acaoId)}
+                onClick={() =>
+                  void executarAlternarAtivo(itemParaReativar, true)
+                }
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
+              >
+                {acaoId ? "Reativando..." : "Reativar e notificar todos de novo"}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(acaoId)}
+                onClick={() =>
+                  void executarAlternarAtivo(itemParaReativar, false)
+                }
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#bfdbfe] bg-[#eef6ff] px-4 py-2.5 text-sm font-semibold text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-60 dark:border-[#1e3a6e] dark:bg-[#09162e] dark:text-[#7cc4ff]"
+              >
+                Só reativar no Mural (sem Push)
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(acaoId)}
+                onClick={() => setItemParaReativar(null)}
+                className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[#cbd5e1] px-4 py-2 text-xs font-medium text-[#5a6270] transition hover:bg-[#f8fafc] disabled:opacity-60 dark:border-[#274884] dark:text-[#9fb3d1]"
+              >
+                Cancelar
+              </button>
+            </div>
           </div>
         </div>
       )}
