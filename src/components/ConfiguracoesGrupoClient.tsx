@@ -118,6 +118,7 @@ export function ConfiguracoesGrupoClient() {
   const [podeEditarLista, setPodeEditarLista] = useState(false);
   const [podeEditarPartida, setPodeEditarPartida] = useState(false);
   const [podeEditarBot, setPodeEditarBot] = useState(false);
+  const [ehSuperadmin, setEhSuperadmin] = useState(false);
 
   // Regra de convidados (ADM e Fiscal podem ajustar a qualquer momento)
   const [podeConfigurarConvidados, setPodeConfigurarConvidados] =
@@ -280,6 +281,7 @@ export function ConfiguracoesGrupoClient() {
         setPodeEditarBot(
           data.permissoes?.podeEditarBot ?? Boolean(data.permissoes?.podeEditar),
         );
+        setEhSuperadmin(Boolean(data.permissoes?.isSuperadmin));
         setPodeConfigurarConvidados(
           Boolean(data.permissoes?.podeConfigurarConvidados),
         );
@@ -1027,6 +1029,7 @@ export function ConfiguracoesGrupoClient() {
                   <WhatsappBotConfigCard
                     grupoId={grupoId}
                     plano={planoGrupo}
+                    isSuperadmin={ehSuperadmin}
                     subsecao={subsecaoBot}
                     onSubsecaoChange={(prox) => {
                       setErro(null);

@@ -1,15 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AutoGrowTextarea } from "@/src/components/AutoGrowTextarea";
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  Copy,
   Lock,
   Plus,
   RotateCcw,
+  Save,
   Shuffle,
   Trash2,
 } from "lucide-react";
@@ -17,6 +20,7 @@ import {
   BOT_MENSAGENS_BOLEIRAS,
   COMANDOS_RODAPES_BOLEIROS,
   MAX_VARIANTES_MENSAGEM_BOT,
+  MENSAGEM_COMANDO_APP_SISTEMA,
   PLANOS_LABEL,
   planoPermiteBotWhatsapp,
   planoPermiteEditarMensagensBot,
@@ -362,6 +366,7 @@ type AbaFrases = "avisos" | "comandos";
 
 interface Props {
   plano: PlanoGrupo;
+  isSuperadmin?: boolean;
   eventos: WhatsappEventosAtivosConfig;
   variantes: WhatsappMensagensVariantesConfig;
   onVariantesChange: (v: WhatsappMensagensVariantesConfig) => void;
@@ -373,6 +378,7 @@ interface Props {
 
 export function WhatsappFrasesBotCard({
   plano,
+  isSuperadmin = false,
   eventos,
   variantes,
   onVariantesChange,
@@ -389,6 +395,85 @@ export function WhatsappFrasesBotCard({
     Partial<Record<GrupoComandoId, boolean>>
   >({});
   const [avisoLocal, setAvisoLocal] = useState<string | null>(null);
+  const [expandidoAppSuperadmin, setExpandidoAppSuperadmin] = useState(false);
+  const [mensagemApp, setMensagemApp] = useState(MENSAGEM_COMANDO_APP_SISTEMA);
+  const [mensagemAppPersonalizada, setMensagemAppPersonalizada] =
+    useState(false);
+  const [salvandoApp, setSalvandoApp] = useState(false);
+  const [copiadoApp, setCopiadoApp] = useState(false);
+  const [feedbackApp, setFeedbackApp] = useState<{
+    tipo: "ok" | "erro";
+    texto: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isSuperadmin) return;
+    let ativo = true;
+    fetch("/api/superadmin/bot-app", { cache: "no-store" })
+      .then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (!ativo) return;
+        if (res.ok && typeof json?.mensagem === "string") {
+          setMensagemApp(json.mensagem);
+          setMensagemAppPersonalizada(Boolean(json.personalizada));
+        }
+      })
+      .catch(() => {
+        // Mantém fallback padrão caso falhe a leitura inicial
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [isSuperadmin]);
+
+  async function salvarMensagemApp(restaurarPadrao = false) {
+    setSalvandoApp(true);
+    setFeedbackApp(null);
+    try {
+      const res = await fetch("/api/superadmin/bot-app", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          restaurarPadrao
+            ? { restaurarPadrao: true }
+            : { mensagem: mensagemApp },
+        ),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || typeof json?.mensagem !== "string") {
+        setFeedbackApp({
+          tipo: "erro",
+          texto: json?.erro ?? "Não foi possível salvar a mensagem.",
+        });
+        return;
+      }
+      setMensagemApp(json.mensagem);
+      setMensagemAppPersonalizada(Boolean(json.personalizada));
+      setFeedbackApp({
+        tipo: "ok",
+        texto: restaurarPadrao
+          ? "Mensagem restaurada para o padrão do sistema."
+          : "Mensagem do !app salva com sucesso.",
+      });
+    } catch {
+      setFeedbackApp({
+        tipo: "erro",
+        texto: "Falha de conexão ao salvar a mensagem.",
+      });
+    } finally {
+      setSalvandoApp(false);
+    }
+  }
+
+  async function copiarMensagemApp() {
+    try {
+      await navigator.clipboard.writeText(mensagemApp);
+      setCopiadoApp(true);
+      setTimeout(() => setCopiadoApp(false), 2000);
+    } catch {
+      // ignora se clipboard não estiver disponível
+    }
+  }
 
   const permiteBot = planoPermiteBotWhatsapp(plano);
   const usaBoleiro = planoUsaMensagensBoleiras(plano);
@@ -892,6 +977,164 @@ export function WhatsappFrasesBotCard({
               </div>
             );
           })}
+
+          {isSuperadmin && (
+            <div className="overflow-hidden rounded-2xl border border-[#bfdbfe] bg-white shadow-xs">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+                <button
+                  type="button"
+                  onClick={() => setExpandidoAppSuperadmin((prev) => !prev)}
+                  aria-expanded={expandidoAppSuperadmin}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
+                >
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition ${
+                      expandidoAppSuperadmin
+                        ? "bg-[#0066e6] text-white"
+                        : "bg-[#e8f4ff] text-[#0066e6]"
+                    }`}
+                  >
+                    {expandidoAppSuperadmin ? (
+                      <ChevronDown
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <ChevronRight
+                        size={ICON_SIZE.sm}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-extrabold text-[#1a1a2e]">
+                      <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6]">
+                        Superadmin
+                      </span>
+                      <span className="truncate">Comando !app</span>
+                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                      <span className="text-[#5a6270]">
+                        {mensagemAppPersonalizada
+                          ? "Personalizada"
+                          : "Padrão do sistema"}
+                      </span>
+                      <span className="text-[#94a3b8]">·</span>
+                      <span className="text-[#5a6270]">
+                        Oculto para ADM e Fiscal
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              {expandidoAppSuperadmin && (
+                <div className="space-y-3 border-t border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-3">
+                  <p className="text-xs text-[#475569]">
+                    Enviada quando alguém digita <code>!app</code>,{" "}
+                    <code>!site</code>, <code>!link</code>,{" "}
+                    <code>!baixar</code> ou <code>!instalar</code> no grupo.
+                  </p>
+
+                  <AutoGrowTextarea
+                    rows={6}
+                    maxLength={2000}
+                    disabled={salvandoApp}
+                    value={mensagemApp}
+                    placeholder="Digite a mensagem do comando !app..."
+                    onChange={(e) => setMensagemApp(e.target.value)}
+                    aria-label="Texto do comando !app"
+                    className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs leading-relaxed text-[#1a1a2e] outline-none focus:border-[#0066e6] disabled:opacity-50"
+                  />
+
+                  <p className="text-[11px] text-[#5a6270]">
+                    Use <code>{"{grupo}"}</code> para o nome do grupo. O link
+                    oficial (<code>APP_URL</code>) é incluído automaticamente.
+                  </p>
+
+                  {feedbackApp && (
+                    <p
+                      className={`rounded-xl px-3 py-2 text-xs font-semibold ${
+                        feedbackApp.tipo === "ok"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {feedbackApp.texto}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={salvandoApp}
+                        onClick={() => void copiarMensagemApp()}
+                        className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-bold text-[#1a1a2e] transition hover:border-[#0066e6] hover:text-[#0066e6] disabled:opacity-50"
+                      >
+                        {copiadoApp ? (
+                          <>
+                            <Check
+                              size={13}
+                              strokeWidth={ICON_STROKE}
+                              aria-hidden="true"
+                            />
+                            <span>Copiado</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy
+                              size={13}
+                              strokeWidth={ICON_STROKE}
+                              aria-hidden="true"
+                            />
+                            <span>Copiar</span>
+                          </>
+                        )}
+                      </button>
+
+                      {(mensagemAppPersonalizada ||
+                        mensagemApp.trim() !==
+                          MENSAGEM_COMANDO_APP_SISTEMA.trim()) && (
+                        <button
+                          type="button"
+                          disabled={salvandoApp}
+                          onClick={() => void salvarMensagemApp(true)}
+                          className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#5a6270] hover:text-[#1a1a2e] hover:underline disabled:opacity-50"
+                        >
+                          <RotateCcw
+                            size={12}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden="true"
+                          />
+                          <span>Restaurar padrão</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={
+                        salvandoApp || !mensagemApp.trim()
+                      }
+                      onClick={() => void salvarMensagemApp(false)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#0066e6] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
+                    >
+                      <Save
+                        size={13}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
+                      <span>{salvandoApp ? "Salvando..." : "Salvar !app"}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

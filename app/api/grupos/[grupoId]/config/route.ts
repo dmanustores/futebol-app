@@ -141,6 +141,7 @@ export async function GET(
       servidorConfigurado: botWhatsappEstaConfigurado(),
     },
     permissoes: {
+      isSuperadmin: ctxPerm.isSuperadmin && !ctxPerm.modoJogadorSimulado,
       podeEditar,
       podeEditarDados,
       podeEditarLista,

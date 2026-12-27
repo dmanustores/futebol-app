@@ -45,6 +45,7 @@ interface GrupoWaItem {
 interface Props {
   grupoId: string;
   plano: PlanoGrupo;
+  isSuperadmin?: boolean;
   subsecao: SubsecaoBot | null;
   onSubsecaoChange: (v: SubsecaoBot | null) => void;
   servidorConfigurado: boolean;
@@ -69,6 +70,7 @@ interface Props {
 export function WhatsappBotConfigCard({
   grupoId,
   plano,
+  isSuperadmin = false,
   subsecao,
   onSubsecaoChange,
   servidorConfigurado,
@@ -585,6 +587,7 @@ export function WhatsappBotConfigCard({
     return (
       <WhatsappFrasesBotCard
         plano={plano}
+        isSuperadmin={isSuperadmin}
         eventos={eventos}
         variantes={variantes}
         onVariantesChange={onVariantesChange}
