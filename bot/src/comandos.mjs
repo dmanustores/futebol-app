@@ -756,7 +756,7 @@ async function resolverCoordenadasGrupo(supabase, grupo, cfg) {
             method: "GET",
             redirect: "manual",
             headers: {
-              "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
+              "User-Agent": "FutebolApp/1.0 (https://www.peneira-fc.app.br)",
             },
             signal: AbortSignal.timeout(5_000),
           });
@@ -815,7 +815,7 @@ async function resolverCoordenadasGrupo(supabase, grupo, cfg) {
       geoUrl.searchParams.set("limit", "1");
       const res = await fetch(geoUrl.toString(), {
         headers: {
-          "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
+          "User-Agent": "FutebolApp/1.0 (https://www.peneira-fc.app.br)",
           "Accept-Language": "pt-BR,pt;q=0.9",
         },
         signal: AbortSignal.timeout(5_000),
@@ -952,7 +952,7 @@ async function buscarEstacoesMetarProximas(lat, lng) {
   const url = `https://aviationweather.gov/api/data/stationinfo?bbox=${minLat},${minLon},${maxLat},${maxLon}&format=json`;
   const res = await fetch(url, {
     headers: {
-      "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
+      "User-Agent": "PeneiraFC-Bot/1.0 https://www.peneira-fc.app.br",
     },
     signal: AbortSignal.timeout(3_500),
   });
@@ -985,7 +985,7 @@ async function consultarMetarAgora(lat, lng) {
     const url = `https://aviationweather.gov/api/data/metar?ids=${encodeURIComponent(ids.join(","))}&format=json`;
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
+        "User-Agent": "PeneiraFC-Bot/1.0 https://www.peneira-fc.app.br",
       },
       signal: AbortSignal.timeout(3_000),
     });
@@ -1022,7 +1022,7 @@ async function consultarMetNorway(lat, lng, jogoDataHoraIso) {
     const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lng.toFixed(4)}`;
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
+        "User-Agent": "PeneiraFC-Bot/1.0 https://www.peneira-fc.app.br",
       },
       signal: AbortSignal.timeout(7_000),
     });
@@ -1109,7 +1109,7 @@ async function consultarOpenMeteo(lat, lng, fuso, dataLocal, chaveAlvo) {
 
     const res = await fetch(url.toString(), {
       headers: {
-        "User-Agent": "PeneiraFC-Bot/1.0 https://futebol-app-kappa.vercel.app",
+        "User-Agent": "PeneiraFC-Bot/1.0 https://www.peneira-fc.app.br",
       },
       signal: AbortSignal.timeout(6_000),
     });
@@ -2133,36 +2133,56 @@ export async function tratarComandoGrupo({
 
   const urlLimpa = String(appUrl || "").replace(/\/+$/, "");
 
+  let resposta = null;
   switch (comando) {
     case "lista":
-      return responderLista(supabase, grupo, cfg, urlLimpa);
+      resposta = await responderLista(supabase, grupo, cfg, urlLimpa);
+      break;
     case "times":
-      return responderTimes(supabase, grupo, cfg, urlLimpa);
+      resposta = await responderTimes(supabase, grupo, cfg, urlLimpa);
+      break;
     case "pix":
-      return responderPix(supabase, grupo, cfg, urlLimpa);
+      resposta = await responderPix(supabase, grupo, cfg, urlLimpa);
+      break;
     case "pendentes":
-      return responderPendentes(supabase, grupo, cfg);
+      resposta = await responderPendentes(supabase, grupo, cfg);
+      break;
     case "local":
-      return responderLocal(supabase, grupo, cfg);
+      resposta = await responderLocal(supabase, grupo, cfg);
+      break;
     case "clima":
-      return responderClima(supabase, grupo, cfg);
+      resposta = await responderClima(supabase, grupo, cfg);
+      break;
     case "artilheiro":
-      return responderArtilheiro(supabase, grupo, cfg);
+      resposta = await responderArtilheiro(supabase, grupo, cfg);
+      break;
     case "garcom":
-      return responderGarcom(supabase, grupo, cfg);
+      resposta = await responderGarcom(supabase, grupo, cfg);
+      break;
     case "paredao":
-      return responderParedao(supabase, grupo, cfg);
+      resposta = await responderParedao(supabase, grupo, cfg);
+      break;
     case "ranking":
-      return responderRanking(supabase, grupo, cfg);
+      resposta = await responderRanking(supabase, grupo, cfg);
+      break;
     case "fregues":
-      return responderFregues(supabase, grupo, cfg);
+      resposta = await responderFregues(supabase, grupo, cfg);
+      break;
     case "placar":
-      return responderPlacar(supabase, grupo, cfg);
+      resposta = await responderPlacar(supabase, grupo, cfg);
+      break;
     case "resenha":
-      return responderResenha(grupo, cfg);
+      resposta = responderResenha(grupo, cfg);
+      break;
     case "ajuda":
-      return responderAjuda(grupo, cfg);
+      resposta = responderAjuda(grupo, cfg);
+      break;
     default:
       return null;
   }
+
+  if (resposta && urlLimpa && !resposta.includes(urlLimpa)) {
+    return `${resposta}\n\n🔗 ${urlLimpa}`;
+  }
+  return resposta;
 }

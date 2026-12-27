@@ -457,6 +457,6 @@ export function gerarTextoRankingWhatsapp(params: {
     "",
     ...linhas,
     "",
-    "Organizado no Peneira FC",
+    "Organizado no Peneira-FC",
   ].join("\n");
 }

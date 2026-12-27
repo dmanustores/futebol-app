@@ -356,7 +356,7 @@ export async function GET(
         >
           <span>Organizado no Peneira FC</span>
           <span style={{ color: "#38c6ff", fontWeight: 700 }}>
-            futebol-app-kappa.vercel.app
+            www.peneira-fc.app.br
           </span>
         </div>
       </div>

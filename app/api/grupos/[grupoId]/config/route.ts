@@ -59,7 +59,7 @@ async function resolverCoordsDeLinkMapa(
     const resolvido = await fetchLinkMapaSeguro(
       rawUrl,
       {
-        "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
+        "User-Agent": "FutebolApp/1.0 (https://www.peneira-fc.app.br)",
       },
       { lerHtml: true, timeoutMs: 5000 },
     );

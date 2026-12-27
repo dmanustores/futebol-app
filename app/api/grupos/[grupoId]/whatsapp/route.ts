@@ -15,8 +15,8 @@ import {
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import {
-  montarTextoWhatsappComLink,
-  obterBaseUrlRequisicao,
+  montarTextoWhatsappAvisoApp,
+  obterUrlAppConfigurada,
 } from "@/src/server/notificacoes";
 import {
   botWhatsappEstaConfigurado,
@@ -166,11 +166,6 @@ export async function POST(
     );
   }
 
-  const baseUrl = obterBaseUrlRequisicao(request);
-  const urlLista = baseUrl
-    ? `${baseUrl}/lista?grupoId=${encodeURIComponent(grupoId)}`
-    : undefined;
-
   let templateTeste: string;
   if (planoPermiteEditarMensagensBot(plano)) {
     const variantesTeste = config.whatsapp_mensagens_variantes?.teste;
@@ -187,9 +182,11 @@ export async function POST(
     templateTeste = WHATSAPP_MENSAGENS_PADRAO.teste;
   }
 
-  const texto = montarTextoWhatsappComLink(
+  const texto = montarTextoWhatsappAvisoApp(
     renderizarMensagemWhatsapp(templateTeste, { grupo: grupo.nome }),
-    urlLista,
+    planoUsaMensagensBoleiras(plano),
+    false,
+    obterUrlAppConfigurada(),
   );
 
   const envio = await enviarMensagemGrupoBotWhatsapp({

@@ -112,7 +112,7 @@ export function gerarTextoCartaWhatsapp(
   const posTexto = stats.posicao === "goleiro" ? "Goleiro" : "Linha";
   const grupoLinha = stats.grupoNome ? `\n🏟️ Grupo: ${stats.grupoNome}` : "";
   return [
-    `⚽ *Peneira FC — Temporada ${stats.ano}*`,
+    `⚽ *Peneira-FC — Temporada ${stats.ano}*`,
     `👤 *${stats.apelido || nomeUsuario}* (${posTexto})${grupoLinha}`,
     "",
     `📅 Rodadas: *${stats.rodadas}*`,

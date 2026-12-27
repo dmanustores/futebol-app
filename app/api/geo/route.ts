@@ -6,7 +6,7 @@ import {
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 
 const NOMINATIM_HEADERS = {
-  "User-Agent": "FutebolApp/1.0 (https://futebol-app-kappa.vercel.app)",
+  "User-Agent": "FutebolApp/1.0 (https://www.peneira-fc.app.br)",
   "Accept-Language": "pt-BR,pt;q=0.9",
 };
 

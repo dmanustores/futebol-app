@@ -38,14 +38,11 @@ interface NovidadeAtiva {
 
 function montarWhatsappNoCliente(aviso: AvisoItem): string | null {
   if (!aviso.whatsappUrl) return null;
-  if (typeof window === "undefined" || !aviso.caminhoDestino) {
-    return aviso.whatsappUrl;
-  }
-  const urlDestino = `${window.location.origin}${aviso.caminhoDestino}`;
   const limpo = aviso.texto.trim();
-  const textoFinal = limpo.includes(urlDestino)
-    ? limpo
-    : `${limpo}\n\n🔗 ${urlDestino}`;
+  const textoFinal =
+    limpo.includes("Peneira-FC") || limpo.includes("Peneira FC")
+      ? limpo
+      : `${limpo}\n\n📲 Confira os detalhes no app *Peneira-FC*.`;
   return `https://wa.me/?text=${encodeURIComponent(textoFinal)}`;
 }
 

@@ -59,6 +59,14 @@ export function obterBaseUrlRequisicao(request?: Request): string {
   }
 }
 
+export function obterUrlAppConfigurada(): string {
+  try {
+    return getEnv().APP_URL.trim().replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
 export function caminhoDestinoAviso(tipo: string, grupoId?: string): string {
   const qs = grupoId ? `?grupoId=${encodeURIComponent(grupoId)}` : "";
   switch (tipo) {
@@ -97,25 +105,39 @@ export function montarTextoWhatsappAvisoApp(
   texto: string,
   usaBoleiro: boolean,
   incluirChamadaApp = true,
+  appUrl: string = obterUrlAppConfigurada(),
 ): string {
   const limpo = texto.trim();
-  if (!incluirChamadaApp) return limpo;
-  const rodape = usaBoleiro
-    ? RODAPES_APP_BOLEIRO[
-        Math.floor(Math.random() * RODAPES_APP_BOLEIRO.length)
-      ]
-    : "📲 Confira os detalhes no app *Peneira-FC*.";
-  return `${limpo}\n\n${rodape}`;
+  const urlLimpa = String(appUrl || "").trim().replace(/\/+$/, "");
+  const partes = [limpo];
+
+  if (incluirChamadaApp) {
+    const rodape = usaBoleiro
+      ? RODAPES_APP_BOLEIRO[
+          Math.floor(Math.random() * RODAPES_APP_BOLEIRO.length)
+        ]
+      : "📲 Confira os detalhes no app *Peneira-FC*.";
+    partes.push(rodape);
+  }
+
+  if (urlLimpa && !limpo.includes(urlLimpa)) {
+    partes.push(`🔗 ${urlLimpa}`);
+  }
+
+  return partes.join("\n\n");
 }
 
 export function montarTextoWhatsappComLink(
   texto: string,
-  urlDestino?: string | null,
+  _urlDestino?: string | null,
 ): string {
+  void _urlDestino;
   const limpo = texto.trim();
-  const url = urlDestino?.trim();
-  if (!url || limpo.includes(url)) return limpo;
-  return `${limpo}\n\n🔗 ${url}`;
+  if (!limpo) return "";
+  if (limpo.includes("Peneira-FC") || limpo.includes("Peneira FC")) {
+    return limpo;
+  }
+  return `${limpo}\n\n📲 Confira os detalhes no app *Peneira-FC*.`;
 }
 
 export function gerarLinkWhatsapp(

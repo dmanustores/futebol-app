@@ -8,7 +8,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL?.trim();
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const BOT_SECRET = process.env.BOT_SECRET?.trim();
 const APP_URL =
-  process.env.APP_URL?.trim() || "https://futebol-app-kappa.vercel.app";
+  process.env.APP_URL?.trim() || "https://peneira-fc.app.br";
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error(

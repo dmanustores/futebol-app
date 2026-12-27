@@ -60,7 +60,7 @@ describe("Estatísticas da temporada e Carta do Jogador", () => {
     assert.equal(resumo.aproveitamento, 0);
 
     const texto = gerarTextoCartaWhatsapp("João", resumo);
-    assert.match(texto, /Peneira FC — Temporada 2026/);
+    assert.match(texto, /Peneira-FC — Temporada 2026/);
     assert.match(texto, /Goleiro1/);
     assert.match(texto, /Goleiro/);
   });
