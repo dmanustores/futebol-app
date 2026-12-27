@@ -12,6 +12,24 @@ export interface InscricaoParaTrocaPagamento {
 }
 
 /**
+ * Indica se o status de pagamento de um titular é considerado regular para sorteio/fechamento.
+ */
+export function ehStatusPagamentoRegular(
+  status: string | null | undefined,
+): boolean {
+  return status === "pago" || status === "local" || status === "mensalista";
+}
+
+/**
+ * Indica se, ao promover um suplente, sua presença já está confirmada sem precisar de prazo Pix.
+ */
+export function ehStatusPagamentoConfirmadoNaPromocao(
+  status: string | null | undefined,
+): boolean {
+  return status === "local" || status === "pago" || status === "mensalista";
+}
+
+/**
  * PRD 6.2 e 20:
  * A forma de pagamento pode ser trocada até o prazo de pagamento da própria inscrição.
  * Quem já enviou Pix pago ou é mensalista não troca a forma de pagamento.

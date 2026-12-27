@@ -312,6 +312,7 @@ function formatarDataHora(iso, fuso = "America/Sao_Paulo") {
 
 function iconePagamento(statusPagamento) {
   if (statusPagamento === "pago") return "✅";
+  if (statusPagamento === "mensalista") return "📅";
   if (statusPagamento === "local") return "💵";
   if (statusPagamento === "contestado") return "⚠️";
   return "⏳";
@@ -412,9 +413,13 @@ async function responderLista(supabase, grupo, cfg) {
 
     const { aceitaPix, aceitaLocal } = obterFormasPagamentoGrupo(cfg);
     const temPago = titulares.some((i) => i.status_pagamento === "pago");
+    const temMensalista = titulares.some(
+      (i) => i.status_pagamento === "mensalista",
+    );
     const temLocal = titulares.some((i) => i.status_pagamento === "local");
     const itensLegenda = ["🧤 Goleiro"];
     if (aceitaPix || temPago) itensLegenda.push("✅ Pix pago");
+    if (temMensalista) itensLegenda.push("📅 Mensalista");
     if (aceitaLocal || temLocal) itensLegenda.push("💵 No local");
     itensLegenda.push("⏳ Pendente");
 

@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { ehStatusPagamentoRegular } from "@/src/domain/pagamento";
 import {
   extrairConfigSorteio,
   sanitizarAvaliacaoPorPermissao,
@@ -137,7 +138,7 @@ export async function POST(
   }
 
   const irregulares = titulares.filter(
-    (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+    (t) => !ehStatusPagamentoRegular(t.status_pagamento),
   );
   if (irregulares.length > 0) {
     return jsonErro(

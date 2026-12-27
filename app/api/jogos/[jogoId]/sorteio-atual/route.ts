@@ -4,6 +4,7 @@ import {
   calcularRodadaAtual,
   podeIniciarSorteioAutomatico,
 } from "@/src/domain/cronograma";
+import { ehStatusPagamentoRegular } from "@/src/domain/pagamento";
 import { avaliarSugestaoGoleirosFixos } from "@/src/domain/sorteio/gerar";
 import {
   calcularCotaSorteiosAutomaticos,
@@ -45,7 +46,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ jogoId: string }> },
 ) {
-  await connection();
+  try {
+    await connection();
   let { jogoId } = await context.params;
   const searchParams = new URL(request.url).searchParams;
   const grupoIdParam = searchParams.get("grupoId");
@@ -353,7 +355,7 @@ export async function GET(
       ? suplentesConvidados
       : suplentesConvidados.map((s) => ({ ...s, estrelas: null }));
   const titularesIrregulares = titularesLista.filter(
-    (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+    (t) => !ehStatusPagamentoRegular(t.status_pagamento),
   ).length;
   const estadoHorario = podeIniciarSorteioAutomatico({
     agora,
@@ -421,4 +423,7 @@ export async function GET(
     penalidades: avaliacao?.penalidades ?? null,
     repeticao: avaliacao?.repeticao ?? null,
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

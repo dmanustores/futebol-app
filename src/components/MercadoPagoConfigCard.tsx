@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, CreditCard, Link2Off, ExternalLink } from "lucide-react";
-import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { ICON_STROKE } from "@/src/components/uiTokens";
 
 interface ContaMpInfo {
   mp_user_id: string;

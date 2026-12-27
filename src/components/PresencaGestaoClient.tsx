@@ -409,7 +409,9 @@ export function PresencaGestaoClient() {
                           <p className="text-xs text-[#5a6270]">
                             {t.status_pagamento === "local"
                               ? "Pagamento no local (falta gera advertência)"
-                              : "Pix"}
+                              : t.status_pagamento === "mensalista"
+                                ? "Mensalista"
+                                : "Pix"}
                           </p>
                         </div>
 

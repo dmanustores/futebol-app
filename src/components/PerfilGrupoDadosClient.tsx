@@ -50,6 +50,13 @@ function rotuloPagamentoHistorico(
   status: string,
   forma: string,
 ): { texto: string; classe: string } {
+  if (status === "mensalista") {
+    return {
+      texto: "Mensalista",
+      classe:
+        "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-[#6ee7b7]",
+    };
+  }
   if (status === "pago") {
     return {
       texto: "Pago (Pix)",

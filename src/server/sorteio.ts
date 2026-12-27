@@ -1,4 +1,5 @@
 import "server-only";
+import { ehStatusPagamentoRegular } from "@/src/domain/pagamento";
 import { ehSuplenteRebaixadoNaoPago } from "@/src/domain/inscricao";
 import { gerarSorteioAutomatico } from "@/src/domain/sorteio/gerar";
 import { calcularPenalidades } from "@/src/domain/sorteio/penalidades";
@@ -531,7 +532,7 @@ export async function gerarESalvarSorteioAutomaticoJogo(params: {
   }
 
   const irregulares = titulares.filter(
-    (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+    (t) => !ehStatusPagamentoRegular(t.status_pagamento),
   );
   if (irregulares.length > 0) {
     return {

@@ -21,6 +21,7 @@ import {
   type SlotAlocacaoTime,
   type TimeLetra,
 } from "@/src/domain/partidas";
+import { obterTimesAtivos } from "@/src/domain/sorteio/tipos";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { iniciarPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
@@ -424,7 +425,7 @@ export async function POST(
 
   if (jogo.partidas_encerradas_em) {
     return jsonErro(
-      "As partidas do dia foram encerradas. Apenas um ADM pode reabrir.",
+      "As partidas do dia foram encerradas. Reabra o dia antes de iniciar nova partida.",
       409,
       "partidas_dia_encerradas",
     );
@@ -437,9 +438,13 @@ export async function POST(
     grupoParaValidacao?.config,
   ).filter((c) => c.ativo);
   const nomesTimesAtuais = extrairNomesTimesJogo(jogo.nomes_times);
+  const quantidadeTimesValidacao = calcularLimitesListaGrupo(
+    grupoParaValidacao?.config,
+  ).quantidadeTimes;
+  const timesAtivosValidacao = obterTimesAtivos(quantidadeTimesValidacao);
   if (
-    coresAtivasGrupo.length >= 3 &&
-    (["A", "B", "C"] as const).some((l) => !nomesTimesAtuais[l]?.nome)
+    coresAtivasGrupo.length >= timesAtivosValidacao.length &&
+    timesAtivosValidacao.some((l) => !nomesTimesAtuais[l]?.nome)
   ) {
     return jsonErro(
       "Escolha a cor dos coletes dos times antes de iniciar a partida.",

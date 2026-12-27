@@ -19,6 +19,7 @@ export interface GrupoUsuarioResumo {
   codigo_convite?: string;
   papel_adm: boolean;
   papel_fiscal: boolean;
+  is_superadmin?: boolean;
   apelido?: string;
   posicao?: "linha" | "goleiro";
 }
@@ -50,6 +51,7 @@ const buscarGruposPorUsuario = cache(
         codigo_convite: (g.codigo_convite as string | null) ?? undefined,
         papel_adm: true,
         papel_fiscal: false,
+        is_superadmin: true,
       }));
     }
 

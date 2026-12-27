@@ -77,7 +77,8 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ grupoId: string }> },
 ) {
-  await connection();
+  try {
+    await connection();
   const { grupoId } = await context.params;
 
   const auth = await exigirPermissaoGrupo(grupoId, "membro");
@@ -153,6 +154,9 @@ export async function GET(
       podeRenovarConvite,
     },
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }
 
 /** PATCH /api/grupos/[grupoId]/config: atualiza nome e dados do grupo (ADM ou superadmin). */
@@ -160,6 +164,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ grupoId: string }> },
 ) {
+  try {
   const { grupoId } = await context.params;
   const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
   if (!auth.ok) return auth.resposta;
@@ -518,4 +523,7 @@ export async function PATCH(
       config: configDepois,
     },
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

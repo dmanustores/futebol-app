@@ -198,8 +198,8 @@ export async function executarPromocoesERemocoesJogo(
       const tarefasNotificacoes = promovidosConfirmados.map((promo) => {
         const apelidoPromo =
           apelidoPorInscricaoId.get(promo.inscricaoId) ?? "Um suplente";
-        const statusPagamentoTexto = promo.jaConfirmadoNoLocal
-          ? "Presença já confirmada (pagamento no local)."
+          const statusPagamentoTexto = promo.jaConfirmadoNoLocal
+          ? "Presença já confirmada."
           : "Acesse o app para confirmar o pagamento dentro do prazo.";
 
         return criarAvisoENotificar({
@@ -211,7 +211,8 @@ export async function executarPromocoesERemocoesJogo(
           variaveisTemplate: {
             jogador: apelidoPromo,
             status_pagamento: statusPagamentoTexto,
-            pagamento_local: promo.jaConfirmadoNoLocal ? "1" : "0",
+            pagamento_confirmado: promo.jaConfirmadoNoLocal ? "1" : "0",
+            pagamento_local: promo.pagamentoLocal ? "1" : "0",
           },
         });
       });

@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { ehStatusPagamentoConfirmadoNaPromocao } from "@/src/domain/pagamento";
 import { calcularPrazoPagamentoPromocao } from "@/src/domain/inscricao";
 import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
@@ -117,8 +118,9 @@ export async function POST(
     fuso,
   );
 
-  const jaConfirmado =
-    insc.status_pagamento === "local" || insc.status_pagamento === "pago";
+  const jaConfirmado = ehStatusPagamentoConfirmadoNaPromocao(
+    insc.status_pagamento,
+  );
   const novoPrazo = jaConfirmado
     ? null
     : calcularPrazoPagamentoPromocao(
@@ -184,6 +186,7 @@ export async function POST(
         variaveisTemplate: {
           jogador: apelidoPromo,
           status_pagamento: statusPagamentoTexto,
+          pagamento_confirmado: jaConfirmado ? "1" : "0",
           pagamento_local: insc.status_pagamento === "local" ? "1" : "0",
         },
       });

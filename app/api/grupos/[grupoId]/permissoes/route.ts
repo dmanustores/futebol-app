@@ -38,7 +38,8 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ grupoId: string }> },
 ) {
-  await connection();
+  try {
+    await connection();
   const { grupoId } = await context.params;
 
   const auth = await exigirPermissaoGrupo(grupoId, "membro");
@@ -83,6 +84,9 @@ export async function GET(
     podeEditarFiscal,
     podeEditarJogador,
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }
 
 /** PATCH /api/grupos/[grupoId]/permissoes */
@@ -90,6 +94,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ grupoId: string }> },
 ) {
+  try {
   const { grupoId } = await context.params;
   const auth = await exigirPermissaoGrupo(grupoId, "fiscal");
   if (!auth.ok) return auth.resposta;
@@ -183,4 +188,7 @@ export async function PATCH(
   });
 
   return jsonOk({ permissoes: proximas });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

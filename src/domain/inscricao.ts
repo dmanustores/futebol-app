@@ -1,3 +1,5 @@
+import { ehStatusPagamentoConfirmadoNaPromocao } from "./pagamento.ts";
+
 export const MAX_TITULARES = 15;
 export const MAX_INSCRITOS = 20;
 export const JANELA_SUPLENTE_PADRAO_MIN = 10;
@@ -10,7 +12,7 @@ export interface InscricaoDominio {
   ordem: number;
   situacao: "ativa" | "cancelada" | "removida_nao_pago" | "removida_adm";
   forma_pagamento: "pix" | "dinheiro" | "cartao";
-  status_pagamento: "pendente" | "pago" | "local" | "contestado";
+  status_pagamento: "pendente" | "pago" | "local" | "contestado" | "mensalista";
   prazo_pagamento: string | null;
   promovido_em: string | null;
   com_advertencia: boolean;
@@ -32,6 +34,7 @@ export interface PromocaoGerada {
   novoPrazoPagamento: string | null;
   promovidoEm: string;
   jaConfirmadoNoLocal: boolean;
+  pagamentoLocal: boolean;
 }
 
 export interface RebaixamentoNaoPago {
@@ -242,7 +245,9 @@ export function processarRemocoesEPromocoes(
       maiorOrdemTitular += 1;
       titularesAtivos += 1;
 
-      const jaConfirmadoNoLocal = suplente.status_pagamento === "local";
+      const jaConfirmadoNoLocal = ehStatusPagamentoConfirmadoNaPromocao(
+        suplente.status_pagamento,
+      );
       const novoPrazo = jaConfirmadoNoLocal
         ? null
         : calcularPrazoPagamentoPromocao(
@@ -263,6 +268,7 @@ export function processarRemocoesEPromocoes(
         novoPrazoPagamento: novoPrazo,
         promovidoEm: suplente.promovido_em,
         jaConfirmadoNoLocal,
+        pagamentoLocal: suplente.status_pagamento === "local",
       });
     }
   }

@@ -95,10 +95,8 @@ describe("executarEnvioWhatsappComRetry", () => {
   });
 
   it("não tenta novamente em erro permanente e retorna o erro", async () => {
-    let tentativas = 0;
     const res = await executarEnvioWhatsappComRetry({
       enviar: async () => {
-        tentativas += 1;
         return { ok: false, erro: "ID do grupo WhatsApp inválido." };
       },
       aguardar: async () => {},

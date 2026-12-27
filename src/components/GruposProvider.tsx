@@ -18,6 +18,7 @@ export interface GrupoContextoItem {
   codigo_convite?: string;
   papel_adm?: boolean;
   papel_fiscal?: boolean;
+  is_superadmin?: boolean;
   apelido?: string;
   posicao?: "linha" | "goleiro";
 }

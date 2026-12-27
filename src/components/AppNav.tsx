@@ -25,7 +25,12 @@ import {
   useGrupoSalvo,
   type GrupoResumoNav,
 } from "@/src/components/GrupoSeletorTopo";
-import { resolverPermissoesGrupo, temVisibilidadeJogador } from "@/src/domain/permissoes";
+import {
+  resolverPermissoesGrupo,
+  temAlgumaPermissaoGestao,
+  temPermissaoGestao,
+  temVisibilidadeJogador,
+} from "@/src/domain/permissoes";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
 import { FeedbackModal } from "@/src/components/FeedbackCard";
 import { ThemeToggle } from "@/src/components/ThemeToggle";
@@ -164,6 +169,19 @@ export function AppNav({
     !grupoRef || temVisibilidadeJogador(ctxVisibilidade, "jog.ranking");
   const mostrarPartidas =
     !grupoRef || temVisibilidadeJogador(ctxVisibilidade, "jog.partidas");
+  const podeGestaoEfetivo =
+    !ctxVisibilidade.modoJogadorSimulado && isSuperadmin
+      ? true
+      : grupoRef
+        ? temAlgumaPermissaoGestao(ctxVisibilidade)
+        : podeGestao;
+  const podeVerPendentesEfetivo =
+    !ctxVisibilidade.modoJogadorSimulado && isSuperadmin
+      ? true
+      : grupoRef
+        ? temPermissaoGestao(ctxVisibilidade, "pend.gerenciar")
+        : podeGestao;
+  const totalPendentesVisivel = podeVerPendentesEfetivo ? totalPendentes : 0;
 
   useDialogA11y({
     aberto: menuMaisAberto,
@@ -302,7 +320,7 @@ export function AppNav({
   ];
 
   const itensAdminDesktop: NavItem[] = [
-    ...(podeGestao
+    ...(podeGestaoEfetivo
       ? [{ href: "/gestao", label: "Gestão do grupo", icon: "gestao" as const }]
       : []),
     ...(isSuperadmin
@@ -347,7 +365,7 @@ export function AppNav({
       descricao: "Enviar erro ou ideia",
       icon: "feedback",
     },
-    ...(podeGestao
+    ...(podeGestaoEfetivo
       ? [
           {
             href: "/gestao",
@@ -524,7 +542,7 @@ export function AppNav({
               <p className="mb-1 px-3 text-xs font-bold uppercase tracking-widest text-[#5a6270] dark:text-[#9fb3d1]">
                 Administração
               </p>
-              {podeGestao && totalPendentes > 0 && (
+              {podeVerPendentesEfetivo && totalPendentesVisivel > 0 && (
                 <button
                   type="button"
                   onClick={abrirModalPendentes}
@@ -542,14 +560,14 @@ export function AppNav({
                         Aprovar pendentes
                       </span>
                       <span className="block truncate text-xs text-amber-700 dark:text-amber-100/90">
-                        {totalPendentes === 1
+                        {totalPendentesVisivel === 1
                           ? "1 aguardando"
-                          : `${totalPendentes} aguardando`}
+                          : `${totalPendentesVisivel} aguardando`}
                       </span>
                     </span>
                   </span>
                   <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-extrabold text-white">
-                    {totalPendentes}
+                    {totalPendentesVisivel}
                   </span>
                 </button>
               )}
@@ -557,7 +575,7 @@ export function AppNav({
                 {itensAdminDesktop.map((item) => {
                   const ativo = isAtivo(item.href);
                   const mostrarBadge =
-                    item.href === "/gestao" && totalPendentes > 0;
+                    item.href === "/gestao" && totalPendentesVisivel > 0;
                   return (
                     <Link
                       key={item.href}
@@ -685,19 +703,19 @@ export function AppNav({
         </Link>
         <div className="flex shrink-0 items-center gap-2">
           <GrupoSeletorTopo grupos={grupos} variant="mobile" />
-          {podeGestao && totalPendentes > 0 && (
+          {podeVerPendentesEfetivo && totalPendentesVisivel > 0 && (
             <button
               type="button"
               onClick={() => {
                 setMenuMaisAberto(false);
                 abrirModalPendentes();
               }}
-              aria-label={`Abrir ${totalPendentes} aprovações pendentes`}
+              aria-label={`Abrir ${totalPendentesVisivel} aprovações pendentes`}
               className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-amber-700 transition active:scale-95 dark:border-amber-300/60 dark:bg-amber-400/20 dark:text-amber-200"
             >
               <Bell className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
               <span className="absolute top-0 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-white dark:ring-[#0a2a6b]">
-                {totalPendentes}
+                {totalPendentesVisivel}
               </span>
             </button>
           )}
@@ -818,7 +836,7 @@ export function AppNav({
 
                 const ativo = isAtivo(item.href);
                 const mostrarBadge =
-                  item.href === "/gestao" && totalPendentes > 0;
+                  item.href === "/gestao" && totalPendentesVisivel > 0;
                 return (
                   <Link
                     key={item.href}
@@ -851,14 +869,14 @@ export function AppNav({
                       {item.descricao && (
                         <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
                           {mostrarBadge
-                            ? `${totalPendentes} pendente${totalPendentes > 1 ? "s" : ""}`
+                            ? `${totalPendentesVisivel} pendente${totalPendentesVisivel > 1 ? "s" : ""}`
                             : item.descricao}
                         </p>
                       )}
                     </div>
                     {mostrarBadge && (
                       <span className="absolute top-2 right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[0.6875rem] font-extrabold text-white">
-                        {totalPendentes}
+                        {totalPendentesVisivel}
                       </span>
                     )}
                   </Link>
@@ -1015,9 +1033,9 @@ export function AppNav({
                   maisAtivo ? "h-[1.3125rem] w-[1.3125rem] stroke-[2.3]" : "h-5 w-5 stroke-[1.8]"
                 }`}
               />
-              {podeGestao && totalPendentes > 0 && (
+              {podeVerPendentesEfetivo && totalPendentesVisivel > 0 && (
                 <span className="absolute -top-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[0.6875rem] font-extrabold text-white ring-2 ring-white dark:ring-[#071633]">
-                  {totalPendentes}
+                  {totalPendentesVisivel}
                 </span>
               )}
             </span>

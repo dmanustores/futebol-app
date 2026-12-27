@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { extrairNomesTimesJogo, obterNomeTime } from "@/src/domain/coletes";
+import { ehTimeLetra } from "@/src/domain/sorteio/tipos";
 import {
   decidirProximaPartida,
   extrairConfigPartidas,
@@ -152,17 +153,13 @@ export async function POST(
     if (listaEncerradas.length > 0) {
       const vitorias = new Map<TimeLetra, number>();
       for (const item of listaEncerradas) {
-        if (
-          item.vencedor === "A" ||
-          item.vencedor === "B" ||
-          item.vencedor === "C"
-        ) {
+        if (typeof item.vencedor === "string" && ehTimeLetra(item.vencedor)) {
           vitorias.set(item.vencedor, (vitorias.get(item.vencedor) ?? 0) + 1);
         }
       }
 
       const maxVitorias = Math.max(0, ...vitorias.values());
-      const campeoes = (["A", "B", "C"] as TimeLetra[]).filter(
+      const campeoes = (["A", "B", "C", "D"] as TimeLetra[]).filter(
         (t) => (vitorias.get(t) ?? 0) === maxVitorias && maxVitorias > 0,
       );
 

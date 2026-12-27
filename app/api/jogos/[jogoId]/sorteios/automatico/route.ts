@@ -3,6 +3,7 @@ import {
   calcularRodadaAtual,
   podeIniciarSorteioAutomatico,
 } from "@/src/domain/cronograma";
+import { ehStatusPagamentoRegular } from "@/src/domain/pagamento";
 import { extrairConfigSorteio } from "@/src/domain/sorteio/tipos";
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { sortearAutomaticoSchema } from "@/src/schemas/sorteio";
@@ -90,7 +91,7 @@ export async function POST(
 
   if (!auth.dados.usuario.is_superadmin) {
     const titularesIrregulares = titulares.filter(
-      (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+      (t) => !ehStatusPagamentoRegular(t.status_pagamento),
     ).length;
     const suplentesElegiveis = await contarSuplentesElegiveisParaSorteio(jogoId);
     const estadoHorario = podeIniciarSorteioAutomatico({

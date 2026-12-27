@@ -12,7 +12,8 @@ import {
  * Consulta o status da cobrança Pix MP e efetiva a baixa caso já esteja aprovada no Mercado Pago.
  */
 export async function GET(request: Request) {
-  await connection();
+  try {
+    await connection();
   const sessaoRes = await exigirSessao();
   if (!sessaoRes.ok) return sessaoRes.resposta;
 
@@ -63,4 +64,7 @@ export async function GET(request: Request) {
     valor_liquido: Number(reg.valor_liquido),
     aprovado_em: reg.aprovado_em,
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

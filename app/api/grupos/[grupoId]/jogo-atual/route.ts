@@ -38,7 +38,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ grupoId: string }> },
 ) {
-  await connection();
+  try {
+    await connection();
   const { grupoId } = await context.params;
   const incluirLista =
     new URL(request.url).searchParams.get("incluirLista") === "1";
@@ -694,4 +695,7 @@ export async function GET(
       titulares: titularesResumo,
     },
   });
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

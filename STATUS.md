@@ -1,6 +1,6 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 17/12/2026  
+**Última atualização:** 27/12/2026  
 **Último commit de referência:** `21b9ca0` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
@@ -9,10 +9,11 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 128/128 testes aprovados em 28 suítes (`tests/unit/*.test.ts`)
-- **Lint (`npx eslint app src tests`):** aprovado (0 erros)
+- **Testes unitários (`npm test`):** 202/202 testes aprovados em 44 suítes (`tests/unit/*.test.ts`)
+- **Lint (`npx eslint app src tests`):** aprovado (0 erros e 0 warnings)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
-- **Sintaxe do Bot (`node --check bot/src/comandos.mjs`):** aprovado
+- **Sintaxe do Bot (`node --check bot/src/comandos.mjs`, `index.mjs`, `whatsapp.mjs`):** aprovado
+- **Isolamento RLS (`npm run test:rls`):** aprovado (31/31 tabelas sem exposição via chave `anon`)
 
 ---
 
@@ -86,6 +87,13 @@
 
 ## Correções Recentes Consolidadas `[CONCLUÍDO]`
 
+- **Auditoria E2E completa (JOGADOR, FISCAL, ADM, SUPERADMIN, Automações, Bot e Segurança — 27/12/2026) `[CONCLUÍDO]`:**
+  - **Mensalistas e Créditos (`P0`/`P1`):** criados helpers `ehStatusPagamentoRegular` e `ehStatusPagamentoConfirmadoNaPromocao` em `src/domain/pagamento.ts` e aplicados em `src/server/sorteio.ts`, `app/api/jogos/[jogoId]/sorteios/rascunho/route.ts`, `app/api/jogos/[jogoId]/sorteios/automatico/route.ts`, `app/api/jogos/[jogoId]/sorteio-atual/route.ts` e `src/components/SorteioGestaoClient.tsx`; corrigido crash/tipagem de `mensalista` em `app/api/grupos/[grupoId]/historico/route.ts` e `src/components/HistoricoClient.tsx`; corrigida promoção de suplentes sem gerar prazo Pix de 10 min nem mensagem incorreta de "pagamento no local" para `mensalista`/`pago` (crédito) em `src/domain/inscricao.ts` (`pagamentoLocal`), `src/server/promocao.ts`, `app/api/inscricoes/[inscricaoId]/promover/route.ts`, `app/api/jogos/[jogoId]/suplentes/promover-todos/route.ts` e `src/server/notificacoes.ts`; adicionada exibição de `Mensalista ✓` e ocultação do botão de troca de forma em `src/components/ListaJogoClient.tsx`, bloqueio `409 inscricao_mensalista` em `app/api/inscricoes/[inscricaoId]/forma-pagamento/route.ts`, rótulos em `src/components/PerfilGrupoDadosClient.tsx` e `src/components/PresencaGestaoClient.tsx` e ícone/legenda `📅 Mensalista` em `bot/src/comandos.mjs`.
+  - **Suporte a 2 e 4 times / `Time D` (`P0`/`P1`):** validação dinâmica de coletes via `obterTimesAtivos(quantidadeTimes)` e mensagem ajustada de `partidas_dia_encerradas` em `app/api/jogos/[jogoId]/partidas/route.ts`; inclusão do `Time D` em `app/api/jogos/[jogoId]/partidas/encerrar-dia/route.ts` e `src/components/PartidasClient.tsx`; `calcularClassificacaoDia(partidas, limites.quantidadeTimes)` em `app/api/grupos/[grupoId]/historico/route.ts`; descrição atualizada em `src/components/GestaoTabs.tsx`.
+  - **Isolamento multi-grupo por papel (`AppNav`, `/gestao`, `/inicio`):** `src/components/AppNav.tsx` sincronizado com o grupo ativo (`podeGestaoEfetivo`, `podeVerPendentesEfetivo`, `totalPendentesVisivel`); `app/(app)/gestao/page.tsx` filtrado pelas permissões do `grupoAtivo` (preservando `is_superadmin` em `src/server/grupos-usuario.ts` e `src/components/GruposProvider.tsx`, com card de fallback para Jogador); criado `src/components/InicioHeroClient.tsx` integrado em `app/(app)/inicio/page.tsx`.
+  - **Webhook Mercado Pago (CSRF), `try/catch`, Logs, Lint e RLS:** adicionado `"/api/webhooks/mercadopago"` em `ROTAS_ISENTAS_CSRF` em `proxy.ts`; blindados com `try/catch` (`jsonErro("erro_interno", 500)`) `app/api/webhooks/mercadopago/route.ts`, `app/api/pagamentos/mp/status/route.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts`, `app/api/jogos/[jogoId]/sorteio-atual/route.ts`, `app/api/grupos/[grupoId]/config/route.ts` e `app/api/grupos/[grupoId]/permissoes/route.ts`; ajustada coluna `Ação` (`w-56`, `break-words`) em `src/components/LogsGestaoClient.tsx`; zerados os 4 warnings de ESLint (`src/components/MercadoPagoConfigCard.tsx`, `src/components/SorteioGestaoClient.tsx`, `tests/unit/whatsapp-envio.test.ts`); expandido `scripts/testar-rls-supabase.mjs` de 27 para 31 tabelas (incluindo `mensalidades_membros`, `grupos_mercadopago`, `pagamentos_mp` e `configuracoes_sistema`).
+  - **Testes automatizados e QA visual no navegador:** criada suíte `tests/unit/auditoria-e2e-papeis-automacoes.test.ts`; verificações HTTP locais aprovadas (`21/21` rotas protegidas `307 ?next=`, `7/7` APIs privadas `401`, `/api/tick` `401`, webhook MP cross-site `401 assinatura_invalida`, logout cross-site `403 csrf_bloqueado`); QA visual somente-leitura no navegador em Desktop (`1280×800`) e Mobile (`390×844`, claro/escuro) cobrindo 20/20 telas autenticadas no grupo `Teste` e páginas públicas `/termos`, `/cadastro/convite-invalido-qa` e `/offline.html` sem erros 4xx/5xx inesperados, console ou overflow horizontal (observação: em `/login`, o navegador já possuía sessão ativa que redirecionou automaticamente para `/inicio` após renderizar o card inicial e o logo oficial).
+  - **Validações finais:** `npx tsc --noEmit` (0 erros), `npx eslint app src tests` (0 erros e 0 warnings), `npm test` (202/202 em 44 suítes), `node --check bot/src/*.mjs` (OK), `npm run test:rls` (31/31 tabelas isoladas) e `npm run build` (aprovado).
 - **Aviso inicial centralizado e permissão antecipada do microfone (Gol por voz):** centralização vertical/horizontal do modal de aviso de notificações no mobile (`items-center justify-center p-4` e `rounded-3xl`) e adição de solicitação antecipada da permissão de microfone (`getUserMedia({ audio: true })` com persistência em `localStorage` e consulta via `navigator.permissions`) no modal de aviso, além de mensagem clara para permissão negada (`not-allowed`/`service-not-allowed`) no comando de voz das partidas. Arquivos: `src/components/NotificacoesPushCard.tsx` e `src/components/PartidasClient.tsx`. Validações: `npx tsc --noEmit`, `npx eslint src/components/NotificacoesPushCard.tsx src/components/PartidasClient.tsx` e `npm test` (191/191 em 40 suítes) aprovados. `[CONCLUÍDO]`.
 - **Padronização de cards ímpares (`col-span-2`) nos menus em grid de 2 colunas:**
   - `app/(app)/superadmin/page.tsx`: adicionado `col-span-2 sm:col-span-1` dinâmico ao último card (*Segurança*) quando o total de cards é ímpar (5 cards no mobile).

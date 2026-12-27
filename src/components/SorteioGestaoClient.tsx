@@ -34,6 +34,7 @@ import {
   obterNomeTime,
   type NomesTimesJogo,
 } from "@/src/domain/coletes";
+import { ehStatusPagamentoRegular } from "@/src/domain/pagamento";
 import {
   formatarResponsaveisPermissao,
   obterVisibilidadePapeisPermissao,
@@ -171,8 +172,6 @@ interface SorteioGestaoResponse {
     };
   } | null;
 }
-
-const _TIMES_PADRAO: TimeLetra[] = ["A", "B", "C"];
 
 export function SorteioGestaoClient() {
   const router = useRouter();
@@ -673,7 +672,6 @@ export function SorteioGestaoClient() {
   );
   const sorteioAutomaticoLiberado = dados?.sorteioAutomaticoLiberado ?? false;
   const sorteioAntecipadoLiberado = Boolean(dados?.sorteioAntecipadoLiberado);
-  const horarioPrazoPagamento = dados?.horarioPrazoPagamento ?? "16:00";
   const horarioSorteioAutomatico = dados?.horarioSorteioAutomatico ?? "16:30";
   const qtdAutomaticos = dados?.qtdAutomaticos ?? 0;
   const extrasLiberados = Boolean(dados?.sorteiosAutoExtrasLiberados);
@@ -705,7 +703,7 @@ export function SorteioGestaoClient() {
     ? jogadoresLinhaPorTime
     : jogadoresPorTime;
   const titularesPagamentoPendente = participantesSelecionados.filter(
-    (t) => t.status_pagamento !== "pago" && t.status_pagamento !== "local",
+    (t) => !ehStatusPagamentoRegular(t.status_pagamento),
   ).length;
   const convidadosLinhaTitularesSemEstrelas = participantesSelecionados.filter(
     (t) =>
@@ -1633,9 +1631,9 @@ export function SorteioGestaoClient() {
               <ul className="divide-y divide-[#f1f5f9]">
                 {titulares.map((t) => {
                   const marcado = !excluidosSet.has(t.inscricaoId);
-                  const pagamentoIrregular =
-                    t.status_pagamento !== "pago" &&
-                    t.status_pagamento !== "local";
+                  const pagamentoIrregular = !ehStatusPagamentoRegular(
+                    t.status_pagamento,
+                  );
                   return (
                     <li key={t.inscricaoId}>
                       <button

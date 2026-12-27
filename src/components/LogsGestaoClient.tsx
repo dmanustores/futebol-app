@@ -423,7 +423,7 @@ function ListaLogsConteudo({
             <tr>
               <th className="w-40 px-4 py-3">Data/Hora</th>
               <th className="w-40 px-4 py-3">Usuário</th>
-              <th className="w-44 px-4 py-3">Ação</th>
+              <th className="w-56 px-4 py-3">Ação</th>
               <th className="px-4 py-3">Detalhes</th>
             </tr>
           </thead>
@@ -437,7 +437,7 @@ function ListaLogsConteudo({
                   {l.usuario_nome}
                 </td>
                 <td className="px-4 py-2.5">
-                  <code className="inline-block max-w-full break-all rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold text-[#021849]">
+                  <code className="inline-block max-w-full break-words rounded-lg bg-[#f1f5f9] px-2 py-0.5 text-xs font-semibold text-[#021849]">
                     {l.acao}
                   </code>
                 </td>

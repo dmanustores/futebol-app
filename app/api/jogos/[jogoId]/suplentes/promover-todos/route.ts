@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { calcularRodadaAtual } from "@/src/domain/cronograma";
+import { ehStatusPagamentoConfirmadoNaPromocao } from "@/src/domain/pagamento";
 import {
   calcularPrazoPagamentoPromocao,
   ordenarFilaSuplentes,
@@ -149,8 +150,9 @@ export async function POST(
   const resultados = await Promise.all(
     selecionados.map(async (insc, idx) => {
       const novaOrdem = maiorOrdemTitular + idx + 1;
-      const jaConfirmado =
-        insc.status_pagamento === "local" || insc.status_pagamento === "pago";
+      const jaConfirmado = ehStatusPagamentoConfirmadoNaPromocao(
+        insc.status_pagamento,
+      );
       const novoPrazo = jaConfirmado
         ? null
         : calcularPrazoPagamentoPromocao(
@@ -242,6 +244,7 @@ export async function POST(
           variaveisTemplate: {
             jogador: unico.apelido,
             status_pagamento: statusPagamentoTexto,
+            pagamento_confirmado: unico.jaConfirmado ? "1" : "0",
             pagamento_local: unico.pagamentoLocal ? "1" : "0",
           },
         });
@@ -261,6 +264,7 @@ export async function POST(
           variaveisTemplate: {
             jogador: nomes,
             status_pagamento: statusPagamentoTexto,
+            pagamento_confirmado: todosConfirmados ? "1" : "0",
             pagamento_local: todosConfirmados ? "1" : "0",
           },
         });

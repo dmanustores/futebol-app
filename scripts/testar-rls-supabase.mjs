@@ -73,6 +73,10 @@ const TABELAS = [
   "estatisticas_rodada",
   "erros_sistema",
   "rate_limits",
+  "mensalidades_membros",
+  "grupos_mercadopago",
+  "pagamentos_mp",
+  "configuracoes_sistema",
 ];
 
 const supabaseAnon = createClient(url, anonKey, {

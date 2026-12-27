@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const METODOS_MUTACAO = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const ROTAS_ISENTAS_CSRF = new Set(["/api/tick"]);
+const ROTAS_ISENTAS_CSRF = new Set(["/api/tick", "/api/webhooks/mercadopago"]);
 const NOME_COOKIE_SESSAO = "futebol_sessao";
 const PREFIXOS_PROTEGIDOS = [
   "/inicio",

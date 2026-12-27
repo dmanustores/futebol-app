@@ -233,12 +233,20 @@ export async function criarAvisoENotificar(params: DisparoAviso): Promise<void> 
 
   if (
     params.tipo === "suplente_promovido" &&
-    params.variaveisTemplate?.pagamento_local !== undefined
+    (params.variaveisTemplate?.pagamento_local !== undefined ||
+      params.variaveisTemplate?.pagamento_confirmado !== undefined)
   ) {
     const ehLocal = params.variaveisTemplate.pagamento_local === "1";
-    varsBase.status_pagamento = ehLocal
-      ? STATUS_PAGAMENTO_PROMOCAO[tom].local
-      : STATUS_PAGAMENTO_PROMOCAO[tom].app;
+    const jaConfirmado = params.variaveisTemplate.pagamento_confirmado === "1";
+    if (ehLocal) {
+      varsBase.status_pagamento = STATUS_PAGAMENTO_PROMOCAO[tom].local;
+    } else if (jaConfirmado) {
+      varsBase.status_pagamento =
+        params.variaveisTemplate.status_pagamento ||
+        "Presença já confirmada.";
+    } else {
+      varsBase.status_pagamento = STATUS_PAGAMENTO_PROMOCAO[tom].app;
+    }
   }
 
   let textoResolvido = params.texto;

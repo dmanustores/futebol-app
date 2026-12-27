@@ -12,7 +12,8 @@ import {
  * Recebe notificações de pagamento do Mercado Pago, valida assinatura e confirma de forma idempotente.
  */
 export async function POST(request: Request) {
-  const url = new URL(request.url);
+  try {
+    const url = new URL(request.url);
   let body: Record<string, unknown> = {};
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -76,4 +77,7 @@ export async function POST(request: Request) {
 
   const res = await confirmarPagamentoMpNoBanco(reg.id, mpData);
   return jsonOk(res);
+  } catch (err) {
+    return jsonErro("erro_interno", 500, "erro_interno", err);
+  }
 }

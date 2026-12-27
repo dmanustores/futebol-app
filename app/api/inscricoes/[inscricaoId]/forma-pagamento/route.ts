@@ -100,6 +100,14 @@ export async function PATCH(
     );
   }
 
+  if (insc.status_pagamento === "mensalista") {
+    return jsonErro(
+      "Esta inscrição é de mensalista e não requer cobrança avulsa.",
+      409,
+      "inscricao_mensalista",
+    );
+  }
+
   if (insc.status_pagamento === "pago") {
     return jsonErro(
       "Esta inscrição já está paga. Faça um estorno no Financeiro antes de alterar.",

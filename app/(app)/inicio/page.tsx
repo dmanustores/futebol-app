@@ -22,6 +22,7 @@ import {
 } from "@/src/server/temporada";
 import { AppLoader } from "@/src/components/AppLoader";
 import { AcessoRapidoInicioClient } from "@/src/components/AcessoRapidoInicioClient";
+import { InicioHeroClient } from "@/src/components/InicioHeroClient";
 import { MuralAvisosClient } from "@/src/components/MuralAvisosClient";
 import { NotificacoesPushCard } from "@/src/components/NotificacoesPushCard";
 import { PageContainer } from "@/src/components/PageContainer";
@@ -31,7 +32,6 @@ import {
 } from "@/src/components/SeusGruposInicioClient";
 import { SuaTemporadaInicioClient } from "@/src/components/SuaTemporadaInicioClient";
 import { formatarMoedaReal as formatarReal } from "@/src/domain/moeda";
-import { SURFACE_TOKENS } from "@/src/components/uiTokens";
 
 async function InicioConteudo() {
   const sessao = await obterSessao();
@@ -86,39 +86,28 @@ async function InicioConteudo() {
   ]);
 
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0] || usuario.nome;
-  const grupoPrincipal = grupos[0] ?? null;
-  const fraseBoasVindas = grupoPrincipal
-    ? renderizarMensagemWhatsapp(
-        selecionarFraseBoasVindas({
-          plano: grupoPrincipal.config.plano ?? "pro",
-          variantesCustom:
-            grupoPrincipal.config.whatsapp_mensagens_variantes?.boas_vindas,
-          frasePadrao: WHATSAPP_MENSAGENS_PADRAO.boas_vindas,
-        }),
-        { grupo: grupoPrincipal.nome },
-      )
-    : WHATSAPP_MENSAGENS_PADRAO.boas_vindas;
+  const heroGrupos = grupos.map((g) => ({
+    id: g.id,
+    nome: g.nome,
+    papel: g.papel,
+    fraseBoasVindas: renderizarMensagemWhatsapp(
+      selecionarFraseBoasVindas({
+        plano: g.config.plano ?? "pro",
+        variantesCustom: g.config.whatsapp_mensagens_variantes?.boas_vindas,
+        frasePadrao: WHATSAPP_MENSAGENS_PADRAO.boas_vindas,
+      }),
+      { grupo: g.nome },
+    ),
+  }));
 
   return (
     <PageContainer variante="padrao" className="space-y-6">
-      {/* Hero Card de boas-vindas em largura total no topo */}
-      <section className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 ${SURFACE_TOKENS.hero}`}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#0f172a] dark:text-white sm:text-3xl">
-              Olá, {primeiroNome}!
-            </h1>
-            <p className={`max-w-2xl text-sm ${SURFACE_TOKENS.heroSubtitle}`}>
-              {fraseBoasVindas}
-            </p>
-          </div>
-          {grupoPrincipal && (
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${SURFACE_TOKENS.heroBadge}`}>
-              {grupoPrincipal.papel}
-            </span>
-          )}
-        </div>
-      </section>
+      {/* Hero Card de boas-vindas sincronizado com o grupo ativo */}
+      <InicioHeroClient
+        primeiroNome={primeiroNome}
+        grupos={heroGrupos}
+        fraseFallback={WHATSAPP_MENSAGENS_PADRAO.boas_vindas}
+      />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-stretch">
         <div className="flex flex-col gap-6 xl:col-span-6">

@@ -73,7 +73,7 @@ export const ABAS_GESTAO: Array<{
   {
     href: "/gestao/sorteio",
     label: "Sorteio",
-    descricao: "Montar 3 times",
+    descricao: "Montar times e coletes",
     icon: "sorteio",
   },
   {

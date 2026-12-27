@@ -178,7 +178,8 @@ export async function GET(
         | "pendente"
         | "pago"
         | "local"
-        | "contestado",
+        | "contestado"
+        | "mensalista",
       com_advertencia: Boolean(item.com_advertencia),
       eh_convidado: ehConvidado,
       apelido: ehConvidado
@@ -247,7 +248,9 @@ export async function GET(
     proximo_fora: (p.proximo_fora as TimeLetra | null) ?? null,
   }));
   const classificacao =
-    partidas.length > 0 ? calcularClassificacaoDia(partidas) : [];
+    partidas.length > 0
+      ? calcularClassificacaoDia(partidas, limites.quantidadeTimes)
+      : [];
 
   return jsonOk({
     grupo,

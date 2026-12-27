@@ -3121,7 +3121,8 @@ export function PartidasClient() {
                 const vencedorLetra: TimeLetra | null =
                   ultima.vencedor === "A" ||
                   ultima.vencedor === "B" ||
-                  ultima.vencedor === "C"
+                  ultima.vencedor === "C" ||
+                  ultima.vencedor === "D"
                     ? ultima.vencedor
                     : null;
                 return (
