@@ -50,6 +50,7 @@ export default function SuperadminNovidadesPage() {
     criarRascunhoVazio(),
   ]);
   const [notificarPush, setNotificarPush] = useState(true);
+  const [editarPushAberto, setEditarPushAberto] = useState(false);
   const [pushTitulo, setPushTitulo] = useState("");
   const [pushMensagem, setPushMensagem] = useState("");
   const [pushEditadoManual, setPushEditadoManual] = useState(false);
@@ -207,6 +208,7 @@ export default function SuperadminNovidadesPage() {
       setPushTitulo("");
       setPushMensagem("");
       setPushEditadoManual(false);
+      setEditarPushAberto(false);
       setToastTipo("sucesso");
       setToastMsg(
         publicados > 1
@@ -772,26 +774,57 @@ export default function SuperadminNovidadesPage() {
               </div>
             </label>
 
-            {notificarPush && (
+            {notificarPush && !editarPushAberto && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#bfdbfe]/70 pt-2.5 text-[11px] dark:border-[#1e3a6e]">
+                <p className="min-w-0 flex-1 text-[#475569] dark:text-[#cbd5e1]">
+                  <span className="font-semibold text-[#0066e6] dark:text-[#7cc4ff]">
+                    Prévia no celular:{" "}
+                  </span>
+                  <strong className="text-[#021849] dark:text-white">
+                    {pushTitulo || "✨ Novidades no Peneira FC"}
+                  </strong>
+                  {" — "}
+                  {pushMensagem || "Tem novidade no app. Toque para conferir!"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setEditarPushAberto(true)}
+                  className="shrink-0 font-semibold text-[#0066e6] hover:underline dark:text-[#7cc4ff]"
+                >
+                  Personalizar texto do celular
+                </button>
+              </div>
+            )}
+
+            {notificarPush && editarPushAberto && (
               <div className="mt-3 space-y-2.5 border-t border-[#bfdbfe]/70 pt-3 dark:border-[#1e3a6e]">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-[#0066e6] dark:text-[#7cc4ff]">
                     Prévia curta da notificação no celular
                   </span>
-                  {pushEditadoManual && (
+                  <div className="flex items-center gap-3">
+                    {pushEditadoManual && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const sugestao = sugerirTextoPushNovidade(rascunhos);
+                          setPushTitulo(sugestao.titulo);
+                          setPushMensagem(sugestao.mensagem);
+                          setPushEditadoManual(false);
+                        }}
+                        className="text-[11px] font-semibold text-[#0066e6] hover:underline"
+                      >
+                        Sugerir curto de novo
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        const sugestao = sugerirTextoPushNovidade(rascunhos);
-                        setPushTitulo(sugestao.titulo);
-                        setPushMensagem(sugestao.mensagem);
-                        setPushEditadoManual(false);
-                      }}
-                      className="text-[11px] font-semibold text-[#0066e6] hover:underline"
+                      onClick={() => setEditarPushAberto(false)}
+                      className="text-[11px] font-semibold text-[#5a6270] hover:underline dark:text-[#9fb3d1]"
                     >
-                      Sugerir curto de novo
+                      Recolher
                     </button>
-                  )}
+                  </div>
                 </div>
                 <div>
                   <div className="mb-1 flex items-center justify-between gap-2">
