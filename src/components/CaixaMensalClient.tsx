@@ -2264,9 +2264,44 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                   typeof payload.descricao === "string"
                     ? payload.descricao
                     : null;
+                const tipoMovLog =
+                  payload.tipo === "entrada"
+                    ? "Entrada"
+                    : payload.tipo === "saida"
+                      ? "Saída"
+                      : null;
+                const categoriaLog =
+                  typeof payload.categoria === "string"
+                    ? obterLabelCategoriaCaixa(payload.categoria)
+                    : null;
+                const dataMovLog =
+                  typeof payload.data_movimentacao === "string"
+                    ? formatarDataCurta(payload.data_movimentacao)
+                    : null;
+                const horaMovLog =
+                  typeof payload.hora_movimentacao === "string" &&
+                  payload.hora_movimentacao.trim()
+                    ? payload.hora_movimentacao.trim()
+                    : null;
+                const competenciaLog =
+                  typeof payload.ano === "number" &&
+                  typeof payload.mes === "number"
+                    ? formatarMesReferencia(payload.ano, payload.mes)
+                    : null;
+                const referenciaPartes: string[] = [];
+                if (dataMovLog) {
+                  referenciaPartes.push(
+                    `Ref.: ${dataMovLog}${horaMovLog ? `, ${horaMovLog}` : ""}`,
+                  );
+                } else if (competenciaLog) {
+                  referenciaPartes.push(`Ref.: ${competenciaLog}`);
+                }
+                if (tipoMovLog) referenciaPartes.push(tipoMovLog);
+                if (categoriaLog) referenciaPartes.push(categoriaLog);
+
                 const valorLog =
                   typeof payload.valor === "number"
-                    ? real(payload.valor)
+                    ? `${payload.tipo === "saida" ? "- " : payload.tipo === "entrada" ? "+ " : ""}${real(payload.valor)}`
                     : typeof payload.saldo_inicial === "number"
                       ? real(payload.saldo_inicial)
                       : typeof payload.saldo_final === "number"
@@ -2295,7 +2330,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     key={h.id}
                     className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-0.5">
                       <p className="text-xs font-bold text-[#1a1a2e] dark:text-white">
                         <span
                           className={
@@ -2308,6 +2343,11 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                         </span>
                         {descricaoLog ? ` · ${descricaoLog}` : ""}
                       </p>
+                      {referenciaPartes.length > 0 && (
+                        <p className="text-[11px] font-medium text-[#334155] dark:text-[#cbd5e1]">
+                          {referenciaPartes.join(" · ")}
+                        </p>
+                      )}
                       <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
                         {formatarDataHoraCurtaFuso(
                           h.criado_em,
@@ -2317,7 +2357,15 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       </p>
                     </div>
                     {valorLog && (
-                      <span className="text-xs font-extrabold text-[#1a1a2e] dark:text-[#cbd5e1]">
+                      <span
+                        className={`text-xs font-extrabold ${
+                          payload.tipo === "saida"
+                            ? "text-red-700 dark:text-rose-400"
+                            : payload.tipo === "entrada"
+                              ? "text-[#0066e6] dark:text-[#38bdf8]"
+                              : "text-[#1a1a2e] dark:text-[#cbd5e1]"
+                        }`}
+                      >
                         {valorLog}
                       </span>
                     )}
