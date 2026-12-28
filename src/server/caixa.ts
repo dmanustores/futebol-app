@@ -101,7 +101,7 @@ export async function buscarPagamentosPixDoMes(
   const { data, error } = await db
     .from("pagamentos")
     .select(
-      "id, valor, contestado, estornado, origem, valor_bruto_mp, taxa_mp, data_hora_pix, inscricoes!inner(membros(apelido, usuarios(nome)), jogos!inner(grupo_id, data_hora))",
+      "id, valor, contestado, estornado, origem, valor_bruto_mp, taxa_mp, data_hora_pix, inscricoes!inner(membro_id, eh_convidado, convidado_nome, jogos!inner(grupo_id, data_hora))",
     )
     .eq("inscricoes.jogos.grupo_id", grupoId)
     .gte("data_hora_pix", inicioIso)
@@ -113,13 +113,45 @@ export async function buscarPagamentosPixDoMes(
     throw new Error(`Falha ao consultar pagamentos Pix do mês: ${error.message}`);
   }
 
-  return (data ?? []).map((p) => {
+  const rows = data ?? [];
+  const membroIds = Array.from(
+    new Set(
+      rows
+        .map((p) => {
+          const insc = Array.isArray(p.inscricoes)
+            ? p.inscricoes[0]
+            : p.inscricoes;
+          return insc?.membro_id as string | null | undefined;
+        })
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  const nomePorMembroId = new Map<string, string>();
+  if (membroIds.length > 0) {
+    const { data: membrosData } = await db
+      .from("membros")
+      .select("id, apelido, usuarios(nome)")
+      .in("id", membroIds);
+    for (const m of membrosData ?? []) {
+      nomePorMembroId.set(m.id as string, extrairNomeJogadorRelacao(m));
+    }
+  }
+
+  return rows.map((p) => {
     const insc = Array.isArray(p.inscricoes) ? p.inscricoes[0] : p.inscricoes;
     const jogo = insc
       ? Array.isArray(insc.jogos)
         ? insc.jogos[0]
         : insc.jogos
       : null;
+    const membroId = insc?.membro_id as string | null | undefined;
+    const nomeJogador =
+      insc?.eh_convidado && insc?.convidado_nome
+        ? String(insc.convidado_nome)
+        : membroId
+          ? (nomePorMembroId.get(membroId) ?? "Jogador")
+          : "Jogador";
     return {
       id: p.id,
       valor: Number(p.valor),
@@ -133,7 +165,7 @@ export async function buscarPagamentosPixDoMes(
       taxa_mp: Number(p.taxa_mp ?? 0),
       dataHora: p.data_hora_pix,
       dataJogo: jogo?.data_hora ?? null,
-      jogadorNome: extrairNomeJogadorRelacao(insc?.membros),
+      jogadorNome: nomeJogador,
     };
   });
 }

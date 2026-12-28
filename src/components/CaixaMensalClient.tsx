@@ -168,6 +168,13 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   const [filtroEntradasRelatorio, setFiltroEntradasRelatorio] = useState<
     "todas" | "pix" | "mensalidades" | "manuais"
   >("todas");
+  const [extratoExpandido, setExtratoExpandido] = useState(false);
+  const [extratoOrdem, setExtratoOrdem] = useState<"crescente" | "decrescente">(
+    "crescente",
+  );
+  const [extratoFiltro, setExtratoFiltro] = useState<
+    "tudo" | "entradas" | "saidas" | "manuais"
+  >("tudo");
 
   function toggleRelatorio(card: Exclude<RelatorioCaixaCard, null>) {
     setRelatorioCard((atual) => (atual === card ? null : card));
@@ -253,6 +260,18 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
           dataTexto: string;
           timestampMs: number;
           valor: number;
+          movOriginal: MovimentacaoItem | null;
+        }>,
+        comSaldoCrescente: [] as Array<{
+          id: string;
+          direcao: "entrada" | "saida";
+          titulo: string;
+          subtitulo: string;
+          dataTexto: string;
+          timestampMs: number;
+          valor: number;
+          movOriginal: MovimentacaoItem | null;
+          saldoApos: number;
         }>,
       };
     }
@@ -356,6 +375,10 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         dataTexto: e.dataTexto,
         timestampMs: e.timestampMs,
         valor: e.valor,
+        movOriginal:
+          e.origemTipo === "manuais"
+            ? dados.movimentacoes.find((m) => `mov-${m.id}` === e.id) ?? null
+            : null,
       })),
       ...saidas.map((s) => ({
         id: s.id,
@@ -365,10 +388,30 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         dataTexto: s.dataTexto,
         timestampMs: s.timestampMs,
         valor: s.valor,
+        movOriginal:
+          dados.movimentacoes.find((m) => `mov-${m.id}` === s.id) ?? null,
       })),
     ].sort((a, b) => b.timestampMs - a.timestampMs);
 
-    return { entradas, saidas, todas };
+    // Calcula saldo acumulado em ordem cronológica (da abertura até a mais recente)
+    const emOrdemCrescente = [...todas].sort(
+      (a, b) => a.timestampMs - b.timestampMs,
+    );
+    let saldoCorrente = Number(dados.resumo.saldoInicial) || 0;
+    const comSaldoCrescente = emOrdemCrescente.map((item) => {
+      saldoCorrente =
+        item.direcao === "entrada"
+          ? Math.round((saldoCorrente + item.valor + Number.EPSILON) * 100) /
+            100
+          : Math.round((saldoCorrente - item.valor + Number.EPSILON) * 100) /
+            100;
+      return {
+        ...item,
+        saldoApos: saldoCorrente,
+      };
+    });
+
+    return { entradas, saidas, todas, comSaldoCrescente };
   }, [dados]);
 
   function trocarTipoMov(novoTipo: "saida" | "entrada") {
@@ -1624,122 +1667,236 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
               </section>
             )}
 
-          {/* Extrato do mês */}
-          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-              Extrato de {formatarMesReferencia(ano, mes)}
-            </h2>
+          {/* Extrato completo do mês (clicável e expansível) */}
+          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#0d1c36] sm:p-5">
+            <button
+              type="button"
+              onClick={() => setExtratoExpandido((v) => !v)}
+              aria-expanded={extratoExpandido}
+              className="flex w-full items-center justify-between gap-3 text-left"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e] dark:text-white">
+                    Extrato de {formatarMesReferencia(ano, mes)}
+                  </h2>
+                  <span className="rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[11px] font-bold text-[#0066e6] dark:bg-[#162a4c] dark:text-[#38bdf8]">
+                    {relatorioDados.comSaldoCrescente.length} mov.
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                  {extratoExpandido
+                    ? "Mostrando linha a linha desde a abertura com saldo acumulado."
+                    : `Toque para expandir todas as linhas (abertura ${real(dados.resumo?.saldoInicial ?? 0)} → saldo ${real(dados.resumo?.saldoAtual ?? 0)}).`}
+                </p>
+              </div>
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] text-[#475569] dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-[#94a3b8]">
+                {extratoExpandido ? (
+                  <ChevronUp size={16} />
+                ) : (
+                  <ChevronDown size={16} />
+                )}
+              </span>
+            </button>
 
-            <ul className="divide-y divide-[#f1f5f9]">
-              {/* Linha consolidada dos recebimentos Pix do mês */}
-              {dados.resumo && (dados.resumo.totalPixManualMes ?? dados.resumo.totalPixMes) > 0 && (
-                <li className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-bold text-[#1a1a2e]">
-                      Recebimentos Pix manual do mês
-                      <span className="ml-2 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[0.6875rem] font-bold uppercase text-[#0066e6]">
-                        Automático
-                      </span>
-                    </p>
-                    <p className="text-xs text-[#5a6270]">
-                      {dados.resumo.quantidadePixManualMes ?? dados.resumo.quantidadePixMes} comprovante(s) Pix
-                      válidos no período (exclui contestados e estornados)
-                    </p>
-                  </div>
-                  <p className="text-sm font-extrabold text-[#0066e6]">
-                    + {real(dados.resumo.totalPixManualMes ?? dados.resumo.totalPixMes)}
-                  </p>
-                </li>
-              )}
-
-              {dados.resumo && (dados.resumo.quantidadeMercadoPagoMes ?? 0) > 0 && (
-                <li className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-bold text-[#1a1a2e]">
-                      Recebimentos Mercado Pago (líquido)
-                      <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-[0.6875rem] font-bold uppercase text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-                        {dados.resumo.quantidadeMercadoPagoMes} Pix MP
-                      </span>
-                    </p>
-                    <p className="text-xs text-[#5a6270]">
-                      Bruto {real(dados.resumo.totalMercadoPagoBrutoMes)} − Taxas MP{" "}
-                      {real(dados.resumo.totalMercadoPagoTaxaMes)}
-                    </p>
-                  </div>
-                  <p className="text-sm font-extrabold text-sky-700 dark:text-sky-300">
-                    + {real(dados.resumo.totalMercadoPagoLiquidoMes)}
-                  </p>
-                </li>
-              )}
-
-              {dados.resumo && (dados.resumo.totalMensalidadesMes ?? 0) > 0 && (
-                <li className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-bold text-[#1a1a2e]">
-                      Mensalidades pagas no mês
-                      <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[0.6875rem] font-bold uppercase text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        {dados.resumo.quantidadeMensalidadesMes} mensalista(s)
-                      </span>
-                    </p>
-                    <p className="text-xs text-[#5a6270]">
-                      Quitadas na aba Mensalidades na competência {dados.periodo.mes}/{dados.periodo.ano}
-                    </p>
-                  </div>
-                  <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
-                    + {real(dados.resumo.totalMensalidadesMes)}
-                  </p>
-                </li>
-              )}
-
-              {dados.movimentacoes.length === 0 ? (
-                <li className="py-4 text-center text-xs text-[#5a6270]">
-                  Nenhuma entrada ou saída manual lançada neste mês ainda.
-                </li>
-              ) : (
-                dados.movimentacoes.map((m) => (
-                  <li
-                    key={m.id}
-                    className="flex flex-col gap-2 py-3 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="space-y-0.5">
-                      <p className="text-sm font-bold text-[#1a1a2e]">
-                        {m.descricao}
-                      </p>
-                      <p className="text-xs text-[#5a6270]">
-                        {formatarDataCurta(m.data_movimentacao)} ·{" "}
-                        {obterLabelCategoriaCaixa(m.categoria)}
-                        {m.criado_por_nome ? ` · por ${m.criado_por_nome}` : ""}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`text-sm font-extrabold ${
-                          m.tipo === "entrada"
-                            ? "text-[#0066e6]"
-                            : "text-red-700"
+            {extratoExpandido && dados.resumo && (
+              <div className="mt-4 space-y-3 border-t border-[#e2e8f0] pt-3.5 dark:border-[#1e3a5f]">
+                {/* Controles de ordem e filtro */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: "tudo", label: "Tudo" },
+                        { id: "entradas", label: "Entradas" },
+                        { id: "saidas", label: "Saídas" },
+                        { id: "manuais", label: "Manuais" },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setExtratoFiltro(f.id)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                          extratoFiltro === f.id
+                            ? "bg-[#0066e6] text-white"
+                            : "bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] dark:bg-[#081326] dark:text-[#94a3b8] dark:hover:text-white"
                         }`}
                       >
-                        {m.tipo === "entrada" ? "+ " : "- "}
-                        {real(m.valor)}
-                      </span>
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
 
-                      {dados.permissoes.podeGerenciarAdm &&
-                        dados.caixaMes?.status === "aberto" && (
-                          <button
-                            type="button"
-                            disabled={enviando}
-                            onClick={() => excluirMovimentacao(m)}
-                            className="inline-flex min-h-11 items-center rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExtratoOrdem((o) =>
+                        o === "crescente" ? "decrescente" : "crescente",
+                      )
+                    }
+                    className="rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-[#cbd5e1]"
+                  >
+                    {extratoOrdem === "crescente"
+                      ? "Desde a abertura ↑"
+                      : "Mais recentes ↓"}
+                  </button>
+                </div>
+
+                {(() => {
+                  const baseFiltrada = relatorioDados.comSaldoCrescente.filter(
+                    (item) => {
+                      if (extratoFiltro === "entradas")
+                        return item.direcao === "entrada";
+                      if (extratoFiltro === "saidas")
+                        return item.direcao === "saida";
+                      if (extratoFiltro === "manuais")
+                        return item.movOriginal !== null;
+                      return true;
+                    },
+                  );
+                  const itensOrdenados =
+                    extratoOrdem === "crescente"
+                      ? baseFiltrada
+                      : [...baseFiltrada].reverse();
+
+                  const blocoAbertura = (
+                    <li
+                      key="extrato-abertura"
+                      className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
+                          Abertura do caixa (Saldo inicial)
+                        </p>
+                        <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                          {formatarDataHoraFuso(
+                            dados.caixaMes!.aberto_em,
+                            dados.grupo.fuso,
+                          )}
+                          {dados.caixaMes!.aberto_por_nome
+                            ? ` · por ${dados.caixaMes!.aberto_por_nome}`
+                            : ""}
+                          {dados.caixaMes!.observacao_abertura?.trim()
+                            ? ` · "${dados.caixaMes!.observacao_abertura.trim()}"`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="text-left sm:text-right">
+                        <p className="text-sm font-extrabold text-[#1a1a2e] dark:text-white">
+                          {real(dados.resumo!.saldoInicial)}
+                        </p>
+                        <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                          Saldo inicial
+                        </p>
+                      </div>
+                    </li>
+                  );
+
+                  const blocoFechamento =
+                    dados.caixaMes!.status === "fechado" ? (
+                      <li
+                        key="extrato-fechamento"
+                        className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
+                            Fechamento do mês
+                          </p>
+                          <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                            {dados.caixaMes!.fechado_em
+                              ? formatarDataHoraFuso(
+                                  dados.caixaMes!.fechado_em,
+                                  dados.grupo.fuso,
+                                )
+                              : "Mês fechado"}
+                            {dados.caixaMes!.fechado_por_nome
+                              ? ` · por ${dados.caixaMes!.fechado_por_nome}`
+                              : ""}
+                            {dados.caixaMes!.observacao_fechamento?.trim()
+                              ? ` · "${dados.caixaMes!.observacao_fechamento.trim()}"`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="text-left sm:text-right">
+                          <p className="text-sm font-extrabold text-[#021849] dark:text-white">
+                            = {real(dados.resumo!.saldoAtual)}
+                          </p>
+                          <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                            Saldo final
+                          </p>
+                        </div>
+                      </li>
+                    ) : null;
+
+                  return (
+                    <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]">
+                      {extratoOrdem === "crescente"
+                        ? extratoFiltro === "tudo" && blocoAbertura
+                        : extratoFiltro === "tudo" && blocoFechamento}
+
+                      {itensOrdenados.length === 0 ? (
+                        <li className="py-4 text-center text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                          Nenhuma movimentação encontrada neste filtro.
+                        </li>
+                      ) : (
+                        itensOrdenados.map((item) => (
+                          <li
+                            key={`extrato-${item.id}`}
+                            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
                           >
-                            Excluir
-                          </button>
-                        )}
-                    </div>
-                  </li>
-                ))
-              )}
-            </ul>
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
+                                {item.titulo}
+                              </p>
+                              <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                                {item.dataTexto} · {item.subtitulo}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-3 sm:justify-end">
+                              <div className="text-left sm:text-right">
+                                <p
+                                  className={`text-sm font-extrabold ${
+                                    item.direcao === "entrada"
+                                      ? "text-[#0066e6] dark:text-[#38bdf8]"
+                                      : "text-red-700 dark:text-rose-400"
+                                  }`}
+                                >
+                                  {item.direcao === "entrada" ? "+ " : "- "}
+                                  {real(item.valor)}
+                                </p>
+                                <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                                  Saldo: {real(item.saldoApos)}
+                                </p>
+                              </div>
+
+                              {item.movOriginal &&
+                                dados.permissoes.podeGerenciarAdm &&
+                                dados.caixaMes?.status === "aberto" && (
+                                  <button
+                                    type="button"
+                                    disabled={enviando}
+                                    onClick={() =>
+                                      excluirMovimentacao(item.movOriginal!)
+                                    }
+                                    className="inline-flex min-h-9 items-center rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                                  >
+                                    Excluir
+                                  </button>
+                                )}
+                            </div>
+                          </li>
+                        ))
+                      )}
+
+                      {extratoOrdem === "crescente"
+                        ? extratoFiltro === "tudo" && blocoFechamento
+                        : extratoFiltro === "tudo" && blocoAbertura}
+                    </ul>
+                  );
+                })()}
+              </div>
+            )}
           </section>
         </>
       )}
