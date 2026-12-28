@@ -2373,29 +2373,27 @@ export function PartidasClient() {
                     </button>
                   </div>
 
-                  {/* Gol por voz centralizado abaixo dos dois seletores de cores */}
-                  <div className="flex justify-center">
-                    <button
-                      type="button"
-                      disabled={processando || ouvindoVoz}
-                      onClick={ativarVoz}
-                      className={`inline-flex min-h-11 min-w-[200px] items-center justify-center gap-1.5 rounded-xl border px-5 text-xs font-semibold transition ${
-                        ouvindoVoz
-                          ? "border-red-400 bg-red-50 text-red-700"
-                          : dados.permissoes.podeUsarVoz
-                            ? "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f8fafc] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] dark:hover:bg-[#132c5c]"
-                            : "border-[#cbd5e1] bg-[#f8fafc] text-[#5a6270] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]"
-                      }`}
-                    >
-                      <Mic size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                      <span>{ouvindoVoz ? "Ouvindo..." : "Gol por voz"}</span>
-                      {!dados.permissoes.podeUsarVoz && (
-                        <span className="rounded-md bg-[#0066e6] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
-                          Pro
-                        </span>
-                      )}
-                    </button>
-                  </div>
+                  {/* Gol por voz de largura total abaixo dos dois seletores de cores */}
+                  <button
+                    type="button"
+                    disabled={processando || ouvindoVoz}
+                    onClick={ativarVoz}
+                    className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition ${
+                      ouvindoVoz
+                        ? "border-red-400 bg-red-50 text-red-700"
+                        : dados.permissoes.podeUsarVoz
+                          ? "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f8fafc] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] dark:hover:bg-[#132c5c]"
+                          : "border-[#cbd5e1] bg-[#f8fafc] text-[#5a6270] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]"
+                    }`}
+                  >
+                    <Mic size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                    <span>{ouvindoVoz ? "Ouvindo..." : "Gol por voz"}</span>
+                    {!dados.permissoes.podeUsarVoz && (
+                      <span className="rounded-md bg-[#0066e6] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+                        Pro
+                      </span>
+                    )}
+                  </button>
 
                   {/* Encerramento da partida */}
                   <div className="grid grid-cols-2 gap-2">

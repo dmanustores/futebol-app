@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useState } from "react";
-import { Pause } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { obterNomeTime, type NomesTimesJogo } from "@/src/domain/coletes";
 import type { RegraEmpate, TimeLetra } from "@/src/domain/partidas";
 
@@ -131,41 +131,38 @@ export const CronometroPartidaCard = memo(function CronometroPartidaCard({
         <div className="flex items-center justify-center gap-2">
           {podeControlar && onAlternarStatus && !tempoEsgotado ? (
             <>
-              <button
-                type="button"
-                disabled={processando || !pausada}
-                onClick={() => {
-                  if (pausada) onAlternarStatus("retomar");
-                }}
-                aria-pressed={!pausada}
+              <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wider transition ${
                   !pausada
-                    ? "cursor-default bg-red-600 text-white shadow-sm"
-                    : "border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-500/40 dark:bg-[#0c1d3a] dark:text-red-300 dark:hover:bg-red-500/15"
+                    ? "bg-red-600 text-white shadow-sm"
+                    : "border border-red-300/60 bg-white/60 text-red-600/70 dark:border-red-500/30 dark:bg-[#0c1d3a]/60 dark:text-red-300/70"
                 }`}
               >
                 <span
                   className={`switch-thumb h-1.5 w-1.5 rounded-full ${
-                    !pausada ? "animate-pulse bg-white" : "bg-red-500"
+                    !pausada ? "animate-pulse bg-white" : "bg-red-400/70"
                   }`}
                 />
                 <span>Ao vivo</span>
-              </button>
+              </span>
 
               <button
                 type="button"
-                disabled={processando || pausada}
-                onClick={() => {
-                  if (!pausada) onAlternarStatus("pausar");
-                }}
+                disabled={processando}
+                onClick={() => onAlternarStatus(pausada ? "retomar" : "pausar")}
                 aria-pressed={pausada}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wider transition ${
+                aria-label={pausada ? "Retomar partida" : "Pausar partida"}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wider transition active:scale-[0.98] disabled:opacity-60 ${
                   pausada
-                    ? "cursor-default bg-orange-500 text-white shadow-sm"
-                    : "border border-orange-300 bg-white text-orange-700 hover:bg-orange-50 disabled:opacity-60 dark:border-orange-500/40 dark:bg-[#0c1d3a] dark:text-orange-300 dark:hover:bg-orange-500/15"
+                    ? "bg-orange-500 text-white shadow-sm hover:bg-orange-600"
+                    : "border border-orange-300 bg-white text-orange-700 hover:bg-orange-50 dark:border-orange-500/40 dark:bg-[#0c1d3a] dark:text-orange-300 dark:hover:bg-orange-500/15"
                 }`}
               >
-                <Pause size={11} strokeWidth={2.5} aria-hidden="true" />
+                {pausada ? (
+                  <Play size={11} strokeWidth={2.5} aria-hidden="true" />
+                ) : (
+                  <Pause size={11} strokeWidth={2.5} aria-hidden="true" />
+                )}
                 <span>{pausada ? "Pausada" : "Pausar"}</span>
               </button>
             </>
