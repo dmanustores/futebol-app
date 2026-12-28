@@ -196,6 +196,35 @@ function usePreferenciaBooleanaLocal(
   return [valor, definir];
 }
 
+function ModalIdentidadeTopo() {
+  return (
+    <div className="absolute -top-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#cbd5e1] bg-white px-3 py-1 shadow-md dark:border-[#1e3a6e] dark:bg-[#071633]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo-peneira.png"
+        alt="Peneira FC"
+        className="h-5 w-5 shrink-0 object-contain"
+      />
+      <span className="whitespace-nowrap text-xs font-black tracking-wide text-[#021849] dark:text-white">
+        PENEIRA FC
+      </span>
+    </div>
+  );
+}
+
+function ModalIdentidadeRodape() {
+  return (
+    <div className="select-none pt-0.5 text-center">
+      <span
+        aria-hidden="true"
+        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#0066e6] underline decoration-[#0066e6]/50 underline-offset-2 dark:text-[#38c6ff] dark:decoration-[#38c6ff]/50"
+      >
+        www.peneira-fc.app.br
+      </span>
+    </div>
+  );
+}
+
 function obterLetrasTimes(quantidadeTimes = 3): TimeLetra[] {
   if (quantidadeTimes <= 2) return ["A", "B"];
   if (quantidadeTimes >= 4) return ["A", "B", "C", "D"];
@@ -220,17 +249,21 @@ function BolinhaCor({
     );
   }
   const estilo = obterEstiloCorTime(letra, nomesTimes);
+  const corBolinha = ["#2563eb", "#1d4ed8", "#0066e6"].includes(
+    estilo.backgroundColor.toLowerCase(),
+  )
+    ? "#3b82f6"
+    : estilo.backgroundColor;
   return (
     <span
       aria-hidden="true"
       style={{
-        backgroundColor: estilo.backgroundColor,
-        borderColor:
-          estilo.borderColor === "transparent"
-            ? "rgba(0,0,0,0.12)"
-            : estilo.borderColor,
+        backgroundColor: corBolinha,
+        ...(estilo.borderColor !== "transparent"
+          ? { borderColor: estilo.borderColor }
+          : {}),
       }}
-      className={`inline-block shrink-0 rounded-full border ring-1 ring-black/15 dark:ring-white/35 ${tamanho}`}
+      className={`inline-block shrink-0 rounded-full border border-black/20 ring-1 ring-black/10 dark:border-white/80 dark:ring-white/30 ${tamanho}`}
     />
   );
 }
@@ -2080,9 +2113,10 @@ export function PartidasClient() {
                       onClick={() => setTimeGolAberto(null)}
                     >
                       <div
-                        className="w-full max-w-md space-y-3 rounded-2xl border border-[#cbd5e1] bg-white p-4 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
+                        className="relative mt-4 w-full max-w-md space-y-3 rounded-2xl border border-[#cbd5e1] bg-white px-4 pb-3.5 pt-7 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
                         onClick={(e) => e.stopPropagation()}
                       >
+                        <ModalIdentidadeTopo />
                         <div className="flex items-center justify-between gap-2 border-b border-[#e2e8f0] pb-2.5 dark:border-[#1e3a6e]">
                           <div className="flex min-w-0 items-center gap-2">
                             <BolinhaCor
@@ -2247,6 +2281,8 @@ export function PartidasClient() {
                             Confirmar gol
                           </button>
                         </div>
+
+                        <ModalIdentidadeRodape />
                       </div>
                     </div>
                   );
@@ -3582,14 +3618,14 @@ export function PartidasClient() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="titulo-modal-encerrar-dia"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#021849]/70 backdrop-blur-[2px] sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#021849]/70 p-4 backdrop-blur-[2px]"
         >
           <div
             ref={modalEncerrarRef}
             tabIndex={-1}
-            className="w-full space-y-5 rounded-t-3xl border-t border-x border-[#e2e8f0] bg-white px-6 pt-3 pb-7 shadow-2xl sm:max-w-md sm:rounded-2xl sm:border sm:p-6"
+            className="relative mt-4 w-full max-w-md space-y-5 rounded-2xl border border-[#e2e8f0] bg-white px-6 pb-5 pt-7 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
           >
-            <div className="mx-auto h-1.5 w-12 rounded-full bg-[#cbd5e1] sm:hidden" />
+            <ModalIdentidadeTopo />
 
             <div className="space-y-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-red-700">
@@ -3660,6 +3696,8 @@ export function PartidasClient() {
                 {processando ? "Encerrando..." : "Sim, encerrar dia"}
               </button>
             </div>
+
+            <ModalIdentidadeRodape />
           </div>
         </div>
       )}

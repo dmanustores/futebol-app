@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ChevronDown, ChevronsRight } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
@@ -150,17 +151,21 @@ function BolinhaCor({
   tamanho?: string;
 }) {
   const estilo = obterEstiloCorTime(letra, nomesTimes);
+  const corBolinha = ["#2563eb", "#1d4ed8", "#0066e6"].includes(
+    estilo.backgroundColor.toLowerCase(),
+  )
+    ? "#3b82f6"
+    : estilo.backgroundColor;
   return (
     <span
       aria-hidden="true"
       style={{
-        backgroundColor: estilo.backgroundColor,
-        borderColor:
-          estilo.borderColor === "transparent"
-            ? "rgba(0,0,0,0.12)"
-            : estilo.borderColor,
+        backgroundColor: corBolinha,
+        ...(estilo.borderColor !== "transparent"
+          ? { borderColor: estilo.borderColor }
+          : {}),
       }}
-      className={`inline-block shrink-0 rounded-full border ${tamanho}`}
+      className={`inline-block shrink-0 rounded-full border border-black/20 ring-1 ring-black/10 dark:border-white/80 dark:ring-white/30 ${tamanho}`}
     />
   );
 }
@@ -188,6 +193,8 @@ export function HistoricoClient({
       "jog.historico",
     );
   const [grupoCarregadoId, setGrupoCarregadoId] = useState<string>("");
+  const [listaTitularesExpandida, setListaTitularesExpandida] = useState(false);
+  const carrosselRodadasRef = useRef<HTMLDivElement | null>(null);
   const [jogoSelecionadoId, setJogoSelecionadoId] = useState<string | null>(
     null,
   );
@@ -268,6 +275,7 @@ export function HistoricoClient({
     const controller = new AbortController();
     rodadaControllerRef.current = controller;
     setJogoSelecionadoId(idJogo);
+    setListaTitularesExpandida(false);
     setCarregandoDetalhe(true);
     void carregarHistorico(grupoId, idJogo, controller.signal);
   }
@@ -329,10 +337,36 @@ export function HistoricoClient({
         <>
           {/* Seletor de rodadas encerradas */}
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm">
-            <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#5a6270]">
-              Rodadas encerradas ({rodadas.length})
-            </p>
-            <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270]">
+                Rodadas encerradas ({rodadas.length})
+              </p>
+              {rodadas.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    carrosselRodadasRef.current?.scrollBy({
+                      left: 220,
+                      behavior: "smooth",
+                    })
+                  }
+                  aria-label="Deslizar para ver mais rodadas"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0066e6] transition hover:bg-[#dbeafe] dark:bg-[#0066e6]/25 dark:text-[#38c6ff] lg:hidden"
+                >
+                  <span>Deslize</span>
+                  <ChevronsRight
+                    size={13}
+                    strokeWidth={2.5}
+                    className="animate-pulse"
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+            </div>
+            <div
+              ref={carrosselRodadasRef}
+              className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0"
+            >
               {rodadas.map((r) => {
                 const selecionada = r.id === jogoSelecionadoId;
                 return (
@@ -634,77 +668,117 @@ export function HistoricoClient({
                 )}
               </section>
 
-              {/* Lista final de titulares */}
-              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                    Lista final · Titulares ({detalhe.titulares.length}/
-                    {dados?.limites?.maxTitulares ?? 15})
-                  </h2>
-                  <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
-                    {
-                      detalhe.titulares.filter((t) => t.posicao === "goleiro")
-                        .length
-                    }{" "}
-                    goleiro(s)
-                  </span>
-                </div>
+              {/* Lista final de titulares (recolhida por padrão quando já há times sorteados) */}
+              {(() => {
+                const podeRecolher = detalhe.alocacoes.length > 0;
+                const mostrarLista = !podeRecolher || listaTitularesExpandida;
+                const qtdGoleiros = detalhe.titulares.filter(
+                  (t) => t.posicao === "goleiro",
+                ).length;
 
-                {detalhe.titulares.length === 0 ? (
-                  <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
-                    Nenhum titular registrado nesta rodada.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-[#f1f5f9]">
-                    {detalhe.titulares.map((item, idx) => {
-                      const badge = BADGE_PAGAMENTO[item.status_pagamento];
-                      const isGoleiro = item.posicao === "goleiro";
-                      return (
-                        <li
-                          key={item.id}
-                          className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                                isGoleiro
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-[#f1f5f9] text-[#021849]"
-                              }`}
-                            >
-                              {idx + 1}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-[#1a1a2e]">
-                                {item.apelido}
-                              </p>
-                              <span
-                                className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
-                                  isGoleiro
-                                    ? "bg-amber-100 text-amber-800"
-                                    : "bg-[#e8f4ff] text-[#0066e6]"
-                                }`}
-                              >
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    isGoleiro ? "bg-amber-500" : "bg-[#0066e6]"
-                                  }`}
-                                />
-                                {isGoleiro ? "Goleiro" : "Linha"}
-                              </span>
-                            </div>
-                          </div>
-                          <StatusPagamentoBadge
-                            status={item.status_pagamento}
-                            textoCustom={badge?.texto}
-                            className="shrink-0"
+                return (
+                  <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
+                    {podeRecolher ? (
+                      <button
+                        type="button"
+                        aria-expanded={mostrarLista}
+                        onClick={() =>
+                          setListaTitularesExpandida((prev) => !prev)
+                        }
+                        className={`flex w-full items-center justify-between gap-2 text-left ${
+                          mostrarLista ? "mb-3" : ""
+                        }`}
+                      >
+                        <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                          Lista final · Titulares ({detalhe.titulares.length}/
+                          {dados?.limites?.maxTitulares ?? 15})
+                        </h2>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
+                            {qtdGoleiros} goleiro(s)
+                          </span>
+                          <ChevronDown
+                            size={16}
+                            strokeWidth={2.2}
+                            aria-hidden="true"
+                            className={`text-[#5a6270] transition-transform ${
+                              mostrarLista ? "rotate-180" : ""
+                            }`}
                           />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
+                        </div>
+                      </button>
+                    ) : (
+                      <div className="mb-3 flex items-center justify-between">
+                        <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
+                          Lista final · Titulares ({detalhe.titulares.length}/
+                          {dados?.limites?.maxTitulares ?? 15})
+                        </h2>
+                        <span className="rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0066e6]">
+                          {qtdGoleiros} goleiro(s)
+                        </span>
+                      </div>
+                    )}
+
+                    {mostrarLista &&
+                      (detalhe.titulares.length === 0 ? (
+                        <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
+                          Nenhum titular registrado nesta rodada.
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-[#f1f5f9]">
+                          {detalhe.titulares.map((item, idx) => {
+                            const badge = BADGE_PAGAMENTO[item.status_pagamento];
+                            const isGoleiro = item.posicao === "goleiro";
+                            return (
+                              <li
+                                key={item.id}
+                                className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                              >
+                                <div className="flex min-w-0 items-center gap-3">
+                                  <span
+                                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                      isGoleiro
+                                        ? "bg-amber-100 text-amber-800"
+                                        : "bg-[#f1f5f9] text-[#021849]"
+                                    }`}
+                                  >
+                                    {idx + 1}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-semibold text-[#1a1a2e]">
+                                      {item.apelido}
+                                    </p>
+                                    <span
+                                      className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
+                                        isGoleiro
+                                          ? "bg-amber-100 text-amber-800"
+                                          : "bg-[#e8f4ff] text-[#0066e6]"
+                                      }`}
+                                    >
+                                      <span
+                                        className={`h-1.5 w-1.5 rounded-full ${
+                                          isGoleiro
+                                            ? "bg-amber-500"
+                                            : "bg-[#0066e6]"
+                                        }`}
+                                      />
+                                      {isGoleiro ? "Goleiro" : "Linha"}
+                                    </span>
+                                  </div>
+                                </div>
+                                <StatusPagamentoBadge
+                                  status={item.status_pagamento}
+                                  textoCustom={badge?.texto}
+                                  className="shrink-0"
+                                />
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ))}
+                  </section>
+                );
+              })()}
 
               {/* Suplentes (somente se houve) */}
               {detalhe.suplentes.length > 0 && (
