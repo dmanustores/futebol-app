@@ -24,6 +24,17 @@ if (!BOT_SECRET || BOT_SECRET.length < 16) {
   process.exit(1);
 }
 
+// Evita que falhas internas transitórias do Baileys (ex.: bad-request em sendRetryRequest)
+// derrubem o processo inteiro no Node 22 e causem 502 no Render.
+process.on("unhandledRejection", (reason) => {
+  const msg = reason instanceof Error ? reason.message : String(reason);
+  console.error("[bot] Rejeição não tratada capturada (processo mantido):", msg);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("[bot] Exceção não capturada (processo mantido):", err?.message || err);
+});
+
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
