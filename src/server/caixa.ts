@@ -98,15 +98,20 @@ export async function buscarPagamentosPixDoMes(
   const db = getDb();
   const { inicioIso, fimIso } = calcularIntervaloMesNoFuso(ano, mes, fuso);
 
-  const { data } = await db
+  const { data, error } = await db
     .from("pagamentos")
     .select(
-      "id, valor, contestado, estornado, origem, valor_bruto_mp, taxa_mp, data_hora_pix, inscricoes!inner(membros(apelido, usuarios(nome)), jogos!inner(grupo_id, data_hora_jogo))",
+      "id, valor, contestado, estornado, origem, valor_bruto_mp, taxa_mp, data_hora_pix, inscricoes!inner(membros(apelido, usuarios(nome)), jogos!inner(grupo_id, data_hora))",
     )
     .eq("inscricoes.jogos.grupo_id", grupoId)
     .gte("data_hora_pix", inicioIso)
     .lt("data_hora_pix", fimIso)
     .order("data_hora_pix", { ascending: false });
+
+  if (error) {
+    console.error("[caixa] Erro ao buscar pagamentos Pix do mês:", error);
+    throw new Error(`Falha ao consultar pagamentos Pix do mês: ${error.message}`);
+  }
 
   return (data ?? []).map((p) => {
     const insc = Array.isArray(p.inscricoes) ? p.inscricoes[0] : p.inscricoes;
@@ -127,7 +132,7 @@ export async function buscarPagamentosPixDoMes(
           : null,
       taxa_mp: Number(p.taxa_mp ?? 0),
       dataHora: p.data_hora_pix,
-      dataJogo: jogo?.data_hora_jogo ?? null,
+      dataJogo: jogo?.data_hora ?? null,
       jogadorNome: extrairNomeJogadorRelacao(insc?.membros),
     };
   });
