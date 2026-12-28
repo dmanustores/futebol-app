@@ -62,6 +62,14 @@ interface PagamentoItem {
   situacao_inscricao?: "ativa" | "cancelada" | "removida_nao_pago" | "removida_adm";
 }
 
+function ehPagamentoParaAprovar(p: PagamentoItem): boolean {
+  return (
+    Boolean(p.alerta_adm || p.pix_conjunto_ressalva) &&
+    !p.contestado &&
+    !p.estornado
+  );
+}
+
 interface DesistenteFinanceiroItem {
   inscricao_id: string;
   apelido: string;
@@ -779,7 +787,7 @@ export function FinanceiroGestaoClient() {
                 (dados?.resumo.quantidadePagosPix ?? 0) +
                 (dados?.resumo.quantidadeLocal ?? 0);
               const alertasAdm = (dados?.pagamentos ?? []).filter(
-                (p) => Boolean(p.alerta_adm) && !p.estornado,
+                ehPagamentoParaAprovar,
               ).length;
 
               return (
@@ -1707,10 +1715,7 @@ export function FinanceiroGestaoClient() {
             </div>
             {(() => {
               const paraAprovarCount = dados.pagamentos.filter(
-                (p) =>
-                  Boolean(p.alerta_adm || p.pix_conjunto_ressalva) &&
-                  !p.contestado &&
-                  !p.estornado,
+                ehPagamentoParaAprovar,
               ).length;
 
               return (
@@ -1782,10 +1787,7 @@ export function FinanceiroGestaoClient() {
 
             {(() => {
               const paraAprovar = dados.pagamentos.filter(
-                (p) =>
-                  Boolean(p.alerta_adm || p.pix_conjunto_ressalva) &&
-                  !p.contestado &&
-                  !p.estornado,
+                ehPagamentoParaAprovar,
               );
               const desistentesComPix = dados.pagamentos.filter(
                 (p) =>
