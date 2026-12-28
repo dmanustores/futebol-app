@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import {
   avaliarPendenciasMesesCaixa,
@@ -12,7 +13,10 @@ import {
   type ResumoCaixaMes,
 } from "@/src/domain/caixa";
 import { formatarMoedaReal as real } from "@/src/domain/moeda";
-import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import {
+  formatarDataHoraCurtaFuso,
+  formatarDataHoraFuso,
+} from "@/src/domain/tempo";
 
 interface CaixaMesDados {
   id: string;
@@ -24,7 +28,9 @@ interface CaixaMesDados {
   observacao_abertura: string | null;
   observacao_fechamento: string | null;
   aberto_em: string;
+  aberto_por_nome?: string | null;
   fechado_em: string | null;
+  fechado_por_nome?: string | null;
 }
 
 interface MovimentacaoItem {
@@ -36,6 +42,26 @@ interface MovimentacaoItem {
   data_movimentacao: string;
   criado_em: string;
   criado_por_nome: string | null;
+}
+
+interface PixDetalheItem {
+  id: string;
+  jogadorNome: string;
+  valor: number;
+  origem: "manual" | "mercadopago";
+  valorBrutoMp: number | null;
+  taxaMp: number;
+  dataHora: string;
+  dataJogo: string | null;
+}
+
+interface MensalidadeDetalheItem {
+  id: string;
+  jogadorNome: string;
+  valor: number;
+  formaPagamento: string | null;
+  origem: "manual" | "mercadopago";
+  pagoEm: string | null;
 }
 
 interface MesDisponivel {
@@ -53,12 +79,16 @@ interface CaixaResponse {
   caixaMes: CaixaMesDados | null;
   resumo: ResumoCaixaMes | null;
   movimentacoes: MovimentacaoItem[];
+  pixDetalhes?: PixDetalheItem[];
+  mensalidadesDetalhes?: MensalidadeDetalheItem[];
   sugestaoSaldoInicial: number;
   mesAnteriorFechado: { ano: number; mes: number } | null;
   pixPrevistoNoMes: { total: number; quantidade: number };
   mesesDisponiveis: MesDisponivel[];
   permissoes: { podeGerenciarAdm: boolean };
 }
+
+type RelatorioCaixaCard = "abertura" | "entradas" | "saidas" | "saldo" | null;
 
 function formatarDataCurta(yyyyMmDd: string): string {
   const partes = yyyyMmDd.split("-");
@@ -134,6 +164,15 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
     | { tipo: "reabrir_mes" }
     | null
   >(null);
+  const [relatorioCard, setRelatorioCard] = useState<RelatorioCaixaCard>(null);
+  const [filtroEntradasRelatorio, setFiltroEntradasRelatorio] = useState<
+    "todas" | "pix" | "mensalidades" | "manuais"
+  >("todas");
+
+  function toggleRelatorio(card: Exclude<RelatorioCaixaCard, null>) {
+    setRelatorioCard((atual) => (atual === card ? null : card));
+    setFiltroEntradasRelatorio("todas");
+  }
 
   const carregar = useCallback(
     async (idGrupo: string, anoAlvo: number, mesAlvo: number) => {
@@ -181,9 +220,156 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
 
   function mudarPeriodo(novoAno: number, novoMes: number) {
     setCarregando(true);
+    setRelatorioCard(null);
     setAno(novoAno);
     setMes(novoMes);
   }
+
+  const relatorioDados = useMemo(() => {
+    if (!dados?.caixaMes || !dados.resumo) {
+      return {
+        entradas: [] as Array<{
+          id: string;
+          origemTipo: "pix" | "mensalidades" | "manuais";
+          titulo: string;
+          subtitulo: string;
+          dataTexto: string;
+          timestampMs: number;
+          valor: number;
+        }>,
+        saidas: [] as Array<{
+          id: string;
+          titulo: string;
+          subtitulo: string;
+          dataTexto: string;
+          timestampMs: number;
+          valor: number;
+        }>,
+        todas: [] as Array<{
+          id: string;
+          direcao: "entrada" | "saida";
+          titulo: string;
+          subtitulo: string;
+          dataTexto: string;
+          timestampMs: number;
+          valor: number;
+        }>,
+      };
+    }
+
+    const fuso = dados.grupo.fuso;
+    const entradas: Array<{
+      id: string;
+      origemTipo: "pix" | "mensalidades" | "manuais";
+      titulo: string;
+      subtitulo: string;
+      dataTexto: string;
+      timestampMs: number;
+      valor: number;
+    }> = [];
+
+    for (const p of dados.pixDetalhes ?? []) {
+      const ms = Date.parse(p.dataHora) || 0;
+      const origemLabel =
+        p.origem === "mercadopago"
+          ? `Pix Mercado Pago${p.taxaMp > 0 ? ` (taxa ${real(p.taxaMp)})` : ""}`
+          : "Pix manual";
+      entradas.push({
+        id: `pix-${p.id}`,
+        origemTipo: "pix",
+        titulo: p.jogadorNome,
+        subtitulo: origemLabel,
+        dataTexto: formatarDataHoraCurtaFuso(p.dataHora, fuso),
+        timestampMs: ms,
+        valor: p.valor,
+      });
+    }
+
+    for (const m of dados.mensalidadesDetalhes ?? []) {
+      const ms = m.pagoEm ? Date.parse(m.pagoEm) || 0 : 0;
+      const origemLabel =
+        m.origem === "mercadopago"
+          ? "Mensalidade · Mercado Pago"
+          : `Mensalidade${m.formaPagamento ? ` · ${m.formaPagamento}` : ""}`;
+      entradas.push({
+        id: `mens-${m.id}`,
+        origemTipo: "mensalidades",
+        titulo: m.jogadorNome,
+        subtitulo: origemLabel,
+        dataTexto: m.pagoEm
+          ? formatarDataHoraCurtaFuso(m.pagoEm, fuso)
+          : `${String(dados.periodo.mes).padStart(2, "0")}/${dados.periodo.ano}`,
+        timestampMs: ms,
+        valor: m.valor,
+      });
+    }
+
+    const saidas: Array<{
+      id: string;
+      titulo: string;
+      subtitulo: string;
+      dataTexto: string;
+      timestampMs: number;
+      valor: number;
+    }> = [];
+
+    for (const mov of dados.movimentacoes) {
+      const ms =
+        Date.parse(`${mov.data_movimentacao}T12:00:00Z`) ||
+        Date.parse(mov.criado_em) ||
+        0;
+      const sub = `${obterLabelCategoriaCaixa(mov.categoria)}${
+        mov.criado_por_nome ? ` · por ${mov.criado_por_nome}` : ""
+      }`;
+      const dataTexto = formatarDataCurta(mov.data_movimentacao);
+      if (mov.tipo === "entrada") {
+        entradas.push({
+          id: `mov-${mov.id}`,
+          origemTipo: "manuais",
+          titulo: mov.descricao,
+          subtitulo: sub,
+          dataTexto,
+          timestampMs: ms,
+          valor: mov.valor,
+        });
+      } else {
+        saidas.push({
+          id: `mov-${mov.id}`,
+          titulo: mov.descricao,
+          subtitulo: sub,
+          dataTexto,
+          timestampMs: ms,
+          valor: mov.valor,
+        });
+      }
+    }
+
+    entradas.sort((a, b) => b.timestampMs - a.timestampMs);
+    saidas.sort((a, b) => b.timestampMs - a.timestampMs);
+
+    const todas = [
+      ...entradas.map((e) => ({
+        id: e.id,
+        direcao: "entrada" as const,
+        titulo: e.titulo,
+        subtitulo: e.subtitulo,
+        dataTexto: e.dataTexto,
+        timestampMs: e.timestampMs,
+        valor: e.valor,
+      })),
+      ...saidas.map((s) => ({
+        id: s.id,
+        direcao: "saida" as const,
+        titulo: s.titulo,
+        subtitulo: s.subtitulo,
+        dataTexto: s.dataTexto,
+        timestampMs: s.timestampMs,
+        valor: s.valor,
+      })),
+    ].sort((a, b) => b.timestampMs - a.timestampMs);
+
+    return { entradas, saidas, todas };
+  }, [dados]);
 
   function trocarTipoMov(novoTipo: "saida" | "entrada") {
     setTipoMov(novoTipo);
@@ -759,76 +945,489 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
             </div>
           )}
 
-          {/* Cards de resumo */}
+          {/* Cards de resumo clicáveis com relatório detalhado */}
           {dados.resumo && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                  Saldo inicial
-                </p>
-                <p className="mt-1.5 text-xl font-extrabold text-[#1a1a2e]">
+              <button
+                type="button"
+                onClick={() => toggleRelatorio("abertura")}
+                aria-expanded={relatorioCard === "abertura"}
+                className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition active:scale-[0.98] ${
+                  relatorioCard === "abertura"
+                    ? "border-[#0066e6] bg-[#f0f7ff] ring-2 ring-[#0066e6]/20 dark:border-[#38bdf8] dark:bg-[#0d2244] dark:ring-[#38bdf8]/20"
+                    : "border-[#e2e8f0] bg-white hover:border-[#0066e6]/50 dark:border-[#1e3a5f] dark:bg-[#0d1c36] dark:hover:border-[#38bdf8]/50"
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                    Saldo inicial
+                  </p>
+                  {relatorioCard === "abertura" ? (
+                    <ChevronUp size={14} className="shrink-0 text-[#0066e6] dark:text-[#38bdf8]" />
+                  ) : (
+                    <ChevronDown size={14} className="shrink-0 text-[#94a3b8] group-hover:text-[#0066e6] dark:group-hover:text-[#38bdf8]" />
+                  )}
+                </div>
+                <p className="mt-1.5 text-xl font-extrabold text-[#1a1a2e] dark:text-white">
                   {real(dados.resumo.saldoInicial)}
                 </p>
-                <p className="mt-0.5 text-xs text-[#5a6270]">
-                  abertura do mês
+                <p className="mt-0.5 text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                  aberto em {formatarDataHoraCurtaFuso(dados.caixaMes.aberto_em, dados.grupo.fuso)}
                 </p>
-              </div>
+              </button>
 
-              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                  Entradas
-                </p>
-                <p className="mt-1.5 text-xl font-extrabold text-[#0066e6]">
+              <button
+                type="button"
+                onClick={() => toggleRelatorio("entradas")}
+                aria-expanded={relatorioCard === "entradas"}
+                className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition active:scale-[0.98] ${
+                  relatorioCard === "entradas"
+                    ? "border-[#0066e6] bg-[#f0f7ff] ring-2 ring-[#0066e6]/20 dark:border-[#38bdf8] dark:bg-[#0d2244] dark:ring-[#38bdf8]/20"
+                    : "border-[#e2e8f0] bg-white hover:border-[#0066e6]/50 dark:border-[#1e3a5f] dark:bg-[#0d1c36] dark:hover:border-[#38bdf8]/50"
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                    Entradas
+                  </p>
+                  {relatorioCard === "entradas" ? (
+                    <ChevronUp size={14} className="shrink-0 text-[#0066e6] dark:text-[#38bdf8]" />
+                  ) : (
+                    <ChevronDown size={14} className="shrink-0 text-[#94a3b8] group-hover:text-[#0066e6] dark:group-hover:text-[#38bdf8]" />
+                  )}
+                </div>
+                <p className="mt-1.5 text-xl font-extrabold text-[#0066e6] dark:text-[#38bdf8]">
                   {real(dados.resumo.totalEntradas)}
                 </p>
-                <p className="mt-0.5 text-xs text-[#5a6270]">
-                  {(dados.resumo.totalPixManualMes ?? dados.resumo.totalPixMes) > 0
-                    ? `Pix ${real(dados.resumo.totalPixManualMes ?? dados.resumo.totalPixMes)}`
-                    : ""}
-                  {(dados.resumo.totalMercadoPagoLiquidoMes ?? 0) > 0
-                    ? `${(dados.resumo.totalPixManualMes ?? 0) > 0 ? " + " : ""}MP ${real(dados.resumo.totalMercadoPagoLiquidoMes)}`
-                    : ""}
-                  {(dados.resumo.totalMensalidadesMes ?? 0) > 0
-                    ? ` + Mens. ${real(dados.resumo.totalMensalidadesMes)}`
-                    : ""}
-                  {dados.resumo.totalEntradasManuais > 0
-                    ? ` + Man. ${real(dados.resumo.totalEntradasManuais)}`
-                    : ""}
+                <p className="mt-0.5 text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                  {relatorioDados.entradas.length > 0
+                    ? `${relatorioDados.entradas.length} registro(s) · ver linhas`
+                    : "sem entradas"}
                 </p>
-              </div>
+              </button>
 
-              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                  Saídas
-                </p>
-                <p className="mt-1.5 text-xl font-extrabold text-red-700">
+              <button
+                type="button"
+                onClick={() => toggleRelatorio("saidas")}
+                aria-expanded={relatorioCard === "saidas"}
+                className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition active:scale-[0.98] ${
+                  relatorioCard === "saidas"
+                    ? "border-rose-500 bg-rose-50/70 ring-2 ring-rose-500/20 dark:border-rose-400 dark:bg-rose-950/30 dark:ring-rose-400/20"
+                    : "border-[#e2e8f0] bg-white hover:border-rose-400/60 dark:border-[#1e3a5f] dark:bg-[#0d1c36] dark:hover:border-rose-400/50"
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                    Saídas
+                  </p>
+                  {relatorioCard === "saidas" ? (
+                    <ChevronUp size={14} className="shrink-0 text-rose-600 dark:text-rose-400" />
+                  ) : (
+                    <ChevronDown size={14} className="shrink-0 text-[#94a3b8] group-hover:text-rose-600 dark:group-hover:text-rose-400" />
+                  )}
+                </div>
+                <p className="mt-1.5 text-xl font-extrabold text-red-700 dark:text-rose-400">
                   {real(dados.resumo.totalSaidas)}
                 </p>
-                <p className="mt-0.5 text-xs text-[#5a6270]">
-                  campo / retiradas
+                <p className="mt-0.5 text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                  {relatorioDados.saidas.length > 0
+                    ? `${relatorioDados.saidas.length} saída(s) · ver linhas`
+                    : "campo / retiradas"}
                 </p>
-              </div>
+              </button>
 
-              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                  Saldo em caixa
-                </p>
+              <button
+                type="button"
+                onClick={() => toggleRelatorio("saldo")}
+                aria-expanded={relatorioCard === "saldo"}
+                className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition active:scale-[0.98] ${
+                  relatorioCard === "saldo"
+                    ? "border-[#0066e6] bg-[#f0f7ff] ring-2 ring-[#0066e6]/20 dark:border-[#38bdf8] dark:bg-[#0d2244] dark:ring-[#38bdf8]/20"
+                    : "border-[#e2e8f0] bg-white hover:border-[#0066e6]/50 dark:border-[#1e3a5f] dark:bg-[#0d1c36] dark:hover:border-[#38bdf8]/50"
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                    Saldo em caixa
+                  </p>
+                  {relatorioCard === "saldo" ? (
+                    <ChevronUp size={14} className="shrink-0 text-[#0066e6] dark:text-[#38bdf8]" />
+                  ) : (
+                    <ChevronDown size={14} className="shrink-0 text-[#94a3b8] group-hover:text-[#0066e6] dark:group-hover:text-[#38bdf8]" />
+                  )}
+                </div>
                 <p
                   className={`mt-1.5 text-xl font-extrabold ${
                     dados.resumo.saldoAtual >= 0
-                      ? "text-[#021849]"
-                      : "text-red-700"
+                      ? "text-[#021849] dark:text-white"
+                      : "text-red-700 dark:text-rose-400"
                   }`}
                 >
                   {real(dados.resumo.saldoAtual)}
                 </p>
-                <p className="mt-0.5 text-xs text-[#5a6270]">
+                <p className="mt-0.5 text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
                   {dados.caixaMes.status === "fechado"
-                    ? "fechamento final"
-                    : "saldo atual"}
+                    ? "fechamento · ver extrato"
+                    : "extrato completo"}
                 </p>
-              </div>
+              </button>
             </div>
+          )}
+
+          {/* Painel de relatório específico do card selecionado */}
+          {relatorioCard && dados.resumo && (
+            <section className="rounded-2xl border border-[#cbd5e1] bg-white p-4 shadow-sm dark:border-[#1e3a6e] dark:bg-[#0b1933] sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] pb-3 dark:border-[#1e3a5f]">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#0066e6] dark:text-[#38bdf8]">
+                    Relatório · {formatarMesReferencia(ano, mes)}
+                  </p>
+                  <h3 className="text-sm font-extrabold text-[#1a1a2e] dark:text-white">
+                    {relatorioCard === "abertura"
+                      ? "Abertura e fechamento do caixa"
+                      : relatorioCard === "entradas"
+                        ? "Detalhamento de entradas do mês"
+                        : relatorioCard === "saidas"
+                          ? "Detalhamento de saídas do mês"
+                          : "Movimentação total do mês"}
+                  </h3>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "abertura", label: "Abertura" },
+                      { id: "entradas", label: "Entradas" },
+                      { id: "saidas", label: "Saídas" },
+                      { id: "saldo", label: "Extrato total" },
+                    ] as const
+                  ).map((aba) => (
+                    <button
+                      key={aba.id}
+                      type="button"
+                      onClick={() => {
+                        setRelatorioCard(aba.id);
+                        setFiltroEntradasRelatorio("todas");
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                        relatorioCard === aba.id
+                          ? "bg-[#0066e6] text-white"
+                          : "border border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:bg-[#f1f5f9] dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-[#94a3b8] dark:hover:text-white"
+                      }`}
+                    >
+                      {aba.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setRelatorioCard(null)}
+                    aria-label="Fechar relatório"
+                    className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#e2e8f0] bg-[#f8fafc] text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e] dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-[#94a3b8] dark:hover:text-white"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {relatorioCard === "abertura" && (
+                <div className="mt-3 space-y-3">
+                  <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a5f] dark:bg-[#081326]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                          Abertura do mês
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-[#1a1a2e] dark:text-white">
+                          {formatarDataHoraFuso(
+                            dados.caixaMes.aberto_em,
+                            dados.grupo.fuso,
+                          )}
+                        </p>
+                        {dados.caixaMes.aberto_por_nome && (
+                          <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                            Aberto por:{" "}
+                            <strong className="text-[#1a1a2e] dark:text-white">
+                              {dados.caixaMes.aberto_por_nome}
+                            </strong>
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-lg font-extrabold text-[#0066e6] dark:text-[#38bdf8]">
+                        {real(dados.resumo.saldoInicial)}
+                      </span>
+                    </div>
+                    <p className="mt-2 border-t border-[#e2e8f0] pt-2 text-xs text-[#5a6270] dark:border-[#1e3a5f] dark:text-[#94a3b8]">
+                      Observação:{" "}
+                      {dados.caixaMes.observacao_abertura?.trim()
+                        ? dados.caixaMes.observacao_abertura
+                        : "Nenhuma observação informada na abertura."}
+                    </p>
+                  </div>
+
+                  {dados.caixaMes.status === "fechado" && (
+                    <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a5f] dark:bg-[#081326]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                            Fechamento do mês
+                          </p>
+                          <p className="mt-0.5 text-sm font-bold text-[#1a1a2e] dark:text-white">
+                            {dados.caixaMes.fechado_em
+                              ? formatarDataHoraFuso(
+                                  dados.caixaMes.fechado_em,
+                                  dados.grupo.fuso,
+                                )
+                              : "Data não registrada"}
+                          </p>
+                          {dados.caixaMes.fechado_por_nome && (
+                            <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                              Fechado por:{" "}
+                              <strong className="text-[#1a1a2e] dark:text-white">
+                                {dados.caixaMes.fechado_por_nome}
+                              </strong>
+                            </p>
+                          )}
+                        </div>
+                        <span className="text-lg font-extrabold text-[#021849] dark:text-white">
+                          {real(dados.resumo.saldoAtual)}
+                        </span>
+                      </div>
+                      {dados.caixaMes.observacao_fechamento?.trim() && (
+                        <p className="mt-2 border-t border-[#e2e8f0] pt-2 text-xs text-[#5a6270] dark:border-[#1e3a5f] dark:text-[#94a3b8]">
+                          Observação: {dados.caixaMes.observacao_fechamento}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {relatorioCard === "entradas" && (
+                <div className="mt-3 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          {
+                            id: "todas",
+                            label: `Todas (${relatorioDados.entradas.length})`,
+                          },
+                          {
+                            id: "pix",
+                            label: `Pix (${relatorioDados.entradas.filter((e) => e.origemTipo === "pix").length})`,
+                          },
+                          {
+                            id: "mensalidades",
+                            label: `Mensalidades (${relatorioDados.entradas.filter((e) => e.origemTipo === "mensalidades").length})`,
+                          },
+                          {
+                            id: "manuais",
+                            label: `Manuais (${relatorioDados.entradas.filter((e) => e.origemTipo === "manuais").length})`,
+                          },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setFiltroEntradasRelatorio(f.id)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                            filtroEntradasRelatorio === f.id
+                              ? "bg-[#0066e6] text-white"
+                              : "bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] dark:bg-[#081326] dark:text-[#94a3b8] dark:hover:text-white"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="text-xs font-extrabold text-[#0066e6] dark:text-[#38bdf8]">
+                      Total: {real(dados.resumo.totalEntradas)}
+                    </span>
+                  </div>
+
+                  {(() => {
+                    const filtradas =
+                      filtroEntradasRelatorio === "todas"
+                        ? relatorioDados.entradas
+                        : relatorioDados.entradas.filter(
+                            (e) => e.origemTipo === filtroEntradasRelatorio,
+                          );
+                    if (filtradas.length === 0) {
+                      return (
+                        <p className="py-4 text-center text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                          Nenhuma entrada encontrada neste filtro.
+                        </p>
+                      );
+                    }
+                    return (
+                      <ul className="max-h-80 divide-y divide-[#f1f5f9] overflow-y-auto pr-1 dark:divide-[#1e3a5f]">
+                        {filtradas.map((item) => (
+                          <li
+                            key={item.id}
+                            className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-[#1a1a2e] dark:text-white">
+                                {item.titulo}
+                              </p>
+                              <p className="truncate text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                                {item.subtitulo} · {item.dataTexto}
+                              </p>
+                            </div>
+                            <span className="shrink-0 text-xs font-extrabold text-[#0066e6] dark:text-[#38bdf8]">
+                              + {real(item.valor)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {relatorioCard === "saidas" && (
+                <div className="mt-3 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#5a6270] dark:text-[#94a3b8]">
+                      {relatorioDados.saidas.length} saída(s) registrada(s) no mês
+                    </span>
+                    <span className="font-extrabold text-red-700 dark:text-rose-400">
+                      Total: - {real(dados.resumo.totalSaidas)}
+                    </span>
+                  </div>
+
+                  {relatorioDados.saidas.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                      Nenhuma saída lançada neste mês.
+                    </p>
+                  ) : (
+                    <ul className="max-h-80 divide-y divide-[#f1f5f9] overflow-y-auto pr-1 dark:divide-[#1e3a5f]">
+                      {relatorioDados.saidas.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-[#1a1a2e] dark:text-white">
+                              {item.titulo}
+                            </p>
+                            <p className="truncate text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                              {item.subtitulo} · {item.dataTexto}
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-xs font-extrabold text-red-700 dark:text-rose-400">
+                            - {real(item.valor)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {relatorioCard === "saldo" && (
+                <div className="mt-3 space-y-3">
+                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 text-center text-[11px] dark:border-[#1e3a5f] dark:bg-[#081326]">
+                    <div>
+                      <p className="font-semibold text-[#5a6270] dark:text-[#94a3b8]">
+                        Abertura
+                      </p>
+                      <p className="font-extrabold text-[#1a1a2e] dark:text-white">
+                        {real(dados.resumo.saldoInicial)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-[#5a6270] dark:text-[#94a3b8]">
+                        + Entradas
+                      </p>
+                      <p className="font-extrabold text-[#0066e6] dark:text-[#38bdf8]">
+                        {real(dados.resumo.totalEntradas)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-[#5a6270] dark:text-[#94a3b8]">
+                        − Saídas
+                      </p>
+                      <p className="font-extrabold text-red-700 dark:text-rose-400">
+                        {real(dados.resumo.totalSaidas)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <ul className="max-h-80 divide-y divide-[#f1f5f9] overflow-y-auto pr-1 dark:divide-[#1e3a5f]">
+                    {dados.caixaMes.status === "fechado" && (
+                      <li className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-[#1a1a2e] dark:text-white">
+                            Fechamento do caixa
+                          </p>
+                          <p className="truncate text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                            {dados.caixaMes.fechado_em
+                              ? formatarDataHoraCurtaFuso(
+                                  dados.caixaMes.fechado_em,
+                                  dados.grupo.fuso,
+                                )
+                              : "Mês fechado"}
+                            {dados.caixaMes.fechado_por_nome
+                              ? ` · por ${dados.caixaMes.fechado_por_nome}`
+                              : ""}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-xs font-extrabold text-[#021849] dark:text-white">
+                          = {real(dados.resumo.saldoAtual)}
+                        </span>
+                      </li>
+                    )}
+
+                    {relatorioDados.todas.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-[#1a1a2e] dark:text-white">
+                            {item.titulo}
+                          </p>
+                          <p className="truncate text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                            {item.subtitulo} · {item.dataTexto}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 text-xs font-extrabold ${
+                            item.direcao === "entrada"
+                              ? "text-[#0066e6] dark:text-[#38bdf8]"
+                              : "text-red-700 dark:text-rose-400"
+                          }`}
+                        >
+                          {item.direcao === "entrada" ? "+ " : "- "}
+                          {real(item.valor)}
+                        </span>
+                      </li>
+                    ))}
+
+                    <li className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-[#1a1a2e] dark:text-white">
+                          Abertura do mês (Saldo inicial)
+                        </p>
+                        <p className="truncate text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                          {formatarDataHoraCurtaFuso(
+                            dados.caixaMes.aberto_em,
+                            dados.grupo.fuso,
+                          )}
+                          {dados.caixaMes.aberto_por_nome
+                            ? ` · por ${dados.caixaMes.aberto_por_nome}`
+                            : ""}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-xs font-extrabold text-[#1a1a2e] dark:text-white">
+                        {real(dados.resumo.saldoInicial)}
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </section>
           )}
 
           {/* Barra visual animada do fluxo do mês */}

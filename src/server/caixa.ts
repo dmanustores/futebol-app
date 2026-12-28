@@ -19,8 +19,30 @@ export interface CaixaMesRow {
   total_saidas_fechamento: number | null;
   observacao_abertura: string | null;
   observacao_fechamento: string | null;
+  aberto_por?: string | null;
   aberto_em: string;
+  fechado_por?: string | null;
   fechado_em: string | null;
+}
+
+export interface EntradaPixCaixaDetalhe {
+  id: string;
+  jogadorNome: string;
+  valor: number;
+  origem: "manual" | "mercadopago";
+  valorBrutoMp: number | null;
+  taxaMp: number;
+  dataHora: string;
+  dataJogo: string | null;
+}
+
+export interface EntradaMensalidadeCaixaDetalhe {
+  id: string;
+  jogadorNome: string;
+  valor: number;
+  formaPagamento: string | null;
+  origem: "manual" | "mercadopago";
+  pagoEm: string | null;
 }
 
 export interface MovimentacaoCaixaItem {
@@ -41,6 +63,19 @@ export interface SaldoPublicoGrupo {
   saldoAtual: number;
 }
 
+function extrairNomeJogadorRelacao(relacao: unknown): string {
+  const membro = Array.isArray(relacao) ? relacao[0] : relacao;
+  if (!membro || typeof membro !== "object") return "Jogador";
+  const m = membro as {
+    apelido?: string | null;
+    usuarios?: { nome?: string | null } | Array<{ nome?: string | null }> | null;
+  };
+  if (m.apelido?.trim()) return m.apelido.trim();
+  const usuario = Array.isArray(m.usuarios) ? m.usuarios[0] : m.usuarios;
+  if (usuario?.nome?.trim()) return usuario.nome.trim();
+  return "Jogador";
+}
+
 export async function buscarPagamentosPixDoMes(
   grupoId: string,
   ano: number,
@@ -48,12 +83,16 @@ export async function buscarPagamentosPixDoMes(
   fuso: string,
 ): Promise<
   Array<{
+    id: string;
     valor: number;
     contestado: boolean;
     estornado: boolean;
     origem: "manual" | "mercadopago";
     valor_bruto_mp: number | null;
     taxa_mp: number;
+    dataHora: string;
+    dataJogo: string | null;
+    jogadorNome: string;
   }>
 > {
   const db = getDb();
@@ -62,41 +101,71 @@ export async function buscarPagamentosPixDoMes(
   const { data } = await db
     .from("pagamentos")
     .select(
-      "valor, contestado, estornado, origem, valor_bruto_mp, taxa_mp, data_hora_pix, inscricoes!inner(jogos!inner(grupo_id))",
+      "id, valor, contestado, estornado, origem, valor_bruto_mp, taxa_mp, data_hora_pix, inscricoes!inner(membros(apelido, usuarios(nome)), jogos!inner(grupo_id, data_hora_jogo))",
     )
     .eq("inscricoes.jogos.grupo_id", grupoId)
     .gte("data_hora_pix", inicioIso)
-    .lt("data_hora_pix", fimIso);
+    .lt("data_hora_pix", fimIso)
+    .order("data_hora_pix", { ascending: false });
 
-  return (data ?? []).map((p) => ({
-    valor: Number(p.valor),
-    contestado: Boolean(p.contestado),
-    estornado: Boolean(p.estornado),
-    origem: p.origem === "mercadopago" ? "mercadopago" : "manual",
-    valor_bruto_mp:
-      p.valor_bruto_mp !== null && p.valor_bruto_mp !== undefined
-        ? Number(p.valor_bruto_mp)
-        : null,
-    taxa_mp: Number(p.taxa_mp ?? 0),
-  }));
+  return (data ?? []).map((p) => {
+    const insc = Array.isArray(p.inscricoes) ? p.inscricoes[0] : p.inscricoes;
+    const jogo = insc
+      ? Array.isArray(insc.jogos)
+        ? insc.jogos[0]
+        : insc.jogos
+      : null;
+    return {
+      id: p.id,
+      valor: Number(p.valor),
+      contestado: Boolean(p.contestado),
+      estornado: Boolean(p.estornado),
+      origem: p.origem === "mercadopago" ? "mercadopago" : "manual",
+      valor_bruto_mp:
+        p.valor_bruto_mp !== null && p.valor_bruto_mp !== undefined
+          ? Number(p.valor_bruto_mp)
+          : null,
+      taxa_mp: Number(p.taxa_mp ?? 0),
+      dataHora: p.data_hora_pix,
+      dataJogo: jogo?.data_hora_jogo ?? null,
+      jogadorNome: extrairNomeJogadorRelacao(insc?.membros),
+    };
+  });
 }
 
 export async function buscarMensalidadesPagasDoMes(
   grupoId: string,
   ano: number,
   mes: number,
-): Promise<Array<{ valor: number }>> {
+): Promise<
+  Array<{
+    id: string;
+    valor: number;
+    formaPagamento: string | null;
+    origem: "manual" | "mercadopago";
+    pagoEm: string | null;
+    jogadorNome: string;
+  }>
+> {
   const db = getDb();
   const { data } = await db
     .from("mensalidades_membros")
-    .select("valor")
+    .select(
+      "id, valor, forma_pagamento, origem, pago_em, membros(apelido, usuarios(nome))",
+    )
     .eq("grupo_id", grupoId)
     .eq("ano", ano)
     .eq("mes", mes)
-    .eq("status", "pago");
+    .eq("status", "pago")
+    .order("pago_em", { ascending: false, nullsFirst: false });
 
   return (data ?? []).map((m) => ({
+    id: m.id,
     valor: Number(m.valor) || 0,
+    formaPagamento: m.forma_pagamento ?? null,
+    origem: m.origem === "mercadopago" ? "mercadopago" : "manual",
+    pagoEm: m.pago_em ?? null,
+    jogadorNome: extrairNomeJogadorRelacao(m.membros),
   }));
 }
 
@@ -106,6 +175,8 @@ export async function calcularResumoVivoCaixaMes(
 ): Promise<{
   resumo: ResumoCaixaMes;
   movimentacoes: MovimentacaoCaixaItem[];
+  pixDetalhes: EntradaPixCaixaDetalhe[];
+  mensalidadesDetalhes: EntradaMensalidadeCaixaDetalhe[];
 }> {
   const db = getDb();
 
@@ -145,6 +216,29 @@ export async function calcularResumoVivoCaixaMes(
     movimentacoes,
   });
 
+  const pixDetalhes: EntradaPixCaixaDetalhe[] = pagamentosPix
+    .filter((p) => !p.contestado && !p.estornado)
+    .map((p) => ({
+      id: p.id,
+      jogadorNome: p.jogadorNome,
+      valor: p.valor,
+      origem: p.origem,
+      valorBrutoMp: p.valor_bruto_mp,
+      taxaMp: p.taxa_mp,
+      dataHora: p.dataHora,
+      dataJogo: p.dataJogo,
+    }));
+
+  const mensalidadesDetalhes: EntradaMensalidadeCaixaDetalhe[] =
+    mensalidadesPagas.map((m) => ({
+      id: m.id,
+      jogadorNome: m.jogadorNome,
+      valor: m.valor,
+      formaPagamento: m.formaPagamento,
+      origem: m.origem,
+      pagoEm: m.pagoEm,
+    }));
+
   if (caixaMes.status === "fechado" && caixaMes.saldo_final !== null) {
     const totalPixFech = Number(caixaMes.total_pix_fechamento ?? resumo.totalPixMes);
     const totalEntManFech = Number(
@@ -174,10 +268,12 @@ export async function calcularResumoVivoCaixaMes(
         saldoAtual: Number(caixaMes.saldo_final),
       },
       movimentacoes,
+      pixDetalhes,
+      mensalidadesDetalhes,
     };
   }
 
-  return { resumo, movimentacoes };
+  return { resumo, movimentacoes, pixDetalhes, mensalidadesDetalhes };
 }
 
 /**

@@ -63,7 +63,7 @@ export async function GET(
     db
       .from("caixa_meses")
       .select(
-        "id, grupo_id, ano, mes, status, saldo_inicial, saldo_final, total_pix_fechamento, total_entradas_manuais_fechamento, total_saidas_fechamento, observacao_abertura, observacao_fechamento, aberto_em, fechado_em",
+        "id, grupo_id, ano, mes, status, saldo_inicial, saldo_final, total_pix_fechamento, total_entradas_manuais_fechamento, total_saidas_fechamento, observacao_abertura, observacao_fechamento, aberto_por, aberto_em, fechado_por, fechado_em",
       )
       .eq("grupo_id", grupoId)
       .eq("ano", ano)
@@ -120,6 +120,8 @@ export async function GET(
       caixaMes: null,
       resumo: null,
       movimentacoes: [],
+      pixDetalhes: [],
+      mensalidadesDetalhes: [],
       sugestaoSaldoInicial: ultimoFechado?.saldo_final ?? 0,
       mesAnteriorFechado: ultimoFechado
         ? { ano: ultimoFechado.ano, mes: ultimoFechado.mes }
@@ -153,17 +155,43 @@ export async function GET(
         : null,
   };
 
-  const { resumo, movimentacoes } = await calcularResumoVivoCaixaMes(
-    caixaTipado,
-    fuso,
+  const { resumo, movimentacoes, pixDetalhes, mensalidadesDetalhes } =
+    await calcularResumoVivoCaixaMes(caixaTipado, fuso);
+
+  const idsResponsaveis = Array.from(
+    new Set(
+      [caixaRow.aberto_por, caixaRow.fechado_por].filter(
+        (id): id is string => Boolean(id),
+      ),
+    ),
   );
+  let nomesPorId = new Map<string, string>();
+  if (idsResponsaveis.length > 0) {
+    const { data: usuariosResp } = await db
+      .from("usuarios")
+      .select("id, nome")
+      .in("id", idsResponsaveis);
+    nomesPorId = new Map(
+      (usuariosResp ?? []).map((u) => [u.id, u.nome as string]),
+    );
+  }
 
   return jsonOk({
     grupo: { id: grupo.id, nome: grupo.nome, fuso },
     periodo: { ano, mes },
-    caixaMes: caixaTipado,
+    caixaMes: {
+      ...caixaTipado,
+      aberto_por_nome: caixaRow.aberto_por
+        ? (nomesPorId.get(caixaRow.aberto_por) ?? null)
+        : null,
+      fechado_por_nome: caixaRow.fechado_por
+        ? (nomesPorId.get(caixaRow.fechado_por) ?? null)
+        : null,
+    },
     resumo,
     movimentacoes,
+    pixDetalhes,
+    mensalidadesDetalhes,
     sugestaoSaldoInicial: caixaTipado.saldo_inicial,
     mesAnteriorFechado: null,
     pixPrevistoNoMes: {
