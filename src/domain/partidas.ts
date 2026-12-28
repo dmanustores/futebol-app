@@ -412,6 +412,33 @@ export function calcularRankingJogadores(
     });
 }
 
+const NUMERAIS_VOZ: Record<string, string> = {
+  zero: "0",
+  um: "1",
+  uma: "1",
+  dois: "2",
+  duas: "2",
+  tres: "3",
+  quatro: "4",
+  cinco: "5",
+  seis: "6",
+  sete: "7",
+  oito: "8",
+  nove: "9",
+  dez: "10",
+  onze: "11",
+  doze: "12",
+  treze: "13",
+  quatorze: "14",
+  catorze: "14",
+  quinze: "15",
+  dezesseis: "16",
+  dezessete: "17",
+  dezoito: "18",
+  dezenove: "19",
+  vinte: "20",
+};
+
 function normalizarTextoVoz(valor: string): string {
   return valor
     .normalize("NFD")
@@ -420,6 +447,17 @@ function normalizarTextoVoz(valor: string): string {
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function normalizarComNumeraisVoz(valor: string): string {
+  const tokens = normalizarTextoVoz(valor)
+    .split(" ")
+    .filter(Boolean)
+    .map((t) => NUMERAIS_VOZ[t] ?? t);
+  return tokens
+    .join(" ")
+    .replace(/([a-z])\s+(\d+)/g, "$1$2")
+    .replace(/(\d+)\s+([a-z])/g, "$1$2");
 }
 
 export interface ComandoVozInterpretado {
@@ -514,6 +552,21 @@ export function interpretarComandoVoz(
     for (const j of ordenados) {
       const ap = normalizarTextoVoz(j.apelido);
       if (ap.length >= 2 && trecho.includes(ap)) {
+        return j;
+      }
+    }
+
+    // 1b) Normalização de numerais por extenso e junção de letra+dígito
+    //     (ex.: iPhone ouvindo "Gol teste dois" -> "teste2" ou "Teste 2")
+    const trechoNum = normalizarComNumeraisVoz(trecho);
+    const tokensNum = new Set(trechoNum.split(" ").filter(Boolean));
+    for (const j of ordenados) {
+      const apNum = normalizarComNumeraisVoz(j.apelido);
+      if (
+        apNum.length >= 2 &&
+        (tokensNum.has(apNum) ||
+          (apNum.includes(" ") && trechoNum.includes(apNum)))
+      ) {
         return j;
       }
     }

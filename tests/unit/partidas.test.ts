@@ -154,6 +154,30 @@ describe("Regras de partidas ao vivo, empate e comando de voz", () => {
     );
     assert.equal(ambiguo?.autorInscricaoId, null);
     assert.equal(ambiguo?.timeBeneficiado, null);
+
+    // Numerais por extenso e junção de letra+dígito (ex.: "Gol teste dois" -> "teste2")
+    const jogadoresNumerados = [
+      { inscricaoId: "t1", apelido: "teste1", time: "A" as const },
+      { inscricaoId: "t2", apelido: "teste2", time: "B" as const },
+      { inscricaoId: "t10", apelido: "teste10", time: "A" as const },
+    ];
+    const cmdTesteDois = interpretarComandoVoz(
+      "Gol teste dois",
+      jogadoresNumerados,
+      "A",
+      "B",
+    );
+    assert.equal(cmdTesteDois?.autorInscricaoId, "t2");
+    assert.equal(cmdTesteDois?.timeBeneficiado, "B");
+
+    const cmdTesteUm = interpretarComandoVoz(
+      "Gol do teste um",
+      jogadoresNumerados,
+      "A",
+      "B",
+    );
+    assert.equal(cmdTesteUm?.autorInscricaoId, "t1");
+    assert.equal(cmdTesteUm?.timeBeneficiado, "A");
   });
 
   it("fornece as 6 cores de coletes padrão ativas e reconhece no comando de voz e resumo", () => {

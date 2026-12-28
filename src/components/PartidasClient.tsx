@@ -1805,7 +1805,17 @@ export function PartidasClient() {
               <p className="text-base font-extrabold leading-snug">
                 {alertaFimVisual.mensagem}
               </p>
-              <div className="mt-0.5 flex flex-wrap items-center justify-center gap-2">
+              <div
+                className={`mt-0.5 w-full ${
+                  alertaFimVisual.motivo === "tempo_pergunta" &&
+                  !partidaAtiva &&
+                  !dados.partidasDiaEncerradas &&
+                  dados.permissoes.podeControlar &&
+                  ultimaPartidaEncerrada
+                    ? "grid grid-cols-2 gap-2 sm:w-auto sm:min-w-[20rem]"
+                    : "flex flex-wrap items-center justify-center gap-2"
+                }`}
+              >
                 {alertaFimVisual.motivo === "tempo_pergunta" &&
                 !partidaAtiva &&
                 !dados.partidasDiaEncerradas &&
@@ -1823,9 +1833,9 @@ export function PartidasClient() {
                             "Partida finalizada!",
                         })
                       }
-                      className="h-9 rounded-xl bg-white px-4 text-xs font-extrabold text-red-700 shadow-sm transition hover:bg-red-50 disabled:opacity-60"
+                      className="h-9 truncate rounded-xl bg-white px-2.5 text-xs font-extrabold text-red-700 shadow-sm transition hover:bg-red-50 disabled:opacity-60"
                     >
-                      Não, confirmar placar
+                      Não, confirmar
                     </button>
                     <button
                       type="button"
@@ -1834,9 +1844,9 @@ export function PartidasClient() {
                         abrirUltimoLance(ultimaPartidaEncerrada);
                         setAlertaFimVisual(null);
                       }}
-                      className="h-9 rounded-xl border border-white/50 bg-white/15 px-4 text-xs font-extrabold text-white transition hover:bg-white/25 disabled:opacity-60"
+                      className="h-9 truncate rounded-xl border border-white/50 bg-white/15 px-2.5 text-xs font-extrabold text-white transition hover:bg-white/25 disabled:opacity-60"
                     >
-                      Sim, + Gol no último lance
+                      Sim, + Gol
                     </button>
                   </>
                 ) : (
