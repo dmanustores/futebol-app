@@ -17,7 +17,6 @@ import {
   History,
   Lock,
   Mic,
-  Pause,
   Play,
   Shirt,
   Sun,
@@ -2054,7 +2053,7 @@ export function PartidasClient() {
                     <span
                       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider ${
                         partidaAtiva.status === "pausada"
-                          ? "bg-amber-400 text-slate-950"
+                          ? "bg-orange-500 text-white"
                           : "bg-red-600 text-white"
                       }`}
                     >
@@ -2222,7 +2221,7 @@ export function PartidasClient() {
                       <div
                         role="dialog"
                         aria-modal="true"
-                        className="fixed inset-0 z-50 flex items-end justify-center bg-[#021849]/75 p-3 backdrop-blur-xs sm:items-center"
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-[#021849]/75 p-4 backdrop-blur-xs"
                         onClick={() => setSeletorJogadorGol(null)}
                       >
                         <div
@@ -2236,7 +2235,7 @@ export function PartidasClient() {
                                 nomesTimes={nomesTimes}
                                 tamanho="h-3 w-3"
                               />
-                              <p className="truncate text-sm font-extrabold text-[#021849] dark:text-[#f0f4f9]">
+                              <p className="truncate text-base font-extrabold text-[#021849] dark:text-[#f0f4f9]">
                                 {ehAutor
                                   ? golContra
                                     ? "Quem fez gol contra?"
@@ -2247,13 +2246,13 @@ export function PartidasClient() {
                             <button
                               type="button"
                               onClick={() => setSeletorJogadorGol(null)}
-                              className="rounded-lg px-2 py-1 text-xs font-bold text-[#5a6270] hover:bg-[#f1f5f9] dark:text-[#9fb3d1] dark:hover:bg-[#18366b]"
+                              className="rounded-lg px-2.5 py-1 text-xs font-bold text-[#5a6270] hover:bg-[#f1f5f9] dark:text-[#9fb3d1] dark:hover:bg-[#18366b]"
                             >
                               Fechar
                             </button>
                           </div>
 
-                          <div className="max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
+                          <div className="max-h-[60vh] space-y-1.5 overflow-y-auto pr-0.5">
                             <button
                               type="button"
                               onClick={() => {
@@ -2316,6 +2315,9 @@ export function PartidasClient() {
                   partidaAtiva={partidaAtiva}
                   regraEmpate={dados.configPartidas.regra_empate}
                   nomesTimes={nomesTimes}
+                  podeControlar={dados.permissoes.podeControlar}
+                  processando={processando}
+                  onAlternarStatus={(acao) => void acaoPartida(acao)}
                 />
               )}
 
@@ -2371,18 +2373,18 @@ export function PartidasClient() {
                     </button>
                   </div>
 
-                  {/* Ações secundárias padronizadas: 2 colunas + encerrar largura total no mobile */}
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                  {/* Gol por voz centralizado abaixo dos dois seletores de cores */}
+                  <div className="flex justify-center">
                     <button
                       type="button"
                       disabled={processando || ouvindoVoz}
                       onClick={ativarVoz}
-                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                      className={`inline-flex min-h-11 min-w-[200px] items-center justify-center gap-1.5 rounded-xl border px-5 text-xs font-semibold transition ${
                         ouvindoVoz
                           ? "border-red-400 bg-red-50 text-red-700"
                           : dados.permissoes.podeUsarVoz
-                            ? "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f8fafc]"
-                            : "border-[#cbd5e1] bg-[#f8fafc] text-[#5a6270]"
+                            ? "border-[#cbd5e1] bg-white text-[#1a1a2e] hover:bg-[#f8fafc] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] dark:hover:bg-[#132c5c]"
+                            : "border-[#cbd5e1] bg-[#f8fafc] text-[#5a6270] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]"
                       }`}
                     >
                       <Mic size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
@@ -2393,36 +2395,10 @@ export function PartidasClient() {
                         </span>
                       )}
                     </button>
+                  </div>
 
-                    <button
-                      type="button"
-                      disabled={processando}
-                      onClick={() =>
-                        acaoPartida(
-                          partidaAtiva.status === "em_andamento"
-                            ? "pausar"
-                            : "retomar",
-                        )
-                      }
-                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs transition ${
-                        partidaAtiva.status === "pausada"
-                          ? "border-amber-400 bg-amber-400 font-extrabold text-slate-950 shadow-sm hover:bg-amber-300"
-                          : "border-[#cbd5e1] bg-white font-semibold text-[#1a1a2e] hover:bg-[#f8fafc]"
-                      }`}
-                    >
-                      {partidaAtiva.status === "em_andamento" ? (
-                        <>
-                          <Pause size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                          <span>Pausar</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                          <span>Retomar</span>
-                        </>
-                      )}
-                    </button>
-
+                  {/* Encerramento da partida */}
+                  <div className="grid grid-cols-2 gap-2">
                     {empatadoAgora &&
                     dados.configPartidas.regra_empate === "manual" ? (
                       <>
@@ -2432,7 +2408,7 @@ export function PartidasClient() {
                           onClick={() =>
                             acaoPartida("encerrar", partidaAtiva.time_casa)
                           }
-                          className="min-h-11 truncate rounded-xl bg-[#0066e6] px-3 text-xs font-bold text-white hover:bg-[#0052bd] sm:ml-auto"
+                          className="min-h-11 truncate rounded-xl bg-[#0066e6] px-3 text-xs font-bold text-white hover:bg-[#0052bd]"
                         >
                           Sai{" "}
                           {obterNomeCurtoTime(
@@ -2460,7 +2436,7 @@ export function PartidasClient() {
                         type="button"
                         disabled={processando}
                         onClick={() => acaoPartida("encerrar")}
-                        className="col-span-2 min-h-11 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white transition hover:bg-[#0052bd] dark:border dark:border-[#38c6ff]/35 dark:bg-[#143066] dark:hover:bg-[#1c4085] sm:ml-auto"
+                        className="col-span-2 min-h-11 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white transition hover:bg-[#0052bd] dark:border dark:border-[#38c6ff]/35 dark:bg-[#143066] dark:hover:bg-[#1c4085]"
                       >
                         Encerrar partida
                       </button>

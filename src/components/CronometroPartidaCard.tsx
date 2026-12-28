@@ -44,6 +44,9 @@ interface CronometroPartidaCardProps {
   partidaAtiva: DadosCronometroPartida;
   regraEmpate: RegraEmpate;
   nomesTimes: NomesTimesJogo;
+  podeControlar?: boolean;
+  processando?: boolean;
+  onAlternarStatus?: (acao: "pausar" | "retomar") => void;
 }
 
 /**
@@ -54,6 +57,9 @@ export const CronometroPartidaCard = memo(function CronometroPartidaCard({
   partidaAtiva,
   regraEmpate,
   nomesTimes,
+  podeControlar = false,
+  processando = false,
+  onAlternarStatus,
 }: CronometroPartidaCardProps) {
   const [agoraMs, setAgoraMs] = useState(() => Date.now());
 
@@ -122,28 +128,70 @@ export const CronometroPartidaCard = memo(function CronometroPartidaCard({
                   : "border-[#e2e8f0] bg-[#f8fafc]"
         }`}
       >
-        <div className="flex justify-center">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider ${
-              tempoEsgotado
-                ? "bg-red-600 text-white"
+        <div className="flex items-center justify-center gap-2">
+          {podeControlar && onAlternarStatus && !tempoEsgotado ? (
+            <>
+              <button
+                type="button"
+                disabled={processando || !pausada}
+                onClick={() => {
+                  if (pausada) onAlternarStatus("retomar");
+                }}
+                aria-pressed={!pausada}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wider transition ${
+                  !pausada
+                    ? "cursor-default bg-red-600 text-white shadow-sm"
+                    : "border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-500/40 dark:bg-[#0c1d3a] dark:text-red-300 dark:hover:bg-red-500/15"
+                }`}
+              >
+                <span
+                  className={`switch-thumb h-1.5 w-1.5 rounded-full ${
+                    !pausada ? "animate-pulse bg-white" : "bg-red-500"
+                  }`}
+                />
+                <span>Ao vivo</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={processando || pausada}
+                onClick={() => {
+                  if (!pausada) onAlternarStatus("pausar");
+                }}
+                aria-pressed={pausada}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wider transition ${
+                  pausada
+                    ? "cursor-default bg-orange-500 text-white shadow-sm"
+                    : "border border-orange-300 bg-white text-orange-700 hover:bg-orange-50 disabled:opacity-60 dark:border-orange-500/40 dark:bg-[#0c1d3a] dark:text-orange-300 dark:hover:bg-orange-500/15"
+                }`}
+              >
+                <Pause size={11} strokeWidth={2.5} aria-hidden="true" />
+                <span>{pausada ? "Pausada" : "Pausar"}</span>
+              </button>
+            </>
+          ) : (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider ${
+                tempoEsgotado
+                  ? "bg-red-600 text-white"
+                  : pausada
+                    ? "bg-orange-500 text-white"
+                    : "bg-red-600 text-white"
+              }`}
+            >
+              {!pausada && !tempoEsgotado && (
+                <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              )}
+              {pausada && !tempoEsgotado && (
+                <Pause size={11} strokeWidth={2.5} aria-hidden="true" />
+              )}
+              {tempoEsgotado
+                ? "Tempo esgotado"
                 : pausada
-                  ? "bg-amber-400 text-slate-950"
-                  : "bg-red-600 text-white"
-            }`}
-          >
-            {!pausada && !tempoEsgotado && (
-              <span className="switch-thumb h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-            )}
-            {pausada && !tempoEsgotado && (
-              <Pause size={11} strokeWidth={2.5} aria-hidden="true" />
-            )}
-            {tempoEsgotado
-              ? "Tempo esgotado"
-              : pausada
-                ? "Pausada"
-                : "Ao vivo"}
-          </span>
+                  ? "Pausada"
+                  : "Ao vivo"}
+            </span>
+          )}
         </div>
 
         <div className="mt-3 flex flex-col items-center justify-center text-center">
