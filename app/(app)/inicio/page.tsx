@@ -4,11 +4,14 @@ import {
   extrairConfigGrupo,
   formatarDiaSemana,
   renderizarMensagemWhatsapp,
+  resolverLocalEfetivoJogo,
   WHATSAPP_MENSAGENS_PADRAO,
   type GrupoConfigDados,
+  type LocalOverrideJogoInput,
 } from "@/src/schemas/grupos";
 import { selecionarFraseBoasVindas } from "@/src/domain/mensagens-catalogo";
 import { obterSaldoPublicoGrupo } from "@/src/server/caixa";
+import { getDb } from "@/src/server/db";
 import { ehModoJogadorSimulado, obterSessao } from "@/src/server/auth/sessao";
 import {
   resolverPermissoesGrupo,
@@ -68,22 +71,47 @@ async function InicioConteudo() {
     };
   });
 
-  const [grupos, statsPorGrupo, statsFallback] = await Promise.all([
-    Promise.all(
-      gruposBase.map(async (g) => ({
-        ...g,
-        saldoCaixa: await obterSaldoPublicoGrupo(g.id, g.fuso),
-      })),
-    ),
-    obterEstatisticasTemporadaPorGrupo(
-      usuario.id,
-      usuario.nome,
-      gruposBase.map((g) => g.id),
-    ),
-    gruposBase.length === 0
-      ? obterEstatisticasTemporadaUsuario(usuario.id, usuario.nome)
-      : Promise.resolve(null),
-  ]);
+  const idsGrupos = gruposBase.map((g) => g.id);
+  const [grupos, statsPorGrupo, statsFallback, jogosAtivosRes] =
+    await Promise.all([
+      Promise.all(
+        gruposBase.map(async (g) => ({
+          ...g,
+          saldoCaixa: await obterSaldoPublicoGrupo(g.id, g.fuso),
+        })),
+      ),
+      obterEstatisticasTemporadaPorGrupo(usuario.id, usuario.nome, idsGrupos),
+      gruposBase.length === 0
+        ? obterEstatisticasTemporadaUsuario(usuario.id, usuario.nome)
+        : Promise.resolve(null),
+      idsGrupos.length > 0
+        ? getDb()
+            .from("jogos")
+            .select(
+              "grupo_id, local_override_nome, local_override_url, local_override_lat, local_override_lng",
+            )
+            .in("grupo_id", idsGrupos)
+            .in("status", [
+              "agendado",
+              "aberto",
+              "fechado",
+              "sorteado",
+              "em_andamento",
+            ])
+            .order("data_hora", { ascending: true })
+        : Promise.resolve({
+            data: [] as Array<
+              { grupo_id: string } & LocalOverrideJogoInput
+            >,
+          }),
+    ]);
+
+  const jogoPorGrupo = new Map<string, LocalOverrideJogoInput>();
+  for (const j of jogosAtivosRes.data ?? []) {
+    if (!jogoPorGrupo.has(j.grupo_id)) {
+      jogoPorGrupo.set(j.grupo_id, j);
+    }
+  }
 
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0] || usuario.nome;
   const heroGrupos = grupos.map((g) => ({
@@ -183,15 +211,19 @@ async function InicioConteudo() {
               ]
                 .filter(Boolean)
                 .join(" ");
+              const localEfetivo = resolverLocalEfetivoJogo(
+                g.config,
+                jogoPorGrupo.get(g.id),
+              );
               return {
                 id: g.id,
                 nome: g.nome,
                 papel: g.papel,
                 horarioTexto,
-                localNome: g.config.local_nome ?? "",
-                localUrl: g.config.local_url ?? "",
-                localLat: g.config.local_lat ?? null,
-                localLng: g.config.local_lng ?? null,
+                localNome: localEfetivo.local_nome,
+                localUrl: localEfetivo.local_url,
+                localLat: localEfetivo.local_lat,
+                localLng: localEfetivo.local_lng,
                 chavePix: podeVerPixValor ? (g.config.chave_pix ?? "") : "",
                 saldoCaixaTexto: g.saldoCaixa
                   ? formatarReal(g.saldoCaixa.saldoAtual)

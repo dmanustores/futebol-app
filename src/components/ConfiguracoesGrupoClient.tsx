@@ -293,6 +293,7 @@ export function ConfiguracoesGrupoClient() {
             g.config?.mp_taxa_modo === "repassar" ? "repassar" : "absorver",
           local_lat: g.config?.local_lat ?? null,
           local_lng: g.config?.local_lng ?? null,
+          locais_salvos: g.config?.locais_salvos ?? [],
           tempo_partida_minutos: g.config?.tempo_partida_minutos ?? 10,
           limite_gols:
             g.config?.limite_gols === undefined ? 2 : g.config.limite_gols,

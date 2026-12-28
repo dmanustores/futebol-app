@@ -148,6 +148,14 @@ export function renderizarMensagemWhatsapp(
     .trim();
 }
 
+export interface LocalSalvoGrupo {
+  id: string;
+  nome: string;
+  url: string;
+  lat: number | null;
+  lng: number | null;
+}
+
 export interface GrupoConfigDados {
   chave_pix: string;
   formas_pagamento_aceitas?: FormaPagamentoGrupo[];
@@ -162,6 +170,7 @@ export interface GrupoConfigDados {
   local_url: string;
   local_lat: number | null;
   local_lng: number | null;
+  locais_salvos?: LocalSalvoGrupo[];
   tempo_partida_minutos?: number;
   limite_gols?: number | null;
   retencao_logs_dias?: number;
@@ -341,6 +350,18 @@ export const camposConfigGrupoSchema = z.object({
   local_url: localUrlSchema,
   local_lat: coordenadaSchema(-90, 90),
   local_lng: coordenadaSchema(-180, 180),
+  locais_salvos: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(64),
+        nome: z.string().trim().min(1, "Informe o nome do local.").max(160),
+        url: localUrlSchema,
+        lat: coordenadaSchema(-90, 90),
+        lng: coordenadaSchema(-180, 180),
+      }),
+    )
+    .max(15, "Limite de 15 locais salvos por grupo.")
+    .optional(),
   tempo_partida_minutos: z
     .number()
     .int()
@@ -1004,6 +1025,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     local_url: typeof obj.local_url === "string" ? obj.local_url : "",
     local_lat: lat,
     local_lng: lng,
+    locais_salvos: normalizarLocaisSalvos(obj.locais_salvos),
     tempo_partida_minutos: tempoPartida,
     limite_gols: limiteGols,
     retencao_logs_dias: retencaoLogsDias,
@@ -1062,6 +1084,89 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     ),
     plano: normalizarPlanoGrupo(obj.plano),
     permissoes: resolverPermissoesGrupo(obj.permissoes),
+  };
+}
+
+export function normalizarLocaisSalvos(raw: unknown): LocalSalvoGrupo[] {
+  if (!Array.isArray(raw)) return [];
+  const saida: LocalSalvoGrupo[] = [];
+  const vistos = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const o = item as Record<string, unknown>;
+    const id = typeof o.id === "string" ? o.id.trim() : "";
+    const nome = typeof o.nome === "string" ? o.nome.trim() : "";
+    if (!id || !nome || vistos.has(id)) continue;
+    vistos.add(id);
+    saida.push({
+      id: id.slice(0, 64),
+      nome: nome.slice(0, 160),
+      url: typeof o.url === "string" ? o.url.trim() : "",
+      lat: typeof o.lat === "number" && Number.isFinite(o.lat) ? o.lat : null,
+      lng: typeof o.lng === "number" && Number.isFinite(o.lng) ? o.lng : null,
+    });
+    if (saida.length >= 15) break;
+  }
+  return saida;
+}
+
+export interface LocalOverrideJogoInput {
+  local_override_nome?: string | null;
+  local_override_url?: string | null;
+  local_override_lat?: number | null;
+  local_override_lng?: number | null;
+}
+
+export interface LocalEfetivoJogo {
+  local_nome: string;
+  local_url: string;
+  local_lat: number | null;
+  local_lng: number | null;
+  ehOverride: boolean;
+}
+
+export function resolverLocalEfetivoJogo(
+  configGrupo: Pick<
+    GrupoConfigDados,
+    "local_nome" | "local_url" | "local_lat" | "local_lng"
+  >,
+  jogo?: LocalOverrideJogoInput | null,
+): LocalEfetivoJogo {
+  const overrideNome =
+    typeof jogo?.local_override_nome === "string"
+      ? jogo.local_override_nome.trim()
+      : "";
+  const overrideUrl =
+    typeof jogo?.local_override_url === "string"
+      ? jogo.local_override_url.trim()
+      : "";
+  const overrideLat =
+    typeof jogo?.local_override_lat === "number" &&
+    Number.isFinite(jogo.local_override_lat)
+      ? jogo.local_override_lat
+      : null;
+  const overrideLng =
+    typeof jogo?.local_override_lng === "number" &&
+    Number.isFinite(jogo.local_override_lng)
+      ? jogo.local_override_lng
+      : null;
+
+  if (overrideNome || overrideUrl || (overrideLat !== null && overrideLng !== null)) {
+    return {
+      local_nome: overrideNome,
+      local_url: overrideUrl,
+      local_lat: overrideLat,
+      local_lng: overrideLng,
+      ehOverride: true,
+    };
+  }
+
+  return {
+    local_nome: configGrupo.local_nome ?? "",
+    local_url: configGrupo.local_url ?? "",
+    local_lat: configGrupo.local_lat ?? null,
+    local_lng: configGrupo.local_lng ?? null,
+    ehOverride: false,
   };
 }
 

@@ -321,7 +321,9 @@ function iconePagamento(statusPagamento) {
 async function buscarJogoAtual(supabase, grupoId) {
   const { data } = await supabase
     .from("jogos")
-    .select("id, data_hora, valor, status")
+    .select(
+      "id, data_hora, valor, status, local_override_nome, local_override_url, local_override_lat, local_override_lng",
+    )
     .eq("grupo_id", grupoId)
     .in("status", ["agendado", "aberto", "fechado", "sorteado"])
     .order("data_hora", { ascending: true })
@@ -329,6 +331,43 @@ async function buscarJogoAtual(supabase, grupoId) {
     .maybeSingle();
 
   return data ?? null;
+}
+
+function resolverLocalEfetivoBot(cfg, jogo) {
+  const ovNome =
+    typeof jogo?.local_override_nome === "string"
+      ? jogo.local_override_nome.trim()
+      : "";
+  const ovUrl =
+    typeof jogo?.local_override_url === "string"
+      ? jogo.local_override_url.trim()
+      : "";
+  const ovLat =
+    typeof jogo?.local_override_lat === "number" &&
+    Number.isFinite(jogo.local_override_lat)
+      ? jogo.local_override_lat
+      : null;
+  const ovLng =
+    typeof jogo?.local_override_lng === "number" &&
+    Number.isFinite(jogo.local_override_lng)
+      ? jogo.local_override_lng
+      : null;
+
+  if (ovNome || ovUrl || (ovLat !== null && ovLng !== null)) {
+    return {
+      local_nome: ovNome,
+      local_url: ovUrl,
+      local_lat: ovLat,
+      local_lng: ovLng,
+    };
+  }
+  return {
+    local_nome:
+      typeof cfg?.local_nome === "string" ? cfg.local_nome.trim() : "",
+    local_url: typeof cfg?.local_url === "string" ? cfg.local_url.trim() : "",
+    local_lat: cfg?.local_lat ?? null,
+    local_lng: cfg?.local_lng ?? null,
+  };
 }
 
 async function responderLista(supabase, grupo, cfg) {
@@ -596,14 +635,9 @@ async function responderLocal(supabase, grupo, cfg) {
     typeof cfg.hora_jogo === "string" && cfg.hora_jogo.trim()
       ? cfg.hora_jogo.trim()
       : null;
-  const localNome =
-    typeof cfg.local_nome === "string" && cfg.local_nome.trim()
-      ? cfg.local_nome.trim()
-      : null;
-  const localUrl =
-    typeof cfg.local_url === "string" && cfg.local_url.trim()
-      ? cfg.local_url.trim()
-      : null;
+  const localEfetivo = resolverLocalEfetivoBot(cfg, jogo);
+  const localNome = localEfetivo.local_nome || null;
+  const localUrl = localEfetivo.local_url || null;
 
   const linhas = [`📍 *Local e horário — ${grupo.nome}*`];
 
@@ -1269,7 +1303,12 @@ async function consultarWttrIn(lat, lng, dataLocal, horaLocal) {
 }
 
 async function responderClima(supabase, grupo, cfg) {
-  const coords = await resolverCoordenadasGrupo(supabase, grupo, cfg);
+  const jogo = await buscarJogoAtual(supabase, grupo.id);
+  const localEfetivo = resolverLocalEfetivoBot(cfg, jogo);
+  const coords = await resolverCoordenadasGrupo(supabase, grupo, {
+    ...cfg,
+    ...localEfetivo,
+  });
   if (!coords) {
     return [
       `🌦️ *Clima da partida — ${grupo.nome}*`,
@@ -1278,7 +1317,6 @@ async function responderClima(supabase, grupo, cfg) {
   }
   const { lat, lng } = coords;
 
-  const jogo = await buscarJogoAtual(supabase, grupo.id);
   if (!jogo) {
     return [
       `🌦️ *Clima da partida — ${grupo.nome}*`,
@@ -1367,10 +1405,7 @@ async function responderClima(supabase, grupo, cfg) {
     ].join("\n");
   }
 
-  const localNome =
-    typeof cfg.local_nome === "string" && cfg.local_nome.trim()
-      ? cfg.local_nome.trim()
-      : null;
+  const localNome = localEfetivo.local_nome || null;
 
   const sufixoMm = clima.chuvaMm > 0 ? ` (${clima.chuvaMm.toFixed(1)} mm)` : "";
   const linhaChuva =

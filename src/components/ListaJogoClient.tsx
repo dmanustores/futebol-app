@@ -6,7 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { Check, CheckCheck, Repeat, Trash2 } from "lucide-react";
 import { deveExibirPrazoPixNaLista } from "@/src/domain/cronograma";
 import { formatarDataHoraFuso, formatarHoraFuso } from "@/src/domain/tempo";
-import { gerarUrlGoogleMaps } from "@/src/schemas/grupos";
+import {
+  gerarUrlGoogleMaps,
+  type LocalSalvoGrupo,
+} from "@/src/schemas/grupos";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { useGrupos } from "@/src/components/GruposProvider";
@@ -43,6 +46,9 @@ interface JogoAtualResponse {
     local_url?: string;
     local_lat?: number | null;
     local_lng?: number | null;
+    local_override_ativo?: boolean;
+    local_padrao_nome?: string;
+    locais_salvos?: LocalSalvoGrupo[];
     promover_suplente_antes_prazo?: boolean;
     credito_cancelamento_ativo?: boolean;
     convidados_ativo?: boolean;
@@ -112,6 +118,7 @@ interface JogoAtualResponse {
     podeVerStatusPgtoLista?: boolean;
     podeCompartilharWpp?: boolean;
     podeVerHistorico?: boolean;
+    podeAlterarLocalJogo?: boolean;
   };
   convidadosInfo?: {
     ativo: boolean;
@@ -243,6 +250,10 @@ export function ListaJogoClient() {
   );
   const [salvandoConvidado, setSalvandoConvidado] = useState(false);
   const [mostrarRegraConvidados, setMostrarRegraConvidados] = useState(false);
+  const [modalLocalAberto, setModalLocalAberto] = useState(false);
+  const [salvandoLocalJogo, setSalvandoLocalJogo] = useState(false);
+  const [localCustomNome, setLocalCustomNome] = useState("");
+  const [localCustomUrl, setLocalCustomUrl] = useState("");
   const [regraConvidadosAtivo, setRegraConvidadosAtivo] = useState(true);
   const [regraConvidadosLimite, setRegraConvidadosLimite] = useState<
     number | null
@@ -1214,6 +1225,44 @@ export function ListaJogoClient() {
       : 100;
   const vagasTitularesLivres = Math.max(0, vagasTitulares - titulares.length);
 
+  async function alterarLocalRodada(
+    payload:
+      | { modo: "padrao" }
+      | { modo: "salvo"; local_id: string }
+      | { modo: "personalizado"; local_nome: string; local_url?: string },
+  ) {
+    if (!jogo || !grupoId) return;
+    setSalvandoLocalJogo(true);
+    try {
+      const res = await fetch(`/api/jogos/${jogo.id}/local`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as { erro?: string; error?: string };
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || json.error || "Não foi possível alterar o local.");
+        return;
+      }
+      setModalLocalAberto(false);
+      setLocalCustomNome("");
+      setLocalCustomUrl("");
+      await carregarTudo(grupoId, undefined, { silencioso: true });
+      setToastTipo("sucesso");
+      setToastMsg(
+        payload.modo === "padrao"
+          ? "Local voltou para o padrão do grupo."
+          : "Local alterado apenas para esta rodada!",
+      );
+    } catch {
+      setToastTipo("erro");
+      setToastMsg("Erro de conexão ao alterar o local.");
+    } finally {
+      setSalvandoLocalJogo(false);
+    }
+  }
+
   async function copiarLinkConviteGrupo() {
     const codigo = dadosJogo?.grupo.codigo_convite;
     if (!codigo) return;
@@ -1689,7 +1738,9 @@ export function ListaJogoClient() {
               )}
 
             {/* Linha compacta de informações: Valor + Local (com ícones de mapa) */}
-            {((dadosJogo?.permissoes.podeVerPixValor ?? true) || temLocal) && (
+            {((dadosJogo?.permissoes.podeVerPixValor ?? true) ||
+              temLocal ||
+              dadosJogo?.permissoes.podeAlterarLocalJogo) && (
               <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-[#e2e8f0] pt-3 text-xs text-[#475569] dark:border-white/10 dark:text-[#c5d5e9]">
                 {(dadosJogo?.permissoes.podeVerPixValor ?? true) ? (
                   <span className="shrink-0 font-bold text-[#0f172a] dark:text-white">
@@ -1698,33 +1749,179 @@ export function ListaJogoClient() {
                 ) : (
                   <span />
                 )}
-                {temLocal && (
+                {(temLocal || dadosJogo?.permissoes.podeAlterarLocalJogo) && (
                   <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 font-semibold text-[#334155] dark:text-[#dbeafe]">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-3.5 w-3.5 shrink-0 text-[#0066e6] dark:text-[#38c6ff]"
-                      aria-hidden="true"
-                    >
-                      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
-                    <span className="min-w-0 truncate text-right">
-                      {localNome || "Localização"}
-                    </span>
-                    <MapaLinksIcones
-                      variant="light"
-                      localUrl={dadosJogo?.grupo.local_url}
-                      localLat={localLat}
-                      localLng={localLng}
-                      localNome={localNome}
-                    />
+                    {temLocal && (
+                      <>
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-3.5 w-3.5 shrink-0 text-[#0066e6] dark:text-[#38c6ff]"
+                          aria-hidden="true"
+                        >
+                          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                          <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        <span className="min-w-0 truncate text-right">
+                          {localNome || "Localização"}
+                        </span>
+                        {dadosJogo?.grupo.local_override_ativo && (
+                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                            Só hoje
+                          </span>
+                        )}
+                        <MapaLinksIcones
+                          variant="light"
+                          localUrl={dadosJogo?.grupo.local_url}
+                          localLat={localLat}
+                          localLng={localLng}
+                          localNome={localNome}
+                        />
+                      </>
+                    )}
+                    {dadosJogo?.permissoes.podeAlterarLocalJogo &&
+                      !["cancelado", "encerrado"].includes(jogo.status) && (
+                        <button
+                          type="button"
+                          onClick={() => setModalLocalAberto(true)}
+                          className="shrink-0 rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2 py-1 text-[11px] font-bold text-[#0066e6] transition hover:border-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#38c6ff]"
+                        >
+                          {temLocal ? "Trocar" : "Definir local"}
+                        </button>
+                      )}
                   </div>
                 )}
+              </div>
+            )}
+
+            {modalLocalAberto && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Trocar local desta rodada"
+                className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center"
+                onClick={() => !salvandoLocalJogo && setModalLocalAberto(false)}
+              >
+                <div
+                  className="w-full max-w-md space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#1a1a2e] dark:text-white">
+                        Local desta rodada
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                        Altera apenas este jogo. Na próxima semana volta ao padrão do grupo.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={salvandoLocalJogo}
+                      onClick={() => setModalLocalAberto(false)}
+                      className="rounded-lg px-2 py-1 text-xs font-bold text-[#5a6270] hover:bg-[#f1f5f9] dark:text-[#94a3b8]"
+                    >
+                      Fechar
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      disabled={salvandoLocalJogo}
+                      onClick={() => alterarLocalRodada({ modo: "padrao" })}
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition ${
+                        !dadosJogo?.grupo.local_override_ativo
+                          ? "border-[#0066e6] bg-[#e8f4ff]/70 dark:bg-[#0d224a]"
+                          : "border-[#e2e8f0] hover:border-[#cbd5e1] dark:border-[#1e3a6e]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-[#1a1a2e] dark:text-white">
+                          {dadosJogo?.grupo.local_padrao_nome?.trim() ||
+                            "Local padrão do grupo"}
+                        </p>
+                        <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                          Usar padrão do grupo
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-[#e8f4ff] px-2 py-0.5 text-[10px] font-bold text-[#0066e6] dark:bg-[#102b5c] dark:text-[#38c6ff]">
+                        Padrão
+                      </span>
+                    </button>
+
+                    {(dadosJogo?.grupo.locais_salvos ?? []).map((loc) => (
+                      <button
+                        key={loc.id}
+                        type="button"
+                        disabled={salvandoLocalJogo}
+                        onClick={() =>
+                          alterarLocalRodada({ modo: "salvo", local_id: loc.id })
+                        }
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition ${
+                          dadosJogo?.grupo.local_override_ativo &&
+                          localNome === loc.nome
+                            ? "border-[#0066e6] bg-[#e8f4ff]/70 dark:bg-[#0d224a]"
+                            : "border-[#e2e8f0] hover:border-[#cbd5e1] dark:border-[#1e3a6e]"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-[#1a1a2e] dark:text-white">
+                            {loc.nome}
+                          </p>
+                          <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                            {loc.url ? "Com link no mapa" : "Sem link no mapa"}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-[11px] font-bold text-[#0066e6] dark:text-[#38c6ff]">
+                          Escolher
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#e2e8f0] pt-3 dark:border-[#1e3a6e]">
+                    <p className="text-xs font-bold text-[#1a1a2e] dark:text-white">
+                      Ou informar outro local só para hoje
+                    </p>
+                    <input
+                      type="text"
+                      maxLength={160}
+                      disabled={salvandoLocalJogo}
+                      placeholder="Nome do local *"
+                      value={localCustomNome}
+                      onChange={(e) => setLocalCustomNome(e.target.value)}
+                      className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-white"
+                    />
+                    <input
+                      type="url"
+                      maxLength={500}
+                      disabled={salvandoLocalJogo}
+                      placeholder="Link do Maps / Waze (opcional)"
+                      value={localCustomUrl}
+                      onChange={(e) => setLocalCustomUrl(e.target.value)}
+                      className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-xs text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      disabled={salvandoLocalJogo || localCustomNome.trim().length < 2}
+                      onClick={() =>
+                        alterarLocalRodada({
+                          modo: "personalizado",
+                          local_nome: localCustomNome.trim(),
+                          local_url: localCustomUrl.trim() || undefined,
+                        })
+                      }
+                      className="min-h-10 w-full rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
+                    >
+                      {salvandoLocalJogo ? "Salvando..." : "Aplicar só neste jogo"}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 

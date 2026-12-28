@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin, Plus, Star, Trash2 } from "lucide-react";
 import { AcordeaoConfig } from "@/src/components/AcordeaoConfig";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import {
@@ -15,12 +15,23 @@ import {
   formatarDiaSemana,
   type FormaPagamentoGrupo,
   type GrupoConfigDados,
+  type LocalSalvoGrupo,
 } from "@/src/schemas/grupos";
 import {
   MapaLocalizadorModal,
   type LocalizacaoSelecionada,
 } from "@/src/components/MapaLocalizadorModal";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+
+function gerarIdLocalSalvo(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return `loc_${Date.now()}`;
+}
 
 export interface GrupoFormValores extends GrupoConfigDados {
   nome: string;
@@ -41,6 +52,7 @@ export const GRUPO_FORM_INICIAL: GrupoFormValores = {
   local_url: "",
   local_lat: null,
   local_lng: null,
+  locais_salvos: [],
   quantidade_times: 3,
   jogadores_linha_por_time: 4,
   vagas_suplentes: 5,
@@ -151,6 +163,14 @@ export function GrupoDadosFields({
   suportaAjusteSimultaneo = false,
 }: GrupoDadosFieldsProps) {
   const [mapaAberto, setMapaAberto] = useState(false);
+  const [mapaDestino, setMapaDestino] = useState<"padrao" | "novo_salvo">(
+    "padrao",
+  );
+  const [adicionandoLocal, setAdicionandoLocal] = useState(false);
+  const [novoLocalNome, setNovoLocalNome] = useState("");
+  const [novoLocalUrl, setNovoLocalUrl] = useState("");
+  const [novoLocalLat, setNovoLocalLat] = useState<number | null>(null);
+  const [novoLocalLng, setNovoLocalLng] = useState<number | null>(null);
   const [acordeoes, setAcordeoes] = useState<Record<string, boolean>>({});
   const estaAberto = (chave: string) => Boolean(acordeoes[chave]);
   const alternarAcordeao = (chave: string) =>
@@ -170,6 +190,16 @@ export function GrupoDadosFields({
   }
 
   function aoConfirmarMapa(dados: LocalizacaoSelecionada) {
+    if (mapaDestino === "novo_salvo") {
+      setNovoLocalUrl(dados.url);
+      setNovoLocalLat(dados.lat);
+      setNovoLocalLng(dados.lng);
+      if (dados.aplicarEnderecoNoNome) {
+        setNovoLocalNome(dados.endereco);
+      }
+      setMapaAberto(false);
+      return;
+    }
     onChange({
       ...valores,
       local_url: dados.url,
@@ -180,6 +210,61 @@ export function GrupoDadosFields({
         : valores.local_nome,
     });
     setMapaAberto(false);
+  }
+
+  const locaisSalvos = valores.locais_salvos ?? [];
+
+  function adicionarLocalSalvo() {
+    const nomeLimpo = novoLocalNome.trim();
+    if (!nomeLimpo) return;
+    const novo: LocalSalvoGrupo = {
+      id: gerarIdLocalSalvo(),
+      nome: nomeLimpo.slice(0, 160),
+      url: novoLocalUrl.trim(),
+      lat: novoLocalLat,
+      lng: novoLocalLng,
+    };
+    atualizar("locais_salvos", [...locaisSalvos, novo].slice(0, 15));
+    setNovoLocalNome("");
+    setNovoLocalUrl("");
+    setNovoLocalLat(null);
+    setNovoLocalLng(null);
+    setAdicionandoLocal(false);
+  }
+
+  function definirLocalComoPadrao(id: string) {
+    const alvo = locaisSalvos.find((l) => l.id === id);
+    if (!alvo) return;
+    const restantes = locaisSalvos.filter((l) => l.id !== id);
+    const padraoAtualNome = valores.local_nome.trim();
+    const listaAtualizada: LocalSalvoGrupo[] = padraoAtualNome
+      ? [
+          ...restantes,
+          {
+            id: gerarIdLocalSalvo(),
+            nome: padraoAtualNome.slice(0, 160),
+            url: valores.local_url.trim(),
+            lat: valores.local_lat,
+            lng: valores.local_lng,
+          },
+        ]
+      : restantes;
+
+    onChange({
+      ...valores,
+      local_nome: alvo.nome,
+      local_url: alvo.url,
+      local_lat: alvo.lat,
+      local_lng: alvo.lng,
+      locais_salvos: listaAtualizada.slice(0, 15),
+    });
+  }
+
+  function removerLocalSalvo(id: string) {
+    atualizar(
+      "locais_salvos",
+      locaisSalvos.filter((l) => l.id !== id),
+    );
   }
 
   function limparLocalizacao() {
@@ -406,7 +491,7 @@ export function GrupoDadosFields({
           htmlFor={`${idPrefixo}-local-nome`}
           className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
         >
-          Local do jogo
+          Local padrão do jogo
         </label>
         <input
           id={`${idPrefixo}-local-nome`}
@@ -453,7 +538,10 @@ export function GrupoDadosFields({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => setMapaAberto(true)}
+            onClick={() => {
+              setMapaDestino("padrao");
+              setMapaAberto(true);
+            }}
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff] disabled:opacity-50"
           >
             <MapPin
@@ -488,6 +576,152 @@ export function GrupoDadosFields({
             Coordenadas salvas: {valores.local_lat.toFixed(5)},{" "}
             {valores.local_lng.toFixed(5)}
           </p>
+        )}
+      </div>
+
+      <div className="space-y-2.5 border-t border-[#e2e8f0] pt-3 sm:col-span-2 dark:border-[#1c3259]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold text-[#1a1a2e] dark:text-[#f1f5f9]">
+              Outros locais salvos (troca rápida na lista)
+            </p>
+            <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+              Cadastre quadras alternativas para trocar pontualmente em uma rodada sem alterar o padrão.
+            </p>
+          </div>
+          {!disabled && !adicionandoLocal && locaisSalvos.length < 15 && (
+            <button
+              type="button"
+              onClick={() => setAdicionandoLocal(true)}
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-1.5 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+            >
+              <Plus size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              Adicionar local
+            </button>
+          )}
+        </div>
+
+        {locaisSalvos.length > 0 && (
+          <div className="divide-y divide-[#e2e8f0] overflow-hidden rounded-xl border border-[#e2e8f0] bg-[#f8fafc] dark:divide-[#1c3259] dark:border-[#1c3259] dark:bg-[#07152e]">
+            {locaisSalvos.map((loc) => (
+              <div
+                key={loc.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+                    {loc.nome}
+                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                    {loc.url ? (
+                      <MapaLinksIcones
+                        localUrl={loc.url}
+                        localLat={loc.lat}
+                        localLng={loc.lng}
+                        localNome={loc.nome}
+                      />
+                    ) : (
+                      <span>Sem link no mapa</span>
+                    )}
+                  </div>
+                </div>
+                {!disabled && (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => definirLocalComoPadrao(loc.id)}
+                      title="Definir como local padrão do grupo"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1a1a2e] transition hover:border-[#0066e6] hover:text-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0c1d3a] dark:text-[#f1f5f9]"
+                    >
+                      <Star size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      Padrão
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removerLocalSalvo(loc.id)}
+                      title="Remover local salvo"
+                      aria-label={`Remover ${loc.nome}`}
+                      className="inline-flex min-h-8 items-center justify-center rounded-lg border border-[#cbd5e1] bg-white px-2 py-1 text-[#5a6270] transition hover:border-red-300 hover:text-red-600 dark:border-[#1e3a6e] dark:bg-[#0c1d3a] dark:text-[#94a3b8]"
+                    >
+                      <Trash2 size={13} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {adicionandoLocal && !disabled && (
+          <div className="space-y-2.5 rounded-xl border border-[#bfdbfe] bg-[#f8fafc] p-3 dark:border-[#1e3a6e] dark:bg-[#07152e]">
+            <div>
+              <label
+                htmlFor={`${idPrefixo}-novo-local-nome`}
+                className="mb-1 block text-xs font-semibold text-[#1a1a2e] dark:text-[#f1f5f9]"
+              >
+                Nome do novo local *
+              </label>
+              <input
+                id={`${idPrefixo}-novo-local-nome`}
+                type="text"
+                maxLength={160}
+                placeholder="Ex.: Quadra da Vila - Rua B, 45"
+                value={novoLocalNome}
+                onChange={(e) => setNovoLocalNome(e.target.value)}
+                className="w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0b1f44] dark:text-[#f1f5f9]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => {
+                  setMapaDestino("novo_salvo");
+                  setMapaAberto(true);
+                }}
+                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+              >
+                <MapPin size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                {novoLocalUrl ? "Alterar no mapa" : "Apontar no mapa"}
+              </button>
+              <input
+                type="url"
+                maxLength={500}
+                placeholder="Ou cole o link do Maps / Waze (opcional)"
+                value={novoLocalUrl}
+                onChange={(e) => {
+                  setNovoLocalUrl(e.target.value);
+                  setNovoLocalLat(null);
+                  setNovoLocalLng(null);
+                }}
+                className="min-w-0 w-full flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#0b1f44] dark:text-[#f1f5f9]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAdicionandoLocal(false);
+                  setNovoLocalNome("");
+                  setNovoLocalUrl("");
+                  setNovoLocalLat(null);
+                  setNovoLocalLng(null);
+                }}
+                className="min-h-9 rounded-xl border border-[#cbd5e1] px-3 py-1.5 text-xs font-semibold text-[#5a6270] hover:bg-white dark:border-[#1e3a6e] dark:text-[#94a3b8]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={!novoLocalNome.trim()}
+                onClick={adicionarLocalSalvo}
+                className="min-h-9 rounded-xl bg-[#0066e6] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-50"
+              >
+                Adicionar à lista
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </>
@@ -533,7 +767,8 @@ export function GrupoDadosFields({
               : formasSelecionadas.includes(op.id);
             const unicaAtiva =
               !mpPixAtivo && marcado && formasSelecionadas.length === 1;
-            const itemDesabilitado = disabled || unicaAtiva || substituidoPorMp;
+            const bloqueadoPorSistema = disabled || substituidoPorMp;
+            const itemDesabilitado = bloqueadoPorSistema || unicaAtiva;
 
             function alternar() {
               if (itemDesabilitado) return;
@@ -548,6 +783,11 @@ export function GrupoDadosFields({
             return (
               <label
                 key={op.id}
+                title={
+                  unicaAtiva
+                    ? "Pelo menos 1 forma de pagamento deve permanecer ativa"
+                    : undefined
+                }
                 className={`flex items-center justify-between gap-3 px-3.5 py-2.5 transition ${
                   marcado
                     ? "bg-[#e8f4ff]/70 dark:bg-[#0d224a]"
@@ -555,14 +795,19 @@ export function GrupoDadosFields({
                       ? "bg-[#f1f5f9]/70 dark:bg-[#081633]/70"
                       : "hover:bg-white/60 dark:hover:bg-[#0f2550]/60"
                 } ${
-                  itemDesabilitado ? "cursor-not-allowed opacity-65" : "cursor-pointer"
+                  bloqueadoPorSistema
+                    ? "cursor-not-allowed opacity-65"
+                    : unicaAtiva
+                      ? "cursor-default"
+                      : "cursor-pointer"
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <input
                     type="checkbox"
                     checked={marcado}
-                    disabled={itemDesabilitado}
+                    disabled={bloqueadoPorSistema}
+                    aria-disabled={unicaAtiva || undefined}
                     onChange={alternar}
                     className="h-4 w-4 shrink-0 accent-[#0066e6]"
                   />
@@ -573,7 +818,9 @@ export function GrupoDadosFields({
                     <span className="block text-[11px] text-[#5a6270] dark:text-[#9fb3d1]">
                       {substituidoPorMp
                         ? "Substituído pelo Pix automático (Mercado Pago)"
-                        : op.desc}
+                        : unicaAtiva
+                          ? `${op.desc} · Mínimo 1 ativa`
+                          : op.desc}
                     </span>
                   </span>
                 </span>
@@ -1313,10 +1560,18 @@ export function GrupoDadosFields({
       {mostrarDados && mapaAberto && (
         <MapaLocalizadorModal
           aberto={mapaAberto}
-          latInicial={valores.local_lat}
-          lngInicial={valores.local_lng}
-          localNomeAtual={valores.local_nome}
-          localUrlAtual={valores.local_url}
+          latInicial={
+            mapaDestino === "novo_salvo" ? novoLocalLat : valores.local_lat
+          }
+          lngInicial={
+            mapaDestino === "novo_salvo" ? novoLocalLng : valores.local_lng
+          }
+          localNomeAtual={
+            mapaDestino === "novo_salvo" ? novoLocalNome : valores.local_nome
+          }
+          localUrlAtual={
+            mapaDestino === "novo_salvo" ? novoLocalUrl : valores.local_url
+          }
           onFechar={() => setMapaAberto(false)}
           onConfirmar={aoConfirmarMapa}
         />

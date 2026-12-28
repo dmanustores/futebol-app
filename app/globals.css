@@ -197,6 +197,17 @@ body {
 :where(.dark) .active\:bg-\[\#f1f5f9\]:active {
   background-color: #18366b;
 }
+:where(.dark) .focus\:bg-white:focus,
+:where(.dark) .focus\:bg-\[\#f8fafc\]:focus {
+  background-color: #0b1f44;
+}
+:where(.dark) .disabled\:bg-\[\#f1f5f9\]:disabled,
+:where(.dark) .disabled\:bg-\[\#f8fafc\]:disabled {
+  background-color: #0a1a36;
+}
+:where(.dark) .disabled\:text-\[\#5a6270\]:disabled {
+  color: #7c93b8;
+}
 :where(.dark) .hover\:bg-\[\#e8f4ff\]:hover,
 :where(.dark) .hover\:bg-\[\#dbeafe\]:hover,
 :where(.dark) .hover\:bg-\[\#d8ebff\]:hover,
@@ -368,6 +379,13 @@ body {
 .dark textarea {
   background-color: #071633;
   border-color: #1e3a6e;
+  color: #f0f4f9;
+  color-scheme: dark;
+}
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+.dark select:focus,
+.dark textarea:focus {
+  background-color: #0b1f44;
   color: #f0f4f9;
   color-scheme: dark;
 }

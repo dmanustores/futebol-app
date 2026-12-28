@@ -23,7 +23,11 @@ import {
   temVisibilidadeJogador,
 } from "@/src/domain/permissoes";
 import { ehMesmoDiaNoFuso, obterPartesNoFuso } from "@/src/domain/tempo";
-import { calcularLimitesListaGrupo, extrairConfigGrupo } from "@/src/schemas/grupos";
+import {
+  calcularLimitesListaGrupo,
+  extrairConfigGrupo,
+  resolverLocalEfetivoJogo,
+} from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import {
   obterHorariosSaidaInscricoes,
@@ -94,6 +98,8 @@ export async function GET(
     "jog.compartilhar_wpp",
   );
   const podeVerHistorico = temVisibilidadeJogador(ctxPerm, "jog.historico");
+  const podeAlterarLocalJogo =
+    podeLiberar || temPermissaoGestao(ctxPerm, "cfg.grupo");
 
   const grupoPayload = {
     id: grupo.id,
@@ -108,6 +114,11 @@ export async function GET(
     local_url: configGrupo.local_url,
     local_lat: configGrupo.local_lat,
     local_lng: configGrupo.local_lng,
+    local_override_ativo: false,
+    local_padrao_nome: configGrupo.local_nome,
+    locais_salvos: podeAlterarLocalJogo
+      ? (configGrupo.locais_salvos ?? [])
+      : undefined,
     promover_suplente_antes_prazo:
       configGrupo.promover_suplente_antes_prazo ?? false,
     credito_cancelamento_ativo:
@@ -139,6 +150,24 @@ export async function GET(
   const db = getDb();
   const jogo = tick.jogo;
   const podeRemoverAdm = podeGerenciarInscritos;
+
+  const { data: jogoLocalRow } = await db
+    .from("jogos")
+    .select(
+      "local_override_nome, local_override_url, local_override_lat, local_override_lng",
+    )
+    .eq("id", jogo.id)
+    .maybeSingle();
+
+  const localEfetivo = resolverLocalEfetivoJogo(configGrupo, jogoLocalRow);
+  const grupoPayloadEfetivo = {
+    ...grupoPayload,
+    local_nome: localEfetivo.local_nome,
+    local_url: localEfetivo.local_url,
+    local_lat: localEfetivo.local_lat,
+    local_lng: localEfetivo.local_lng,
+    local_override_ativo: localEfetivo.ehOverride,
+  };
 
   if (incluirLista) {
     const [inscricoesRes, creditosRes] = await Promise.all([
@@ -405,7 +434,7 @@ export async function GET(
     }
 
     return jsonOk({
-      grupo: grupoPayload,
+      grupo: grupoPayloadEfetivo,
       jogo: {
         ...jogo,
         valor: podeVerPixValor ? Number(jogo.valor) : 0,
@@ -469,6 +498,7 @@ export async function GET(
         podeVerStatusPgtoLista,
         podeCompartilharWpp,
         podeVerHistorico,
+        podeAlterarLocalJogo,
       },
       convidadosInfo: {
         ativo: configGrupo.convidados_ativo ?? true,
@@ -666,7 +696,7 @@ export async function GET(
   }
 
   return jsonOk({
-    grupo: grupoPayload,
+    grupo: grupoPayloadEfetivo,
     jogo: {
       ...jogo,
       valor: Number(jogo.valor),
@@ -724,6 +754,7 @@ export async function GET(
       podeVerStatusPgtoLista,
       podeCompartilharWpp,
       podeVerHistorico,
+      podeAlterarLocalJogo,
     },
     lista: {
       titulares: titularesResumo,

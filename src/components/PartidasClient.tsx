@@ -1174,7 +1174,6 @@ export function PartidasClient() {
       if (estavaAguardandoFim) {
         setAguardandoLanceFinal(false);
       }
-      setToastTipo("sucesso");
       if (json.encerradaPorLimiteGols) {
         if (somAtivo) {
           tocarApitoFinal();
@@ -1188,8 +1187,8 @@ export function PartidasClient() {
             ? `Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
             : "Partida encerrada!";
         setAlertaFimVisual({ mensagem: msg, motivo: "limite_gols" });
-        setToastMsg(`⚽ Limite de gols atingido! ${msg}`);
       } else {
+        setToastTipo("sucesso");
         setDados((prev) =>
           prev?.partidaAtiva
             ? {
