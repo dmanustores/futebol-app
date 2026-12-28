@@ -1719,14 +1719,22 @@ export function FinanceiroGestaoClient() {
                   disabled={paraAprovarCount === 0}
                   onClick={() => {
                     if (paraAprovarCount === 0) return;
-                    setFiltroPagamentos("para_aprovar");
-                    document
-                      .getElementById("comprovantes-pix-enviados")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    const proximo =
+                      filtroPagamentos === "para_aprovar"
+                        ? "todos"
+                        : "para_aprovar";
+                    setFiltroPagamentos(proximo);
+                    if (proximo === "para_aprovar") {
+                      document
+                        .getElementById("comprovantes-pix-enviados")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
                   }}
                   className={`rounded-2xl border bg-white p-4 text-left transition dark:bg-[#0d1c36] ${
                     paraAprovarCount > 0
-                      ? "cursor-pointer border-emerald-300 hover:border-emerald-500 dark:border-emerald-500/40 dark:hover:border-emerald-400"
+                      ? filtroPagamentos === "para_aprovar"
+                        ? "cursor-pointer border-emerald-500 ring-1 ring-emerald-500/40 dark:border-emerald-400"
+                        : "cursor-pointer border-emerald-300 hover:border-emerald-500 dark:border-emerald-500/40 dark:hover:border-emerald-400"
                       : "cursor-default border-[#e2e8f0] dark:border-[#1e3a5f]"
                   }`}
                 >
@@ -1740,7 +1748,9 @@ export function FinanceiroGestaoClient() {
                   <p className="mt-0.5 text-xs text-[#5a6270]">titulares</p>
                   {paraAprovarCount > 0 && (
                     <p className="mt-1 inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      {paraAprovarCount} para aprovar ↓
+                      {filtroPagamentos === "para_aprovar"
+                        ? `Filtrando ${paraAprovarCount} · Ver todos`
+                        : `${paraAprovarCount} para aprovar ↓`}
                     </p>
                   )}
                 </button>
@@ -1799,8 +1809,9 @@ export function FinanceiroGestaoClient() {
 
               return (
                 <>
-                  {(paraAprovar.length > 0 || desistentesComPix.length > 0) && (
-                    <div className="mb-3 flex flex-wrap gap-2">
+                  {(desistentesComPix.length > 0 ||
+                    filtroPagamentos === "para_aprovar") && (
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setFiltroPagamentos("todos")}
@@ -1812,18 +1823,10 @@ export function FinanceiroGestaoClient() {
                       >
                         Todos ({dados.pagamentos.length})
                       </button>
-                      {paraAprovar.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setFiltroPagamentos("para_aprovar")}
-                          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                            filtroPagamentos === "para_aprovar"
-                              ? "bg-emerald-600 text-white"
-                              : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
-                          }`}
-                        >
-                          Para aprovar ({paraAprovar.length})
-                        </button>
+                      {filtroPagamentos === "para_aprovar" && (
+                        <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          Mostrando {paraAprovar.length} para aprovar
+                        </span>
                       )}
                       {desistentesComPix.length > 0 && (
                         <button

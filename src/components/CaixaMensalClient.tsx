@@ -210,6 +210,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   const [confirmacaoCaixa, setConfirmacaoCaixa] = useState<
     | { tipo: "excluir_mov"; mov: MovimentacaoItem }
     | { tipo: "excluir_abertura" }
+    | { tipo: "abrir_mes_com_pix"; saldoNum: number }
     | { tipo: "reabrir_mes" }
     | null
   >(null);
@@ -503,17 +504,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
     );
   }
 
-  async function abrirMes(e: React.FormEvent) {
-    e.preventDefault();
-    const saldoNum =
-      saldoInicialInput.trim() === ""
-        ? 0
-        : parseValorMonetario(saldoInicialInput);
-    if (Number.isNaN(saldoNum)) {
-      onNotificar("Informe um saldo inicial válido (ex.: 150,00).", "erro");
-      return;
-    }
-
+  async function executarAbrirMes(saldoNum: number) {
     setEnviando(true);
     try {
       const res = await fetch(`/api/grupos/${grupoId}/caixa`, {
@@ -531,6 +522,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         onNotificar(json.erro || "Não foi possível abrir o mês.", "erro");
         return;
       }
+      setConfirmacaoCaixa(null);
       setObsAbertura("");
       onNotificar(
         `Caixa de ${formatarMesReferencia(ano, mes)} aberto com sucesso.`,
@@ -542,6 +534,25 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
     } finally {
       setEnviando(false);
     }
+  }
+
+  async function abrirMes(e: React.FormEvent) {
+    e.preventDefault();
+    const saldoNum =
+      saldoInicialInput.trim() === ""
+        ? 0
+        : parseValorMonetario(saldoInicialInput);
+    if (Number.isNaN(saldoNum)) {
+      onNotificar("Informe um saldo inicial válido (ex.: 150,00).", "erro");
+      return;
+    }
+
+    if ((dados?.pixPrevistoNoMes.quantidade ?? 0) > 0) {
+      setConfirmacaoCaixa({ tipo: "abrir_mes_com_pix", saldoNum });
+      return;
+    }
+
+    await executarAbrirMes(saldoNum);
   }
 
   async function registrarMovimentacao(e: React.FormEvent) {
@@ -751,21 +762,27 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
             ? `Excluir lançamento "${confirmacaoCaixa.mov.descricao}"?`
             : confirmacaoCaixa?.tipo === "excluir_abertura"
               ? `Excluir abertura de ${formatarMesReferencia(ano, mes)}?`
-              : `Reabrir caixa de ${formatarMesReferencia(ano, mes)}?`
+              : confirmacaoCaixa?.tipo === "abrir_mes_com_pix"
+                ? `Confirmar abertura com ${real(confirmacaoCaixa.saldoNum)}?`
+                : `Reabrir caixa de ${formatarMesReferencia(ano, mes)}?`
         }
         descricao={
           confirmacaoCaixa?.tipo === "excluir_mov"
             ? `O lançamento de ${real(confirmacaoCaixa.mov.valor)} será removido permanentemente deste mês.`
             : confirmacaoCaixa?.tipo === "excluir_abertura"
               ? "A abertura deste mês será removida permanentemente (só é possível se não houver lançamentos manuais vinculados)."
-              : "O mês voltará a aceitar novos lançamentos e ajustes até ser fechado novamente."
+              : confirmacaoCaixa?.tipo === "abrir_mes_com_pix"
+                ? `Já existem ${dados?.pixPrevistoNoMes.quantidade ?? 0} Pix recebidos antes desta abertura de Caixa (${real(dados?.pixPrevistoNoMes.total ?? 0)}). O saldo inicial informado já considera esses recebimentos? Apenas novos Pix a partir de agora serão somados.`
+                : "O mês voltará a aceitar novos lançamentos e ajustes até ser fechado novamente."
         }
         labelConfirmar={
           confirmacaoCaixa?.tipo === "excluir_mov"
             ? "Sim, excluir lançamento"
             : confirmacaoCaixa?.tipo === "excluir_abertura"
               ? "Sim, excluir abertura"
-              : "Reabrir caixa"
+              : confirmacaoCaixa?.tipo === "abrir_mes_com_pix"
+                ? "Sim, abrir caixa"
+                : "Reabrir caixa"
         }
         variante={
           confirmacaoCaixa?.tipo === "excluir_mov" ||
@@ -782,6 +799,9 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
           }
           if (confirmacaoCaixa.tipo === "excluir_abertura") {
             return executarExcluirAbertura();
+          }
+          if (confirmacaoCaixa.tipo === "abrir_mes_com_pix") {
+            return executarAbrirMes(confirmacaoCaixa.saldoNum);
           }
           return executarReabrirMes();
         }}
@@ -977,12 +997,13 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
               Abrir caixa de {formatarMesReferencia(ano, mes)}
             </h2>
             <p className="mt-1 text-sm text-[#5a6270]">
-              Os recebimentos Pix válidos deste mês entram automaticamente no
-              caixa.{" "}
+              Os novos recebimentos Pix válidos a partir da abertura entram
+              automaticamente no caixa.{" "}
               {dados.pixPrevistoNoMes.quantidade > 0 && (
                 <span className="font-semibold text-[#0066e6]">
-                  Já há {dados.pixPrevistoNoMes.quantidade} Pix somando{" "}
-                  {real(dados.pixPrevistoNoMes.total)} neste período.
+                  Já existem {dados.pixPrevistoNoMes.quantidade} Pix recebidos
+                  antes desta abertura ({real(dados.pixPrevistoNoMes.total)}) —
+                  informe abaixo o saldo real atual da conta.
                 </span>
               )}
             </p>
