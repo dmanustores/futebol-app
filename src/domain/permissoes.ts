@@ -7,6 +7,7 @@ export type ChavePermissaoGestao =
   | "fin.aprovar_pix"
   | "fin.contestar_estornar"
   | "fin.caixa"
+  | "fin.caixa_excluir"
   | "tela.membros"
   | "mem.estrelas"
   | "mem.editar"
@@ -97,6 +98,7 @@ export const CATALOGO_PERMISSOES_GESTAO: GrupoCatalogoGestao[] = [
       { key: "fin.aprovar_pix", label: "Aprovar Pix manualmente (lista e alerta)", padraoAdm: true, padraoFiscal: false },
       { key: "fin.contestar_estornar", label: "Contestar ou estornar pagamento", padraoAdm: true, padraoFiscal: false },
       { key: "fin.caixa", label: "Movimentar, fechar e reabrir Caixa Mensal", padraoAdm: true, padraoFiscal: false },
+      { key: "fin.caixa_excluir", label: "Excluir lançamentos manuais e abertura de caixa (de qualquer membro)", padraoAdm: true, padraoFiscal: false },
     ],
   },
   {
@@ -274,6 +276,17 @@ function resolverValorGestaoComLegado(
         algumDe(["lista.inscrever_outro", "lista.remover_outro", "lista.trocar_pgto"]) ??
         padrao
       );
+    case "fin.caixa":
+      return typeof rawMap["fin.caixa"] === "boolean"
+        ? (rawMap["fin.caixa"] as boolean)
+        : padrao;
+    case "fin.caixa_excluir":
+      if (typeof rawMap["fin.caixa_excluir"] === "boolean") {
+        return rawMap["fin.caixa_excluir"] as boolean;
+      }
+      return typeof rawMap["fin.caixa"] === "boolean"
+        ? (rawMap["fin.caixa"] as boolean)
+        : padrao;
     case "mem.estrelas":
       return typeof rawMap["mem.editar"] === "boolean"
         ? (rawMap["mem.editar"] as boolean)
@@ -458,7 +471,8 @@ export function temAcessoTelaFinanceiro(
     temPermissaoGestao(opcoes, "tela.financeiro") ||
     temPermissaoGestao(opcoes, "fin.aprovar_pix") ||
     temPermissaoGestao(opcoes, "fin.contestar_estornar") ||
-    temPermissaoGestao(opcoes, "fin.caixa")
+    temPermissaoGestao(opcoes, "fin.caixa") ||
+    temPermissaoGestao(opcoes, "fin.caixa_excluir")
   );
 }
 

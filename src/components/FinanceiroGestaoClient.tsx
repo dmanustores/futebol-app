@@ -1598,7 +1598,10 @@ export function FinanceiroGestaoClient() {
 
           {rodadaAtualSemDados && (
             <div className="space-y-3">
-              <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+              <section
+            id="comprovantes-pix-enviados"
+            className="rounded-2xl border border-[#e2e8f0] bg-white p-5"
+          >
                 <h2 className="text-sm font-extrabold text-[#1a1a2e]">
                   Rodada atual ainda sem inscritos ou pagamentos
                 </h2>
@@ -1702,16 +1705,47 @@ export function FinanceiroGestaoClient() {
                 {dados.resumo.quantidadeLocal} titular(es)
               </p>
             </div>
-            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                Pendentes / Contest.
-              </p>
-              <p className="mt-1.5 text-xl font-extrabold text-amber-600">
-                {dados.resumo.quantidadePendentes} /{" "}
-                {dados.resumo.quantidadeContestados}
-              </p>
-              <p className="mt-0.5 text-xs text-[#5a6270]">titulares</p>
-            </div>
+            {(() => {
+              const paraAprovarCount = dados.pagamentos.filter(
+                (p) =>
+                  Boolean(p.alerta_adm || p.pix_conjunto_ressalva) &&
+                  !p.contestado &&
+                  !p.estornado,
+              ).length;
+
+              return (
+                <button
+                  type="button"
+                  disabled={paraAprovarCount === 0}
+                  onClick={() => {
+                    if (paraAprovarCount === 0) return;
+                    setFiltroPagamentos("para_aprovar");
+                    document
+                      .getElementById("comprovantes-pix-enviados")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className={`rounded-2xl border bg-white p-4 text-left transition dark:bg-[#0d1c36] ${
+                    paraAprovarCount > 0
+                      ? "cursor-pointer border-emerald-300 hover:border-emerald-500 dark:border-emerald-500/40 dark:hover:border-emerald-400"
+                      : "cursor-default border-[#e2e8f0] dark:border-[#1e3a5f]"
+                  }`}
+                >
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                    Pendentes / Contest.
+                  </p>
+                  <p className="mt-1.5 text-xl font-extrabold text-amber-600">
+                    {dados.resumo.quantidadePendentes} /{" "}
+                    {dados.resumo.quantidadeContestados}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5a6270]">titulares</p>
+                  {paraAprovarCount > 0 && (
+                    <p className="mt-1 inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      {paraAprovarCount} para aprovar ↓
+                    </p>
+                  )}
+                </button>
+              );
+            })()}
             <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
                 Estornados
@@ -1723,7 +1757,10 @@ export function FinanceiroGestaoClient() {
             </div>
           </div>
 
-          <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
+          <section
+            id="comprovantes-pix-enviados"
+            className="rounded-2xl border border-[#e2e8f0] bg-white p-5"
+          >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
                 Comprovantes Pix enviados ({dados.pagamentos.length})

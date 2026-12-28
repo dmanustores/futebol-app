@@ -5,6 +5,7 @@ import { Check, ChevronDown, ChevronUp, Copy, MessageCircle, X } from "lucide-re
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import {
   avaliarPendenciasMesesCaixa,
+  calcularTimestampMovimentacaoManual,
   CATEGORIAS_ENTRADA,
   CATEGORIAS_SAIDA,
   formatarMesReferencia,
@@ -27,6 +28,7 @@ interface CaixaMesDados {
   saldo_final: number | null;
   observacao_abertura: string | null;
   observacao_fechamento: string | null;
+  aberto_por?: string | null;
   aberto_em: string;
   aberto_por_nome?: string | null;
   fechado_em: string | null;
@@ -41,8 +43,19 @@ interface MovimentacaoItem {
   valor: number;
   data_movimentacao: string;
   hora_movimentacao?: string | null;
+  criado_por?: string | null;
   criado_em: string;
   criado_por_nome: string | null;
+}
+
+interface HistoricoCaixaItem {
+  id: string;
+  acao: string;
+  entidade: string;
+  usuarioNome: string | null;
+  antes: Record<string, unknown> | null;
+  depois: Record<string, unknown> | null;
+  criado_em: string;
 }
 
 interface PixDetalheItem {
@@ -82,11 +95,16 @@ interface CaixaResponse {
   movimentacoes: MovimentacaoItem[];
   pixDetalhes?: PixDetalheItem[];
   mensalidadesDetalhes?: MensalidadeDetalheItem[];
+  historicoCaixa?: HistoricoCaixaItem[];
   sugestaoSaldoInicial: number;
   mesAnteriorFechado: { ano: number; mes: number } | null;
   pixPrevistoNoMes: { total: number; quantidade: number };
   mesesDisponiveis: MesDisponivel[];
-  permissoes: { podeGerenciarAdm: boolean };
+  permissoes: {
+    podeGerenciarAdm: boolean;
+    podeExcluirQualquerCaixa?: boolean;
+    usuarioAtualId?: string;
+  };
 }
 
 type RelatorioCaixaCard = "abertura" | "entradas" | "saidas" | "saldo" | null;
@@ -191,9 +209,11 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   const [obsFechamento, setObsFechamento] = useState("");
   const [confirmacaoCaixa, setConfirmacaoCaixa] = useState<
     | { tipo: "excluir_mov"; mov: MovimentacaoItem }
+    | { tipo: "excluir_abertura" }
     | { tipo: "reabrir_mes" }
     | null
   >(null);
+  const [historicoExpandido, setHistoricoExpandido] = useState(false);
   const [relatorioCard, setRelatorioCard] = useState<RelatorioCaixaCard>(null);
   const [filtroEntradasRelatorio, setFiltroEntradasRelatorio] = useState<
     "todas" | "pix" | "mensalidades" | "manuais"
@@ -302,6 +322,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
           timestampMs: number;
           valor: number;
           movOriginal: MovimentacaoItem | null;
+          anteriorAbertura: boolean;
           saldoApos: number;
         }>,
       };
@@ -366,17 +387,12 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
     for (const mov of dados.movimentacoes) {
       const horaInformada = mov.hora_movimentacao?.trim() || null;
       const mesmoDia = dataIsoNoFuso(mov.criado_em, fuso) === mov.data_movimentacao;
-      const ms = horaInformada
-        ? Date.parse(`${mov.data_movimentacao}T${horaInformada}:00-03:00`) ||
-          Date.parse(`${mov.data_movimentacao}T12:00:00Z`) ||
-          0
-        : mesmoDia
-          ? Date.parse(mov.criado_em) ||
-            Date.parse(`${mov.data_movimentacao}T12:00:00Z`) ||
-            0
-          : Date.parse(`${mov.data_movimentacao}T12:00:00Z`) ||
-            Date.parse(mov.criado_em) ||
-            0;
+      const ms = calcularTimestampMovimentacaoManual({
+        data_movimentacao: mov.data_movimentacao,
+        hora_movimentacao: horaInformada,
+        criado_em: mov.criado_em,
+        fuso,
+      });
       const sub = `${obterLabelCategoriaCaixa(mov.categoria)}${
         mov.criado_por_nome ? ` · por ${mov.criado_por_nome}` : ""
       }`;
@@ -437,12 +453,31 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
       })),
     ].sort((a, b) => b.timestampMs - a.timestampMs);
 
-    // Calcula saldo acumulado em ordem cronológica (da abertura até a mais recente)
+    // Calcula saldo acumulado em ordem cronológica apenas a partir da abertura do caixa
+    const abertoEmMs = dados.caixaMes?.aberto_em
+      ? Date.parse(dados.caixaMes.aberto_em) || 0
+      : 0;
     const emOrdemCrescente = [...todas].sort(
       (a, b) => a.timestampMs - b.timestampMs,
     );
+    let saldoAntesAbertura = 0;
     let saldoCorrente = Number(dados.resumo.saldoInicial) || 0;
     const comSaldoCrescente = emOrdemCrescente.map((item) => {
+      const anteriorAbertura =
+        abertoEmMs > 0 && item.timestampMs > 0 && item.timestampMs < abertoEmMs;
+      if (anteriorAbertura) {
+        saldoAntesAbertura =
+          item.direcao === "entrada"
+            ? Math.round((saldoAntesAbertura + item.valor + Number.EPSILON) * 100) /
+              100
+            : Math.round((saldoAntesAbertura - item.valor + Number.EPSILON) * 100) /
+              100;
+        return {
+          ...item,
+          anteriorAbertura: true,
+          saldoApos: saldoAntesAbertura,
+        };
+      }
       saldoCorrente =
         item.direcao === "entrada"
           ? Math.round((saldoCorrente + item.valor + Number.EPSILON) * 100) /
@@ -451,6 +486,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
             100;
       return {
         ...item,
+        anteriorAbertura: false,
         saldoApos: saldoCorrente,
       };
     });
@@ -621,6 +657,32 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
     }
   }
 
+  async function executarExcluirAbertura() {
+    if (!dados?.caixaMes) return;
+    setEnviando(true);
+    try {
+      const res = await fetch(
+        `/api/grupos/${grupoId}/caixa/${dados.caixaMes.id}`,
+        { method: "DELETE" },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        onNotificar(
+          json.erro || "Não foi possível excluir a abertura do caixa.",
+          "erro",
+        );
+        return;
+      }
+      setConfirmacaoCaixa(null);
+      onNotificar("Abertura do caixa excluída.", "sucesso");
+      await carregar(grupoId, ano, mes);
+    } catch {
+      onNotificar("Erro de conexão.", "erro");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   function reabrirMes() {
     if (!dados?.caixaMes) return;
     setConfirmacaoCaixa({ tipo: "reabrir_mes" });
@@ -662,6 +724,24 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         })
       : { mesAnteriorAberto: null, mesAtualNaoAberto: null };
 
+  const podeExcluirMov = (mov: MovimentacaoItem): boolean => {
+    if (!dados || dados.caixaMes?.status !== "aberto") return false;
+    if (dados.permissoes.podeExcluirQualquerCaixa) return true;
+    return Boolean(
+      dados.permissoes.podeGerenciarAdm &&
+        dados.permissoes.usuarioAtualId &&
+        mov.criado_por === dados.permissoes.usuarioAtualId,
+    );
+  };
+
+  const podeExcluirAbertura = Boolean(
+    dados?.caixaMes?.status === "aberto" &&
+      (dados.permissoes.podeExcluirQualquerCaixa ||
+        (dados.permissoes.podeGerenciarAdm &&
+          dados.permissoes.usuarioAtualId &&
+          dados.caixaMes.aberto_por === dados.permissoes.usuarioAtualId)),
+  );
+
   return (
     <div className="space-y-5">
       <ConfirmDialog
@@ -669,20 +749,29 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
         titulo={
           confirmacaoCaixa?.tipo === "excluir_mov"
             ? `Excluir lançamento "${confirmacaoCaixa.mov.descricao}"?`
-            : `Reabrir caixa de ${formatarMesReferencia(ano, mes)}?`
+            : confirmacaoCaixa?.tipo === "excluir_abertura"
+              ? `Excluir abertura de ${formatarMesReferencia(ano, mes)}?`
+              : `Reabrir caixa de ${formatarMesReferencia(ano, mes)}?`
         }
         descricao={
           confirmacaoCaixa?.tipo === "excluir_mov"
             ? `O lançamento de ${real(confirmacaoCaixa.mov.valor)} será removido permanentemente deste mês.`
-            : "O mês voltará a aceitar novos lançamentos e ajustes até ser fechado novamente."
+            : confirmacaoCaixa?.tipo === "excluir_abertura"
+              ? "A abertura deste mês será removida permanentemente (só é possível se não houver lançamentos manuais vinculados)."
+              : "O mês voltará a aceitar novos lançamentos e ajustes até ser fechado novamente."
         }
         labelConfirmar={
           confirmacaoCaixa?.tipo === "excluir_mov"
             ? "Sim, excluir lançamento"
-            : "Reabrir caixa"
+            : confirmacaoCaixa?.tipo === "excluir_abertura"
+              ? "Sim, excluir abertura"
+              : "Reabrir caixa"
         }
         variante={
-          confirmacaoCaixa?.tipo === "excluir_mov" ? "destrutivo" : "primario"
+          confirmacaoCaixa?.tipo === "excluir_mov" ||
+          confirmacaoCaixa?.tipo === "excluir_abertura"
+            ? "destrutivo"
+            : "primario"
         }
         processando={enviando}
         onCancelar={() => setConfirmacaoCaixa(null)}
@@ -690,6 +779,9 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
           if (!confirmacaoCaixa) return;
           if (confirmacaoCaixa.tipo === "excluir_mov") {
             return executarExcluirMovimentacao(confirmacaoCaixa.mov);
+          }
+          if (confirmacaoCaixa.tipo === "excluir_abertura") {
+            return executarExcluirAbertura();
           }
           return executarReabrirMes();
         }}
@@ -1786,12 +1878,18 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     extratoOrdem === "crescente"
                       ? baseFiltrada
                       : [...baseFiltrada].reverse();
+                  const itensAntesAbertura = itensOrdenados.filter(
+                    (i) => i.anteriorAbertura,
+                  );
+                  const itensAposAbertura = itensOrdenados.filter(
+                    (i) => !i.anteriorAbertura,
+                  );
 
                   const linhasTexto: string[] = [
                     `*Extrato de ${formatarMesReferencia(ano, mes)} — ${dados.grupo.nome}*`,
                     `Status: ${dados.caixaMes?.status === "fechado" ? "Caixa fechado" : "Caixa aberto"}`,
                     `Saldo inicial: ${real(dados.resumo!.saldoInicial)}`,
-                    `Entradas: + ${real(dados.resumo!.totalEntradas)} | Saídas: - ${real(dados.resumo!.totalSaidas)}`,
+                    `Entradas (pós-abertura): + ${real(dados.resumo!.totalEntradas)} | Saídas (pós-abertura): - ${real(dados.resumo!.totalSaidas)}`,
                     `*${dados.caixaMes?.status === "fechado" ? "Saldo final" : "Saldo atual"}: ${real(dados.resumo!.saldoAtual)}*`,
                     "",
                   ];
@@ -1812,26 +1910,41 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                         }): ${real(dados.resumo!.saldoAtual)}`
                       : null;
 
-                  if (extratoFiltro === "tudo") {
-                    if (extratoOrdem === "crescente") {
+                  const formatarLinhaItemTxt = (
+                    item: (typeof itensOrdenados)[number],
+                  ) => {
+                    const sinal = item.direcao === "entrada" ? "+" : "-";
+                    const sufixoSaldo = item.anteriorAbertura
+                      ? ` | Saldo parcial: ${real(item.saldoApos)} (pré-abertura)`
+                      : ` | Saldo: ${real(item.saldoApos)}`;
+                    return `• ${item.dataTexto} · ${item.titulo} (${item.subtitulo}): ${sinal} ${real(item.valor)}${sufixoSaldo}`;
+                  };
+
+                  if (extratoOrdem === "crescente") {
+                    for (const item of itensAntesAbertura) {
+                      linhasTexto.push(formatarLinhaItemTxt(item));
+                    }
+                    if (extratoFiltro === "tudo") {
                       linhasTexto.push(linhaAberturaTxt);
-                    } else if (linhaFechamentoTxt) {
+                    }
+                    for (const item of itensAposAbertura) {
+                      linhasTexto.push(formatarLinhaItemTxt(item));
+                    }
+                    if (extratoFiltro === "tudo" && linhaFechamentoTxt) {
                       linhasTexto.push(linhaFechamentoTxt);
                     }
-                  }
-
-                  for (const item of itensOrdenados) {
-                    const sinal = item.direcao === "entrada" ? "+" : "-";
-                    linhasTexto.push(
-                      `• ${item.dataTexto} · ${item.titulo} (${item.subtitulo}): ${sinal} ${real(item.valor)} | Saldo: ${real(item.saldoApos)}`,
-                    );
-                  }
-
-                  if (extratoFiltro === "tudo") {
-                    if (extratoOrdem === "crescente" && linhaFechamentoTxt) {
+                  } else {
+                    if (extratoFiltro === "tudo" && linhaFechamentoTxt) {
                       linhasTexto.push(linhaFechamentoTxt);
-                    } else if (extratoOrdem === "decrescente") {
+                    }
+                    for (const item of itensAposAbertura) {
+                      linhasTexto.push(formatarLinhaItemTxt(item));
+                    }
+                    if (extratoFiltro === "tudo") {
                       linhasTexto.push(linhaAberturaTxt);
+                    }
+                    for (const item of itensAntesAbertura) {
+                      linhasTexto.push(formatarLinhaItemTxt(item));
                     }
                   }
 
@@ -1881,13 +1994,27 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                             : ""}
                         </p>
                       </div>
-                      <div className="text-left sm:text-right">
-                        <p className="text-sm font-extrabold text-[#1a1a2e] dark:text-white">
-                          {real(dados.resumo!.saldoInicial)}
-                        </p>
-                        <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
-                          Saldo inicial
-                        </p>
+                      <div className="flex items-center justify-between gap-3 sm:justify-end">
+                        <div className="text-left sm:text-right">
+                          <p className="text-sm font-extrabold text-[#1a1a2e] dark:text-white">
+                            {real(dados.resumo!.saldoInicial)}
+                          </p>
+                          <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                            Saldo inicial
+                          </p>
+                        </div>
+                        {podeExcluirAbertura && (
+                          <button
+                            type="button"
+                            disabled={enviando}
+                            onClick={() =>
+                              setConfirmacaoCaixa({ tipo: "excluir_abertura" })
+                            }
+                            className="inline-flex min-h-9 items-center rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                          >
+                            Excluir abertura
+                          </button>
+                        )}
                       </div>
                     </li>
                   );
@@ -2000,70 +2127,95 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                         </div>
                       </div>
 
-                      <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]">
-                        {extratoOrdem === "crescente"
-                          ? extratoFiltro === "tudo" && blocoAbertura
-                          : extratoFiltro === "tudo" && blocoFechamento}
+                      {(() => {
+                        const renderLinhaExtrato = (
+                          item: (typeof itensOrdenados)[number],
+                        ) => (
+                          <li
+                            key={`extrato-${item.id}`}
+                            className={`flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between ${
+                              item.anteriorAbertura ? "opacity-80" : ""
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
+                                {item.titulo}
+                              </p>
+                              <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                                {item.dataTexto} · {item.subtitulo}
+                              </p>
+                            </div>
 
-                        {itensOrdenados.length === 0 ? (
-                          <li className="py-4 text-center text-xs text-[#5a6270] dark:text-[#94a3b8]">
-                            Nenhuma movimentação encontrada neste filtro.
-                          </li>
-                        ) : (
-                          itensOrdenados.map((item) => (
-                            <li
-                              key={`extrato-${item.id}`}
-                              className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
-                            >
-                              <div className="min-w-0 space-y-0.5">
-                                <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
-                                  {item.titulo}
+                            <div className="flex items-center justify-between gap-3 sm:justify-end">
+                              <div className="text-left sm:text-right">
+                                <p
+                                  className={`text-sm font-extrabold ${
+                                    item.direcao === "entrada"
+                                      ? "text-[#0066e6] dark:text-[#38bdf8]"
+                                      : "text-red-700 dark:text-rose-400"
+                                  }`}
+                                >
+                                  {item.direcao === "entrada" ? "+ " : "- "}
+                                  {real(item.valor)}
                                 </p>
-                                <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
-                                  {item.dataTexto} · {item.subtitulo}
+                                <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                                  {item.anteriorAbertura
+                                    ? `Pré-abertura: ${real(item.saldoApos)}`
+                                    : `Saldo: ${real(item.saldoApos)}`}
                                 </p>
                               </div>
 
-                              <div className="flex items-center justify-between gap-3 sm:justify-end">
-                                <div className="text-left sm:text-right">
-                                  <p
-                                    className={`text-sm font-extrabold ${
-                                      item.direcao === "entrada"
-                                        ? "text-[#0066e6] dark:text-[#38bdf8]"
-                                        : "text-red-700 dark:text-rose-400"
-                                    }`}
+                              {item.movOriginal &&
+                                podeExcluirMov(item.movOriginal) && (
+                                  <button
+                                    type="button"
+                                    disabled={enviando}
+                                    onClick={() =>
+                                      excluirMovimentacao(item.movOriginal!)
+                                    }
+                                    className="inline-flex min-h-9 items-center rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-950/40"
                                   >
-                                    {item.direcao === "entrada" ? "+ " : "- "}
-                                    {real(item.valor)}
-                                  </p>
-                                  <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
-                                    Saldo: {real(item.saldoApos)}
-                                  </p>
-                                </div>
+                                    Excluir
+                                  </button>
+                                )}
+                            </div>
+                          </li>
+                        );
 
-                                {item.movOriginal &&
-                                  dados.permissoes.podeGerenciarAdm &&
-                                  dados.caixaMes?.status === "aberto" && (
-                                    <button
-                                      type="button"
-                                      disabled={enviando}
-                                      onClick={() =>
-                                        excluirMovimentacao(item.movOriginal!)
-                                      }
-                                      className="inline-flex min-h-9 items-center rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-950/40"
-                                    >
-                                      Excluir
-                                    </button>
-                                  )}
-                              </div>
-                            </li>
-                          ))
-                        )}
-
-                        {extratoOrdem === "crescente"
-                          ? extratoFiltro === "tudo" && blocoFechamento
-                          : extratoFiltro === "tudo" && blocoAbertura}
-                      </ul>
+                        return (
+                          <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]">
+                            {itensOrdenados.length === 0 ? (
+                              <>
+                                {extratoFiltro === "tudo" &&
+                                  (extratoOrdem === "crescente"
+                                    ? blocoAbertura
+                                    : blocoFechamento)}
+                                <li className="py-4 text-center text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                                  Nenhuma movimentação encontrada neste filtro.
+                                </li>
+                                {extratoFiltro === "tudo" &&
+                                  (extratoOrdem === "crescente"
+                                    ? blocoFechamento
+                                    : blocoAbertura)}
+                              </>
+                            ) : extratoOrdem === "crescente" ? (
+                              <>
+                                {itensAntesAbertura.map(renderLinhaExtrato)}
+                                {extratoFiltro === "tudo" && blocoAbertura}
+                                {itensAposAbertura.map(renderLinhaExtrato)}
+                                {extratoFiltro === "tudo" && blocoFechamento}
+                              </>
+                            ) : (
+                              <>
+                                {extratoFiltro === "tudo" && blocoFechamento}
+                                {itensAposAbertura.map(renderLinhaExtrato)}
+                                {extratoFiltro === "tudo" && blocoAbertura}
+                                {itensAntesAbertura.map(renderLinhaExtrato)}
+                              </>
+                            )}
+                          </ul>
+                        );
+                      })()}
                     </>
                   );
                 })()}
@@ -2071,6 +2223,110 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
             )}
           </section>
         </>
+      )}
+
+      {/* Histórico de alterações do caixa (auditoria mapeada) */}
+      {(dados?.historicoCaixa?.length ?? 0) > 0 && (
+        <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#0d1c36] sm:p-5">
+          <button
+            type="button"
+            onClick={() => setHistoricoExpandido((v) => !v)}
+            aria-expanded={historicoExpandido}
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e] dark:text-white">
+                  Histórico do caixa
+                </h2>
+                <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-bold text-[#475569] dark:bg-[#081326] dark:text-[#94a3b8]">
+                  {dados!.historicoCaixa!.length} reg.
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                Aberturas, lançamentos, exclusões e fechamentos registrados no grupo.
+              </p>
+            </div>
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#e2e8f0] bg-[#f8fafc] text-[#475569] dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-[#94a3b8]">
+              {historicoExpandido ? (
+                <ChevronUp size={16} />
+              ) : (
+                <ChevronDown size={16} />
+              )}
+            </span>
+          </button>
+
+          {historicoExpandido && (
+            <ul className="mt-4 divide-y divide-[#f1f5f9] border-t border-[#e2e8f0] pt-2 dark:divide-[#1e3a5f] dark:border-[#1e3a5f]">
+              {dados!.historicoCaixa!.map((h) => {
+                const payload = h.depois ?? h.antes ?? {};
+                const descricaoLog =
+                  typeof payload.descricao === "string"
+                    ? payload.descricao
+                    : null;
+                const valorLog =
+                  typeof payload.valor === "number"
+                    ? real(payload.valor)
+                    : typeof payload.saldo_inicial === "number"
+                      ? real(payload.saldo_inicial)
+                      : typeof payload.saldo_final === "number"
+                        ? real(payload.saldo_final)
+                        : null;
+                const labelAcao =
+                  h.acao === "caixa_mes_aberto"
+                    ? "Caixa aberto"
+                    : h.acao === "caixa_mes_abertura_excluida"
+                      ? "Abertura excluída"
+                      : h.acao === "caixa_mes_fechado"
+                        ? "Caixa fechado"
+                        : h.acao === "caixa_mes_reaberto"
+                          ? "Caixa reaberto"
+                          : h.acao === "caixa_movimentacao_criada"
+                            ? "Lançamento criado"
+                            : h.acao === "caixa_movimentacao_excluida"
+                              ? "Lançamento excluído"
+                              : h.acao;
+                const ehExclusao =
+                  h.acao === "caixa_movimentacao_excluida" ||
+                  h.acao === "caixa_mes_abertura_excluida";
+
+                return (
+                  <li
+                    key={h.id}
+                    className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#1a1a2e] dark:text-white">
+                        <span
+                          className={
+                            ehExclusao
+                              ? "text-red-700 dark:text-rose-400"
+                              : undefined
+                          }
+                        >
+                          {labelAcao}
+                        </span>
+                        {descricaoLog ? ` · ${descricaoLog}` : ""}
+                      </p>
+                      <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                        {formatarDataHoraCurtaFuso(
+                          h.criado_em,
+                          dados!.grupo.fuso,
+                        )}
+                        {h.usuarioNome ? ` · por ${h.usuarioNome}` : ""}
+                      </p>
+                    </div>
+                    {valorLog && (
+                      <span className="text-xs font-extrabold text-[#1a1a2e] dark:text-[#cbd5e1]">
+                        {valorLog}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       )}
     </div>
   );

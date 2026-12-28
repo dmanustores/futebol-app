@@ -53,8 +53,19 @@ export interface MovimentacaoCaixaItem {
   valor: number;
   data_movimentacao: string;
   hora_movimentacao?: string | null;
+  criado_por?: string | null;
   criado_em: string;
   criado_por_nome: string | null;
+}
+
+export interface HistoricoCaixaItem {
+  id: string;
+  acao: string;
+  entidade: string;
+  usuarioNome: string | null;
+  antes: Record<string, unknown> | null;
+  depois: Record<string, unknown> | null;
+  criado_em: string;
 }
 
 export interface SaldoPublicoGrupo {
@@ -224,7 +235,7 @@ export async function calcularResumoVivoCaixaMes(
     db
       .from("caixa_movimentacoes")
       .select(
-        "id, tipo, categoria, descricao, valor, data_movimentacao, hora_movimentacao, criado_em, usuarios(nome)",
+        "id, tipo, categoria, descricao, valor, data_movimentacao, hora_movimentacao, criado_por, criado_em, usuarios(nome)",
       )
       .eq("caixa_mes_id", caixaMes.id)
       .order("data_movimentacao", { ascending: false })
@@ -242,6 +253,7 @@ export async function calcularResumoVivoCaixaMes(
         valor: Number(m.valor),
         data_movimentacao: m.data_movimentacao,
         hora_movimentacao: m.hora_movimentacao ?? null,
+        criado_por: m.criado_por ?? null,
         criado_em: m.criado_em,
         criado_por_nome: u?.nome ?? null,
       };
@@ -250,6 +262,8 @@ export async function calcularResumoVivoCaixaMes(
 
   const resumo = calcularResumoCaixaMes({
     saldoInicial: Number(caixaMes.saldo_inicial),
+    abertoEmIso: caixaMes.aberto_em,
+    fuso,
     pagamentosPix,
     mensalidadesPagas,
     movimentacoes,
@@ -373,4 +387,50 @@ export async function obterSaldoPublicoGrupo(
     status: "aberto",
     saldoAtual: resumo.saldoAtual,
   };
+}
+
+export async function buscarHistoricoCaixaGrupo(
+  grupoId: string,
+): Promise<HistoricoCaixaItem[]> {
+  const db = getDb();
+  const { data } = await db
+    .from("logs")
+    .select("id, acao, entidade, usuario_id, antes, depois, criado_em")
+    .eq("grupo_id", grupoId)
+    .in("entidade", ["caixa_meses", "caixa_movimentacoes"])
+    .order("criado_em", { ascending: false })
+    .limit(40);
+
+  const rows = data ?? [];
+  const usuarioIds = Array.from(
+    new Set(
+      rows.map((r) => r.usuario_id).filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const nomesPorId = new Map<string, string>();
+  if (usuarioIds.length > 0) {
+    const { data: usuarios } = await db
+      .from("usuarios")
+      .select("id, nome")
+      .in("id", usuarioIds);
+    for (const u of usuarios ?? []) {
+      nomesPorId.set(u.id, u.nome);
+    }
+  }
+
+  return rows.map((r) => ({
+    id: r.id,
+    acao: r.acao,
+    entidade: r.entidade,
+    usuarioNome: r.usuario_id ? (nomesPorId.get(r.usuario_id) ?? null) : null,
+    antes:
+      r.antes && typeof r.antes === "object"
+        ? (r.antes as Record<string, unknown>)
+        : null,
+    depois:
+      r.depois && typeof r.depois === "object"
+        ? (r.depois as Record<string, unknown>)
+        : null,
+    criado_em: r.criado_em,
+  }));
 }

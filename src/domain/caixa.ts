@@ -101,8 +101,68 @@ function arredondarMoeda(valor: number): number {
   return Math.round((valor + Number.EPSILON) * 100) / 100;
 }
 
+export function calcularTimestampMovimentacaoManual(params: {
+  data_movimentacao: string;
+  hora_movimentacao?: string | null;
+  criado_em: string;
+  fuso?: string;
+}): number {
+  const fuso = params.fuso || "America/Sao_Paulo";
+  const partesData = params.data_movimentacao.split("-").map(Number);
+  const horaTrim = params.hora_movimentacao?.trim();
+
+  if (
+    partesData.length === 3 &&
+    partesData.every((n) => Number.isFinite(n)) &&
+    horaTrim &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(horaTrim)
+  ) {
+    const [hh, mm] = horaTrim.split(":").map(Number);
+    return criarDataNoFuso(
+      partesData[0],
+      partesData[1],
+      partesData[2],
+      hh,
+      mm,
+      fuso,
+    ).getTime();
+  }
+
+  const criadoMs = Date.parse(params.criado_em);
+  if (!Number.isNaN(criadoMs)) {
+    try {
+      const dataCriacaoNoFuso = new Intl.DateTimeFormat("en-CA", {
+        timeZone: fuso,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date(criadoMs));
+      if (dataCriacaoNoFuso === params.data_movimentacao) {
+        return criadoMs;
+      }
+    } catch {
+      // fallback abaixo
+    }
+  }
+
+  if (partesData.length === 3 && partesData.every((n) => Number.isFinite(n))) {
+    return criarDataNoFuso(
+      partesData[0],
+      partesData[1],
+      partesData[2],
+      12,
+      0,
+      fuso,
+    ).getTime();
+  }
+
+  return Number.isNaN(criadoMs) ? 0 : criadoMs;
+}
+
 export function calcularResumoCaixaMes(params: {
   saldoInicial: number;
+  abertoEmIso?: string | null;
+  fuso?: string;
   pagamentosPix: Array<{
     valor: number;
     contestado: boolean;
@@ -110,16 +170,25 @@ export function calcularResumoCaixaMes(params: {
     origem?: "manual" | "mercadopago";
     valor_bruto_mp?: number | null;
     taxa_mp?: number;
+    dataHora?: string;
+    data_hora_pix?: string;
   }>;
   mensalidadesPagas?: Array<{
     valor: number;
+    pagoEm?: string | null;
+    pago_em?: string | null;
   }>;
   movimentacoes: Array<{
     tipo: "entrada" | "saida";
     valor: number;
+    data_movimentacao?: string;
+    hora_movimentacao?: string | null;
+    criado_em?: string;
   }>;
 }): ResumoCaixaMes {
   const saldoInicial = arredondarMoeda(Number(params.saldoInicial) || 0);
+  const abertoEmMs = params.abertoEmIso ? Date.parse(params.abertoEmIso) : NaN;
+  const filtrarPorAbertura = Number.isFinite(abertoEmMs);
 
   let totalPixMes = 0;
   let quantidadePixMes = 0;
@@ -132,6 +201,11 @@ export function calcularResumoCaixaMes(params: {
 
   for (const p of params.pagamentosPix) {
     if (p.contestado || p.estornado) continue;
+    if (filtrarPorAbertura) {
+      const dh = p.dataHora ?? p.data_hora_pix;
+      const ms = dh ? Date.parse(dh) : NaN;
+      if (Number.isFinite(ms) && ms < abertoEmMs) continue;
+    }
     const v = Number(p.valor) || 0;
     totalPixMes += v;
     quantidadePixMes += 1;
@@ -150,6 +224,11 @@ export function calcularResumoCaixaMes(params: {
   let totalMensalidadesMes = 0;
   let quantidadeMensalidadesMes = 0;
   for (const m of params.mensalidadesPagas ?? []) {
+    if (filtrarPorAbertura) {
+      const dh = m.pagoEm ?? m.pago_em;
+      const ms = dh ? Date.parse(dh) : NaN;
+      if (Number.isFinite(ms) && ms < abertoEmMs) continue;
+    }
     totalMensalidadesMes += Number(m.valor) || 0;
     quantidadeMensalidadesMes += 1;
   }
@@ -157,6 +236,15 @@ export function calcularResumoCaixaMes(params: {
   let totalEntradasManuais = 0;
   let totalSaidas = 0;
   for (const m of params.movimentacoes) {
+    if (filtrarPorAbertura && m.data_movimentacao && m.criado_em) {
+      const ms = calcularTimestampMovimentacaoManual({
+        data_movimentacao: m.data_movimentacao,
+        hora_movimentacao: m.hora_movimentacao,
+        criado_em: m.criado_em,
+        fuso: params.fuso,
+      });
+      if (ms > 0 && ms < abertoEmMs) continue;
+    }
     const v = Number(m.valor) || 0;
     if (m.tipo === "entrada") {
       totalEntradasManuais += v;

@@ -89,4 +89,45 @@ describe("Regras do caixa mensal", () => {
       mesAtualNaoAberto: null,
     });
   });
+
+  it("ignora no saldo movimentações anteriores à abertura quando o caixa é aberto no meio do mês", () => {
+    const resumo = calcularResumoCaixaMes({
+      saldoInicial: 403.22,
+      abertoEmIso: "2026-12-18T02:30:08Z", // 17/12 23:30 BRT
+      fuso: "America/Sao_Paulo",
+      pagamentosPix: [
+        {
+          valor: 260,
+          contestado: false,
+          estornado: false,
+          dataHora: "2026-12-14T15:00:00Z", // antes da abertura
+        },
+        {
+          valor: 169,
+          contestado: false,
+          estornado: false,
+          dataHora: "2026-12-21T15:00:00Z", // após abertura
+        },
+      ],
+      movimentacoes: [
+        {
+          tipo: "saida",
+          valor: 130,
+          data_movimentacao: "2026-12-14",
+          hora_movimentacao: "21:00",
+          criado_em: "2026-12-18T14:58:53Z", // antes da abertura
+        },
+        {
+          tipo: "saida",
+          valor: 130,
+          data_movimentacao: "2026-12-21",
+          criado_em: "2026-12-22T17:43:23Z", // após abertura
+        },
+      ],
+    });
+
+    assert.equal(resumo.totalPixMes, 169);
+    assert.equal(resumo.totalSaidas, 130);
+    assert.equal(resumo.saldoAtual, 442.22);
+  });
 });

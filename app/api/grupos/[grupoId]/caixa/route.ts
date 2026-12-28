@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { obterPartesNoFuso } from "@/src/domain/tempo";
 import { abrirCaixaMesSchema } from "@/src/schemas/caixa";
 import {
+  buscarHistoricoCaixaGrupo,
   buscarPagamentosPixDoMes,
   calcularResumoVivoCaixaMes,
   type CaixaMesRow,
@@ -31,6 +32,7 @@ export async function GET(
   const auth = await exigirPermissaoAlgumaAcao(grupoId, [
     "tela.financeiro",
     "fin.caixa",
+    "fin.caixa_excluir",
   ]);
   if (!auth.ok) return auth.resposta;
 
@@ -78,16 +80,23 @@ export async function GET(
       .limit(24),
   ]);
 
-  const podeGerenciarAdm = temPermissaoGestao(
-    {
-      isSuperadmin: auth.dados.usuario.is_superadmin,
-      modoJogadorSimulado: ehModoJogadorSimulado(auth.dados.usuario),
-      papelAdm: Boolean(auth.dados.membro?.papel_adm),
-      papelFiscal: Boolean(auth.dados.membro?.papel_fiscal),
-      permissoes: auth.dados.permissoes,
-    },
-    "fin.caixa",
+  const ctxPerm = {
+    isSuperadmin: auth.dados.usuario.is_superadmin,
+    modoJogadorSimulado: ehModoJogadorSimulado(auth.dados.usuario),
+    papelAdm: Boolean(auth.dados.membro?.papel_adm),
+    papelFiscal: Boolean(auth.dados.membro?.papel_fiscal),
+    permissoes: auth.dados.permissoes,
+  };
+  const podeGerenciarAdm = temPermissaoGestao(ctxPerm, "fin.caixa");
+  const podeExcluirQualquerCaixa = temPermissaoGestao(
+    ctxPerm,
+    "fin.caixa_excluir",
   );
+  const permissoesResposta = {
+    podeGerenciarAdm,
+    podeExcluirQualquerCaixa,
+    usuarioAtualId: auth.dados.usuario.id,
+  };
 
   const mesesDisponiveis = (mesesLista ?? []).map((m) => ({
     id: m.id,
@@ -108,7 +117,10 @@ export async function GET(
     );
 
     // Mostra também quantos Pix já existem no mês para o ADM ter visibilidade antes de abrir
-    const pixMes = await buscarPagamentosPixDoMes(grupoId, ano, mes, fuso);
+    const [pixMes, historicoCaixa] = await Promise.all([
+      buscarPagamentosPixDoMes(grupoId, ano, mes, fuso),
+      buscarHistoricoCaixaGrupo(grupoId),
+    ]);
     const pixValidos = pixMes.filter((p) => !p.contestado && !p.estornado);
     const totalPixPrevisto = Number(
       pixValidos.reduce((acc, p) => acc + p.valor, 0).toFixed(2),
@@ -122,6 +134,7 @@ export async function GET(
       movimentacoes: [],
       pixDetalhes: [],
       mensalidadesDetalhes: [],
+      historicoCaixa,
       sugestaoSaldoInicial: ultimoFechado?.saldo_final ?? 0,
       mesAnteriorFechado: ultimoFechado
         ? { ano: ultimoFechado.ano, mes: ultimoFechado.mes }
@@ -131,7 +144,7 @@ export async function GET(
         quantidade: pixValidos.length,
       },
       mesesDisponiveis,
-      permissoes: { podeGerenciarAdm },
+      permissoes: permissoesResposta,
     });
   }
 
@@ -155,8 +168,13 @@ export async function GET(
         : null,
   };
 
-  const { resumo, movimentacoes, pixDetalhes, mensalidadesDetalhes } =
-    await calcularResumoVivoCaixaMes(caixaTipado, fuso);
+  const [
+    { resumo, movimentacoes, pixDetalhes, mensalidadesDetalhes },
+    historicoCaixa,
+  ] = await Promise.all([
+    calcularResumoVivoCaixaMes(caixaTipado, fuso),
+    buscarHistoricoCaixaGrupo(grupoId),
+  ]);
 
   const idsResponsaveis = Array.from(
     new Set(
@@ -192,6 +210,7 @@ export async function GET(
     movimentacoes,
     pixDetalhes,
     mensalidadesDetalhes,
+    historicoCaixa,
     sugestaoSaldoInicial: caixaTipado.saldo_inicial,
     mesAnteriorFechado: null,
     pixPrevistoNoMes: {
@@ -199,7 +218,7 @@ export async function GET(
       quantidade: resumo.quantidadePixMes,
     },
     mesesDisponiveis,
-    permissoes: { podeGerenciarAdm },
+    permissoes: permissoesResposta,
   });
 }
 
