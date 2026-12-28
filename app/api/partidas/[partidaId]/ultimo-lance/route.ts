@@ -2,6 +2,7 @@ import { after } from "next/server";
 import {
   decidirProximaPartida,
   extrairConfigPartidas,
+  partidaEncerrouPorLimiteGols,
   type TimeLetra,
 } from "@/src/domain/partidas";
 import { criarEventoPartidaSchema } from "@/src/schemas/partidas";
@@ -51,6 +52,23 @@ export async function POST(
         "Esta partida ainda está em andamento. Registre o gol normalmente.",
         409,
         "partida_nao_encerrada",
+      );
+    }
+
+    if (
+      partidaEncerrouPorLimiteGols({
+        limite_gols:
+          partida.limite_gols !== null && partida.limite_gols !== undefined
+            ? Number(partida.limite_gols)
+            : null,
+        gols_casa: Number(partida.gols_casa),
+        gols_visitante: Number(partida.gols_visitante),
+      })
+    ) {
+      return jsonErro(
+        "Partida encerrada por limite de gols não permite gol no último lance.",
+        409,
+        "encerrada_por_limite_gols",
       );
     }
 
@@ -185,25 +203,6 @@ export async function POST(
           ? (partida.time_visitante as TimeLetra)
           : "empate";
 
-    const { error: erroPartida } = await db
-      .from("partidas")
-      .update({
-        gols_casa: novosGolsCasa,
-        gols_visitante: novosGolsVis,
-        vencedor: novoVencedor,
-      })
-      .eq("id", partidaId);
-
-    if (erroPartida) {
-      // Compensa removendo o evento se falhar a atualização do placar
-      await db.from("partida_eventos").delete().eq("id", evento.id);
-      return jsonErro(
-        "Não foi possível atualizar o placar da partida.",
-        500,
-        "falha_banco",
-      );
-    }
-
     const cfg = extrairConfigPartidas(grupo?.config);
     const cfgObj =
       grupo?.config &&
@@ -228,6 +227,26 @@ export async function POST(
       regraEmpate: cfg.regra_empate,
       quantidadeTimes,
     });
+
+    const { error: erroPartida } = await db
+      .from("partidas")
+      .update({
+        gols_casa: novosGolsCasa,
+        gols_visitante: novosGolsVis,
+        vencedor: novoVencedor,
+        proximo_fora: decisao.quemSai,
+      })
+      .eq("id", partidaId);
+
+    if (erroPartida) {
+      // Compensa removendo o evento se falhar a atualização do placar
+      await db.from("partida_eventos").delete().eq("id", evento.id);
+      return jsonErro(
+        "Não foi possível atualizar o placar da partida.",
+        500,
+        "falha_banco",
+      );
+    }
 
     after(async () => {
       await registrarLog({

@@ -38,6 +38,7 @@ import {
 } from "@/src/domain/coletes";
 import {
   interpretarComandoVoz,
+  partidaEncerrouPorLimiteGols,
   type ConfigPartidas,
   type LinhaClassificacao,
   type LinhaRankingJogador,
@@ -259,7 +260,11 @@ export function PartidasClient() {
   const [ouvindoVoz, setOuvindoVoz] = useState(false);
   const [somAtivo, setSomAtivo] = useState(true);
   const [manterTelaAtiva, setManterTelaAtiva] = useState(true);
-  const [alertaFimVisual, setAlertaFimVisual] = useState<string | null>(null);
+  const [alertaFimVisual, setAlertaFimVisual] = useState<{
+    mensagem: string;
+    motivo: "tempo_pergunta" | "tempo_resultado" | "limite_gols" | "ultimo_lance";
+    mensagemResultado?: string;
+  } | null>(null);
   const [aguardandoLanceFinal, setAguardandoLanceFinal] = useState(false);
   const [ultimoLanceAberto, setUltimoLanceAberto] = useState(false);
   const [ultimoLanceTime, setUltimoLanceTime] = useState<TimeLetra | null>(null);
@@ -546,28 +551,35 @@ export function PartidasClient() {
               "",
           );
 
+          let msgResultado = "Tempo esgotado! Partida finalizada.";
           if (empatado && regraManual) {
-            const msg = "Tempo esgotado! Empate — escolha qual time sai.";
-            setAlertaFimVisual(msg);
-            setToastTipo("sucesso");
-            setToastMsg(msg);
+            msgResultado = "Tempo esgotado! Empate — escolha qual time sai.";
           } else if (jsonPart.encerradaAutomaticamente) {
             const enc = jsonPart.encerradaAutomaticamente;
             const semDefensor = enc.numero === 1 || !partidaAtual?.time_defensor;
-            const msg =
+            msgResultado =
               enc.vencedor === "empate"
                 ? semDefensor
                   ? "Empate na 1ª partida! Decidam no Par ou Ímpar e escolham os times abaixo."
                   : `Empate! ${obterNomeTime(enc.quemSai, nomesAtuais)} sai, ${obterNomeTime(enc.quemFica, nomesAtuais)} fica.`
                 : `Vitória do ${obterNomeTime(enc.vencedor, nomesAtuais)}!`;
-            setAlertaFimVisual(msg);
+          }
+
+          if (jsonPart.permissoes.podeControlar) {
+            setAlertaFimVisual({
+              motivo: "tempo_pergunta",
+              mensagem: "Teve gol no último lance?",
+              mensagemResultado: msgResultado,
+            });
             setToastTipo("sucesso");
-            setToastMsg(`Fim de jogo! ${msg}`);
+            setToastMsg("Tempo encerrado! Confirme se houve gol no último lance.");
           } else {
-            const msg = "Tempo esgotado! Partida finalizada.";
-            setAlertaFimVisual(msg);
+            setAlertaFimVisual({
+              motivo: "tempo_resultado",
+              mensagem: msgResultado,
+            });
             setToastTipo("sucesso");
-            setToastMsg(msg);
+            setToastMsg(`Fim de jogo! ${msgResultado}`);
           }
           return;
         }
@@ -1086,10 +1098,10 @@ export function PartidasClient() {
           | undefined;
         const msg =
           vencedor && vencedor !== "empate"
-            ? `Limite de gols atingido! Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
-            : "Limite de gols atingido! Partida encerrada.";
-        setAlertaFimVisual(msg);
-        setToastMsg(`⚽ ${msg}`);
+            ? `Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
+            : "Partida encerrada!";
+        setAlertaFimVisual({ mensagem: msg, motivo: "limite_gols" });
+        setToastMsg(`⚽ Limite de gols atingido! ${msg}`);
       } else {
         setDados((prev) =>
           prev?.partidaAtiva
@@ -1183,9 +1195,10 @@ export function PartidasClient() {
             ? `Vitória do ${obterNomeTime(vencedor, dados.nomesTimes)}!`
             : "Placar atualizado!";
 
-      setAlertaFimVisual(
-        `Gol computado na Partida #${partidaRef.numero}! ${msgResultado}`,
-      );
+      setAlertaFimVisual({
+        mensagem: `Gol computado na Partida #${partidaRef.numero}! ${msgResultado}`,
+        motivo: "ultimo_lance",
+      });
       setToastTipo("sucesso");
       setToastMsg(
         `⚽ Gol no último lance registrado (${json.gols_casa}×${json.gols_visitante})!`,
@@ -1322,6 +1335,10 @@ export function PartidasClient() {
   );
   const ultimaPartidaEncerrada =
     encerradas.length > 0 ? encerradas[encerradas.length - 1] : null;
+  const ultimaEncerrouPorLimiteGols = Boolean(
+    ultimaPartidaEncerrada &&
+      partidaEncerrouPorLimiteGols(ultimaPartidaEncerrada),
+  );
 
   const empatadoAgora =
     partidaAtiva !== null &&
@@ -1763,31 +1780,53 @@ export function PartidasClient() {
         </div>
       ) : (
         <>
-          {/* Alerta visual chamativo quando o tempo zera (ajuda mesmo no silencioso) */}
+          {/* Alerta visual chamativo quando a partida encerra (ajuda mesmo no silencioso) */}
           {alertaFimVisual && (
             <div
               role="alert"
               className="flex flex-col items-center gap-2.5 rounded-2xl border-2 border-red-500 bg-red-600 p-4 text-center text-white shadow-lg"
             >
               <span className="inline-flex animate-pulse items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-xs font-extrabold uppercase tracking-wider">
-                <Timer size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                <span>Tempo encerrado</span>
+                {alertaFimVisual.motivo === "tempo_pergunta" ||
+                alertaFimVisual.motivo === "tempo_resultado" ? (
+                  <Timer size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                ) : (
+                  <Trophy size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                )}
+                <span>
+                  {alertaFimVisual.motivo === "tempo_pergunta" ||
+                  alertaFimVisual.motivo === "tempo_resultado"
+                    ? "Tempo encerrado"
+                    : alertaFimVisual.motivo === "limite_gols"
+                      ? "Limite de gols atingido"
+                      : "Placar atualizado"}
+                </span>
               </span>
               <p className="text-base font-extrabold leading-snug">
-                {alertaFimVisual}
+                {alertaFimVisual.mensagem}
               </p>
               <div className="mt-0.5 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAlertaFimVisual(null)}
-                  className="h-9 rounded-xl bg-white px-5 text-xs font-extrabold text-red-700 shadow-sm transition hover:bg-red-50"
-                >
-                  OK, entendi
-                </button>
-                {!partidaAtiva &&
-                  !dados.partidasDiaEncerradas &&
-                  dados.permissoes.podeControlar &&
-                  ultimaPartidaEncerrada && (
+                {alertaFimVisual.motivo === "tempo_pergunta" &&
+                !partidaAtiva &&
+                !dados.partidasDiaEncerradas &&
+                dados.permissoes.podeControlar &&
+                ultimaPartidaEncerrada ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={processando}
+                      onClick={() =>
+                        setAlertaFimVisual({
+                          motivo: "tempo_resultado",
+                          mensagem:
+                            alertaFimVisual.mensagemResultado ||
+                            "Partida finalizada!",
+                        })
+                      }
+                      className="h-9 rounded-xl bg-white px-4 text-xs font-extrabold text-red-700 shadow-sm transition hover:bg-red-50 disabled:opacity-60"
+                    >
+                      Não, confirmar placar
+                    </button>
                     <button
                       type="button"
                       disabled={processando}
@@ -1797,9 +1836,18 @@ export function PartidasClient() {
                       }}
                       className="h-9 rounded-xl border border-white/50 bg-white/15 px-4 text-xs font-extrabold text-white transition hover:bg-white/25 disabled:opacity-60"
                     >
-                      + Gol no último lance
+                      Sim, + Gol no último lance
                     </button>
-                  )}
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAlertaFimVisual(null)}
+                    className="h-9 rounded-xl bg-white px-5 text-xs font-extrabold text-red-700 shadow-sm transition hover:bg-red-50"
+                  >
+                    OK, entendi
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -2288,7 +2336,7 @@ export function PartidasClient() {
                       ? `Próxima Partida #${dados.partidas.length + 1}`
                       : `Iniciar Partida #${dados.partidas.length + 1}`}
                   </p>
-                  {dados.partidas.length === 0 ? (
+                  {dados.partidas.length === 0 && (
                     <button
                       type="button"
                       onClick={() => setColetesAberto((v) => !v)}
@@ -2299,35 +2347,13 @@ export function PartidasClient() {
                         {coletesAberto ? "Ocultar cores" : "Cores dos times"}
                       </span>
                     </button>
-                  ) : (
-                    ultimaPartidaEncerrada && (
-                      <button
-                        type="button"
-                        disabled={processando}
-                        onClick={() =>
-                          ultimoLanceAberto
-                            ? setUltimoLanceAberto(false)
-                            : abrirUltimoLance(ultimaPartidaEncerrada)
-                        }
-                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
-                          ultimoLanceAberto
-                            ? "border-[#0066e6] bg-[#0066e6] text-white"
-                            : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25"
-                        }`}
-                      >
-                        <Timer size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                        <span>
-                          {ultimoLanceAberto
-                            ? "Fechar último lance"
-                            : `+ Gol último lance (#${ultimaPartidaEncerrada.numero})`}
-                        </span>
-                      </button>
-                    )
                   )}
                 </div>
 
                 {/* Mini-painel para computar gol no último lance na partida recém-encerrada */}
-                {ultimoLanceAberto && ultimaPartidaEncerrada && (
+                {ultimoLanceAberto &&
+                  ultimaPartidaEncerrada &&
+                  !ultimaEncerrouPorLimiteGols && (
                   <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/70 p-3.5 dark:border-amber-400/40 dark:bg-amber-500/10">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>

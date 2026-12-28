@@ -11,6 +11,7 @@ import {
   decidirProximaPartida,
   gerarTextoResumoPartidas,
   interpretarComandoVoz,
+  partidaEncerrouPorLimiteGols,
   sugerirConfrontoInicial,
 } from "../../src/domain/partidas.ts";
 
@@ -294,5 +295,32 @@ describe("Regras de partidas ao vivo, empate e comando de voz", () => {
     });
     assert.equal(empateBD.proximoCasa, "A");
     assert.equal(empateBD.proximoVisitante, "C");
+  });
+
+  it("identifica corretamente quando a partida encerrou por limite de gols", () => {
+    assert.equal(
+      partidaEncerrouPorLimiteGols({
+        limite_gols: 2,
+        gols_casa: 2,
+        gols_visitante: 0,
+      }),
+      true,
+    );
+    assert.equal(
+      partidaEncerrouPorLimiteGols({
+        limite_gols: 2,
+        gols_casa: 1,
+        gols_visitante: 1,
+      }),
+      false,
+    );
+    assert.equal(
+      partidaEncerrouPorLimiteGols({
+        limite_gols: null,
+        gols_casa: 3,
+        gols_visitante: 0,
+      }),
+      false,
+    );
   });
 });

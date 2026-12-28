@@ -647,3 +647,19 @@ export function gerarTextoResumoPartidas(params: {
 
   return linhas.join("\n");
 }
+
+/**
+ * Indica se a partida encerrou por atingir o limite de gols configurado.
+ * Quando verdadeiro, não cabe "gol no último lance" (pois não terminou por estouro do tempo).
+ */
+export function partidaEncerrouPorLimiteGols(partida: {
+  limite_gols: number | null;
+  gols_casa: number;
+  gols_visitante: number;
+}): boolean {
+  if (partida.limite_gols === null || partida.limite_gols <= 0) return false;
+  return (
+    Number(partida.gols_casa) >= Number(partida.limite_gols) ||
+    Number(partida.gols_visitante) >= Number(partida.limite_gols)
+  );
+}
