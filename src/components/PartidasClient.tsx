@@ -198,14 +198,14 @@ function usePreferenciaBooleanaLocal(
 
 function ModalIdentidadeTopo() {
   return (
-    <div className="absolute -top-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#cbd5e1] bg-white px-3 py-1 shadow-md dark:border-[#1e3a6e] dark:bg-[#071633]">
+    <div className="absolute -top-6 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[#cbd5e1] bg-white px-4 py-1.5 shadow-lg dark:border-[#1e3a6e] dark:bg-[#071633]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/logo-peneira.png"
         alt="Peneira FC"
-        className="h-5 w-5 shrink-0 object-contain"
+        className="h-9 w-9 shrink-0 object-contain drop-shadow-sm"
       />
-      <span className="whitespace-nowrap text-xs font-black tracking-wide text-[#021849] dark:text-white">
+      <span className="whitespace-nowrap text-sm font-black tracking-wide text-[#021849] dark:text-white">
         PENEIRA FC
       </span>
     </div>
@@ -2113,7 +2113,7 @@ export function PartidasClient() {
                       onClick={() => setTimeGolAberto(null)}
                     >
                       <div
-                        className="relative mt-4 w-full max-w-md space-y-3 rounded-2xl border border-[#cbd5e1] bg-white px-4 pb-3.5 pt-7 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
+                        className="relative mt-6 w-full max-w-md space-y-3 rounded-2xl border border-[#cbd5e1] bg-white px-4 pb-3.5 pt-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <ModalIdentidadeTopo />
@@ -3623,7 +3623,7 @@ export function PartidasClient() {
           <div
             ref={modalEncerrarRef}
             tabIndex={-1}
-            className="relative mt-4 w-full max-w-md space-y-5 rounded-2xl border border-[#e2e8f0] bg-white px-6 pb-5 pt-7 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
+            className="relative mt-6 w-full max-w-md space-y-5 rounded-2xl border border-[#e2e8f0] bg-white px-6 pb-5 pt-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
           >
             <ModalIdentidadeTopo />
 
