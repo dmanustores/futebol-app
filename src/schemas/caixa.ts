@@ -50,5 +50,11 @@ export const criarMovimentacaoCaixaSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use AAAA-MM-DD)."),
+  hora_movimentacao: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (use HH:MM).")
+    .optional()
+    .or(z.literal("")),
   idempotency_key: z.string().trim().min(1).max(120).optional(),
 });

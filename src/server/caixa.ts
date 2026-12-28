@@ -52,6 +52,7 @@ export interface MovimentacaoCaixaItem {
   descricao: string;
   valor: number;
   data_movimentacao: string;
+  hora_movimentacao?: string | null;
   criado_em: string;
   criado_por_nome: string | null;
 }
@@ -223,7 +224,7 @@ export async function calcularResumoVivoCaixaMes(
     db
       .from("caixa_movimentacoes")
       .select(
-        "id, tipo, categoria, descricao, valor, data_movimentacao, criado_em, usuarios(nome)",
+        "id, tipo, categoria, descricao, valor, data_movimentacao, hora_movimentacao, criado_em, usuarios(nome)",
       )
       .eq("caixa_mes_id", caixaMes.id)
       .order("data_movimentacao", { ascending: false })
@@ -240,6 +241,7 @@ export async function calcularResumoVivoCaixaMes(
         descricao: m.descricao,
         valor: Number(m.valor),
         data_movimentacao: m.data_movimentacao,
+        hora_movimentacao: m.hora_movimentacao ?? null,
         criado_em: m.criado_em,
         criado_por_nome: u?.nome ?? null,
       };

@@ -55,8 +55,11 @@ export async function POST(
     descricao,
     valor,
     data_movimentacao,
+    hora_movimentacao,
     idempotency_key,
   } = parsed.data;
+
+  const horaNormalizada = hora_movimentacao?.trim() || null;
 
   const chaveIdempotencia =
     idempotency_key ??
@@ -73,16 +76,17 @@ export async function POST(
       descricao,
       valor: Number(valor.toFixed(2)),
       data_movimentacao,
+      hora_movimentacao: horaNormalizada,
       criado_por: auth.dados.usuario.id,
       ...(chaveIdempotencia ? { idempotency_key: chaveIdempotencia } : {}),
     })
-    .select("id, tipo, categoria, descricao, valor, data_movimentacao, criado_em")
+    .select("id, tipo, categoria, descricao, valor, data_movimentacao, hora_movimentacao, criado_em")
     .single();
 
   if (error?.code === "23505" && chaveIdempotencia) {
     const { data: existente } = await db
       .from("caixa_movimentacoes")
-      .select("id, tipo, categoria, descricao, valor, data_movimentacao, criado_em")
+      .select("id, tipo, categoria, descricao, valor, data_movimentacao, hora_movimentacao, criado_em")
       .eq("caixa_mes_id", caixaMesId)
       .eq("idempotency_key", chaveIdempotencia)
       .maybeSingle();
@@ -109,6 +113,7 @@ export async function POST(
       descricao: criada.descricao,
       valor: Number(criada.valor),
       data_movimentacao: criada.data_movimentacao,
+      hora_movimentacao: criada.hora_movimentacao ?? null,
     },
   });
 

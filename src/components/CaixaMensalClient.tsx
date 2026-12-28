@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, MessageCircle, X } from "lucide-react";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import {
   avaliarPendenciasMesesCaixa,
@@ -40,6 +40,7 @@ interface MovimentacaoItem {
   descricao: string;
   valor: number;
   data_movimentacao: string;
+  hora_movimentacao?: string | null;
   criado_em: string;
   criado_por_nome: string | null;
 }
@@ -96,6 +97,21 @@ function formatarDataCurta(yyyyMmDd: string): string {
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
 
+function dataIsoNoFuso(iso: string, fuso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: fuso,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
 function dataPadraoParaPeriodo(ano: number, mes: number): string {
   const hoje = new Date();
   if (hoje.getFullYear() === ano && hoje.getMonth() + 1 === mes) {
@@ -104,6 +120,19 @@ function dataPadraoParaPeriodo(ano: number, mes: number): string {
     return `${ano}-${m}-${d}`;
   }
   return `${ano}-${String(mes).padStart(2, "0")}-01`;
+}
+
+function horaPadraoAgora(): string {
+  const agora = new Date();
+  return `${String(agora.getHours()).padStart(2, "0")}:${String(
+    agora.getMinutes(),
+  ).padStart(2, "0")}`;
+}
+
+function formatarDiaMesComHora(yyyyMmDd: string, hhMm: string): string {
+  const partes = yyyyMmDd.split("-");
+  if (partes.length !== 3) return `${yyyyMmDd}, ${hhMm}`;
+  return `${partes[2]}/${partes[1]}, ${hhMm}`;
 }
 
 function sanitizarEntradaMoeda(valor: string, permitirNegativo = false): string {
@@ -155,6 +184,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   const [dataMov, setDataMov] = useState(() =>
     dataPadraoParaPeriodo(agora.getFullYear(), agora.getMonth() + 1),
   );
+  const [horaMov, setHoraMov] = useState(() => horaPadraoAgora());
 
   // Confirmação de fechamento inline
   const [confirmandoFechamento, setConfirmandoFechamento] = useState(false);
@@ -175,6 +205,7 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
   const [extratoFiltro, setExtratoFiltro] = useState<
     "tudo" | "entradas" | "saidas" | "manuais"
   >("tudo");
+  const [copiadoExtrato, setCopiadoExtrato] = useState(false);
 
   function toggleRelatorio(card: Exclude<RelatorioCaixaCard, null>) {
     setRelatorioCard((atual) => (atual === card ? null : card));
@@ -333,14 +364,27 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
     }> = [];
 
     for (const mov of dados.movimentacoes) {
-      const ms =
-        Date.parse(`${mov.data_movimentacao}T12:00:00Z`) ||
-        Date.parse(mov.criado_em) ||
-        0;
+      const horaInformada = mov.hora_movimentacao?.trim() || null;
+      const mesmoDia = dataIsoNoFuso(mov.criado_em, fuso) === mov.data_movimentacao;
+      const ms = horaInformada
+        ? Date.parse(`${mov.data_movimentacao}T${horaInformada}:00-03:00`) ||
+          Date.parse(`${mov.data_movimentacao}T12:00:00Z`) ||
+          0
+        : mesmoDia
+          ? Date.parse(mov.criado_em) ||
+            Date.parse(`${mov.data_movimentacao}T12:00:00Z`) ||
+            0
+          : Date.parse(`${mov.data_movimentacao}T12:00:00Z`) ||
+            Date.parse(mov.criado_em) ||
+            0;
       const sub = `${obterLabelCategoriaCaixa(mov.categoria)}${
         mov.criado_por_nome ? ` · por ${mov.criado_por_nome}` : ""
       }`;
-      const dataTexto = formatarDataCurta(mov.data_movimentacao);
+      const dataTexto = horaInformada
+        ? formatarDiaMesComHora(mov.data_movimentacao, horaInformada)
+        : mesmoDia
+          ? formatarDataHoraCurtaFuso(mov.criado_em, fuso)
+          : `${formatarDataCurta(mov.data_movimentacao)} (lançado ${formatarDataHoraCurtaFuso(mov.criado_em, fuso)})`;
       if (mov.tipo === "entrada") {
         entradas.push({
           id: `mov-${mov.id}`,
@@ -473,27 +517,32 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
       onNotificar("Informe um valor maior que zero.", "erro");
       return;
     }
-    if (descricaoMov.trim().length < 2) {
-      onNotificar("Informe uma descrição para o lançamento.", "erro");
-      return;
-    }
+      if (descricaoMov.trim().length < 2) {
+        onNotificar("Informe uma descrição para o lançamento.", "erro");
+        return;
+      }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(horaMov.trim())) {
+        onNotificar("Informe a hora da movimentação (HH:MM).", "erro");
+        return;
+      }
 
-    setEnviando(true);
-    try {
-      const res = await fetch(
-        `/api/grupos/${grupoId}/caixa/${dados.caixaMes.id}/movimentacoes`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            tipo: tipoMov,
-            categoria: categoriaMov,
-            descricao: descricaoMov.trim(),
-            valor: valorNum,
-            data_movimentacao: dataMov,
-          }),
-        },
-      );
+      setEnviando(true);
+      try {
+        const res = await fetch(
+          `/api/grupos/${grupoId}/caixa/${dados.caixaMes.id}/movimentacoes`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tipo: tipoMov,
+              categoria: categoriaMov,
+              descricao: descricaoMov.trim(),
+              valor: valorNum,
+              data_movimentacao: dataMov,
+              hora_movimentacao: horaMov.trim(),
+            }),
+          },
+        );
       const json = await res.json();
       if (!res.ok) {
         onNotificar(json.erro || "Não foi possível registrar.", "erro");
@@ -1612,22 +1661,42 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                       />
                     </div>
 
-                    <div className="min-w-0">
-                      <label
-                        htmlFor="caixa-mov-data"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
-                      >
-                        Data
-                      </label>
-                      <input
-                        id="caixa-mov-data"
-                        name="caixa_mov_data"
-                        type="date"
-                        value={dataMov}
-                        onChange={(e) => setDataMov(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
-                        required
-                      />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="min-w-0">
+                        <label
+                          htmlFor="caixa-mov-data"
+                          className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
+                        >
+                          Data
+                        </label>
+                        <input
+                          id="caixa-mov-data"
+                          name="caixa_mov_data"
+                          type="date"
+                          value={dataMov}
+                          onChange={(e) => setDataMov(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                          required
+                        />
+                      </div>
+
+                      <div className="min-w-0">
+                        <label
+                          htmlFor="caixa-mov-hora"
+                          className="block text-xs font-semibold uppercase tracking-wider text-[#5a6270]"
+                        >
+                          Hora
+                        </label>
+                        <input
+                          id="caixa-mov-hora"
+                          name="caixa_mov_hora"
+                          type="time"
+                          value={horaMov}
+                          onChange={(e) => setHoraMov(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                          required
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -1701,47 +1770,6 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
 
             {extratoExpandido && dados.resumo && (
               <div className="mt-4 space-y-3 border-t border-[#e2e8f0] pt-3.5 dark:border-[#1e3a5f]">
-                {/* Controles de ordem e filtro */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { id: "tudo", label: "Tudo" },
-                        { id: "entradas", label: "Entradas" },
-                        { id: "saidas", label: "Saídas" },
-                        { id: "manuais", label: "Manuais" },
-                      ] as const
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setExtratoFiltro(f.id)}
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                          extratoFiltro === f.id
-                            ? "bg-[#0066e6] text-white"
-                            : "bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] dark:bg-[#081326] dark:text-[#94a3b8] dark:hover:text-white"
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExtratoOrdem((o) =>
-                        o === "crescente" ? "decrescente" : "crescente",
-                      )
-                    }
-                    className="rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-[#cbd5e1]"
-                  >
-                    {extratoOrdem === "crescente"
-                      ? "Desde a abertura ↑"
-                      : "Mais recentes ↓"}
-                  </button>
-                </div>
-
                 {(() => {
                   const baseFiltrada = relatorioDados.comSaldoCrescente.filter(
                     (item) => {
@@ -1758,6 +1786,78 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     extratoOrdem === "crescente"
                       ? baseFiltrada
                       : [...baseFiltrada].reverse();
+
+                  const linhasTexto: string[] = [
+                    `*Extrato de ${formatarMesReferencia(ano, mes)} — ${dados.grupo.nome}*`,
+                    `Status: ${dados.caixaMes?.status === "fechado" ? "Caixa fechado" : "Caixa aberto"}`,
+                    `Saldo inicial: ${real(dados.resumo!.saldoInicial)}`,
+                    `Entradas: + ${real(dados.resumo!.totalEntradas)} | Saídas: - ${real(dados.resumo!.totalSaidas)}`,
+                    `*${dados.caixaMes?.status === "fechado" ? "Saldo final" : "Saldo atual"}: ${real(dados.resumo!.saldoAtual)}*`,
+                    "",
+                  ];
+
+                  const linhaAberturaTxt = `• Abertura (${formatarDataHoraCurtaFuso(
+                    dados.caixaMes!.aberto_em,
+                    dados.grupo.fuso,
+                  )}): ${real(dados.resumo!.saldoInicial)}`;
+                  const linhaFechamentoTxt =
+                    dados.caixaMes!.status === "fechado"
+                      ? `• Fechamento (${
+                          dados.caixaMes!.fechado_em
+                            ? formatarDataHoraCurtaFuso(
+                                dados.caixaMes!.fechado_em,
+                                dados.grupo.fuso,
+                              )
+                            : "Mês fechado"
+                        }): ${real(dados.resumo!.saldoAtual)}`
+                      : null;
+
+                  if (extratoFiltro === "tudo") {
+                    if (extratoOrdem === "crescente") {
+                      linhasTexto.push(linhaAberturaTxt);
+                    } else if (linhaFechamentoTxt) {
+                      linhasTexto.push(linhaFechamentoTxt);
+                    }
+                  }
+
+                  for (const item of itensOrdenados) {
+                    const sinal = item.direcao === "entrada" ? "+" : "-";
+                    linhasTexto.push(
+                      `• ${item.dataTexto} · ${item.titulo} (${item.subtitulo}): ${sinal} ${real(item.valor)} | Saldo: ${real(item.saldoApos)}`,
+                    );
+                  }
+
+                  if (extratoFiltro === "tudo") {
+                    if (extratoOrdem === "crescente" && linhaFechamentoTxt) {
+                      linhasTexto.push(linhaFechamentoTxt);
+                    } else if (extratoOrdem === "decrescente") {
+                      linhasTexto.push(linhaAberturaTxt);
+                    }
+                  }
+
+                  const textoExtrato = linhasTexto.join("\n");
+                  const textoWhatsapp =
+                    textoExtrato.length > 3800
+                      ? `${textoExtrato.slice(0, 3750)}\n...\n(Extrato completo copiado pelo app)`
+                      : textoExtrato;
+                  const urlWhatsapp = `https://wa.me/?text=${encodeURIComponent(textoWhatsapp)}`;
+
+                  async function copiarExtrato() {
+                    try {
+                      await navigator.clipboard.writeText(textoExtrato);
+                      setCopiadoExtrato(true);
+                      onNotificar(
+                        "Extrato copiado! Cole no WhatsApp ou onde preferir.",
+                        "sucesso",
+                      );
+                      setTimeout(() => setCopiadoExtrato(false), 2500);
+                    } catch {
+                      onNotificar(
+                        "Não foi possível copiar automaticamente.",
+                        "erro",
+                      );
+                    }
+                  }
 
                   const blocoAbertura = (
                     <li
@@ -1829,70 +1929,142 @@ export function CaixaMensalClient({ grupoId, onNotificar }: Props) {
                     ) : null;
 
                   return (
-                    <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]">
-                      {extratoOrdem === "crescente"
-                        ? extratoFiltro === "tudo" && blocoAbertura
-                        : extratoFiltro === "tudo" && blocoFechamento}
+                    <>
+                      {/* Controles de ordem, filtro e exportação */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              { id: "tudo", label: "Tudo" },
+                              { id: "entradas", label: "Entradas" },
+                              { id: "saidas", label: "Saídas" },
+                              { id: "manuais", label: "Manuais" },
+                            ] as const
+                          ).map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setExtratoFiltro(f.id)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                                extratoFiltro === f.id
+                                  ? "bg-[#0066e6] text-white"
+                                  : "bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] dark:bg-[#081326] dark:text-[#94a3b8] dark:hover:text-white"
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
 
-                      {itensOrdenados.length === 0 ? (
-                        <li className="py-4 text-center text-xs text-[#5a6270] dark:text-[#94a3b8]">
-                          Nenhuma movimentação encontrada neste filtro.
-                        </li>
-                      ) : (
-                        itensOrdenados.map((item) => (
-                          <li
-                            key={`extrato-${item.id}`}
-                            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExtratoOrdem((o) =>
+                                o === "crescente" ? "decrescente" : "crescente",
+                              )
+                            }
+                            className="rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-[#cbd5e1]"
                           >
-                            <div className="min-w-0 space-y-0.5">
-                              <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
-                                {item.titulo}
-                              </p>
-                              <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
-                                {item.dataTexto} · {item.subtitulo}
-                              </p>
-                            </div>
+                            {extratoOrdem === "crescente"
+                              ? "Desde a abertura ↑"
+                              : "Mais recentes ↓"}
+                          </button>
 
-                            <div className="flex items-center justify-between gap-3 sm:justify-end">
-                              <div className="text-left sm:text-right">
-                                <p
-                                  className={`text-sm font-extrabold ${
-                                    item.direcao === "entrada"
-                                      ? "text-[#0066e6] dark:text-[#38bdf8]"
-                                      : "text-red-700 dark:text-rose-400"
-                                  }`}
-                                >
-                                  {item.direcao === "entrada" ? "+ " : "- "}
-                                  {real(item.valor)}
+                          <button
+                            type="button"
+                            onClick={() => void copiarExtrato()}
+                            title="Copiar linhas do extrato"
+                            aria-label="Copiar linhas do extrato"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#cbd5e1] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-bold text-[#1a1a2e] transition hover:bg-[#f1f5f9] dark:border-[#1e3a5f] dark:bg-[#081326] dark:text-[#cbd5e1]"
+                          >
+                            {copiadoExtrato ? (
+                              <Check size={13} className="text-emerald-500" />
+                            ) : (
+                              <Copy size={13} />
+                            )}
+                            <span>{copiadoExtrato ? "Copiado!" : "Copiar"}</span>
+                          </button>
+
+                          <a
+                            href={urlWhatsapp}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Enviar extrato pelo WhatsApp"
+                            aria-label="Enviar extrato pelo WhatsApp"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
+                          >
+                            <MessageCircle size={13} />
+                            <span>WhatsApp</span>
+                          </a>
+                        </div>
+                      </div>
+
+                      <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]">
+                        {extratoOrdem === "crescente"
+                          ? extratoFiltro === "tudo" && blocoAbertura
+                          : extratoFiltro === "tudo" && blocoFechamento}
+
+                        {itensOrdenados.length === 0 ? (
+                          <li className="py-4 text-center text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                            Nenhuma movimentação encontrada neste filtro.
+                          </li>
+                        ) : (
+                          itensOrdenados.map((item) => (
+                            <li
+                              key={`extrato-${item.id}`}
+                              className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
+                                  {item.titulo}
                                 </p>
-                                <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
-                                  Saldo: {real(item.saldoApos)}
+                                <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                                  {item.dataTexto} · {item.subtitulo}
                                 </p>
                               </div>
 
-                              {item.movOriginal &&
-                                dados.permissoes.podeGerenciarAdm &&
-                                dados.caixaMes?.status === "aberto" && (
-                                  <button
-                                    type="button"
-                                    disabled={enviando}
-                                    onClick={() =>
-                                      excluirMovimentacao(item.movOriginal!)
-                                    }
-                                    className="inline-flex min-h-9 items-center rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                              <div className="flex items-center justify-between gap-3 sm:justify-end">
+                                <div className="text-left sm:text-right">
+                                  <p
+                                    className={`text-sm font-extrabold ${
+                                      item.direcao === "entrada"
+                                        ? "text-[#0066e6] dark:text-[#38bdf8]"
+                                        : "text-red-700 dark:text-rose-400"
+                                    }`}
                                   >
-                                    Excluir
-                                  </button>
-                                )}
-                            </div>
-                          </li>
-                        ))
-                      )}
+                                    {item.direcao === "entrada" ? "+ " : "- "}
+                                    {real(item.valor)}
+                                  </p>
+                                  <p className="text-[11px] text-[#5a6270] dark:text-[#94a3b8]">
+                                    Saldo: {real(item.saldoApos)}
+                                  </p>
+                                </div>
 
-                      {extratoOrdem === "crescente"
-                        ? extratoFiltro === "tudo" && blocoFechamento
-                        : extratoFiltro === "tudo" && blocoAbertura}
-                    </ul>
+                                {item.movOriginal &&
+                                  dados.permissoes.podeGerenciarAdm &&
+                                  dados.caixaMes?.status === "aberto" && (
+                                    <button
+                                      type="button"
+                                      disabled={enviando}
+                                      onClick={() =>
+                                        excluirMovimentacao(item.movOriginal!)
+                                      }
+                                      className="inline-flex min-h-9 items-center rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                                    >
+                                      Excluir
+                                    </button>
+                                  )}
+                              </div>
+                            </li>
+                          ))
+                        )}
+
+                        {extratoOrdem === "crescente"
+                          ? extratoFiltro === "tudo" && blocoFechamento
+                          : extratoFiltro === "tudo" && blocoAbertura}
+                      </ul>
+                    </>
                   );
                 })()}
               </div>

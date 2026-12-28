@@ -265,7 +265,9 @@ export function FinanceiroGestaoClient() {
   const [gerarCreditoEstorno, setGerarCreditoEstorno] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
-  const [filtroPagamentos, setFiltroPagamentos] = useState<"todos" | "desistentes">("todos");
+  const [filtroPagamentos, setFiltroPagamentos] = useState<
+    "todos" | "para_aprovar" | "desistentes"
+  >("todos");
   const [filtroCreditos, setFiltroCreditos] = useState<
     "disponivel" | "utilizado" | "todos"
   >("disponivel");
@@ -1732,15 +1734,23 @@ export function FinanceiroGestaoClient() {
             </div>
 
             {(() => {
+              const paraAprovar = dados.pagamentos.filter(
+                (p) =>
+                  Boolean(p.alerta_adm || p.pix_conjunto_ressalva) &&
+                  !p.contestado &&
+                  !p.estornado,
+              );
               const desistentesComPix = dados.pagamentos.filter(
                 (p) =>
                   p.situacao_inscricao &&
                   p.situacao_inscricao !== "ativa",
               );
               const listaFiltrada =
-                filtroPagamentos === "desistentes"
-                  ? desistentesComPix
-                  : dados.pagamentos;
+                filtroPagamentos === "para_aprovar"
+                  ? paraAprovar
+                  : filtroPagamentos === "desistentes"
+                    ? desistentesComPix
+                    : dados.pagamentos;
 
               if (dados.pagamentos.length === 0) {
                 return (
@@ -1752,7 +1762,7 @@ export function FinanceiroGestaoClient() {
 
               return (
                 <>
-                  {desistentesComPix.length > 0 && (
+                  {(paraAprovar.length > 0 || desistentesComPix.length > 0) && (
                     <div className="mb-3 flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -1760,22 +1770,37 @@ export function FinanceiroGestaoClient() {
                         className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                           filtroPagamentos === "todos"
                             ? "bg-[#0066e6] text-white"
-                            : "bg-[#f4f7fc] text-[#5a6270] hover:bg-[#e2e8f0]"
+                            : "bg-[#f4f7fc] text-[#5a6270] hover:bg-[#e2e8f0] dark:bg-[#081326] dark:text-[#94a3b8] dark:hover:text-white"
                         }`}
                       >
                         Todos ({dados.pagamentos.length})
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setFiltroPagamentos("desistentes")}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                          filtroPagamentos === "desistentes"
-                            ? "bg-amber-600 text-white"
-                            : "bg-amber-50 text-amber-900 hover:bg-amber-100"
-                        }`}
-                      >
-                        Desistiram / saíram ({desistentesComPix.length})
-                      </button>
+                      {paraAprovar.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setFiltroPagamentos("para_aprovar")}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                            filtroPagamentos === "para_aprovar"
+                              ? "bg-emerald-600 text-white"
+                              : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                          }`}
+                        >
+                          Para aprovar ({paraAprovar.length})
+                        </button>
+                      )}
+                      {desistentesComPix.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setFiltroPagamentos("desistentes")}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                            filtroPagamentos === "desistentes"
+                              ? "bg-amber-600 text-white"
+                              : "bg-amber-50 text-amber-900 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/70"
+                          }`}
+                        >
+                          Desistiram / saíram ({desistentesComPix.length})
+                        </button>
+                      )}
                     </div>
                   )}
                   <ul className="divide-y divide-[#f1f5f9]">
