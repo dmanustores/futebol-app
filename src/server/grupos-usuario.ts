@@ -1,6 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
+import {
   extrairConfigGrupo,
   type GrupoConfigDados,
 } from "@/src/schemas/grupos";
@@ -76,13 +80,25 @@ const buscarGruposPorUsuario = cache(
           ? false
           : Boolean(item.papel_fiscal);
 
+      const config = extrairConfigGrupo(g.config);
+      const podeConvidar = temPermissaoGestao(
+        {
+          isSuperadmin: false,
+          modoJogadorSimulado: modoJogadorForcado,
+          papelAdm,
+          papelFiscal,
+          permissoes: resolverPermissoesGrupo(config.permissoes),
+        },
+        "grupo.convidar",
+      );
+
       return {
         id: g.id as string,
         nome: g.nome as string,
         fuso: (g.fuso as string) || "America/Sao_Paulo",
         criado_em: g.criado_em as string,
-        config: extrairConfigGrupo(g.config),
-        codigo_convite: papelAdm
+        config,
+        codigo_convite: podeConvidar
           ? ((g.codigo_convite as string | null) ?? undefined)
           : undefined,
         papel_adm: papelAdm,

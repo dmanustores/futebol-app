@@ -22,8 +22,10 @@ describe("Domínio de Permissões e Acessos", () => {
   it("retorna padrões esperados quando config.permissoes não existe", () => {
     const perms = resolverPermissoesGrupo(undefined);
     assert.equal(perms.adm["cfg.grupo"], true);
+    assert.equal(perms.adm["grupo.convidar"], true);
     assert.equal(perms.adm["fin.contestar_estornar"], true);
     assert.equal(perms.fiscal["cfg.grupo"], false);
+    assert.equal(perms.fiscal["grupo.convidar"], true);
     assert.equal(perms.fiscal["cfg.convidados"], true);
     assert.equal(perms.fiscal["sorteio.gerenciar"], true);
     assert.equal(perms.fiscal["lista.controle"], true);

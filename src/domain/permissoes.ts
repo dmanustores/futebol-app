@@ -1,5 +1,6 @@
 export type ChavePermissaoGestao =
   | "pend.gerenciar"
+  | "grupo.convidar"
   | "lista.controle"
   | "lista.inscritos"
   | "jogo.cancelar"
@@ -74,6 +75,7 @@ export const CATALOGO_PERMISSOES_GESTAO: GrupoCatalogoGestao[] = [
     titulo: "Lista e Pendentes",
     itens: [
       { key: "pend.gerenciar", label: "Pendentes: visualizar e aprovar/recusar cadastros", padraoAdm: true, padraoFiscal: true },
+      { key: "grupo.convidar", label: "Convidar: copiar e compartilhar link de convite do grupo", padraoAdm: true, padraoFiscal: true },
       { key: "lista.controle", label: "Abrir, fechar, reabrir lista e promover suplentes", padraoAdm: true, padraoFiscal: true },
       { key: "lista.inscritos", label: "Inscrever, remover jogadores e trocar pagamento", padraoAdm: true, padraoFiscal: false },
       { key: "jogo.cancelar", label: "Cancelar jogo do dia (emergência)", padraoAdm: true, padraoFiscal: false },
@@ -164,6 +166,7 @@ export const PRESETS_FISCAL: PresetFiscalDefinicao[] = [
     descricao: "Lista, Sorteio, Partidas, Presença, Pendentes, Convidados, Financeiro e Logs",
     chavesAtivas: [
       "pend.gerenciar",
+      "grupo.convidar",
       "lista.controle",
       "sorteio.gerenciar",
       "sort.estrelas_jogo",

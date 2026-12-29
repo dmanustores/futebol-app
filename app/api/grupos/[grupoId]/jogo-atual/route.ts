@@ -87,7 +87,7 @@ export async function GET(
     temPermissaoGestao(ctxPerm, "cfg.grupo") ||
     temPermissaoGestao(ctxPerm, "cfg.convidados");
   const podeVerSorteio = temPermissaoGestao(ctxPerm, "sorteio.gerenciar");
-  const podeVerCodigoConvite = temPermissaoGestao(ctxPerm, "cfg.grupo") || temPermissaoGestao(ctxPerm, "pend.gerenciar");
+  const podeVerCodigoConvite = temPermissaoGestao(ctxPerm, "grupo.convidar");
   const podeVerPixValor = temVisibilidadeJogador(ctxPerm, "jog.pix_valor");
   const podeVerStatusPgtoLista = temVisibilidadeJogador(
     ctxPerm,

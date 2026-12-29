@@ -51,6 +51,7 @@ async function InicioConteudo() {
     papel: string;
     papelAdm: boolean;
     papelFiscal: boolean;
+    codigoConvite?: string;
     config: GrupoConfigDados;
   }[] = gruposUsuario.map((g) => {
     const papeis = usuario.is_superadmin
@@ -67,6 +68,7 @@ async function InicioConteudo() {
       papel: papeis.join(" · "),
       papelAdm: Boolean(g.papel_adm),
       papelFiscal: Boolean(g.papel_fiscal),
+      codigoConvite: modoJogadorSimulado ? undefined : g.codigo_convite,
       config: extrairConfigGrupo(g.config),
     };
   });
@@ -240,6 +242,7 @@ async function InicioConteudo() {
                   temPermissaoGestao(ctxPerm, "cfg.bot") ||
                   temPermissaoGestao(ctxPerm, "cfg.editar_jogador"),
                 podeVerPendentes: temPermissaoGestao(ctxPerm, "pend.gerenciar"),
+                codigoConvite: g.codigoConvite,
               };
             })}
           />

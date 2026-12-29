@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronRight, Shield } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Shield, UserPlus } from "lucide-react";
 import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { resolverGrupoId } from "@/src/components/GruposProvider";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
@@ -24,6 +24,7 @@ export interface GrupoInicioResumo {
   saldoCaixaMesLabel: string | null;
   podeConfigurar: boolean;
   podeVerPendentes: boolean;
+  codigoConvite?: string;
 }
 
 interface Props {
@@ -38,6 +39,20 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
   const grupoAtivoId = resolverGrupoId(grupos, grupoIdQuery, grupoSalvo);
 
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
+  const [conviteCopiadoId, setConviteCopiadoId] = useState<string | null>(null);
+
+  async function copiarConviteGrupo(grupoId: string, codigo: string) {
+    const url = `${window.location.origin}/cadastro/${codigo}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setConviteCopiadoId(grupoId);
+      setTimeout(() => {
+        setConviteCopiadoId((prev) => (prev === grupoId ? null : prev));
+      }, 2500);
+    } catch {
+      window.prompt("Copie o link de convite do grupo:", url);
+    }
+  }
 
   return (
     <section className="space-y-3">
@@ -257,6 +272,40 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                         >
                           Pendentes
                         </Link>
+                      )}
+                      {g.codigoConvite && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copiarConviteGrupo(g.id, g.codigoConvite!)
+                          }
+                          title={`Copiar link de convite (${g.codigoConvite})`}
+                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                            conviteCopiadoId === g.id
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                              : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0b1e47] dark:text-[#c5d5e9] dark:hover:bg-[#132957] dark:hover:text-white"
+                          }`}
+                        >
+                          {conviteCopiadoId === g.id ? (
+                            <>
+                              <Check
+                                size={ICON_SIZE.sm}
+                                strokeWidth={ICON_STROKE}
+                                aria-hidden="true"
+                              />
+                              Convite copiado!
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus
+                                size={ICON_SIZE.sm}
+                                strokeWidth={ICON_STROKE}
+                                aria-hidden="true"
+                              />
+                              Convidar
+                            </>
+                          )}
+                        </button>
                       )}
                     </div>
                   </div>

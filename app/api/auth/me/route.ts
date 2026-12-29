@@ -1,4 +1,9 @@
 import { connection } from "next/server";
+import {
+  resolverPermissoesGrupo,
+  temPermissaoGestao,
+} from "@/src/domain/permissoes";
+import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
@@ -14,7 +19,7 @@ export async function GET() {
   const { data: membros, error } = await getDb()
     .from("membros")
     .select(
-      "id, grupo_id, apelido, posicao, papel_adm, papel_fiscal, status, grupos!inner(id, nome, codigo_convite, fuso)",
+      "id, grupo_id, apelido, posicao, papel_adm, papel_fiscal, status, grupos!inner(id, nome, codigo_convite, fuso, config)",
     )
     .eq("usuario_id", usuario.id);
 
@@ -48,7 +53,21 @@ export async function GET() {
               nome: grupo.nome,
               fuso: grupo.fuso,
               codigo_convite:
-                papelAdm || usuario.is_superadmin ? grupo.codigo_convite : undefined,
+                grupo &&
+                temPermissaoGestao(
+                  {
+                    isSuperadmin: usuario.is_superadmin,
+                    modoJogadorSimulado: modoJogadorForcado,
+                    papelAdm,
+                    papelFiscal,
+                    permissoes: resolverPermissoesGrupo(
+                      extrairConfigGrupo(grupo.config).permissoes,
+                    ),
+                  },
+                  "grupo.convidar",
+                )
+                  ? grupo.codigo_convite
+                  : undefined,
             }
           : null,
       };
