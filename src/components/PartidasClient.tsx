@@ -2413,11 +2413,13 @@ export function PartidasClient() {
                       }}
                       className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60"
                     >
-                      <BolinhaCor
-                        letra={partidaAtiva.time_casa}
-                        nomesTimes={nomesTimes}
-                        tamanho="h-2.5 w-2.5"
-                      />
+                      <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-white p-[2px] shadow-xs">
+                        <BolinhaCor
+                          letra={partidaAtiva.time_casa}
+                          nomesTimes={nomesTimes}
+                          tamanho="h-2.5 w-2.5"
+                        />
+                      </span>
                       <span className="truncate">
                         + Gol{" "}
                         {obterNomeCurtoTime(partidaAtiva.time_casa, nomesTimes)}
@@ -2434,11 +2436,13 @@ export function PartidasClient() {
                       }}
                       className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066e6] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] active:scale-[0.99] disabled:opacity-60"
                     >
-                      <BolinhaCor
-                        letra={partidaAtiva.time_visitante}
-                        nomesTimes={nomesTimes}
-                        tamanho="h-2.5 w-2.5"
-                      />
+                      <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-white p-[2px] shadow-xs">
+                        <BolinhaCor
+                          letra={partidaAtiva.time_visitante}
+                          nomesTimes={nomesTimes}
+                          tamanho="h-2.5 w-2.5"
+                        />
+                      </span>
                       <span className="truncate">
                         + Gol{" "}
                         {obterNomeCurtoTime(
