@@ -416,7 +416,8 @@ function LoginForm() {
         {/* Rodapé legal */}
         <div className="space-y-1.5 pt-2 text-center text-xs leading-relaxed text-[#9fb3d1]">
           <p>
-            Ao continuar, você concorda com os{" "}
+            Ao continuar, você concorda com os
+            <br />
             <Link
               href="/termos"
               className="text-[#c5d5e9] underline hover:text-white"
@@ -426,7 +427,8 @@ function LoginForm() {
             .
           </p>
           <p>
-            Canal de Privacidade (LGPD):{" "}
+            Canal de Privacidade (LGPD):
+            <br />
             <a
               href={CANAL_PRIVACIDADE_WHATSAPP_URL}
               target="_blank"
