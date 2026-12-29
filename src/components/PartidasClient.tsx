@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   ArrowRight,
+  ChevronDown,
   Flag,
   History,
   Lock,
@@ -277,6 +278,7 @@ export function PartidasClient() {
     abaQuery === "historico" ? "historico" : "hoje",
   );
   const [qtdHistoricoVisto, setQtdHistoricoVisto] = useState(0);
+  const [classificacaoExpandida, setClassificacaoExpandida] = useState(false);
   const { grupos: gruposCtx } = useGrupos();
   const grupos = gruposCtx as GrupoItem[];
   const [grupoId] = useSelecaoGrupoSincronizada(grupos, grupoIdQuery);
@@ -369,6 +371,8 @@ export function PartidasClient() {
 
   // Modal de dupla confirmação para encerrar / reabrir partidas do dia
   const [modalEncerrarDiaAberto, setModalEncerrarDiaAberto] = useState(false);
+  const [modalCancelarPartidaAberto, setModalCancelarPartidaAberto] =
+    useState(false);
   const [confirmouEncerrarDia, setConfirmouEncerrarDia] = useState(false);
   const [modalReabrirDiaAberto, setModalReabrirDiaAberto] = useState(false);
   const modalEncerrarRef = useRef<HTMLDivElement>(null);
@@ -977,7 +981,7 @@ export function PartidasClient() {
   }
 
   async function acaoPartida(
-    acao: "pausar" | "retomar" | "encerrar",
+    acao: "pausar" | "retomar" | "encerrar" | "cancelar",
     quemSaiManual?: TimeLetra | null,
   ) {
     if (processando || !dados?.partidaAtiva) return;
@@ -996,6 +1000,22 @@ export function PartidasClient() {
         return;
       }
       setToastTipo("sucesso");
+      if (acao === "cancelar") {
+        setModalCancelarPartidaAberto(false);
+        setAguardandoLanceFinal(false);
+        setUltimoLanceAberto(false);
+        setAlertaFimVisual(null);
+        setTimeGolAberto(null);
+        setToastMsg(
+          "Partida cancelada. Escolha os times para iniciar novamente.",
+        );
+        if (jogoId) {
+          await recarregarPartidas(jogoId);
+        } else {
+          await carregar(grupoId);
+        }
+        return;
+      }
       if (acao === "encerrar") {
         const quemSai = json.decisao?.quemSai as TimeLetra | undefined;
         const quemFica = json.decisao?.quemFica as TimeLetra | undefined;
@@ -2361,7 +2381,7 @@ export function PartidasClient() {
                     )}
                   </button>
 
-                  {/* Encerramento da partida */}
+                  {/* Cancelamento e Encerramento da partida */}
                   <div className="grid grid-cols-2 gap-2">
                     {empatadoAgora &&
                     dados.configPartidas.regra_empate === "manual" ? (
@@ -2394,16 +2414,34 @@ export function PartidasClient() {
                             nomesTimes,
                           )}
                         </button>
+                        <button
+                          type="button"
+                          disabled={processando}
+                          onClick={() => setModalCancelarPartidaAberto(true)}
+                          className="col-span-2 min-h-10 rounded-xl border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-700 transition hover:bg-red-100 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20"
+                        >
+                          Cancelar partida
+                        </button>
                       </>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={processando}
-                        onClick={() => acaoPartida("encerrar")}
-                        className="col-span-2 min-h-11 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white transition hover:bg-[#0052bd] dark:border dark:border-[#38c6ff]/35 dark:bg-[#143066] dark:hover:bg-[#1c4085]"
-                      >
-                        Encerrar partida
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={processando}
+                          onClick={() => setModalCancelarPartidaAberto(true)}
+                          className="min-h-11 rounded-xl border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20"
+                        >
+                          Cancelar partida
+                        </button>
+                        <button
+                          type="button"
+                          disabled={processando}
+                          onClick={() => acaoPartida("encerrar")}
+                          className="min-h-11 rounded-xl bg-[#0066e6] px-3 text-xs font-bold text-white transition hover:bg-[#0052bd] disabled:opacity-60 dark:border dark:border-[#38c6ff]/35 dark:bg-[#143066] dark:hover:bg-[#1c4085]"
+                        >
+                          Encerrar partida
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -3325,71 +3363,40 @@ export function PartidasClient() {
             )
           )}
 
-          {/* Classificação do dia (oculta com partida rolando para manter foco nos controles) */}
+          {/* Classificação do dia (oculta com partida rolando e recolhida por padrão até clicar) */}
           {!partidaAtiva && (
           <section className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm sm:p-5">
-            {encerradas.length > 0 &&
-              (() => {
-                const ultima = encerradas[encerradas.length - 1];
-                const vencedorLetra: TimeLetra | null =
-                  ultima.vencedor === "A" ||
-                  ultima.vencedor === "B" ||
-                  ultima.vencedor === "C" ||
-                  ultima.vencedor === "D"
-                    ? ultima.vencedor
-                    : null;
-                return (
-                  <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/60 px-3 py-2 text-[0.7rem] sm:text-xs">
-                    <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-extrabold text-[#1a1a2e]">
-                      <span className="uppercase tracking-wider text-[#0066e6]">
-                        Última #{ultima.numero}:
-                      </span>
-                      <span>
-                        {obterNomeCurtoTime(ultima.time_casa, nomesTimes)}
-                      </span>
-                      <span className="rounded bg-white px-1.5 py-0.5 font-black tabular-nums">
-                        {ultima.gols_casa} × {ultima.gols_visitante}
-                      </span>
-                      <span>
-                        {obterNomeCurtoTime(ultima.time_visitante, nomesTimes)}
-                      </span>
-                    </span>
-                    {vencedorLetra ? (
-                      <span
-                        title={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
-                        aria-label={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
-                        className="inline-flex shrink-0 items-center gap-1.5"
-                      >
-                        <Trophy
-                          size={14}
-                          strokeWidth={ICON_STROKE}
-                          className="text-amber-400"
-                          aria-hidden="true"
-                        />
-                        <BolinhaCor
-                          letra={vencedorLetra}
-                          nomesTimes={nomesTimes}
-                          tamanho="h-3 w-3"
-                        />
-                      </span>
-                    ) : ultima.vencedor === "empate" ? (
-                      <span
-                        title="Empate"
-                        className="shrink-0 text-[0.7rem] font-semibold text-[#5a6270]"
-                      >
-                        Empate
-                      </span>
-                    ) : null}
-                  </div>
-                );
-              })()}
-
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#1a1a2e] sm:text-sm">
-                {dados.partidasDiaEncerradas
-                  ? `Classificação do dia (${encerradas.length} encerradas)`
-                  : `Classificação do dia rolando (${encerradas.length} encerradas)`}
-              </h2>
+            <div
+              className={`flex items-center justify-between gap-2 ${
+                classificacaoExpandida ? "mb-3" : ""
+              }`}
+            >
+              <button
+                type="button"
+                aria-expanded={classificacaoExpandida}
+                onClick={() => setClassificacaoExpandida((prev) => !prev)}
+                className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+              >
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#1a1a2e] sm:text-sm">
+                  {encerradas.length === 0
+                    ? "Classificação do dia"
+                    : dados.partidasDiaEncerradas
+                      ? `Classificação do dia (${encerradas.length} ${
+                          encerradas.length === 1 ? "encerrada" : "encerradas"
+                        })`
+                      : `Classificação do dia rolando (${encerradas.length} ${
+                          encerradas.length === 1 ? "encerrada" : "encerradas"
+                        })`}
+                </h2>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[#5a6270] transition-transform ${
+                    classificacaoExpandida ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
               {encerradas.length > 0 && (
                 <a
                   href={dados.whatsappResumoUrl}
@@ -3422,54 +3429,120 @@ export function PartidasClient() {
               )}
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#e2e8f0] text-xs uppercase text-[#5a6270]">
-                  <tr>
-                    <th className="py-2 pr-2">Time</th>
-                    <th className="w-10 py-2 text-center">J</th>
-                    <th className="w-10 py-2 text-center">V</th>
-                    <th className="w-10 py-2 text-center">E</th>
-                    <th className="w-10 py-2 text-center">D</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f1f5f9]">
-                  {dados.classificacao.map((c) => (
-                    <tr key={c.time}>
-                      <td className="py-2.5 pr-2 font-bold text-[#1a1a2e]">
-                        <span className="inline-flex items-center gap-2">
-                          <BolinhaCor letra={c.time} nomesTimes={nomesTimes} />
-                          <span>{obterNomeTime(c.time, nomesTimes)}</span>
+            {classificacaoExpandida && (
+              <>
+                {encerradas.length > 0 &&
+                  (() => {
+                    const ultima = encerradas[encerradas.length - 1];
+                    const vencedorLetra: TimeLetra | null =
+                      ultima.vencedor === "A" ||
+                      ultima.vencedor === "B" ||
+                      ultima.vencedor === "C" ||
+                      ultima.vencedor === "D"
+                        ? ultima.vencedor
+                        : null;
+                    return (
+                      <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-[#bfdbfe] bg-[#e8f4ff]/60 px-3 py-2 text-[0.7rem] sm:text-xs">
+                        <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-extrabold text-[#1a1a2e]">
+                          <span className="uppercase tracking-wider text-[#0066e6]">
+                            Última #{ultima.numero}:
+                          </span>
+                          <span>
+                            {obterNomeCurtoTime(ultima.time_casa, nomesTimes)}
+                          </span>
+                          <span className="rounded bg-white px-1.5 py-0.5 font-black tabular-nums">
+                            {ultima.gols_casa} × {ultima.gols_visitante}
+                          </span>
+                          <span>
+                            {obterNomeCurtoTime(
+                              ultima.time_visitante,
+                              nomesTimes,
+                            )}
+                          </span>
                         </span>
-                      </td>
-                      <td className="py-2.5 text-center font-medium text-[#5a6270]">
-                        {c.jogos}
-                      </td>
-                      <td className="py-2.5 text-center font-extrabold text-[#0066e6]">
-                        {c.vitorias}
-                      </td>
-                      <td className="py-2.5 text-center text-[#5a6270]">
-                        {c.empates}
-                      </td>
-                      <td className="py-2.5 text-center text-[#5a6270]">
-                        {c.derrotas}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="mt-2.5 text-xs text-[#475569]">
-              Empate não contabiliza vitória —{" "}
-              {dados.configPartidas.regra_empate === "manual"
-                ? "ADM/Fiscal define quem sai."
-                : dados.configPartidas.regra_empate === "saem_os_dois"
-                  ? "saem os 2 times e entram os 2 de fora."
-                  : dados.configPartidas.regra_empate ===
-                      "sai_quem_entrou_por_ultimo"
-                    ? "sai quem entrou por último."
-                    : "sai o vencedor anterior."}
-            </p>
+                        {vencedorLetra ? (
+                          <span
+                            title={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
+                            aria-label={`Vitória ${obterNomeTime(vencedorLetra, nomesTimes)}`}
+                            className="inline-flex shrink-0 items-center gap-1.5"
+                          >
+                            <Trophy
+                              size={14}
+                              strokeWidth={ICON_STROKE}
+                              className="text-amber-400"
+                              aria-hidden="true"
+                            />
+                            <BolinhaCor
+                              letra={vencedorLetra}
+                              nomesTimes={nomesTimes}
+                              tamanho="h-3 w-3"
+                            />
+                          </span>
+                        ) : ultima.vencedor === "empate" ? (
+                          <span
+                            title="Empate"
+                            className="shrink-0 text-[0.7rem] font-semibold text-[#5a6270]"
+                          >
+                            Empate
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#e2e8f0] text-xs uppercase text-[#5a6270]">
+                      <tr>
+                        <th className="py-2 pr-2">Time</th>
+                        <th className="w-10 py-2 text-center">J</th>
+                        <th className="w-10 py-2 text-center">V</th>
+                        <th className="w-10 py-2 text-center">E</th>
+                        <th className="w-10 py-2 text-center">D</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#f1f5f9]">
+                      {dados.classificacao.map((c) => (
+                        <tr key={c.time}>
+                          <td className="py-2.5 pr-2 font-bold text-[#1a1a2e]">
+                            <span className="inline-flex items-center gap-2">
+                              <BolinhaCor
+                                letra={c.time}
+                                nomesTimes={nomesTimes}
+                              />
+                              <span>{obterNomeTime(c.time, nomesTimes)}</span>
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-center font-medium text-[#5a6270]">
+                            {c.jogos}
+                          </td>
+                          <td className="py-2.5 text-center font-extrabold text-[#0066e6]">
+                            {c.vitorias}
+                          </td>
+                          <td className="py-2.5 text-center text-[#5a6270]">
+                            {c.empates}
+                          </td>
+                          <td className="py-2.5 text-center text-[#5a6270]">
+                            {c.derrotas}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-2.5 text-xs text-[#475569]">
+                  Empate não contabiliza vitória —{" "}
+                  {dados.configPartidas.regra_empate === "manual"
+                    ? "ADM/Fiscal define quem sai."
+                    : dados.configPartidas.regra_empate === "saem_os_dois"
+                      ? "saem os 2 times e entram os 2 de fora."
+                      : dados.configPartidas.regra_empate ===
+                          "sai_quem_entrou_por_ultimo"
+                        ? "sai quem entrou por último."
+                        : "sai o vencedor anterior."}
+                </p>
+              </>
+            )}
           </section>
           )}
 
@@ -3612,6 +3685,62 @@ export function PartidasClient() {
       )}
 
       {/* Modal de dupla confirmação para encerrar todas as partidas do dia */}
+      {modalCancelarPartidaAberto && partidaAtiva && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-modal-cancelar-partida"
+          onClick={() => !processando && setModalCancelarPartidaAberto(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#021849]/75 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative mt-6 w-full max-w-sm space-y-4 rounded-2xl border border-[#cbd5e1] bg-white px-5 pb-4 pt-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
+          >
+            <ModalIdentidadeTopo />
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-extrabold uppercase text-red-700 dark:bg-red-500/15 dark:text-red-300">
+                <AlertTriangle size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <span>Atenção</span>
+              </span>
+              <h3
+                id="titulo-modal-cancelar-partida"
+                className="text-base font-extrabold text-[#0f172a] dark:text-[#f0f4f9]"
+              >
+                Cancelar esta partida?
+              </h3>
+              <p className="text-xs leading-relaxed text-[#475569] dark:text-[#9fb3d1]">
+                A partida atual (
+                <strong>
+                  {obterNomeTime(partidaAtiva.time_casa, nomesTimes)} ×{" "}
+                  {obterNomeTime(partidaAtiva.time_visitante, nomesTimes)}
+                </strong>
+                ) será descartada sem contar no placar, na classificação nem nas estatísticas.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={processando}
+                onClick={() => setModalCancelarPartidaAberto(false)}
+                className="min-h-11 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] text-xs font-bold text-[#475569] hover:bg-[#eef2f8] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]"
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                disabled={processando}
+                onClick={() => void acaoPartida("cancelar")}
+                className="min-h-11 rounded-xl bg-red-600 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
+              >
+                {processando ? "Cancelando..." : "Sim, cancelar"}
+              </button>
+            </div>
+            <ModalIdentidadeRodape />
+          </div>
+        </div>
+      )}
+
       {modalEncerrarDiaAberto && (
         <div
           role="dialog"

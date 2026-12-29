@@ -117,6 +117,42 @@ export async function PATCH(
     return jsonOk({ ok: true, status: "em_andamento", retomada_em: agora });
   }
 
+  if (acao === "cancelar") {
+    const { error: erroEventos } = await db
+      .from("partida_eventos")
+      .delete()
+      .eq("partida_id", partidaId);
+    if (erroEventos) return jsonErro("falha_banco", 500);
+
+    const { error: erroCancelar } = await db
+      .from("partidas")
+      .delete()
+      .eq("id", partidaId)
+      .neq("status", "encerrada");
+    if (erroCancelar) return jsonErro("falha_banco", 500);
+
+    after(async () => {
+      await registrarLog({
+        grupoId: jogo.grupo_id,
+        usuarioId: auth.dados.usuario.id,
+        acao: "partida_cancelada_engano",
+        entidade: "partidas",
+        entidadeId: partidaId,
+        antes: {
+          jogo_id: partida.jogo_id,
+          numero: partida.numero,
+          time_casa: partida.time_casa,
+          time_visitante: partida.time_visitante,
+          gols_casa: partida.gols_casa,
+          gols_visitante: partida.gols_visitante,
+          status: partida.status,
+        },
+      });
+    });
+
+    return jsonOk({ ok: true, cancelada: true, partidaId });
+  }
+
   if (acao === "inverter_goleiros") {
     let casaAtual =
       (partida.goleiro_casa_inscricao_id as string | null) ?? null;

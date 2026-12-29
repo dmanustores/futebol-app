@@ -16,7 +16,7 @@ export const iniciarPartidaSchema = z
   });
 
 export const atualizarPartidaSchema = z.object({
-  acao: z.enum(["pausar", "retomar", "encerrar", "inverter_goleiros"]),
+  acao: z.enum(["pausar", "retomar", "encerrar", "cancelar", "inverter_goleiros"]),
   quemSaiManual: z.enum(["A", "B", "C", "D"]).nullable().optional(),
 });
 

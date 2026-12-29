@@ -28,7 +28,9 @@ const AMBIENTE_SERVIDOR: AmbienteMobile = {
 
 const STORAGE_MODAL_KEY = "futebol_app_install_modal_dismissed_v1";
 const STORAGE_INSTALADO_KEY = "futebol_app_pwa_instalado_v1";
+const STORAGE_BANNER_DISMISS_DAY_KEY = "futebol_app_install_banner_dismiss_day_v1";
 const EVENTO_INSTALACAO = "futebol_app_pwa_instalacao_change";
+const EVENTO_BANNER_HOJE = "futebol_app_install_banner_day_change";
 
 const DISPLAY_MODES_INSTALADOS = [
   "(display-mode: standalone)",
@@ -153,6 +155,48 @@ function obterDispensadoSessao(): boolean {
   }
 }
 
+function obterDataLocalHoje(): string {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, "0");
+  const dia = String(agora.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+function assinarBannerHoje(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(EVENTO_BANNER_HOJE, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(EVENTO_BANNER_HOJE, onChange);
+  };
+}
+
+function lerBannerDispensadoHoje(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return (
+      window.localStorage.getItem(STORAGE_BANNER_DISMISS_DAY_KEY) ===
+      obterDataLocalHoje()
+    );
+  } catch {
+    return false;
+  }
+}
+
+function dispensarBannerHoje() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      STORAGE_BANNER_DISMISS_DAY_KEY,
+      obterDataLocalHoje(),
+    );
+    window.dispatchEvent(new Event(EVENTO_BANNER_HOJE));
+  } catch {
+    // ignora em modo privado restrito
+  }
+}
+
 export function InstalarAppBanner({
   modo = "app",
 }: {
@@ -166,6 +210,11 @@ export function InstalarAppBanner({
   const dispensadoSessao = useSyncExternalStore(
     assinarNada,
     obterDispensadoSessao,
+    () => true,
+  );
+  const bannerDispensadoHoje = useSyncExternalStore(
+    assinarBannerHoje,
+    lerBannerDispensadoHoje,
     () => true,
   );
 
@@ -499,10 +548,13 @@ export function InstalarAppBanner({
   }
 
   // Modo App: banner fixo bem no topo + modal na 1ª abertura enquanto não abrir pelo atalho instalado
+  if (bannerDispensadoHoje && !modalAberto) return null;
+
   return (
     <>
+      {!bannerDispensadoHoje && (
       <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 shadow-xs">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <Smartphone
               size={ICON_SIZE.md}
@@ -519,26 +571,38 @@ export function InstalarAppBanner({
               </p>
             </div>
           </div>
-          {!isIos && deferredPrompt ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!isIos && deferredPrompt ? (
+              <button
+                type="button"
+                disabled={instalando}
+                onClick={instalarDireto}
+                className="inline-flex min-h-10 shrink-0 items-center rounded-xl bg-[#0066e6] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+              >
+                {instalando ? "Instalando..." : "Instalar agora"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setModalManualAberto(true)}
+                className="inline-flex min-h-10 shrink-0 items-center rounded-xl bg-[#0066e6] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+              >
+                Como instalar
+              </button>
+            )}
             <button
               type="button"
-              disabled={instalando}
-              onClick={instalarDireto}
-              className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+              onClick={dispensarBannerHoje}
+              aria-label="Fechar aviso por hoje"
+              title="Fechar por hoje"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/80 bg-amber-100/70 text-amber-900 transition hover:bg-amber-200/80 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25"
             >
-              {instalando ? "Instalando..." : "Instalar agora"}
+              <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setModalManualAberto(true)}
-              className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-[#0066e6] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
-            >
-              Como instalar
-            </button>
-          )}
+          </div>
         </div>
       </div>
+      )}
 
       {modalAberto && (
         <div
