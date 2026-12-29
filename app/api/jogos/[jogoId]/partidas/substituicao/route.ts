@@ -178,12 +178,6 @@ export async function POST(
           );
         }
 
-        if (inscExistente.tipo !== "titular") {
-          await db
-            .from("inscricoes")
-            .update({ tipo: "titular" })
-            .eq("id", inscExistente.id);
-        }
         inscricaoEntrarId = inscExistente.id as string;
       } else {
         const { data: novaInsc, error: erroNovaInsc } = await db
@@ -191,7 +185,7 @@ export async function POST(
           .insert({
             jogo_id: jogoId,
             membro_id: membroAlvo.id,
-            tipo: "titular",
+            tipo: "suplente",
             ordem: proximaOrdem,
             posicao: papelSaida,
             situacao: "ativa",
@@ -233,7 +227,7 @@ export async function POST(
         .insert({
           jogo_id: jogoId,
           membro_id: null,
-          tipo: "titular",
+          tipo: "suplente",
           ordem: proximaOrdem,
           posicao: papelSaida,
           situacao: "ativa",

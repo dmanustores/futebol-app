@@ -87,6 +87,11 @@
 
 ## Correções Recentes Consolidadas `[CONCLUÍDO]`
 
+- **Hardening no fluxo de pagamento Pix via Mercado Pago (`29/12/2026`) `[CONCLUÍDO]`:**
+  - `app/api/pagamentos/mp/criar/route.ts`: adicionado bloqueio explícito (`409 jogo_nao_aceita_pagamento`) quando `jogo.status` não está em `["aberto", "fechado", "sorteado"]`, impedindo criação de cobrança Pix MP para jogos `agendado`, `cancelado` ou `encerrado`.
+  - `src/domain/mercadopago.ts`, `src/server/mercadopago.ts` e `tests/unit/mercadopago.test.ts`: criado o helper `pagamentoMpCorrespondeACobranca` e aplicada conferência explícita de `valorBruto >= valor_cobrado` e `external_reference` em `confirmarPagamentoMpNoBanco` antes da baixa automática no banco.
+  - **Validações:** `npx tsc --noEmit` (0 erros), `npx eslint` nos arquivos alterados (0 erros/warnings) e `npm test` (`214/214` em 46 suítes) aprovados.
+
 - **Partidas ao vivo — separação entre encerramento por limite de gols vs. tempo encerrado e revisão de placar/próxima partida (`27/12/2026`) `[CONCLUÍDO]`:**
   - `src/domain/partidas.ts` e `tests/unit/partidas.test.ts`: criado o helper `partidaEncerrouPorLimiteGols` com cobertura unitária.
   - `src/components/PartidasClient.tsx`: separado o motivo do alerta visual de fim de jogo (`"tempo_pergunta"`, `"tempo_resultado"`, `"limite_gols"` e `"ultimo_lance"`); ao encerrar por tempo para quem opera a partida, questiona primeiro *"Teve gol no último lance?"* (`Não, confirmar placar` vs. `Sim, + Gol no último lance`) antes de anunciar o vencedor; removido o botão amarelo `+ Gol último lance (#X)` do card da próxima partida; e bloqueado o painel quando a última partida encerrou por limite de gols.
@@ -627,6 +632,8 @@
   - Aplicada migration `0042_jogos_local_override.sql` no Supabase adicionando `local_override_nome`, `local_override_url`, `local_override_lat` e `local_override_lng` na tabela `jogos`.
   - Adicionado suporte a `locais_salvos` em `grupos.config` com gerenciamento dentro de **Configurações → Dados do Grupo → Local de jogos** (adicionar quadras alternativas com mapa/link, promover qualquer uma como padrão e remover).
   - Criado endpoint `PATCH /api/jogos/[jogoId]/local` e seletor rápido na `/lista` (**Trocar**) para alterar o local apenas da rodada atual (escolhendo um local salvo, um local avulso ou voltando ao padrão do grupo), refletindo automaticamente em `/lista`, `/inicio` e nos comandos `!local` e `!clima` do bot sem alterar o padrão das semanas seguintes.
+- **Preservação do grupo ativo ao alternar modo Superadmin ↔ Jogador (`src/components/AppNav.tsx`, `src/components/GrupoSeletorTopo.tsx`) `[CONCLUÍDO]`:**
+  - Removida a limpeza forçada (`limparGrupoSalvo()`) em `alternarModo` e preservados o `grupoId` salvo em `localStorage` e a query `?grupoId=` ao trocar entre visão de Superadmin e Jogador, evitando que o app troque para outro grupo aleatório da lista (mantendo o fallback automático caso o grupo não exista no modo Jogador).
 - **Redesign da tela offline do PWA e registro global do Service Worker (`public/offline.html`, `public/sw.js`, `src/components/ServiceWorkerRegistrar.tsx`, `app/layout.tsx`) `[CONCLUÍDO]`:**
   - Atualizado `public/offline.html` para respeitar o tema ativo do usuário (`localStorage.getItem("peneira_fc_theme")` com fallback para `prefers-color-scheme`) usando as paletas claro/escuro do app (`#e8eef7`/`#ffffff` e `#040b18`/`#0d1e3d`), fundo com linhas de campo de futebol, animação da bola saindo pela linha lateral (`Bola fora`), logo oficial (`/logo-peneira.png`), badge de status em tempo real, nome da página tentada, sinal do aparelho, horário da última tentativa, botões **Tentar reconectar**, **Voltar** e **Ir para Início**, além de teste ativo de rede antes de recarregar.
   - Atualizado `public/sw.js` (`peneira-offline-v2`) para pré-cachear `/logo-peneira.png` junto com `/offline.html` e liberar requisições `?ping-rede=` direto para a rede.
