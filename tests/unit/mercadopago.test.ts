@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   calcularValorComTaxaMp,
   extrairValoresReaisPagamentoMp,
+  pagamentoMpCorrespondeACobranca,
   ratearValorEmPartes,
 } from "../../src/domain/mercadopago.ts";
 import {
@@ -154,5 +155,35 @@ describe("mercadopago", () => {
     assert.equal(k1.length, 32);
     assert.equal(k1.equals(k2), true);
     assert.equal(k1.equals(Buffer.from(segredo, "utf8")), false);
+  });
+
+  it("valida correspondência de valor e external_reference na baixa MP", () => {
+    assert.equal(
+      pagamentoMpCorrespondeACobranca({
+        valorBruto: 13,
+        valorCobradoEsperado: 13,
+        externalReferenceMp: "insc_123",
+        externalReferenceEsperada: "insc_123",
+      }),
+      true,
+    );
+    assert.equal(
+      pagamentoMpCorrespondeACobranca({
+        valorBruto: 10,
+        valorCobradoEsperado: 13,
+        externalReferenceMp: "insc_123",
+        externalReferenceEsperada: "insc_123",
+      }),
+      false,
+    );
+    assert.equal(
+      pagamentoMpCorrespondeACobranca({
+        valorBruto: 13,
+        valorCobradoEsperado: 13,
+        externalReferenceMp: "insc_outra",
+        externalReferenceEsperada: "insc_123",
+      }),
+      false,
+    );
   });
 });

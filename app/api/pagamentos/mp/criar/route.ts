@@ -82,6 +82,14 @@ export async function POST(request: Request) {
       return jsonErro("sem_permissao", 403);
     }
 
+    if (!["aberto", "fechado", "sorteado"].includes(jogo.status)) {
+      return jsonErro(
+        "Este jogo não está aceitando pagamentos.",
+        409,
+        "jogo_nao_aceita_pagamento",
+      );
+    }
+
     if (insc.status_pagamento === "pago" || insc.status_pagamento === "mensalista") {
       return jsonErro("Esta inscrição já está quitada.", 409, "ja_pago");
     }

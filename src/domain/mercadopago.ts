@@ -88,3 +88,27 @@ export function ratearValorEmPartes(total: number, quantidade: number): number[]
   }
   return partes;
 }
+
+/**
+ * Valida se o pagamento retornado pela API do Mercado Pago corresponde
+ * ao valor cobrado e à referência externa esperada antes de efetivar a baixa.
+ */
+export function pagamentoMpCorrespondeACobranca(params: {
+  valorBruto: number;
+  valorCobradoEsperado: number;
+  externalReferenceMp?: string | null;
+  externalReferenceEsperada?: string | null;
+}): boolean {
+  const esperado = arredondarMoeda(Number(params.valorCobradoEsperado) || 0);
+  if (esperado <= 0 || params.valorBruto + 0.01 < esperado) {
+    return false;
+  }
+  if (
+    params.externalReferenceEsperada &&
+    params.externalReferenceMp &&
+    params.externalReferenceMp !== params.externalReferenceEsperada
+  ) {
+    return false;
+  }
+  return true;
+}

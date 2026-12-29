@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   extrairValoresReaisPagamentoMp,
+  pagamentoMpCorrespondeACobranca,
   ratearValorEmPartes,
 } from "@/src/domain/mercadopago";
 import {
@@ -351,7 +352,7 @@ export async function confirmarPagamentoMpNoBanco(
   const { data: reg } = await db
     .from("pagamentos_mp")
     .select(
-      "id, grupo_id, tipo, inscricao_id, inscricoes_ids, mensalidade_id, membro_id, usuario_id, ano, mes, status, valor_base, valor_cobrado, mp_payment_id",
+      "id, grupo_id, tipo, inscricao_id, inscricoes_ids, mensalidade_id, membro_id, usuario_id, ano, mes, status, valor_base, valor_cobrado, mp_payment_id, external_reference",
     )
     .eq("id", pagamentoMpId)
     .maybeSingle();
@@ -360,6 +361,24 @@ export async function confirmarPagamentoMpNoBanco(
   if (reg.status === "approved") return { ok: true, jaProcessado: true };
 
   const { valorBruto, taxaMp, valorLiquido } = extrairValoresReaisPagamentoMp(mpData);
+  if (
+    !pagamentoMpCorrespondeACobranca({
+      valorBruto,
+      valorCobradoEsperado: Number(reg.valor_cobrado),
+      externalReferenceMp: mpData.external_reference,
+      externalReferenceEsperada: reg.external_reference,
+    })
+  ) {
+    console.warn(
+      "[SEGURANCA] Pagamento MP rejeitado na baixa por divergência de valor ou referência.",
+      {
+        pagamentoMpId: reg.id,
+        valorBruto,
+        valorCobrado: reg.valor_cobrado,
+      },
+    );
+    return { ok: false };
+  }
   const aprovadoEm = mpData.date_approved || new Date().toISOString();
   const mpPaymentIdStr = String(mpData.id || reg.mp_payment_id || "");
 
