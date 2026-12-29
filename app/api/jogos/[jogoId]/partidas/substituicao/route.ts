@@ -196,7 +196,7 @@ export async function POST(
             ordem: proximaOrdem,
             posicao: papelSaida,
             situacao: "ativa",
-            forma_pagamento: "local",
+            forma_pagamento: "dinheiro",
             status_pagamento: "local",
             tipo_cobranca_aplicada: "avulso",
           })
@@ -210,6 +210,25 @@ export async function POST(
       }
     } else if (modo_entrada === "convidado" && convidado_nome) {
       apelidoEntrar = convidado_nome.trim();
+      let convidadoPorId = membroOperador?.id ?? null;
+      if (!convidadoPorId) {
+        const { data: fallbackMembro } = await db
+          .from("membros")
+          .select("id")
+          .eq("grupo_id", jogo.grupo_id)
+          .eq("status", "ativo")
+          .order("papel_adm", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        convidadoPorId = (fallbackMembro?.id as string | undefined) ?? null;
+      }
+      if (!convidadoPorId) {
+        return jsonErro(
+          "Não há membro ativo no grupo para vincular o convidado.",
+          409,
+          "sem_membro_vinculo",
+        );
+      }
       const { data: novaInsc, error: erroNovaInsc } = await db
         .from("inscricoes")
         .insert({
@@ -219,13 +238,13 @@ export async function POST(
           ordem: proximaOrdem,
           posicao: papelSaida,
           situacao: "ativa",
-          forma_pagamento: "local",
+          forma_pagamento: "dinheiro",
           status_pagamento: "local",
           eh_convidado: true,
           convidado_nome: apelidoEntrar,
-          convidado_por_membro_id: membroOperador?.id ?? null,
+          convidado_por_membro_id: convidadoPorId,
           convidado_estrelas: 3,
-          tipo_cobranca_aplicada: "convidado",
+          tipo_cobranca_aplicada: "avulso",
         })
         .select("id")
         .single();
