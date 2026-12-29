@@ -221,7 +221,10 @@ export async function GET(
           e.autor_inscricao_id as string | null,
           e.assistencia_inscricao_id as string | null,
         ])
-        .filter((id): id is string => Boolean(id) && !mapaJog.has(id)),
+        .filter(
+          (id): id is string =>
+            typeof id === "string" && id.length > 0 && !mapaJog.has(id),
+        ),
     ),
   );
 
