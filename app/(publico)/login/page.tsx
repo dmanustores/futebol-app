@@ -414,22 +414,29 @@ function LoginForm() {
         </div>
 
         {/* Rodapé legal */}
-        <p className="pt-2 text-center text-xs leading-relaxed text-[#9fb3d1]">
-          Ao continuar, você concorda com os{" "}
-          <Link href="/termos" className="text-[#c5d5e9] underline hover:text-white">
-            Termos de Uso e Política de Privacidade
-          </Link>
-          . Canal de Privacidade (LGPD):{" "}
-          <a
-            href={CANAL_PRIVACIDADE_WHATSAPP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[#c5d5e9] underline hover:text-white"
-          >
-            WhatsApp {CANAL_PRIVACIDADE_TELEFONE}
-          </a>
-          .
-        </p>
+        <div className="space-y-1.5 pt-2 text-center text-xs leading-relaxed text-[#9fb3d1]">
+          <p>
+            Ao continuar, você concorda com os{" "}
+            <Link
+              href="/termos"
+              className="text-[#c5d5e9] underline hover:text-white"
+            >
+              Termos de Uso e Política de Privacidade
+            </Link>
+            .
+          </p>
+          <p>
+            Canal de Privacidade (LGPD):{" "}
+            <a
+              href={CANAL_PRIVACIDADE_WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="whitespace-nowrap text-[#c5d5e9] underline hover:text-white"
+            >
+              WhatsApp {CANAL_PRIVACIDADE_TELEFONE}
+            </a>
+          </p>
+        </div>
         </div>
       </div>
 
