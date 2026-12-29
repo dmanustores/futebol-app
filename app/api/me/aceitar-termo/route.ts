@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { VERSAO_TERMO_LGPD } from "@/src/domain/lgpd";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
@@ -5,14 +6,20 @@ import { registrarLog } from "@/src/server/logs";
 
 /**
  * POST /api/me/aceitar-termo
- * Registra o consentimento do usuário ao termo de privacidade (LGPD) com a versão vigente.
+ * Registra o consentimento do usuário ao termo de privacidade (LGPD) com a versão vigente
+ * e metadados de prova de aceite (IP, User-Agent e origem) no log de auditoria.
  */
-export async function POST() {
+export async function POST(req: NextRequest) {
   const auth = await exigirSessao({ permitirSenhaTemporaria: true });
   if (!auth.ok) return auth.resposta;
 
   const db = getDb();
   const agora = new Date().toISOString();
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    null;
+  const userAgent = req.headers.get("user-agent")?.slice(0, 300) ?? null;
 
   let { error } = await db
     .from("usuarios")
@@ -40,7 +47,13 @@ export async function POST() {
     acao: "termo_lgpd_aceito",
     entidade: "usuarios",
     entidadeId: auth.dados.id,
-    depois: { aceitou_termo_em: agora, termo_versao: VERSAO_TERMO_LGPD },
+    depois: {
+      aceitou_termo_em: agora,
+      termo_versao: VERSAO_TERMO_LGPD,
+      forma_aceite: "botao_perfil",
+      ip,
+      user_agent: userAgent,
+    },
   });
 
   return jsonOk({

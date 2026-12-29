@@ -8,9 +8,9 @@ import {
 
 export default function TermosPage() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10">
-      <div className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-sm dark:border-[#1e3a6e] dark:bg-[#0d1e3d]">
-        <div className="bg-gradient-to-br from-[#021849] via-[#06204f] to-[#0a2a6b] p-6 text-white">
+    <main className="min-h-[100dvh] bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-4 py-10 text-white">
+      <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
+        <div className="border-b border-white/10 bg-white/[0.03] p-6 text-white">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
               Peneira FC · Política curta e transparente
@@ -25,13 +25,13 @@ export default function TermosPage() {
         </div>
 
         <div className="space-y-5 p-6">
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               1. Controlador e Canal de Privacidade (ATPP)
             </h2>
             <p>
               O tratamento de dados no aplicativo é controlado por{" "}
-              <strong className="text-[#1a1a2e] dark:text-[#f1f5f9]">
+              <strong className="text-white">
                 {CONTROLADOR_LGPD}
               </strong>
               , enquadrado preliminarmente como Agente de Tratamento de Pequeno
@@ -42,7 +42,7 @@ export default function TermosPage() {
                 href={CANAL_PRIVACIDADE_WHATSAPP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-[#0066e6] underline hover:text-[#0052bd] dark:text-[#38c6ff]"
+                className="font-semibold text-[#38c6ff] underline hover:text-white"
               >
                 {CANAL_PRIVACIDADE_TELEFONE}
               </a>
@@ -50,8 +50,8 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               2. Dados coletados e finalidades
             </h2>
             <p>
@@ -59,7 +59,7 @@ export default function TermosPage() {
               nome completo, apelido, telefone (WhatsApp), posição (linha ou
               goleiro), e-mail opcional, vínculo opcional de login via Google
               (quando escolhido pelo jogador), inscrições, registros de pagamento
-              (incluindo nome do pagador extraído do comprovante Pix para
+              e mensalidades (incluindo nome do pagador extraído do comprovante Pix para
               conferência do ADM), créditos de partida e presença. Quando você
               envia um relato em &ldquo;Ajuda e sugestões&rdquo;, também
               registramos o tipo, a mensagem e um print opcional (JPG ou PNG)
@@ -73,8 +73,8 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               3. Compartilhamento, IA e transferência internacional
             </h2>
             <p>
@@ -88,7 +88,10 @@ export default function TermosPage() {
               e resumo curto de relatos técnicos (&gt; 90 caracteres), os arquivos
               ou textos podem ser processados por APIs de inteligência artificial (
               <strong>Google Gemini</strong>, <strong>Groq</strong> e{" "}
-              <strong>OpenRouter</strong>). Caso opte por entrar com o Google ou
+              <strong>OpenRouter</strong>). Quando o ADM conectar a conta do
+              grupo ao <strong>Mercado Pago (Mercado Livre)</strong>, os dados
+              necessários à cobrança e confirmação automática do pagamento
+              também são processados por esse provedor. Caso opte por entrar com o Google ou
               ativar notificações Web Push, dados mínimos de autenticação ou
               dispositivo trafegam respectivamente pelo{" "}
               <strong>Google OAuth</strong> e pelos serviços Push do seu
@@ -99,8 +102,8 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               4. Segurança, visibilidade e cookies
             </h2>
             <p>
@@ -115,8 +118,8 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               5. Comprovantes e retenção automática de dados
             </h2>
             <p>
@@ -136,15 +139,15 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               6. Seus direitos (LGPD, Art. 18)
             </h2>
             <p>
               Você pode exercer a qualquer momento os direitos previstos no Art.
               18 da LGPD: confirmação da existência de tratamento, acesso e
               exportação completa dos seus dados em JSON diretamente em{" "}
-              <strong className="text-[#1a1a2e] dark:text-[#f1f5f9]">
+              <strong className="text-white">
                 Perfil → Privacidade e LGPD → Baixar meus dados
               </strong>
               , correção de dados incompletos ou desatualizados, informações
@@ -157,8 +160,8 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               7. Público e faixa etária
             </h2>
             <p>
@@ -170,10 +173,10 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <hr className="border-[#e2e8f0] dark:border-[#1e3a6e]" />
+          <hr className="border-white/10" />
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               8. Objeto, Licença de Uso e Propriedade Intelectual
             </h2>
             <p>
@@ -182,7 +185,7 @@ export default function TermosPage() {
               web/PWA e suas integrações na organização de grupos esportivos. O
               código-fonte, marca, identidade visual, algoritmos de sorteio e
               fluxos do aplicativo pertencem ao controlador{" "}
-              <strong className="text-[#1a1a2e] dark:text-[#f1f5f9]">
+              <strong className="text-white">
                 {CONTROLADOR_LGPD}
               </strong>
               , sendo vedada a cópia, engenharia reversa, automação abusiva ou
@@ -190,8 +193,8 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               9. Regras de Conduta, Suspensão e Responsabilidades
             </h2>
             <p>
@@ -208,8 +211,8 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               10. Planos, Assinaturas, Cancelamento e Reembolso (CDC)
             </h2>
             <p>
@@ -228,7 +231,7 @@ export default function TermosPage() {
                 href={CANAL_PRIVACIDADE_WHATSAPP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-[#0066e6] underline hover:text-[#0052bd] dark:text-[#38c6ff]"
+                className="font-semibold text-[#38c6ff] underline hover:text-white"
               >
                 {CANAL_PRIVACIDADE_TELEFONE}
               </a>
@@ -236,8 +239,8 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm text-[#5a6270] dark:text-[#9fb3d1]">
-            <h2 className="font-bold text-[#1a1a2e] dark:text-[#f1f5f9]">
+          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+            <h2 className="font-bold text-white">
               11. Disponibilidade, Alterações e Foro
             </h2>
             <p>
@@ -254,7 +257,7 @@ export default function TermosPage() {
           <div className="pt-2">
             <Link
               href="/inicio"
-              className="inline-flex min-h-11 items-center rounded-xl bg-[#e8f4ff] px-4 py-2 text-sm font-bold text-[#0066e6] transition hover:bg-[#d6ebff] dark:bg-[#0066e6]/20 dark:text-[#38c6ff] dark:hover:bg-[#0066e6]/30"
+              className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-sm font-bold text-white shadow-[0_8px_24px_rgba(0,102,230,0.35)] transition hover:bg-[#0052bd]"
             >
               ← Voltar ao aplicativo
             </Link>

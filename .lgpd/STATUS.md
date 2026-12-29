@@ -3,8 +3,9 @@
 **Projeto:** Peneira FC (`Futebol-App`)  
 **Cenário:** B — Legacy Retrofit (aplicativo já em operação, sem alteração de código na Fase 1)  
 **Data da auditoria inicial:** 15/12/2026  
-**Última atualização:** 15/12/2026  
-**Enquadramento declarativo:** ATPP — Agente de Tratamento de Pequeno Porte (Res. CD/ANPD nº 2/2022), sujeito à confirmação pelo responsável quanto a faturamento anual, ausência de vínculo com grupo econômico acima do teto e ausência de tratamento de alto risco cumulativo.  
+**Última atualização:** 29/12/2026  
+**Enquadramento declarativo:** **Controlador Pessoa Física (PF)** enquadrado como **ATPP — Agente de Tratamento de Pequeno Porte** (Res. CD/ANPD nº 2/2022, Art. 2º, I), sujeito à ausência de tratamento de alto risco cumulativo (Art. 4º).  
+**Marco Civil da Internet (Art. 15):** **Não aplicável na operação atual como Pessoa Física**, pois a guarda compulsória de registros de acesso por 6 meses restringe-se a provedores constituídos como **pessoa jurídica** com fins econômicos (reavaliar caso haja migração para CNPJ).  
 **Canal de Privacidade / Encarregado:** WhatsApp `(14) 99615-8430` — Controlador: `DmanuStores/Peneira-FC` (regime ATPP — Res. CD/ANPD nº 2/2022, Art. 11)
 
 > **Aviso de escopo:** Esta documentação cobre **engenharia de privacidade no código-fonte, migrations, rotas e integrações versionadas**. Ela **não substitui revisão jurídica formal** nem comprova isoladamente conformidade organizacional (contratos/DPAs assinados, região real do projeto na nuvem, tier pago das chaves de IA ou processos humanos fora do código).
@@ -45,12 +46,18 @@
 
 ---
 
-## Artefatos gerados em `.lgpd/`
-- `.lgpd/STATUS.md` — Estado atual, escopo e progresso do pipeline (15/12/2026)
-- `.lgpd/data-map.md` — Inventário de tabelas, Storage, cookies, permissões e terceiros (15/12/2026)
-- `.lgpd/ROPA.md` — Registro Simplificado de Operações (ATPP), bases legais, alto risco e triagem ECA Digital (15/12/2026)
-- `.lgpd/gaps.md` — Gaps priorizados (P0, P1, P2) e plano seguro de implementação para a Fase 2 (15/12/2026)
-- `.lgpd/incidents/log.md` — Runbook de incidentes (Res. ANPD nº 15/2024) e registro de 5 anos (15/12/2026)
+## Artefatos gerados em `.lgpd/` (Mapeamento dos 13 Documentos LGPD)
+- `.lgpd/STATUS.md` — Estado atual, escopo e progresso do pipeline (atualizado em 29/12/2026)
+- `.lgpd/data-map.md` — Inventário de tabelas, Storage, cookies, permissões e terceiros
+- `.lgpd/ROPA.md` — Docs 4 e 5: Bases legais (Arts. 7º/11) e Registro Simplificado de Operações (ATPP Art. 37)
+- `.lgpd/RIPD.md` — Doc 6: Relatório de Impacto à Proteção de Dados Pessoais (Art. 38)
+- `.lgpd/DPA.md` — Doc 7: Acordos de Tratamento de Dados com fornecedores/operadores (Art. 39)
+- `.lgpd/incidents/log.md` — Doc 8: Plano de vazamento, modelos de aviso e registro de 5 anos (Res. ANPD nº 15/2024)
+- `.lgpd/DSAR.md` — Doc 10: Procedimento e modelos de resposta ao pedido do titular (Arts. 18 e 19)
+- `.lgpd/retencao-descarte.md` — Doc 11: Política consolidada de retenção e descarte (Arts. 15 e 16)
+- `.lgpd/gaps.md` — Gaps priorizados e plano de remediação
+- `app/(publico)/termos/page.tsx` — Docs 1, 2, 9 e 12: Política de Privacidade, Termos de Uso, Canal de Privacidade ATPP e aviso etário (18+)
+- `app/api/me/aceitar-termo/route.ts` + `0034_lgpd_termo_versao.sql` — Doc 3: Prova do aceite com versão, timestamp, IP e `User-Agent` (Art. 8º, §2º)
 
 ## Gaps abertos
 Ver detalhamento completo em `.lgpd/gaps.md`.

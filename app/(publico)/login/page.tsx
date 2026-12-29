@@ -12,6 +12,10 @@ import { useSearchParams } from "next/navigation";
 import { Smartphone, X } from "lucide-react";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
+import {
+  CANAL_PRIVACIDADE_TELEFONE,
+  CANAL_PRIVACIDADE_WHATSAPP_URL,
+} from "@/src/domain/lgpd";
 import { sanitizarDestinoPosLogin } from "@/src/lib/redirect-seguro";
 import {
   mascararTelefoneDigitacao,
@@ -325,9 +329,10 @@ function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-[100dvh] flex-1 flex-col items-center justify-between bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 pt-10 pb-8 text-white">
-      {/* Metade superior: Logo oficial + Nome + Frase boleiragem aleatória */}
-      <div className="flex w-full max-w-md flex-1 flex-col items-center justify-center text-center">
+    <main className="flex min-h-[100dvh] flex-1 flex-col items-center justify-between bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 pt-10 pb-8 text-white md:justify-center md:py-10">
+      <div className="flex w-full flex-1 flex-col items-center justify-between md:flex-none md:max-w-[440px] md:gap-7 md:rounded-3xl md:border md:border-white/10 md:bg-white/[0.04] md:p-8 md:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
+        {/* Metade superior: Logo oficial + Nome + Frase boleiragem aleatória */}
+        <div className="flex w-full max-w-md flex-1 flex-col items-center justify-center text-center md:flex-none">
         {!erroLogo && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
@@ -414,8 +419,18 @@ function LoginForm() {
           <Link href="/termos" className="text-[#c5d5e9] underline hover:text-white">
             Termos de Uso e Política de Privacidade
           </Link>
+          . Canal de Privacidade (LGPD):{" "}
+          <a
+            href={CANAL_PRIVACIDADE_WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#c5d5e9] underline hover:text-white"
+          >
+            WhatsApp {CANAL_PRIVACIDADE_TELEFONE}
+          </a>
           .
         </p>
+        </div>
       </div>
 
       {/* Modal / Bottom Sheet: Entrar com Celular + Senha */}

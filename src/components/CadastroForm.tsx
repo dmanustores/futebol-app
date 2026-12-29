@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import {
+  CANAL_PRIVACIDADE_TELEFONE,
+  CANAL_PRIVACIDADE_WHATSAPP_URL,
+} from "@/src/domain/lgpd";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import {
   mascararTelefoneDigitacao,
@@ -597,6 +601,28 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
             )}
           </div>
         )}
+
+        <p className="text-[11px] leading-relaxed text-[#5a6270]">
+          Uso destinado a maiores de 18 anos (adolescentes de 14 a 17 anos
+          somente com ciência e supervisão de responsável legal no grupo). Ao
+          enviar seu cadastro, você concorda com os{" "}
+          <Link
+            href="/termos"
+            className="font-semibold text-[#0066e6] underline"
+          >
+            Termos de Uso e Política de Privacidade
+          </Link>{" "}
+          (Canal LGPD:{" "}
+          <a
+            href={CANAL_PRIVACIDADE_WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-[#0066e6] underline"
+          >
+            WhatsApp {CANAL_PRIVACIDADE_TELEFONE}
+          </a>
+          ).
+        </p>
 
         <button
           type="submit"
