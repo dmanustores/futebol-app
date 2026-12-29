@@ -455,12 +455,12 @@ export function InstalarAppBanner({
   // Modo Login: card destacado logo acima do formulário em todos os aparelhos
   if (modo === "login") {
     return (
-      <section className="rounded-2xl border border-[#38c6ff]/40 bg-[#0a2a6b] p-4 text-white shadow-lg">
-        <div className="flex items-start gap-3">
+      <section className="rounded-2xl border border-[#38c6ff]/40 bg-[#0a2a6b] p-4 text-center text-white shadow-lg">
+        <div className="flex flex-col items-center gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0066e6] text-white">
             <Smartphone size={ICON_SIZE.md} strokeWidth={ICON_STROKE} aria-hidden="true" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#38c6ff]">
               Crie o atalho Peneira FC ({nomeAparelho})
             </p>
@@ -475,7 +475,7 @@ export function InstalarAppBanner({
                       ? "Clique no ícone de instalar na barra de endereço (ou menu ⋮ → Instalar Peneira FC) para criar o atalho."
                       : "Toque no menu ⋮ (ou ≡ no Samsung) → Instalar aplicativo / Adicionar à tela inicial."}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
               {!isIos && deferredPrompt ? (
                 <button
                   type="button"
