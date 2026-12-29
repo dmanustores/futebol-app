@@ -153,7 +153,7 @@ export async function GET(
 
   const partidaIds = partidas.map((p) => p.id as string);
 
-  const [alocsRes, eventosRes] = await Promise.all([
+  const [alocsRes, eventosRes, membrosRes] = await Promise.all([
     sorteio
       ? db
           .from("sorteio_alocacoes")
@@ -168,6 +168,14 @@ export async function GET(
           .select("*")
           .in("partida_id", partidaIds)
           .order("criado_em", { ascending: true })
+      : Promise.resolve({ data: [] }),
+    podeControlar
+      ? db
+          .from("membros")
+          .select("id, apelido, posicao")
+          .eq("grupo_id", jogo.grupo_id)
+          .eq("status", "ativo")
+          .order("apelido", { ascending: true })
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -206,6 +214,47 @@ export async function GET(
   const eventosRows = eventosRes.data;
 
   const mapaJog = new Map(jogadoresTimes.map((j) => [j.inscricaoId, j]));
+  const idsFaltantesEventos = Array.from(
+    new Set(
+      (eventosRows ?? [])
+        .flatMap((e) => [
+          e.autor_inscricao_id as string | null,
+          e.assistencia_inscricao_id as string | null,
+        ])
+        .filter((id): id is string => Boolean(id) && !mapaJog.has(id)),
+    ),
+  );
+
+  if (idsFaltantesEventos.length > 0) {
+    const { data: inscFaltantes } = await db
+      .from("inscricoes")
+      .select(
+        "id, eh_convidado, convidado_nome, membro:membros!inscricoes_membro_id_fkey(apelido)",
+      )
+      .in("id", idsFaltantesEventos);
+    for (const row of inscFaltantes ?? []) {
+      const m = row.membro
+        ? Array.isArray(row.membro)
+          ? row.membro[0]
+          : row.membro
+        : null;
+      mapaJog.set(row.id as string, {
+        inscricaoId: row.id as string,
+        apelido: row.eh_convidado
+          ? ((row.convidado_nome as string | null) ?? "Convidado")
+          : ((m?.apelido as string | null) ?? "Jogador"),
+        time: "A",
+        papel: "linha",
+      });
+    }
+  }
+
+  const membrosGrupo = (membrosRes.data ?? []).map((m) => ({
+    id: m.id as string,
+    apelido: (m.apelido as string) ?? "Membro",
+    posicao: m.posicao === "goleiro" ? ("goleiro" as const) : ("linha" as const),
+  }));
+
   const eventos = (eventosRows ?? []).map((e) => ({
     id: e.id as string,
     partida_id: e.partida_id as string,
@@ -369,6 +418,7 @@ export async function GET(
         ? jogo.ranking_modo
         : "normal",
     jogadoresTimes,
+    membrosGrupo,
     partidaAtiva,
     partidas,
     eventos,

@@ -132,6 +132,11 @@ interface PartidasResponse {
   goleirosFixosDisponiveis?: Array<{ inscricaoId: string; apelido: string }>;
   rankingModo?: "normal" | "anulado" | "apenas_presenca";
   jogadoresTimes: JogadorTime[];
+  membrosGrupo?: Array<{
+    id: string;
+    apelido: string;
+    posicao: "linha" | "goleiro";
+  }>;
   partidaAtiva: PartidaItem | null;
   partidas: PartidaItem[];
   eventos: EventoItem[];
@@ -373,6 +378,16 @@ export function PartidasClient() {
   const [modalEncerrarDiaAberto, setModalEncerrarDiaAberto] = useState(false);
   const [modalCancelarPartidaAberto, setModalCancelarPartidaAberto] =
     useState(false);
+  const [modalSubstituicaoAberto, setModalSubstituicaoAberto] =
+    useState(false);
+  const [subTime, setSubTime] = useState<TimeLetra>("A");
+  const [subSaiInscricaoId, setSubSaiInscricaoId] = useState("");
+  const [subModoEntrada, setSubModoEntrada] = useState<"membro" | "convidado">(
+    "membro",
+  );
+  const [subMembroEntrarId, setSubMembroEntrarId] = useState("");
+  const [subBuscaMembro, setSubBuscaMembro] = useState("");
+  const [subConvidadoNome, setSubConvidadoNome] = useState("");
   const [confirmouEncerrarDia, setConfirmouEncerrarDia] = useState(false);
   const [modalReabrirDiaAberto, setModalReabrirDiaAberto] = useState(false);
   const modalEncerrarRef = useRef<HTMLDivElement>(null);
@@ -1150,6 +1165,73 @@ export function PartidasClient() {
       );
       setToastTipo("sucesso");
       setToastMsg("Partidas do dia reabertas! Já é possível iniciar novas partidas.");
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  function abrirModalSubstituicao() {
+    if (!dados) return;
+    const letrasDisponiveis = obterLetrasTimes(dados.quantidadeTimes);
+    const timeInicial = letrasDisponiveis.includes(casaNova)
+      ? casaNova
+      : (letrasDisponiveis[0] ?? "A");
+    const jogsTime = (dados.jogadoresTimes ?? []).filter(
+      (j) => j.time === timeInicial,
+    );
+    setSubTime(timeInicial);
+    setSubSaiInscricaoId(jogsTime[0]?.inscricaoId ?? "");
+    setSubModoEntrada("membro");
+    setSubMembroEntrarId("");
+    setSubBuscaMembro("");
+    setSubConvidadoNome("");
+    setModalSubstituicaoAberto(true);
+  }
+
+  async function confirmarSubstituicao() {
+    if (processando || !jogoId || !subSaiInscricaoId) return;
+    if (subModoEntrada === "membro" && !subMembroEntrarId) {
+      setToastTipo("erro");
+      setToastMsg("Selecione um membro cadastrado para entrar no time.");
+      return;
+    }
+    if (subModoEntrada === "convidado" && subConvidadoNome.trim().length < 2) {
+      setToastTipo("erro");
+      setToastMsg("Digite o nome do convidado (mínimo 2 caracteres).");
+      return;
+    }
+    setProcessando(true);
+    try {
+      const res = await fetch(
+        `/api/jogos/${jogoId}/partidas/substituicao`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            time: subTime,
+            inscricao_sair_id: subSaiInscricaoId,
+            modo_entrada: subModoEntrada,
+            membro_entrar_id:
+              subModoEntrada === "membro" ? subMembroEntrarId : undefined,
+            convidado_nome:
+              subModoEntrada === "convidado"
+                ? subConvidadoNome.trim()
+                : undefined,
+          }),
+        },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setToastTipo("erro");
+        setToastMsg(json.erro || "Não foi possível realizar a substituição.");
+        return;
+      }
+      setModalSubstituicaoAberto(false);
+      setToastTipo("sucesso");
+      setToastMsg(
+        `Substituição confirmada: ${json.apelido_entrou ?? "Jogador"} entrou no ${obterNomeTime(subTime, nomesTimes)}!`,
+      );
+      await recarregarPartidas(jogoId);
     } finally {
       setProcessando(false);
     }
@@ -2930,6 +3012,22 @@ export function PartidasClient() {
                   </button>
                 </div>
 
+                {dados.permissoes.podeControlar && dados.temTimesConfirmados && (
+                  <button
+                    type="button"
+                    disabled={processando || salvandoColetes}
+                    onClick={abrirModalSubstituicao}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-4 text-xs font-bold text-[#0066e6] transition hover:bg-[#eef2f8] disabled:opacity-60 dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#38c6ff] dark:hover:bg-[#132c5c]"
+                  >
+                    <ArrowLeftRight
+                      size={ICON_SIZE.sm}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                    />
+                    <span>Substituição de jogador</span>
+                  </button>
+                )}
+
                 {/* Empréstimo antes de iniciar a partida — exibido apenas quando algum time do confronto está incompleto */}
                 {dados.temTimesConfirmados &&
                   (faltamCasaNova > 0 || faltamVisitanteNova > 0) &&
@@ -3684,7 +3782,277 @@ export function PartidasClient() {
         </>
       )}
 
-      {/* Modal de dupla confirmação para encerrar todas as partidas do dia */}
+      {/* Modal de confirmação para cancelar partida iniciada por engano */}
+      {modalSubstituicaoAberto && dados && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-modal-substituicao"
+          onClick={() => !processando && setModalSubstituicaoAberto(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#021849]/75 p-4 backdrop-blur-xs"
+        >
+          {(() => {
+            const letrasTimesSub = obterLetrasTimes(dados.quantidadeTimes);
+            const jogadoresDoTimeSub = (dados.jogadoresTimes ?? []).filter(
+              (j) => j.time === subTime,
+            );
+            const apelidosEmTimes = new Set(
+              (dados.jogadoresTimes ?? []).map((j) =>
+                j.apelido.trim().toLowerCase(),
+              ),
+            );
+            const termoBusca = subBuscaMembro.trim().toLowerCase();
+            const membrosFiltrados = (dados.membrosGrupo ?? []).filter((m) => {
+              const jaEscalado = apelidosEmTimes.has(
+                m.apelido.trim().toLowerCase(),
+              );
+              if (jaEscalado) return false;
+              if (!termoBusca) return true;
+              return m.apelido.toLowerCase().includes(termoBusca);
+            });
+
+            return (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative mt-6 w-full max-w-md space-y-4 rounded-2xl border border-[#cbd5e1] bg-white px-4 pb-4 pt-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
+              >
+                <ModalIdentidadeTopo />
+
+                <div className="flex items-start justify-between gap-2 border-b border-[#e2e8f0] pb-2.5 dark:border-[#1e3a6e]">
+                  <div>
+                    <h3
+                      id="titulo-modal-substituicao"
+                      className="text-base font-extrabold text-[#0f172a] dark:text-[#f0f4f9]"
+                    >
+                      Substituição de jogador
+                    </h3>
+                    <p className="text-xs text-[#475569] dark:text-[#9fb3d1]">
+                      Troque quem faltou ou saiu antes de iniciar a partida
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={() => setModalSubstituicaoAberto(false)}
+                    className="shrink-0 text-xs font-bold text-[#475569] hover:underline dark:text-[#9fb3d1]"
+                  >
+                    Fechar
+                  </button>
+                </div>
+
+                <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-0.5">
+                  {/* 1. Em qual time será a substituição? */}
+                  <div className="space-y-2.5">
+                    <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#475569] dark:text-[#9fb3d1]">
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-[11px] font-black text-white">
+                        1
+                      </span>
+                      <span>Em qual time será a substituição?</span>
+                    </p>
+                    <div
+                      className={`grid gap-1.5 ${
+                        letrasTimesSub.length <= 2
+                          ? "grid-cols-2"
+                          : letrasTimesSub.length === 4
+                            ? "grid-cols-2 sm:grid-cols-4"
+                            : "grid-cols-3"
+                      }`}
+                    >
+                      {letrasTimesSub.map((letra) => {
+                        const ativo = subTime === letra;
+                        return (
+                          <button
+                            key={letra}
+                            type="button"
+                            onClick={() => {
+                              setSubTime(letra);
+                              const lista = (dados.jogadoresTimes ?? []).filter(
+                                (j) => j.time === letra,
+                              );
+                              setSubSaiInscricaoId(lista[0]?.inscricaoId ?? "");
+                            }}
+                            className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold transition ${
+                              ativo
+                                ? "border-[#0066e6] bg-[#0066e6] text-white"
+                                : "border-[#cbd5e1] bg-[#f8fafc] text-[#0f172a] hover:bg-[#eef2f8] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] dark:hover:bg-[#132c5c]"
+                            }`}
+                          >
+                            <BolinhaCor
+                              letra={letra}
+                              nomesTimes={nomesTimes}
+                              tamanho="h-2.5 w-2.5"
+                            />
+                            <span className="truncate">
+                              {obterNomeCurtoTime(letra, nomesTimes)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 2. Quem sai do time? */}
+                  <div className="space-y-2.5 border-t-2 border-[#cbd5e1] pt-4 dark:border-[#1e3a6e]">
+                    <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#475569] dark:text-[#9fb3d1]">
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-[11px] font-black text-white">
+                        2
+                      </span>
+                      <span>Quem sai do time?</span>
+                    </p>
+                    {jogadoresDoTimeSub.length === 0 ? (
+                      <p className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3 text-center text-xs text-[#475569] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]">
+                        Nenhum jogador alocado neste time.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {jogadoresDoTimeSub.map((j) => {
+                          const selecionado =
+                            subSaiInscricaoId === j.inscricaoId;
+                          return (
+                            <button
+                              key={j.inscricaoId}
+                              type="button"
+                              onClick={() => setSubSaiInscricaoId(j.inscricaoId)}
+                              className={`flex min-h-10 items-center justify-between gap-1.5 rounded-xl border px-3 text-left text-xs font-bold transition ${
+                                selecionado
+                                  ? "border-[#0066e6] bg-[#0066e6] text-white"
+                                  : "border-[#cbd5e1] bg-[#f8fafc] text-[#0f172a] hover:bg-[#eef2f8] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] dark:hover:bg-[#132c5c]"
+                              }`}
+                            >
+                              <span className="truncate">{j.apelido}</span>
+                              {selecionado && (
+                                <span className="shrink-0">✓</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. Quem entra no lugar? */}
+                  <div className="space-y-2.5 border-t-2 border-[#cbd5e1] pt-4 dark:border-[#1e3a6e]">
+                    <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#475569] dark:text-[#9fb3d1]">
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0066e6] text-[11px] font-black text-white">
+                        3
+                      </span>
+                      <span>Quem entra no lugar?</span>
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-1 dark:border-[#1e3a6e] dark:bg-[#071633]">
+                      <button
+                        type="button"
+                        onClick={() => setSubModoEntrada("membro")}
+                        className={`min-h-9 rounded-lg text-xs font-bold transition ${
+                          subModoEntrada === "membro"
+                            ? "bg-[#0066e6] text-white shadow-xs"
+                            : "text-[#475569] dark:text-[#9fb3d1]"
+                        }`}
+                      >
+                        Membro cadastrado
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSubModoEntrada("convidado")}
+                        className={`min-h-9 rounded-lg text-xs font-bold transition ${
+                          subModoEntrada === "convidado"
+                            ? "bg-[#0066e6] text-white shadow-xs"
+                            : "text-[#475569] dark:text-[#9fb3d1]"
+                        }`}
+                      >
+                        Convidado
+                      </button>
+                    </div>
+
+                    {subModoEntrada === "membro" ? (
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          value={subBuscaMembro}
+                          onChange={(e) => setSubBuscaMembro(e.target.value)}
+                          placeholder="Pesquisar membro por nome ou apelido..."
+                          className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-xs font-medium text-[#0f172a] outline-none focus:border-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9]"
+                        />
+                        <div className="grid max-h-40 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">
+                          {membrosFiltrados.length === 0 ? (
+                            <p className="col-span-2 py-2 text-center text-xs text-[#475569] dark:text-[#9fb3d1]">
+                              Nenhum membro disponível encontrado. Use a aba{" "}
+                              <strong>Convidado</strong>.
+                            </p>
+                          ) : (
+                            membrosFiltrados.map((m) => {
+                              const selecionado = subMembroEntrarId === m.id;
+                              return (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  onClick={() => setSubMembroEntrarId(m.id)}
+                                  className={`flex min-h-10 items-center justify-between gap-1.5 rounded-xl border px-3 text-left text-xs font-bold transition ${
+                                    selecionado
+                                      ? "border-[#0066e6] bg-[#0066e6] text-white"
+                                      : "border-[#cbd5e1] bg-[#f8fafc] text-[#0f172a] hover:bg-[#eef2f8] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9] dark:hover:bg-[#132c5c]"
+                                  }`}
+                                >
+                                  <span className="truncate">{m.apelido}</span>
+                                  {selecionado && (
+                                    <span className="shrink-0">✓</span>
+                                  )}
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          value={subConvidadoNome}
+                          onChange={(e) => setSubConvidadoNome(e.target.value)}
+                          maxLength={40}
+                          placeholder="Digite o nome do convidado (ex.: João)"
+                          className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-xs font-medium text-[#0f172a] outline-none focus:border-[#0066e6] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#f0f4f9]"
+                        />
+                        <p className="text-[11px] text-[#475569] dark:text-[#9fb3d1]">
+                          O convidado entra imediatamente no time escolhido para esta rodada (inclusive para gols e assistências).
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 border-t border-[#e2e8f0] pt-3 dark:border-[#1e3a6e]">
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={() => setModalSubstituicaoAberto(false)}
+                    className="min-h-11 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-4 text-xs font-bold text-[#475569] hover:bg-[#eef2f8] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      processando ||
+                      !subSaiInscricaoId ||
+                      (subModoEntrada === "membro"
+                        ? !subMembroEntrarId
+                        : subConvidadoNome.trim().length < 2)
+                    }
+                    onClick={() => void confirmarSubstituicao()}
+                    className="min-h-11 rounded-xl bg-[#0066e6] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-50"
+                  >
+                    {processando ? "Salvando..." : "Confirmar substituição"}
+                  </button>
+                </div>
+
+                <ModalIdentidadeRodape />
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
       {modalCancelarPartidaAberto && partidaAtiva && (
         <div
           role="dialog"
@@ -3695,35 +4063,40 @@ export function PartidasClient() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative mt-6 w-full max-w-sm space-y-4 rounded-2xl border border-[#cbd5e1] bg-white px-5 pb-4 pt-9 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
+            className="relative mt-6 w-full max-w-md space-y-5 rounded-2xl border border-[#cbd5e1] bg-white px-6 pb-6 pt-11 shadow-2xl dark:border-[#1e3a6e] dark:bg-[#0c1d3a]"
           >
             <ModalIdentidadeTopo />
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-extrabold uppercase text-red-700 dark:bg-red-500/15 dark:text-red-300">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-red-700 dark:bg-red-500/15 dark:text-red-300">
                 <AlertTriangle size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 <span>Atenção</span>
               </span>
               <h3
                 id="titulo-modal-cancelar-partida"
-                className="text-base font-extrabold text-[#0f172a] dark:text-[#f0f4f9]"
+                className="text-xl font-black leading-snug text-[#0f172a] dark:text-[#f0f4f9]"
               >
                 Cancelar esta partida?
               </h3>
-              <p className="text-xs leading-relaxed text-[#475569] dark:text-[#9fb3d1]">
-                A partida atual (
-                <strong>
-                  {obterNomeTime(partidaAtiva.time_casa, nomesTimes)} ×{" "}
-                  {obterNomeTime(partidaAtiva.time_visitante, nomesTimes)}
-                </strong>
-                ) será descartada sem contar no placar, na classificação nem nas estatísticas.
+              <p className="text-sm leading-relaxed text-[#475569] dark:text-[#9fb3d1]">
+                A partida atual será descartada e não contará no placar, na classificação nem nas estatísticas do dia.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+
+            <div className="space-y-1 rounded-xl border border-red-200 bg-red-50/70 px-4 py-3.5 text-sm dark:border-red-500/30 dark:bg-red-500/10">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-red-700 dark:text-red-300">
+                Partida em aberto
+              </p>
+              <p className="font-bold text-[#0f172a] dark:text-[#f0f4f9]">
+                {obterNomeTime(partidaAtiva.time_casa, nomesTimes)} ({partidaAtiva.gols_casa}) × ({partidaAtiva.gols_visitante}) {obterNomeTime(partidaAtiva.time_visitante, nomesTimes)}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
                 disabled={processando}
                 onClick={() => setModalCancelarPartidaAberto(false)}
-                className="min-h-11 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] text-xs font-bold text-[#475569] hover:bg-[#eef2f8] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]"
+                className="min-h-12 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-4 text-sm font-bold text-[#475569] hover:bg-[#eef2f8] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#9fb3d1]"
               >
                 Voltar
               </button>
@@ -3731,7 +4104,7 @@ export function PartidasClient() {
                 type="button"
                 disabled={processando}
                 onClick={() => void acaoPartida("cancelar")}
-                className="min-h-11 rounded-xl bg-red-600 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
+                className="min-h-12 rounded-xl bg-red-600 px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
               >
                 {processando ? "Cancelando..." : "Sim, cancelar"}
               </button>

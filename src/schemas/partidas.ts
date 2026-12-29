@@ -20,6 +20,21 @@ export const atualizarPartidaSchema = z.object({
   quemSaiManual: z.enum(["A", "B", "C", "D"]).nullable().optional(),
 });
 
+export const substituirJogadorPartidaSchema = z
+  .object({
+    time: z.enum(["A", "B", "C", "D", "FIXO"]),
+    inscricao_sair_id: z.string().uuid(),
+    modo_entrada: z.enum(["membro", "convidado"]),
+    membro_entrar_id: z.string().uuid().optional(),
+    convidado_nome: z.string().trim().min(2, "Digite o nome do convidado.").max(40).optional(),
+  })
+  .refine(
+    (v) =>
+      (v.modo_entrada === "membro" && Boolean(v.membro_entrar_id)) ||
+      (v.modo_entrada === "convidado" && Boolean(v.convidado_nome?.trim())),
+    { message: "Informe o membro ou o nome do convidado." },
+  );
+
 export const criarEventoPartidaSchema = z.object({
   tipo: z.enum(["gol", "gol_contra"]).default("gol"),
   time_beneficiado: z.enum(["A", "B", "C", "D"]),
