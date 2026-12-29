@@ -13,7 +13,9 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   ArrowRight,
+  ArrowUpDown,
   ChevronDown,
+  CircleUserRound,
   Flag,
   History,
   Lock,
@@ -24,6 +26,7 @@ import {
   Timer,
   Trophy,
   Unlock,
+  Users,
   Volume2,
 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
@@ -148,7 +151,12 @@ interface PartidasResponse {
     goleiro_visitante_inscricao_id?: string | null;
   };
   classificacao: LinhaClassificacao[];
-  ranking: LinhaRankingJogador[];
+  ranking: Array<
+    LinhaRankingJogador & {
+      ehConvidado?: boolean;
+      ehSubstituto?: boolean;
+    }
+  >;
   encerradaAutomaticamente?: {
     id: string;
     numero: number;
@@ -3656,10 +3664,52 @@ export function PartidasClient() {
                     key={j.inscricaoId}
                     className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                   >
-                    <span className="min-w-0 truncate font-semibold text-[#1a1a2e]">
-                      {idx + 1}. {j.apelido}
+                    <span className="flex min-w-0 items-center gap-1.5 font-semibold text-[#1a1a2e]">
+                      <span className="truncate">
+                        {idx + 1}. {j.apelido}
+                      </span>
+                      {j.ehSubstituto && (
+                        <>
+                          {j.ehConvidado ? (
+                            <span
+                              title="Convidado (substituição)"
+                              aria-label="Convidado (substituição)"
+                              className="inline-flex shrink-0 items-center text-amber-600 dark:text-amber-400"
+                            >
+                              <CircleUserRound
+                                size={14}
+                                strokeWidth={2.2}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          ) : (
+                            <span
+                              title="Membro (substituição)"
+                              aria-label="Membro (substituição)"
+                              className="inline-flex shrink-0 items-center text-[#0066e6] dark:text-[#38c6ff]"
+                            >
+                              <Users
+                                size={14}
+                                strokeWidth={2.2}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          )}
+                          <span
+                            title="Entrou por substituição"
+                            aria-label="Entrou por substituição"
+                            className="inline-flex shrink-0 items-center text-[#0066e6] dark:text-[#38c6ff]"
+                          >
+                            <ArrowUpDown
+                              size={14}
+                              strokeWidth={2.3}
+                              aria-hidden="true"
+                            />
+                          </span>
+                        </>
+                      )}
                       {j.time ? (
-                        <span className="ml-1.5 font-normal text-[#5a6270]">
+                        <span className="shrink-0 font-normal text-[#5a6270]">
                           (
                           {j.time === "FIXO"
                             ? "★ Fixo"
@@ -3677,6 +3727,37 @@ export function PartidasClient() {
                   </li>
                 ))}
               </ul>
+              {dados.ranking.some((j) => j.ehSubstituto) && (
+                <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#f1f5f9] pt-2.5 text-[11px] text-[#5a6270] dark:border-[#1e3a6e]/70 dark:text-[#9fb3d1]">
+                  <span className="inline-flex items-center gap-1">
+                    <Users
+                      size={12}
+                      strokeWidth={2.2}
+                      className="text-[#0066e6] dark:text-[#38c6ff]"
+                      aria-hidden="true"
+                    />
+                    Membro
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CircleUserRound
+                      size={12}
+                      strokeWidth={2.2}
+                      className="text-amber-600 dark:text-amber-400"
+                      aria-hidden="true"
+                    />
+                    Convidado
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <ArrowUpDown
+                      size={12}
+                      strokeWidth={2.3}
+                      className="text-[#0066e6] dark:text-[#38c6ff]"
+                      aria-hidden="true"
+                    />
+                    Substituto
+                  </span>
+                </div>
+              )}
             </section>
           )}
 

@@ -153,7 +153,7 @@ export async function GET(
 
   const partidaIds = partidas.map((p) => p.id as string);
 
-  const [alocsRes, eventosRes, membrosRes] = await Promise.all([
+  const [alocsRes, eventosRes, membrosRes, subsLogsRes] = await Promise.all([
     sorteio
       ? db
           .from("sorteio_alocacoes")
@@ -177,13 +177,30 @@ export async function GET(
           .eq("status", "ativo")
           .order("apelido", { ascending: true })
       : Promise.resolve({ data: [] }),
+    db
+      .from("logs")
+      .select("depois")
+      .eq("grupo_id", jogo.grupo_id)
+      .eq("acao", "substituicao_pre_partida")
+      .order("criado_em", { ascending: false })
+      .limit(100),
   ]);
+
+  const substituicoesIds = new Set<string>();
+  for (const logRow of subsLogsRes.data ?? []) {
+    const dep = logRow.depois as Record<string, unknown> | null;
+    if (dep && typeof dep.inscricao_id === "string") {
+      substituicoesIds.add(dep.inscricao_id);
+    }
+  }
 
   let jogadoresTimes: Array<{
     inscricaoId: string;
     apelido: string;
     time: SlotAlocacaoTime;
     papel: "goleiro" | "linha";
+    ehConvidado?: boolean;
+    ehSubstituto?: boolean;
   }> = [];
 
   if (alocsRes.data) {
@@ -194,13 +211,16 @@ export async function GET(
           ? insc.membro[0]
           : insc.membro
         : null;
+      const inscricaoId = a.inscricao_id as string;
       return {
-        inscricaoId: a.inscricao_id as string,
+        inscricaoId,
         apelido: insc?.eh_convidado
           ? ((insc.convidado_nome as string | null) ?? "Convidado")
           : ((m?.apelido as string | null) ?? "Jogador"),
         time: a.time as SlotAlocacaoTime,
         papel: a.papel as "goleiro" | "linha",
+        ehConvidado: Boolean(insc?.eh_convidado),
+        ehSubstituto: substituicoesIds.has(inscricaoId),
       };
     });
   }
@@ -362,7 +382,15 @@ export async function GET(
     quantidadeTimes,
   );
 
-  const ranking = calcularRankingJogadores(eventos, jogadoresTimes);
+  const rankingBase = calcularRankingJogadores(eventos, jogadoresTimes);
+  const ranking = rankingBase.map((item) => {
+    const jog = mapaJog.get(item.inscricaoId);
+    return {
+      ...item,
+      ehConvidado: Boolean(jog?.ehConvidado),
+      ehSubstituto: Boolean(jog?.ehSubstituto),
+    };
+  });
   const fraseAnimacao = sortearVarianteSemRepetir(
     RESUMO_PARTIDAS_WHATSAPP[tomDoPlano(planoGrupo)],
   );

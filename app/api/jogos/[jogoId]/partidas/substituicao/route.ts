@@ -1,4 +1,3 @@
-import { after } from "next/server";
 import { substituirJogadorPartidaSchema } from "@/src/schemas/partidas";
 import { getDb } from "@/src/server/db";
 import {
@@ -264,25 +263,23 @@ export async function POST(
       return jsonErro("Não foi possível concluir a substituição no time.", 500, "falha_banco");
     }
 
-    after(async () => {
-      await registrarLog({
-        grupoId: jogo.grupo_id,
-        usuarioId: auth.dados.usuario.id,
-        acao: "substituicao_pre_partida",
-        entidade: "sorteio_alocacoes",
-        entidadeId: alocSaida.id as string,
-        antes: {
-          time,
-          inscricao_id: inscricao_sair_id,
-          papel: papelSaida,
-        },
-        depois: {
-          time,
-          inscricao_id: inscricaoEntrarId,
-          modo_entrada,
-          apelido: apelidoEntrar,
-        },
-      });
+    await registrarLog({
+      grupoId: jogo.grupo_id,
+      usuarioId: auth.dados.usuario.id,
+      acao: "substituicao_pre_partida",
+      entidade: "sorteio_alocacoes",
+      entidadeId: alocSaida.id as string,
+      antes: {
+        time,
+        inscricao_id: inscricao_sair_id,
+        papel: papelSaida,
+      },
+      depois: {
+        time,
+        inscricao_id: inscricaoEntrarId,
+        modo_entrada,
+        apelido: apelidoEntrar,
+      },
     });
 
     return jsonOk({
