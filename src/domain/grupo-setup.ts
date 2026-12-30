@@ -27,11 +27,7 @@ export function avaliarPendenciasSetupGrupo(
 ): ResultadoSetupGrupo {
   const pendencias: PendenciaSetupGrupo[] = [];
 
-  if (
-    typeof config.dia_jogo !== "number" ||
-    !config.hora_jogo ||
-    !config.hora_jogo.trim()
-  ) {
+  if (!config.hora_jogo || !config.hora_jogo.trim()) {
     pendencias.push({
       chave: "horario",
       label: "Definir dia e horário do jogo",
