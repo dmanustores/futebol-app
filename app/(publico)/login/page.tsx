@@ -9,9 +9,18 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useSearchParams } from "next/navigation";
-import { Smartphone, X } from "lucide-react";
+import {
+  Bot,
+  ChevronDown,
+  ClipboardList,
+  Scale,
+  Smartphone,
+  Wallet,
+  X,
+} from "lucide-react";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { InstalarAppBanner } from "@/src/components/InstalarAppBanner";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import {
   CANAL_PRIVACIDADE_TELEFONE,
   CANAL_PRIVACIDADE_WHATSAPP_URL,
@@ -98,6 +107,7 @@ function LoginForm() {
   const erroQuery = searchParams.get("erro");
   const googlePendenteQuery = searchParams.get("google_pendente") === "1";
 
+  const secaoApresentacaoRef = useRef<HTMLElement>(null);
   const telefoneInputRef = useRef<HTMLInputElement>(null);
   const googleTelefoneInputRef = useRef<HTMLInputElement>(null);
 
@@ -328,71 +338,77 @@ function LoginForm() {
     }
   }
 
+  const whatsappContatoUrl = `https://wa.me/5514996158430?text=${encodeURIComponent(
+    "Olá! Quero conhecer e contratar o Peneira FC para o meu grupo de futebol.",
+  )}`;
+
   return (
-    <main className="flex min-h-[100dvh] flex-1 flex-col items-center justify-between bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 pt-10 pb-8 text-white md:justify-center md:py-10">
-      <div className="flex w-full flex-1 flex-col items-center justify-between md:flex-none md:max-w-[440px] md:gap-7 md:rounded-3xl md:border md:border-white/10 md:bg-white/[0.04] md:p-8 md:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
-        {/* Metade superior: Logo oficial + Nome + Frase boleiragem aleatória */}
-        <div className="flex w-full max-w-md flex-1 flex-col items-center justify-center text-center md:flex-none">
-        {!erroLogo && (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src="/logo-peneira.png"
-            alt="Peneira FC"
-            onError={() => setErroLogo(true)}
-            className="mx-auto h-32 w-32 object-contain drop-shadow-[0_10px_24px_rgba(0,102,230,0.45)]"
-          />
-        )}
-        <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
-          Seu grupo. Seu futebol.
-        </p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">
-          Peneira FC
-        </h1>
-        <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#c5d5e9]">
-          {fraseBoleira}
-        </p>
-      </div>
-
-      {/* Metade inferior: Celular + Google + Instalar PWA + Termos */}
-      <div className="w-full max-w-md space-y-4">
-        <InstalarAppBanner modo="login" />
-
-        {erroExibido && (
-          <div
-            role="status"
-            className="rounded-xl border border-[#38c6ff]/30 bg-[#062b6e]/85 px-4 py-3 text-center text-xs font-medium text-[#e0f2fe]"
-          >
-            {erroExibido}
-          </div>
-        )}
-
-        <div className="space-y-3">
-          {/* Continuar com Celular */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={abrirModalCelular}
-              className="flex h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-[#0066e6] px-4 text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(0,102,230,0.35)] transition hover:bg-[#0052bd] active:scale-[0.99]"
-            >
-              <Smartphone className="h-5 w-5" aria-hidden="true" />
-              <span>Continuar com Celular</span>
-            </button>
-            {ultimoLogin === "celular" && (
-              <span className="absolute -top-2.5 right-3 rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-[#032217] shadow-sm">
-                Último usado
-              </span>
+    <main className="min-h-[100dvh] bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-5 pt-8 pb-8 text-white lg:flex lg:items-center lg:justify-center lg:px-8 lg:py-10">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-8 lg:grid lg:max-w-5xl lg:grid-cols-12 lg:items-stretch lg:gap-8">
+        {/* Card de Login (1ª dobra no Mobile; coluna direita alinhada no Desktop) */}
+        <section className="order-1 flex min-h-[calc(100dvh-4rem)] flex-col items-center justify-between lg:order-2 lg:col-span-5 lg:h-full lg:min-h-0 lg:rounded-3xl lg:border lg:border-white/12 lg:bg-white/[0.04] lg:p-8 lg:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
+          {/* Metade superior: Logo oficial + Nome + Frase boleiragem aleatória */}
+          <div className="flex w-full flex-1 flex-col items-center justify-center text-center lg:flex-none">
+            {!erroLogo && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src="/logo-peneira.png"
+                alt="Peneira FC"
+                onError={() => setErroLogo(true)}
+                className="mx-auto h-28 w-28 object-contain drop-shadow-[0_10px_24px_rgba(0,102,230,0.45)] lg:h-24 lg:w-24"
+              />
             )}
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#38c6ff]">
+              Seu grupo. Seu futebol.
+            </p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">
+              Peneira FC
+            </h1>
+            <p className="mt-2.5 max-w-xs text-sm leading-relaxed text-[#c5d5e9]">
+              {fraseBoleira}
+            </p>
           </div>
 
-          <div className="flex items-center gap-3 py-0.5">
-            <div className="h-px flex-1 bg-white/15" />
-            <span className="text-xs text-[#c5d5e9]">ou</span>
-            <div className="h-px flex-1 bg-white/15" />
-          </div>
+          {/* Metade inferior: Celular + Google + Instalar PWA + Termos */}
+          <div className="w-full space-y-4">
+            <InstalarAppBanner modo="login" />
 
-          {/* Continuar com Google */}
-          <div className="relative">
-            <button
+            {erroExibido && (
+              <div
+                role="status"
+                className="rounded-xl border border-[#38c6ff]/30 bg-[#062b6e]/85 px-4 py-3 text-center text-xs font-medium text-[#e0f2fe]"
+              >
+                {erroExibido}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {/* Continuar com Celular */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={abrirModalCelular}
+                  className="flex h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-[#0066e6] px-4 text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(0,102,230,0.35)] transition hover:bg-[#0052bd] active:scale-[0.99]"
+                >
+                  <Smartphone className="h-5 w-5" aria-hidden="true" />
+                  <span>Continuar com Celular</span>
+                </button>
+                {ultimoLogin === "celular" && (
+                  <span className="absolute -top-2.5 right-3 rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-[#032217] shadow-sm">
+                    Último usado
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3 py-0.5">
+                <div className="h-px flex-1 bg-white/15" />
+                <span className="text-xs text-[#c5d5e9]">ou</span>
+                <div className="h-px flex-1 bg-white/15" />
+              </div>
+
+              {/* Continuar com Google */}
+              <div className="relative">
+                <button
               type="button"
               onClick={handleContinuarComGoogle}
               className="flex h-[52px] w-full items-center justify-center gap-3 rounded-2xl border border-white/20 bg-[#0d2861] px-4 text-[15px] font-semibold text-white transition hover:bg-[#123378] active:scale-[0.99]"
@@ -413,33 +429,137 @@ function LoginForm() {
           </div>
         </div>
 
-        {/* Rodapé legal */}
-        <div className="space-y-1.5 pt-2 text-center text-xs leading-relaxed text-[#9fb3d1]">
-          <p>
-            Ao continuar, você concorda com os
-            <br />
-            <Link
-              href="/termos"
-              className="text-[#c5d5e9] underline hover:text-white"
-            >
-              Termos de Uso e Política de Privacidade
-            </Link>
-            .
-          </p>
-          <p>
-            Canal de Privacidade (LGPD):
-            <br />
+            {/* Atalho mobile para seção de apresentação/contratação */}
+            <div className="pt-1 lg:hidden">
+              <button
+                type="button"
+                onClick={() =>
+                  secaoApresentacaoRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                  })
+                }
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2.5 text-xs font-semibold text-[#c5d5e9] transition hover:bg-white/10 hover:text-white"
+              >
+                <span>Quer criar um grupo? Conheça o app</span>
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="text-center text-xs leading-relaxed text-[#9fb3d1]">
+              Recebeu um convite? Entre pelo link enviado pelo ADM do seu grupo.
+            </p>
+
+            {/* Rodapé legal */}
+            <div className="space-y-1.5 pt-1 text-center text-xs leading-relaxed text-[#9fb3d1]">
+              <p>
+                Ao continuar, você concorda com os
+                <br />
+                <Link
+                  href="/termos"
+                  className="text-[#c5d5e9] underline hover:text-white"
+                >
+                  Termos de Uso e Política de Privacidade
+                </Link>
+                .
+              </p>
+              <p>
+                Canal de Privacidade (LGPD):
+                <br />
+                <a
+                  href={CANAL_PRIVACIDADE_WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="whitespace-nowrap text-[#c5d5e9] underline hover:text-white"
+                >
+                  WhatsApp {CANAL_PRIVACIDADE_TELEFONE}
+                </a>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Apresentação e Contratação (abaixo no Mobile; coluna esquerda com mesma altura no Desktop) */}
+        <section
+          ref={secaoApresentacaoRef}
+          className="order-2 flex flex-col justify-between gap-6 rounded-3xl border border-white/12 bg-white/[0.04] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.3)] lg:order-1 lg:col-span-7 lg:h-full lg:p-8"
+        >
+          <div className="space-y-4">
+            <span className="inline-flex items-center rounded-full border border-[#38c6ff]/30 bg-[#0066e6]/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#38c6ff]">
+              Para organizadores e jogadores
+            </span>
+            <div className="space-y-2">
+              <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-white lg:text-3xl">
+                Organize sua pelada sem dor de cabeça
+              </h2>
+              <p className="text-sm leading-relaxed text-[#c5d5e9]">
+                Lista semanal automática, times equilibrados, controle de Pix e
+                avisos direto no WhatsApp do grupo — tudo em um só lugar.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <ClipboardList
+                className="h-5 w-5 text-[#38c6ff]"
+                aria-hidden="true"
+              />
+              <h3 className="mt-2.5 text-sm font-bold text-white">
+                Lista e suplentes
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#c5d5e9]">
+                Vagas, fila de espera e promoção automática sem confusão no grupo.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <Scale className="h-5 w-5 text-[#38c6ff]" aria-hidden="true" />
+              <h3 className="mt-2.5 text-sm font-bold text-white">
+                Sorteio equilibrado
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#c5d5e9]">
+                Times montados por posição e estrelas, evitando repetição.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <Wallet className="h-5 w-5 text-[#38c6ff]" aria-hidden="true" />
+              <h3 className="mt-2.5 text-sm font-bold text-white">
+                Pix e caixa do grupo
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#c5d5e9]">
+                Controle de pagamentos, mensalistas, créditos e saldo mensal.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <Bot className="h-5 w-5 text-[#38c6ff]" aria-hidden="true" />
+              <h3 className="mt-2.5 text-sm font-bold text-white">
+                Bot no WhatsApp
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#c5d5e9]">
+                Abertura de lista, cobrança de prazo e placar enviados no grupo.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Quer usar no seu grupo?
+              </h3>
+              <p className="mt-0.5 text-xs text-[#c5d5e9]">
+                Tire dúvidas e libere o Peneira FC para sua pelada com nosso time.
+              </p>
+            </div>
             <a
-              href={CANAL_PRIVACIDADE_WHATSAPP_URL}
+              href={whatsappContatoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="whitespace-nowrap text-[#c5d5e9] underline hover:text-white"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#15803d]"
             >
-              WhatsApp {CANAL_PRIVACIDADE_TELEFONE}
+              <WhatsappIcon className="h-4 w-4" />
+              <span>Falar com a equipe · (14) 99615-8430</span>
             </a>
-          </p>
-        </div>
-        </div>
+          </div>
+        </section>
       </div>
 
       {/* Modal / Bottom Sheet: Entrar com Celular + Senha */}
