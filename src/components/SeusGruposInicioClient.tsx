@@ -42,7 +42,7 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
   const [conviteCopiadoId, setConviteCopiadoId] = useState<string | null>(null);
 
   async function copiarConviteGrupo(grupoId: string, codigo: string) {
-    const url = `${window.location.origin}/cadastro/${codigo}`;
+    const url = `${window.location.origin}/convite/${codigo}`;
     try {
       await navigator.clipboard.writeText(url);
       setConviteCopiadoId(grupoId);

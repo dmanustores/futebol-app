@@ -2,6 +2,10 @@ import { atualizarPapeisSchema } from "@/src/schemas/membros";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoGrupo, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 
 /**
  * PATCH /api/membros/[membroId]/papeis
@@ -84,6 +88,25 @@ export async function PATCH(
         409,
         "ultimo_adm",
       );
+    }
+  }
+
+  // No plano Basic é permitido no máximo 1 ADM ativo por grupo.
+  if (!alvo.papel_adm && novoAdm) {
+    const ctxPlano = await obterContextoPlanoGrupo(alvo.grupo_id);
+    if (ctxPlano && ctxPlano.permissoes.maxAdms !== null) {
+      const { count } = await db
+        .from("membros")
+        .select("id", { count: "exact", head: true })
+        .eq("grupo_id", alvo.grupo_id)
+        .eq("status", "ativo")
+        .eq("papel_adm", true);
+
+      if ((count ?? 0) >= ctxPlano.permissoes.maxAdms) {
+        return respostaPlanoRestrito(
+          `No plano Basic é permitido apenas ${ctxPlano.permissoes.maxAdms} ADM por grupo. Faça upgrade para o PRO para adicionar mais ADMs.`,
+        );
+      }
     }
   }
 

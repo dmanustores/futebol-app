@@ -10,6 +10,10 @@ import {
   jsonOk,
 } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 
 const registrarMensalidadeSchema = z.object({
   membro_id: z.string().uuid("Membro inválido."),
@@ -34,6 +38,13 @@ export async function GET(
 
   const auth = await exigirPermissaoAcao(grupoId, "tela.financeiro");
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
+  if (ctxPlano && !ctxPlano.permissoes.permiteMensalistas) {
+    return respostaPlanoRestrito(
+      "Mensalistas estão disponíveis no plano PRO.",
+    );
+  }
 
   const db = getDb();
   const { data: grupo, error: erroGrupo } = await db
@@ -141,6 +152,13 @@ export async function POST(
     "fin.caixa",
   ]);
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
+  if (ctxPlano && !ctxPlano.permissoes.permiteMensalistas) {
+    return respostaPlanoRestrito(
+      "Mensalistas estão disponíveis no plano PRO.",
+    );
+  }
 
   let body: unknown;
   try {

@@ -123,6 +123,7 @@ export async function GET(
     credito_cancelamento_ativo:
       configGrupo.credito_cancelamento_ativo ?? true,
     convidados_ativo: configGrupo.convidados_ativo ?? true,
+    convidados_limite_total: configGrupo.convidados_limite_total ?? 5,
     convidados_limite_por_membro:
       configGrupo.convidados_limite_por_membro ?? null,
     plano: configGrupo.plano ?? "pro",
@@ -501,6 +502,7 @@ export async function GET(
       },
       convidadosInfo: {
         ativo: configGrupo.convidados_ativo ?? true,
+        limiteTotal: configGrupo.convidados_limite_total ?? 5,
         limitePorMembro: configGrupo.convidados_limite_por_membro ?? null,
         meusConvidadosNoJogo: meusConvidadosAtivos,
         podeCancelarConvidado:

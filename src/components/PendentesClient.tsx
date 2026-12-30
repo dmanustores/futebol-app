@@ -199,7 +199,7 @@ export function PendentesClient() {
 
   async function copiarLinkConvite() {
     if (!grupoAtual?.codigo_convite) return;
-    const url = `${window.location.origin}/cadastro/${grupoAtual.codigo_convite}`;
+    const url = `${window.location.origin}/convite/${grupoAtual.codigo_convite}`;
     try {
       await navigator.clipboard.writeText(url);
       setErro(null);
@@ -254,7 +254,7 @@ export function PendentesClient() {
           </p>
           <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
             <code className="w-full truncate rounded-xl border border-[#d5dbe6] bg-white px-3.5 py-2 text-xs text-[#334155] dark:border-[#3c506f] dark:bg-[#021849]/60 dark:text-[#c5d5e9] sm:flex-1">
-              /cadastro/{grupoAtual.codigo_convite}
+              /convite/{grupoAtual.codigo_convite}
             </code>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
               <button

@@ -1,3 +1,7 @@
+import {
+  confirmarAssinaturaMpNoBanco,
+  obterTokenMpPlataforma,
+} from "@/src/server/assinaturas-mp";
 import { getDb } from "@/src/server/db";
 import { jsonErro, jsonOk } from "@/src/server/guards";
 import {
@@ -58,7 +62,38 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (!reg) {
-    return jsonOk({ ok: true, desconhecido: true });
+    const { data: regAssinatura } = await getDb()
+      .from("assinaturas_pagamentos")
+      .select("id, status")
+      .eq("mp_payment_id", mpPaymentId)
+      .maybeSingle();
+
+    if (!regAssinatura) {
+      return jsonOk({ ok: true, desconhecido: true });
+    }
+
+    if (regAssinatura.status === "approved") {
+      return jsonOk({ ok: true, jaProcessado: true });
+    }
+
+    const tokenPlataforma = obterTokenMpPlataforma();
+    if (!tokenPlataforma) {
+      return jsonErro("token_plataforma_ausente", 409);
+    }
+
+    const mpDataAssinatura = await consultarPagamentoMp(
+      tokenPlataforma,
+      mpPaymentId,
+    );
+    if (!mpDataAssinatura) {
+      return jsonErro("falha_consulta_mp", 502);
+    }
+
+    const resAssinatura = await confirmarAssinaturaMpNoBanco(
+      regAssinatura.id,
+      mpDataAssinatura,
+    );
+    return jsonOk(resAssinatura);
   }
 
   if (reg.status === "approved") {

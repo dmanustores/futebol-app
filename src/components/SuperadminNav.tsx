@@ -7,6 +7,7 @@ import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 const ROTAS_SUPERADMIN = [
   "/superadmin/grupos",
+  "/superadmin/assinaturas",
   "/superadmin/usuarios",
   "/superadmin/novidades",
   "/superadmin/feedbacks",

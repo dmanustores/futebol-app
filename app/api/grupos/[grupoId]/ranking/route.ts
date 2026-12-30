@@ -13,6 +13,10 @@ import {
 } from "@/src/domain/ranking";
 import { getDb } from "@/src/server/db";
 import { exigirVisibilidadeJogador, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 
 const periodoSchema = z
   .enum(["temporada", "semestre", "mes", "ultima_rodada", "total"])
@@ -261,6 +265,13 @@ export async function GET(
 
   const auth = await exigirVisibilidadeJogador(grupoId, "jog.ranking");
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
+  if (ctxPlano && !ctxPlano.permissoes.permiteRankingECarta) {
+    return respostaPlanoRestrito(
+      "O Ranking completo está disponível no plano PRO.",
+    );
+  }
 
   const url = new URL(request.url);
   const periodoParsed = periodoSchema.safeParse(

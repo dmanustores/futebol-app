@@ -21,6 +21,7 @@ import {
 import { getDb } from "@/src/server/db";
 import { consolidarEstatisticasJogo } from "@/src/server/estatisticas";
 import { registrarLog } from "@/src/server/logs";
+import { obterContextoPlanoGrupo } from "@/src/server/planos";
 import {
   criarAvisoENotificar,
   obterFiscaisEAdmsDoGrupo,
@@ -309,10 +310,27 @@ export async function executarTickGrupo(
   }
 
   // Abre a lista automaticamente se chegou no horário de abertura e o jogo ainda está agendado
+  // (respeitando bloqueio de assinatura vencida após os 3 dias de carência).
   let abriuAgora = false;
   let statusFinal = jogo.status;
 
   if (jogo.status === "agendado" && rodada.deveEstarAberto) {
+    const ctxPlano = await obterContextoPlanoGrupo(grupo.id);
+    if (ctxPlano?.situacao.listaBloqueada) {
+      return {
+        grupoId: grupo.id,
+        jogoId: jogo.id,
+        status: jogo.status,
+        abriuAgora: false,
+        encerrados: manutencao.encerrados,
+        removidosNaoPagos: 0,
+        suplentesPromovidos: 0,
+        comprovantesLimpos: manutencao.comprovantesLimpos,
+        grupo,
+        jogo,
+      };
+    }
+
     const abertoEm = agora.toISOString();
     const { data: atualizado } = await db
       .from("jogos")

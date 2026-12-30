@@ -6,6 +6,7 @@ import {
   Building2,
   Check,
   Copy,
+  CreditCard,
   Megaphone,
   MessageSquare,
   ShieldCheck,
@@ -40,6 +41,12 @@ const CARDS_SUPERADMIN = [
     icon: "grupos" as const,
   },
   {
+    href: "/superadmin/assinaturas",
+    label: "Assinaturas",
+    descricao: "Planos, vencimentos e Pix",
+    icon: "assinaturas" as const,
+  },
+  {
     href: "/superadmin/usuarios",
     label: "Usuários",
     descricao: "Contas, senhas e acessos",
@@ -72,6 +79,8 @@ function SuperadminCardIcon({
   switch (name) {
     case "grupos":
       return <Building2 {...props} />;
+    case "assinaturas":
+      return <CreditCard {...props} />;
     case "usuarios":
       return <Users {...props} />;
     case "novidades":

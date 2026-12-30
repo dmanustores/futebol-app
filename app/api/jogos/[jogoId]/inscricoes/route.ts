@@ -25,6 +25,10 @@ import {
 } from "@/src/server/guards";
 import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
+import {
+  obterContextoPlanoGrupo,
+  respostaListaBloqueadaPlano,
+} from "@/src/server/planos";
 import { compactarOrdensAtivasJogo } from "@/src/server/recalcular-lista";
 import { marcarSorteioDesatualizadoSeConfirmado } from "@/src/server/sorteio";
 import { executarTickGrupo } from "@/src/server/tick";
@@ -100,6 +104,11 @@ export async function POST(
     "membro",
   );
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(jogo.grupo_id);
+  if (ctxPlano?.situacao.listaBloqueada) {
+    return respostaListaBloqueadaPlano();
+  }
 
   const ctxPerm = construirContextoPermissaoGrupo(
     auth.dados.usuario,

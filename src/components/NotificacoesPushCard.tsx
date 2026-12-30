@@ -843,6 +843,8 @@ export function NotificacoesPushCard() {
   if (carregando || !ambiente) return null;
 
   const isIosNaoInstalado = ambiente.so === "ios" && !ambiente.standalone;
+  const exibirCardAtivado =
+    inscrito && !isIosNaoInstalado && suportaPush && configurado;
   const guia = motivoAjuda ? montarGuiaPersonalizado(ambiente, motivoAjuda) : null;
   const guiaModal = montarGuiaPersonalizado(
     ambiente,
@@ -999,7 +1001,7 @@ export function NotificacoesPushCard() {
         </div>
       )}
 
-      {((!cardDispensadoHoje && !fechadoLocal) || inscrito) && (
+      {((!cardDispensadoHoje && !fechadoLocal) || exibirCardAtivado) && (
         <section
           className={`rounded-2xl border p-4 ${
             !inscrito && suportaPush && configurado && !isIosNaoInstalado

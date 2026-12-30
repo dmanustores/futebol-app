@@ -11,6 +11,10 @@ import {
   verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 import { verificarERecalcularListaGrupo } from "@/src/server/recalcular-lista";
 
 /**
@@ -76,10 +80,37 @@ export async function PATCH(
       : {};
 
   const configAntes = extrairConfigGrupo(atual.config);
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
+
+  if (ctxPlano) {
+    const qtdTimesAlvo =
+      parsed.data.quantidade_times ?? configAntes.quantidade_times ?? 3;
+    if (qtdTimesAlvo > ctxPlano.permissoes.maxTimes) {
+      return respostaPlanoRestrito(
+        `No plano Basic o limite é de até ${ctxPlano.permissoes.maxTimes} times por rodada. Faça upgrade para o PRO para usar 4 times.`,
+      );
+    }
+
+    if (!ctxPlano.permissoes.podeAlterarLimiteConvidados) {
+      const limiteConvidadosAtual = configAntes.convidados_limite_total ?? 5;
+      if (
+        parsed.data.convidados_limite_total !== undefined &&
+        parsed.data.convidados_limite_total !== limiteConvidadosAtual &&
+        (parsed.data.convidados_limite_total === null ||
+          parsed.data.convidados_limite_total >
+            (ctxPlano.permissoes.maxConvidadosPorJogo ?? 5))
+      ) {
+        return respostaPlanoRestrito(
+          `No plano Basic o limite de convidados é fixo em até ${ctxPlano.permissoes.maxConvidadosPorJogo ?? 5} por jogo. Faça upgrade para o PRO para alterar livremente.`,
+        );
+      }
+    }
+  }
 
   const novaConfigBruta: Record<string, unknown> = {
     ...configAtualBruta,
     convidados_ativo: parsed.data.convidados_ativo,
+    convidados_limite_total: parsed.data.convidados_limite_total,
     convidados_limite_por_membro: parsed.data.convidados_limite_por_membro,
     ...(parsed.data.promover_suplente_antes_prazo !== undefined
       ? {
@@ -147,11 +178,13 @@ export async function PATCH(
     entidadeId: grupoId,
     antes: {
       convidados_ativo: configAntes.convidados_ativo,
+      convidados_limite_total: configAntes.convidados_limite_total,
       convidados_limite_por_membro: configAntes.convidados_limite_por_membro,
       promover_suplente_antes_prazo: configAntes.promover_suplente_antes_prazo,
     },
     depois: {
       convidados_ativo: configDepois.convidados_ativo,
+      convidados_limite_total: configDepois.convidados_limite_total,
       convidados_limite_por_membro: configDepois.convidados_limite_por_membro,
       promover_suplente_antes_prazo: configDepois.promover_suplente_antes_prazo,
     },
@@ -160,6 +193,7 @@ export async function PATCH(
   return jsonOk({
     ok: true,
     convidados_ativo: configDepois.convidados_ativo,
+    convidados_limite_total: configDepois.convidados_limite_total,
     convidados_limite_por_membro: configDepois.convidados_limite_por_membro,
     promover_suplente_antes_prazo: configDepois.promover_suplente_antes_prazo,
   });

@@ -21,7 +21,7 @@ import {
 import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import {
   GrupoSeletorTopo,
-  limparGrupoSalvo,
+  salvarGrupoAtivo,
   useGrupoSalvo,
   type GrupoResumoNav,
 } from "@/src/components/GrupoSeletorTopo";
@@ -405,8 +405,12 @@ export function AppNav({
         return;
       }
 
-      // Limpa qualquer estado local de grupo/pendentes para não herdar nada entre modos
-      limparGrupoSalvo();
+      // Preserva o grupo ativo selecionado entre modos (se o usuário não fizer parte
+      // dele no novo modo, os seletores fazem fallback seguro para o primeiro grupo)
+      const grupoQuery = new URLSearchParams(window.location.search).get("grupoId");
+      if (grupoQuery) {
+        salvarGrupoAtivo(grupoQuery);
+      }
       try {
         window.sessionStorage.removeItem("futebol_app_pendentes_adiados_v1");
       } catch {
@@ -414,12 +418,13 @@ export function AppNav({
       }
 
       // Navegação completa garante remontagem imediata de todos os Client/Server Components,
-      // sem herdar permissões, dados em memória, cache do router ou ?grupoId= do outro modo.
-      const destino =
+      // sem herdar permissões, dados em memória ou cache do router do outro modo.
+      const saindoDeAreaRestrita =
         novoModo === "jogador" &&
-        (pathname.startsWith("/superadmin") || pathname.startsWith("/gestao"))
-          ? "/inicio"
-          : pathname;
+        (pathname.startsWith("/superadmin") || pathname.startsWith("/gestao"));
+      const destino = saindoDeAreaRestrita
+        ? "/inicio"
+        : `${pathname}${window.location.search}`;
 
       window.location.assign(destino);
     } catch {

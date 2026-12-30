@@ -235,7 +235,7 @@ export function CadastroForm({ codigoConvite }: { codigoConvite: string }) {
   }
 
   const urlLoginComRetorno = `/login?next=${encodeURIComponent(
-    `/cadastro/${codigoConvite}?auto=1`,
+    `/convite/${codigoConvite}?auto=1`,
   )}`;
   const urlLoginParaLista = grupoId
     ? `/login?next=${encodeURIComponent(`/lista?grupoId=${grupoId}`)}`

@@ -188,6 +188,7 @@ export interface GrupoConfigDados {
   mp_cartao_ativo?: boolean;
   mp_taxa_modo?: "absorver" | "repassar";
   convidados_ativo?: boolean;
+  convidados_limite_total?: number | null;
   convidados_limite_por_membro?: number | null;
   whatsapp_bot_ativo?: boolean;
   whatsapp_comandos_ativos?: boolean;
@@ -445,8 +446,26 @@ export const camposConfigGrupoSchema = z.object({
     .optional()
     .default("absorver"),
   convidados_ativo: z.boolean().optional().default(true),
+  convidados_limite_total: z
+    .union([
+      z
+        .number()
+        .int("Informe um número inteiro.")
+        .min(1, "Limite mínimo é 1 convidado.")
+        .max(30, "Limite máximo é 30 convidados."),
+      z.null(),
+    ])
+    .optional()
+    .default(5),
   convidados_limite_por_membro: z
-    .union([z.number().int().min(1, "Limite mínimo é 1.").max(5, "Limite máximo é 5."), z.null()])
+    .union([
+      z
+        .number()
+        .int("Informe um número inteiro.")
+        .min(1, "Limite mínimo é 1.")
+        .max(5, "Limite máximo é 5."),
+      z.null(),
+    ])
     .optional()
     .default(null),
   whatsapp_bot_ativo: z.boolean().optional().default(false),
@@ -691,8 +710,23 @@ export const atualizarGrupoConfigSchema = camposConfigGrupoSchema
 
 export const atualizarRegraConvidadosSchema = z.object({
   convidados_ativo: z.boolean(),
+  convidados_limite_total: z
+    .union([
+      z
+        .number()
+        .int("Informe um número inteiro.")
+        .min(1, "Limite mínimo é 1 convidado.")
+        .max(30, "Limite máximo é 30 convidados."),
+      z.null(),
+    ])
+    .optional()
+    .default(5),
   convidados_limite_por_membro: z.union([
-    z.number().int().min(1, "Limite mínimo é 1.").max(5, "Limite máximo é 5."),
+    z
+      .number()
+      .int("Informe um número inteiro.")
+      .min(1, "Limite mínimo é 1.")
+      .max(5, "Limite máximo é 5."),
     z.null(),
   ]),
   promover_suplente_antes_prazo: z.boolean().optional(),
@@ -840,6 +874,16 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
 
   const convidadosAtivo =
     typeof obj.convidados_ativo === "boolean" ? obj.convidados_ativo : true;
+
+  let convidadosLimiteTotal: number | null = 5;
+  if (
+    typeof obj.convidados_limite_total === "number" &&
+    Number.isInteger(obj.convidados_limite_total) &&
+    obj.convidados_limite_total >= 1 &&
+    obj.convidados_limite_total <= 30
+  ) {
+    convidadosLimiteTotal = obj.convidados_limite_total;
+  }
 
   let convidadosLimite: number | null = null;
   if (
@@ -1043,6 +1087,7 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
     mp_cartao_ativo: mpCartaoAtivo,
     mp_taxa_modo: mpTaxaModo,
     convidados_ativo: convidadosAtivo,
+    convidados_limite_total: convidadosLimiteTotal,
     convidados_limite_por_membro: convidadosLimite,
     whatsapp_bot_ativo: Boolean(obj.whatsapp_bot_ativo),
     whatsapp_comandos_ativos:

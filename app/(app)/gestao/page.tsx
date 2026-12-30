@@ -26,6 +26,7 @@ const MAPA_CHAVE_ABA: Record<
   | "financeiro"
   | "presenca"
   | "sorteio"
+  | "plano"
 > = {
   "/gestao/pendentes": "pend.gerenciar",
   "/gestao/sorteio": "sorteio",
@@ -34,6 +35,7 @@ const MAPA_CHAVE_ABA: Record<
   "/gestao/presenca": "presenca",
   "/gestao/financeiro": "financeiro",
   "/gestao/logs": "tela.logs",
+  "/gestao/plano": "plano",
 };
 
 export default function GestaoHubPage() {
@@ -63,6 +65,14 @@ export default function GestaoHubPage() {
     if (chave === "financeiro") return temAcessoTelaFinanceiro(ctx);
     if (chave === "presenca") return temAcessoTelaPresenca(ctx);
     if (chave === "sorteio") return temAcessoTelaSorteio(ctx);
+    if (chave === "plano") return ctx.isSuperadmin || ctx.papelAdm;
+    if (
+      chave === "tela.logs" &&
+      grupoAtivo.permissoesPlano &&
+      !grupoAtivo.permissoesPlano.permiteLogs
+    ) {
+      return false;
+    }
     return temPermissaoGestao(ctx, chave);
   });
 

@@ -505,13 +505,13 @@ export default function SuperadminGruposPage() {
                             Convite:
                           </strong>
                           <code className="min-w-0 truncate rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
-                            /cadastro/{g.codigo_convite}
+                            /convite/{g.codigo_convite}
                           </code>
                           <button
                             type="button"
                             onClick={() =>
                               copiarTexto(
-                                `${window.location.origin}/cadastro/${g.codigo_convite}`,
+                                `${window.location.origin}/convite/${g.codigo_convite}`,
                                 "Link de convite copiado!",
                                 `convite-${g.id}`,
                               )

@@ -29,12 +29,31 @@ export function gerarSenhaTemporaria(tamanho = 8): string {
 
 const ALFABETO_CONVITE = "abcdefghjkmnpqrstuvwxyz23456789";
 
-/** Gera um código de convite curto e único para URL. */
-export function gerarCodigoConvite(tamanho = 10): string {
+export function slugificarNomeGrupo(nome: string): string {
+  return nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32)
+    .replace(/-+$/g, "");
+}
+
+/**
+ * Gera código de convite amigável para URL (`/convite/<slug>-<sufixo>`).
+ * Quando o nome do grupo não é informado, gera código aleatório de 10 chars.
+ */
+export function gerarCodigoConvite(
+  nomeGrupo?: string,
+  tamanhoSufixo = 4,
+): string {
+  const tamanho = nomeGrupo ? tamanhoSufixo : 10;
   const bytes = randomBytes(tamanho);
-  let out = "";
+  let sufixo = "";
   for (let i = 0; i < tamanho; i++) {
-    out += ALFABETO_CONVITE[bytes[i] % ALFABETO_CONVITE.length];
+    sufixo += ALFABETO_CONVITE[bytes[i] % ALFABETO_CONVITE.length];
   }
-  return out;
+  const slug = nomeGrupo ? slugificarNomeGrupo(nomeGrupo) : "";
+  return slug ? `${slug}-${sufixo}` : sufixo;
 }

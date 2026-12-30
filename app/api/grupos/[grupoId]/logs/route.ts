@@ -6,6 +6,10 @@ import {
 } from "@/src/domain/logs";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 
 const ACOES_SISTEMA_SQL_LIST = `(${Array.from(ACOES_SISTEMA_OU_SUPERADMIN)
   .map((a) => `"${a}"`)
@@ -25,6 +29,13 @@ export async function GET(
 
   const auth = await exigirPermissaoAcao(grupoId, "tela.logs");
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
+  if (ctxPlano && !ctxPlano.permissoes.permiteLogs) {
+    return respostaPlanoRestrito(
+      "Logs de auditoria estão disponíveis no plano PRO.",
+    );
+  }
 
   const url = new URL(request.url);
   const acao = (url.searchParams.get("acao") ?? "").trim();

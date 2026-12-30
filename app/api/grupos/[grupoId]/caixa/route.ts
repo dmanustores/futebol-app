@@ -17,6 +17,10 @@ import {
 import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 
 /**
  * GET /api/grupos/[grupoId]/caixa?ano=2026&mes=12
@@ -35,6 +39,13 @@ export async function GET(
     "fin.caixa_excluir",
   ]);
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
+  if (ctxPlano && !ctxPlano.permissoes.permiteCaixaMensal) {
+    return respostaPlanoRestrito(
+      "O Caixa Mensal está disponível no plano PRO.",
+    );
+  }
 
   const db = getDb();
   const { data: grupo } = await db
@@ -235,6 +246,13 @@ export async function POST(
 
   const auth = await exigirPermissaoAcao(grupoId, "fin.caixa");
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
+  if (ctxPlano && !ctxPlano.permissoes.permiteCaixaMensal) {
+    return respostaPlanoRestrito(
+      "O Caixa Mensal está disponível no plano PRO.",
+    );
+  }
 
   let body: unknown;
   try {

@@ -11,8 +11,18 @@ export async function POST(
   const auth = await exigirPermissaoAcao(grupoId, "cfg.grupo");
   if (!auth.ok) return auth.resposta;
 
-  const novoCodigo = gerarCodigoConvite();
-  const { data: grupo, error } = await getDb()
+  const db = getDb();
+  const { data: grupoAtual, error: erroBusca } = await db
+    .from("grupos")
+    .select("id, nome")
+    .eq("id", grupoId)
+    .maybeSingle();
+
+  if (erroBusca) return jsonErro("falha_banco", 500);
+  if (!grupoAtual) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
+
+  const novoCodigo = gerarCodigoConvite(grupoAtual.nome);
+  const { data: grupo, error } = await db
     .from("grupos")
     .update({ codigo_convite: novoCodigo })
     .eq("id", grupoId)

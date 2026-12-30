@@ -1,0 +1,28 @@
+import { Suspense } from "react";
+import { AppLoader } from "@/src/components/AppLoader";
+import { CadastroForm } from "@/src/components/CadastroForm";
+
+async function ConviteConteudo({
+  params,
+}: {
+  params: Promise<{ codigoConvite: string }>;
+}) {
+  const { codigoConvite } = await params;
+  return <CadastroForm codigoConvite={codigoConvite} />;
+}
+
+export default function ConvitePage({
+  params,
+}: {
+  params: Promise<{ codigoConvite: string }>;
+}) {
+  return (
+    <main className="flex flex-1 items-center justify-center bg-gradient-to-b from-[#021849] via-[#06204f] to-[#0a2a6b] px-4 py-10">
+      <div className="w-full max-w-md rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xl sm:p-7">
+        <Suspense fallback={<AppLoader mensagem="Carregando convite..." />}>
+          <ConviteConteudo params={params} />
+        </Suspense>
+      </div>
+    </main>
+  );
+}

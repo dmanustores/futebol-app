@@ -19,6 +19,7 @@ const envSchema = z.object({
   MP_CLIENT_ID: z.string().optional(),
   MP_CLIENT_SECRET: z.string().optional(),
   MP_WEBHOOK_SECRET: z.string().optional(),
+  MP_PLATFORM_ACCESS_TOKEN: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   OPENROUTER_API_KEY: z.string().optional(),
   ALERTA_ERRO_WEBHOOK_URL: z.url().optional(),
@@ -54,6 +55,8 @@ export function getEnv(): Env {
     MP_CLIENT_ID: process.env.MP_CLIENT_ID?.trim() || undefined,
     MP_CLIENT_SECRET: process.env.MP_CLIENT_SECRET?.trim() || undefined,
     MP_WEBHOOK_SECRET: process.env.MP_WEBHOOK_SECRET?.trim() || undefined,
+    MP_PLATFORM_ACCESS_TOKEN:
+      process.env.MP_PLATFORM_ACCESS_TOKEN?.trim() || undefined,
     GROQ_API_KEY: process.env.GROQ_API_KEY?.trim() || undefined,
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY?.trim() || undefined,
     ALERTA_ERRO_WEBHOOK_URL:

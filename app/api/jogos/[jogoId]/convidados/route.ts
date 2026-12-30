@@ -94,6 +94,30 @@ export async function POST(
     );
   }
 
+  const limiteTotalConvidados = config.convidados_limite_total ?? 5;
+  if (limiteTotalConvidados !== null) {
+    const { count: qtdConvidadosAtivos, error: erroContagem } = await db
+      .from("inscricoes")
+      .select("id", { count: "exact", head: true })
+      .eq("jogo_id", jogoId)
+      .eq("eh_convidado", true)
+      .eq("situacao", "ativa");
+
+    if (erroContagem) {
+      return jsonErro("falha_banco", 500);
+    }
+
+    if ((qtdConvidadosAtivos ?? 0) >= limiteTotalConvidados) {
+      return jsonErro(
+        limiteTotalConvidados === 1
+          ? "Esta partida já atingiu o limite de 1 convidado."
+          : `Esta partida já atingiu o limite de ${limiteTotalConvidados} convidados.`,
+        409,
+        "limite_total_convidados_atingido",
+      );
+    }
+  }
+
   const { data: rpcData, error: erroRpc } = await db.rpc(
     "inscrever_convidado",
     {

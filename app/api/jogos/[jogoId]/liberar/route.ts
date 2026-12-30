@@ -2,6 +2,10 @@ import { getDb } from "@/src/server/db";
 import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { criarAvisoENotificar } from "@/src/server/notificacoes";
+import {
+  obterContextoPlanoGrupo,
+  respostaListaBloqueadaPlano,
+} from "@/src/server/planos";
 
 /**
  * POST /api/jogos/[jogoId]/liberar
@@ -25,6 +29,11 @@ export async function POST(
 
   const auth = await exigirPermissaoAcao(jogo.grupo_id, "lista.controle");
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(jogo.grupo_id);
+  if (ctxPlano?.situacao.listaBloqueada) {
+    return respostaListaBloqueadaPlano();
+  }
 
   if (jogo.status === "aberto") {
     return jsonOk({ ok: true, status: "aberto", jaEstavaAberto: true });

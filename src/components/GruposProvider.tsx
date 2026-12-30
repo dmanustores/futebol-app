@@ -7,6 +7,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type {
+  PermissoesPlanoGrupo,
+  SituacaoPlanoGrupo,
+} from "@/src/domain/planos";
 import type { GrupoConfigDados } from "@/src/schemas/grupos";
 
 export interface GrupoContextoItem {
@@ -21,6 +25,8 @@ export interface GrupoContextoItem {
   is_superadmin?: boolean;
   apelido?: string;
   posicao?: "linha" | "goleiro";
+  situacaoPlano?: SituacaoPlanoGrupo;
+  permissoesPlano?: PermissoesPlanoGrupo;
 }
 
 interface GruposContextValue {

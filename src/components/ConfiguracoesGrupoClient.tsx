@@ -150,6 +150,9 @@ export function ConfiguracoesGrupoClient() {
   const [podeConfigurarConvidados, setPodeConfigurarConvidados] =
     useState(false);
   const [convidadosAtivo, setConvidadosAtivo] = useState(true);
+  const [convidadosLimiteTotal, setConvidadosLimiteTotal] = useState<
+    number | null
+  >(5);
   const [convidadosLimite, setConvidadosLimite] = useState<number | null>(null);
   const [promoverSuplenteAntesPrazo, setPromoverSuplenteAntesPrazo] =
     useState(false);
@@ -338,6 +341,12 @@ export function ConfiguracoesGrupoClient() {
             ? g.config.convidados_ativo
             : true,
         );
+        setConvidadosLimiteTotal(
+          typeof g.config?.convidados_limite_total === "number" &&
+            g.config.convidados_limite_total >= 1
+            ? g.config.convidados_limite_total
+            : 5,
+        );
         setConvidadosLimite(
           typeof g.config?.convidados_limite_por_membro === "number"
             ? g.config.convidados_limite_por_membro
@@ -502,6 +511,7 @@ export function ConfiguracoesGrupoClient() {
           confirmar_zerar_sorteio: confirmarZerarSorteio,
           ...(acaoHorarioJogo ? { acao_horario_jogo: acaoHorarioJogo } : {}),
           convidados_ativo: convidadosAtivo,
+          convidados_limite_total: convidadosLimiteTotal ?? 5,
           convidados_limite_por_membro: convidadosLimite,
           promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,
           credito_cancelamento_ativo: creditoCancelamentoAtivo,
@@ -630,6 +640,7 @@ export function ConfiguracoesGrupoClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           convidados_ativo: convidadosAtivo,
+          convidados_limite_total: convidadosLimiteTotal ?? 5,
           convidados_limite_por_membro: convidadosLimite,
           promover_suplente_antes_prazo: promoverSuplenteAntesPrazo,
           credito_cancelamento_ativo: creditoCancelamentoAtivo,
@@ -1048,24 +1059,82 @@ export function ConfiguracoesGrupoClient() {
                                         />
                                       </label>
 
-                                      <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
-                                        <span className="font-semibold text-[#1a1a2e]">
+                                      <div className="flex items-center justify-between gap-2 py-2.5">
+                                        <label
+                                          htmlFor="config-permitir-convidados"
+                                          className="cursor-pointer font-semibold text-[#1a1a2e]"
+                                        >
                                           Permitir convidados
-                                        </span>
-                                        <input
-                                          type="checkbox"
-                                          checked={convidadosAtivo}
-                                          disabled={
-                                            !podeConfigurarConvidados ||
-                                            salvando ||
-                                            salvandoConvidados
-                                          }
-                                          onChange={(e) =>
-                                            setConvidadosAtivo(e.target.checked)
-                                          }
-                                          className="h-4 w-4 shrink-0 accent-[#0066e6]"
-                                        />
-                                      </label>
+                                        </label>
+                                        <div className="flex shrink-0 items-center gap-2.5">
+                                          {convidadosAtivo && (
+                                            <div className="flex items-center gap-1.5">
+                                              <span className="text-[11px] font-medium text-[#5a6270]">
+                                                Máx.
+                                              </span>
+                                              <input
+                                                id="config-limite-convidados-total"
+                                                type="number"
+                                                inputMode="numeric"
+                                                aria-label="Limite de convidados no jogo"
+                                                min={1}
+                                                max={30}
+                                                value={
+                                                  convidadosLimiteTotal === null
+                                                    ? ""
+                                                    : String(convidadosLimiteTotal)
+                                                }
+                                                disabled={
+                                                  !podeConfigurarConvidados ||
+                                                  salvando ||
+                                                  salvandoConvidados
+                                                }
+                                                onChange={(e) => {
+                                                  const raw = e.target.value;
+                                                  if (raw.trim() === "") {
+                                                    setConvidadosLimiteTotal(null);
+                                                    return;
+                                                  }
+                                                  const parsed = Number(raw);
+                                                  if (Number.isFinite(parsed)) {
+                                                    setConvidadosLimiteTotal(
+                                                      Math.max(
+                                                        1,
+                                                        Math.min(
+                                                          30,
+                                                          Math.trunc(parsed),
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }
+                                                }}
+                                                onBlur={() => {
+                                                  if (
+                                                    convidadosLimiteTotal === null
+                                                  ) {
+                                                    setConvidadosLimiteTotal(5);
+                                                  }
+                                                }}
+                                                className="h-9 w-14 rounded-lg border border-[#cbd5e1] bg-white px-2 py-1 text-center text-xs font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                                              />
+                                            </div>
+                                          )}
+                                          <input
+                                            id="config-permitir-convidados"
+                                            type="checkbox"
+                                            checked={convidadosAtivo}
+                                            disabled={
+                                              !podeConfigurarConvidados ||
+                                              salvando ||
+                                              salvandoConvidados
+                                            }
+                                            onChange={(e) =>
+                                              setConvidadosAtivo(e.target.checked)
+                                            }
+                                            className="h-4 w-4 shrink-0 cursor-pointer accent-[#0066e6]"
+                                          />
+                                        </div>
+                                      </div>
 
                                       {convidadosAtivo && (
                                         <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">

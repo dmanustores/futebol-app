@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   CreditCard,
+  Crown,
   FileText,
   Settings,
   Shield,
@@ -56,7 +57,8 @@ export type GestaoIconKey =
   | "financeiro"
   | "presenca"
   | "logs"
-  | "configuracoes";
+  | "configuracoes"
+  | "plano";
 
 export const ABAS_GESTAO: Array<{
   href: string;
@@ -106,6 +108,12 @@ export const ABAS_GESTAO: Array<{
     descricao: "Auditoria do grupo",
     icon: "logs",
   },
+  {
+    href: "/gestao/plano",
+    label: "Plano do Racha",
+    descricao: "Assinatura Basic / PRO",
+    icon: "plano",
+  },
 ];
 
 export function GestaoIcon({
@@ -130,6 +138,8 @@ export function GestaoIcon({
       return <FileText className={className} strokeWidth={ICON_STROKE} aria-hidden="true" />;
     case "configuracoes":
       return <Settings className={className} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+    case "plano":
+      return <Crown className={className} strokeWidth={ICON_STROKE} aria-hidden="true" />;
   }
 }
 

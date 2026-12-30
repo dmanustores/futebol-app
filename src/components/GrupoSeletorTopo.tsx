@@ -93,7 +93,7 @@ export function useSelecaoGrupoSincronizada(
   return [grupoId, selecionarGrupo];
 }
 
-function salvarGrupoAtivo(id: string) {
+export function salvarGrupoAtivo(id: string) {
   try {
     window.localStorage.setItem(STORAGE_KEY, id);
   } catch {

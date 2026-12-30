@@ -5,6 +5,10 @@ import { calcularClassificacaoDia, type TimeLetra } from "@/src/domain/partidas"
 import { calcularLimitesListaGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirVisibilidadeJogador, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 
 /**
  * GET /api/grupos/[grupoId]/historico
@@ -22,6 +26,13 @@ export async function GET(
 
   const auth = await exigirVisibilidadeJogador(grupoId, "jog.historico");
   if (!auth.ok) return auth.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
+  if (ctxPlano && !ctxPlano.permissoes.permiteHistoricoPartidas) {
+    return respostaPlanoRestrito(
+      "O Histórico de partidas está disponível no plano PRO.",
+    );
+  }
 
   const db = getDb();
 

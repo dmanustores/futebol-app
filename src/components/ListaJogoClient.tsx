@@ -16,6 +16,7 @@ import { useGrupos } from "@/src/components/GruposProvider";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
 import { PageContainer } from "@/src/components/PageContainer";
+import { PlanoAvisoBanner } from "@/src/components/PlanoAvisoBanner";
 import {
   IconeStatusPagamento,
   StatusPagamentoBadge,
@@ -122,6 +123,7 @@ interface JogoAtualResponse {
   };
   convidadosInfo?: {
     ativo: boolean;
+    limiteTotal?: number | null;
     limitePorMembro: number | null;
     meusConvidadosNoJogo: number;
     podeCancelarConvidado: boolean;
@@ -255,6 +257,9 @@ export function ListaJogoClient() {
   const [localCustomNome, setLocalCustomNome] = useState("");
   const [localCustomUrl, setLocalCustomUrl] = useState("");
   const [regraConvidadosAtivo, setRegraConvidadosAtivo] = useState(true);
+  const [regraConvidadosLimiteTotal, setRegraConvidadosLimiteTotal] = useState<
+    number | null
+  >(5);
   const [regraConvidadosLimite, setRegraConvidadosLimite] = useState<
     number | null
   >(null);
@@ -1047,6 +1052,7 @@ export function ListaJogoClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           convidados_ativo: regraConvidadosAtivo,
+          convidados_limite_total: regraConvidadosLimiteTotal ?? 5,
           convidados_limite_por_membro: regraConvidadosLimite,
           promover_suplente_antes_prazo: regraPromoverSuplenteAntesPrazo,
           quantidade_times: regraQuantidadeTimes,
@@ -1266,7 +1272,7 @@ export function ListaJogoClient() {
   async function copiarLinkConviteGrupo() {
     const codigo = dadosJogo?.grupo.codigo_convite;
     if (!codigo) return;
-    const url = `${window.location.origin}/cadastro/${codigo}`;
+    const url = `${window.location.origin}/convite/${codigo}`;
     try {
       await navigator.clipboard.writeText(url);
       setToastTipo("sucesso");
@@ -1344,6 +1350,7 @@ export function ListaJogoClient() {
   return (
     <PageContainer variante="padrao" className="space-y-5">
       <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
+      {grupoId && <PlanoAvisoBanner grupoId={grupoId} />}
       <ConfirmDialog
         aberto={
           confirmacaoPendente !== null &&
@@ -2813,6 +2820,9 @@ export function ListaJogoClient() {
                       setRegraConvidadosAtivo(
                         dadosJogo.convidadosInfo?.ativo ?? true,
                       );
+                      setRegraConvidadosLimiteTotal(
+                        dadosJogo.convidadosInfo?.limiteTotal ?? 5,
+                      );
                       setRegraConvidadosLimite(
                         dadosJogo.convidadosInfo?.limitePorMembro ?? null,
                       );
@@ -2988,19 +2998,64 @@ export function ListaJogoClient() {
                       />
                     </label>
 
-                    <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
-                      <span className="font-semibold text-[#1a1a2e]">
+                    <div className="flex items-center justify-between gap-2 py-2.5">
+                      <label
+                        htmlFor="lista-permitir-convidados"
+                        className="cursor-pointer font-semibold text-[#1a1a2e]"
+                      >
                         Permitir convidados
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={regraConvidadosAtivo}
-                        onChange={(e) =>
-                          setRegraConvidadosAtivo(e.target.checked)
-                        }
-                        className="h-4 w-4 shrink-0 accent-[#0066e6]"
-                      />
-                    </label>
+                      </label>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        {regraConvidadosAtivo && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-medium text-[#5a6270]">
+                              Máx.
+                            </span>
+                            <input
+                              id="lista-limite-convidados-total"
+                              type="number"
+                              inputMode="numeric"
+                              aria-label="Limite de convidados no jogo"
+                              min={1}
+                              max={30}
+                              value={
+                                regraConvidadosLimiteTotal === null
+                                  ? ""
+                                  : String(regraConvidadosLimiteTotal)
+                              }
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw.trim() === "") {
+                                  setRegraConvidadosLimiteTotal(null);
+                                  return;
+                                }
+                                const parsed = Number(raw);
+                                if (Number.isFinite(parsed)) {
+                                  setRegraConvidadosLimiteTotal(
+                                    Math.max(1, Math.min(30, Math.trunc(parsed))),
+                                  );
+                                }
+                              }}
+                              onBlur={() => {
+                                if (regraConvidadosLimiteTotal === null) {
+                                  setRegraConvidadosLimiteTotal(5);
+                                }
+                              }}
+                              className="h-9 w-14 rounded-lg border border-[#cbd5e1] bg-white px-2 py-1 text-center text-xs font-bold text-[#1a1a2e] outline-none focus:border-[#0066e6]"
+                            />
+                          </div>
+                        )}
+                        <input
+                          id="lista-permitir-convidados"
+                          type="checkbox"
+                          checked={regraConvidadosAtivo}
+                          onChange={(e) =>
+                            setRegraConvidadosAtivo(e.target.checked)
+                          }
+                          className="h-4 w-4 shrink-0 cursor-pointer accent-[#0066e6]"
+                        />
+                      </div>
+                    </div>
 
                     {regraConvidadosAtivo && (
                       <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">

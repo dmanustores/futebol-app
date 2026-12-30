@@ -9,6 +9,10 @@ import {
   verificarPermissaoAcaoMembro,
 } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 import { exigirNenhumaPartidaIniciada } from "@/src/server/sorteio";
 
 /**
@@ -50,6 +54,13 @@ export async function POST(
   );
   if (!auth.ok) return auth.resposta;
   if (!travaPartida.ok) return travaPartida.resposta;
+
+  const ctxPlano = await obterContextoPlanoGrupo(jogo.grupo_id);
+  if (ctxPlano && ctxPlano.permissoes.maxSorteiosAutomaticos <= 2) {
+    return respostaPlanoRestrito(
+      "No plano Basic o limite é de 2 sorteios automáticos por jogo. Faça upgrade para o PRO para liberar sorteios extras.",
+    );
+  }
 
   if (jogo.sorteios_auto_extras_liberados) {
     return jsonOk({

@@ -12,6 +12,7 @@ import {
 } from "@/src/schemas/grupos";
 import { executarEmBackground } from "@/src/server/background";
 import { getDb } from "@/src/server/db";
+import { verificarNomeGrupoDisponivel } from "@/src/server/grupos-nome";
 import {
   exigirPermissaoGrupo,
   jsonErro,
@@ -22,6 +23,10 @@ import {
 import { ehModoJogadorSimulado } from "@/src/server/auth/sessao";
 import { temPermissaoGestao } from "@/src/domain/permissoes";
 import { registrarLog } from "@/src/server/logs";
+import {
+  obterContextoPlanoGrupo,
+  respostaPlanoRestrito,
+} from "@/src/server/planos";
 import { verificarERecalcularListaGrupo } from "@/src/server/recalcular-lista";
 import { botWhatsappEstaConfigurado } from "@/src/server/whatsapp-bot";
 
@@ -213,9 +218,14 @@ export async function PATCH(
   if (!atual) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
 
   const configAntes = extrairConfigGrupo(atual.config);
+  const ctxPlano = await obterContextoPlanoGrupo(grupoId);
   const planoAtual = configAntes.plano ?? "pro";
-  const permiteBot = planoPermiteBotWhatsapp(planoAtual);
-  const permiteEditarFrases = planoPermiteEditarMensagensBot(planoAtual);
+  const permiteBot = ctxPlano
+    ? ctxPlano.permissoes.permiteBotWhatsapp
+    : planoPermiteBotWhatsapp(planoAtual);
+  const permiteEditarFrases = ctxPlano
+    ? ctxPlano.permissoes.permiteEditarMensagensBot
+    : planoPermiteEditarMensagensBot(planoAtual);
 
   const configAtualBruta =
     atual.config &&
@@ -259,6 +269,7 @@ export async function PATCH(
     mp_cartao_ativo,
     mp_taxa_modo,
     convidados_ativo,
+    convidados_limite_total,
     convidados_limite_por_membro,
     whatsapp_bot_ativo,
     whatsapp_comandos_ativos,
@@ -271,11 +282,48 @@ export async function PATCH(
   } = parsed.data;
 
   if (podeBot && !permiteBot && whatsapp_bot_ativo) {
-    return jsonErro(
-      "O Bot de WhatsApp está disponível a partir do plano Basic.",
-      403,
+    return respostaPlanoRestrito(
+      "O Bot de WhatsApp está disponível no plano PRO.",
       "plano_sem_bot",
     );
+  }
+
+  if (ctxPlano) {
+    if (podeLista && quantidade_times > ctxPlano.permissoes.maxTimes) {
+      return respostaPlanoRestrito(
+        `No plano Basic o limite é de até ${ctxPlano.permissoes.maxTimes} times por rodada. Faça upgrade para o PRO para usar 4 times.`,
+      );
+    }
+
+    if (podeLista && !ctxPlano.permissoes.podeAlterarLimiteConvidados) {
+      const limiteAtual = configAntes.convidados_limite_total ?? 5;
+      if (
+        convidados_limite_total !== limiteAtual &&
+        (convidados_limite_total === null ||
+          convidados_limite_total >
+            (ctxPlano.permissoes.maxConvidadosPorJogo ?? 5))
+      ) {
+        return respostaPlanoRestrito(
+          `No plano Basic o limite de convidados é fixo em até ${ctxPlano.permissoes.maxConvidadosPorJogo ?? 5} por jogo.`,
+        );
+      }
+    }
+
+    if (podeDados && !ctxPlano.permissoes.permiteMensalistas && mensalidade_ativa) {
+      return respostaPlanoRestrito(
+        "Mensalistas estão disponíveis no plano PRO.",
+      );
+    }
+
+    if (
+      podeDados &&
+      !ctxPlano.permissoes.permiteMercadoPago &&
+      (mp_pix_ativo || mp_cartao_ativo)
+    ) {
+      return respostaPlanoRestrito(
+        "Pix Automático (Mercado Pago) está disponível no plano PRO.",
+      );
+    }
   }
 
   let latFinal = podeDados ? local_lat : configAntes.local_lat;
@@ -289,6 +337,23 @@ export async function PATCH(
   }
 
   const nomeEfetivo = podeDados ? nome : atual.nome;
+  if (podeDados) {
+    try {
+      const { disponivel, nomeExistente } = await verificarNomeGrupoDisponivel(
+        nomeEfetivo,
+        grupoId,
+      );
+      if (!disponivel) {
+        return jsonErro(
+          `Já existe um grupo com o nome "${nomeExistente ?? nomeEfetivo}". Escolha um nome diferente.`,
+          409,
+          "nome_grupo_duplicado",
+        );
+      }
+    } catch {
+      return jsonErro("falha_banco", 500);
+    }
+  }
   const diaJogoEfetivo = podeDados
     ? typeof dia_jogo === "number"
       ? dia_jogo
@@ -356,6 +421,7 @@ export async function PATCH(
           promover_suplente_antes_prazo,
           credito_cancelamento_ativo,
           convidados_ativo,
+          convidados_limite_total,
           convidados_limite_por_membro,
         }
       : podeDados

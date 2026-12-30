@@ -211,22 +211,58 @@ export default function TermosPage() {
             </p>
           </section>
 
-          <section className="space-y-1.5 text-sm leading-relaxed text-[#c5d5e9]">
+          <section className="space-y-2 text-sm leading-relaxed text-[#c5d5e9]">
             <h2 className="font-bold text-white">
-              10. Planos, Assinaturas, Cancelamento e Reembolso (CDC)
+              10. Planos, Assinaturas, Pagamento, Cancelamento e Reembolso (CDC)
             </h2>
             <p>
-              O aplicativo oferece o plano gratuito (<strong>Free</strong>) e
-              planos com recursos avançados (<strong>Basic</strong> e{" "}
-              <strong>Pro</strong>, como Bot WhatsApp, frases personalizadas e
-              Gol por voz). Sempre que houver contratação de plano pago, o valor,
-              a periodicidade, os recursos incluídos e a forma de cobrança serão
-              informados previamente de forma clara antes da confirmação. O
-              assinante poderá cancelar a renovação a qualquer momento sem multa
-              e exercer o direito de arrependimento com reembolso integral em até{" "}
-              <strong>7 (sete) dias corridos</strong> após a contratação
-              inicial (Art. 49 do Código de Defesa do Consumidor) pelo canal de
-              atendimento{" "}
+              A assinatura do Peneira FC é vinculada ao{" "}
+              <strong className="text-white">grupo (racha)</strong> — e não ao
+              CPF individual de cada jogador —, sendo contratada pelo
+              administrador (ADM) responsável. Novos grupos contam com{" "}
+              <strong className="text-white">
+                15 (quinze) dias corridos de Trial gratuito
+              </strong>{" "}
+              com acesso aos recursos do plano <strong>PRO</strong>, sem
+              cobrança automática ao término do período experimental.
+            </p>
+            <p>
+              Após o Trial, o grupo pode optar por um dos planos mensais
+              pré-pagos (ciclo de <strong className="text-white">30 dias corridos</strong>{" "}
+              a partir da confirmação do pagamento via Pix pelo Mercado Pago):{" "}
+              <strong className="text-white">Basic (R$ 19,90/mês)</strong>,
+              voltado à organização essencial da pelada (listas ilimitadas, até
+              5 convidados, até 3 times, 2 sorteios automáticos com ajuste
+              manual, financeiro com validação local, placar ao vivo do dia e 1
+              ADM), ou{" "}
+              <strong className="text-white">PRO (R$ 39,90/mês)</strong>, que
+              agrega todos os recursos da plataforma (4 times, sorteio e
+              montagem manual completos, Caixa Mensal, Mensalistas, Pix
+              Automático via Mercado Pago, validação de comprovantes por IA,
+              Bot WhatsApp com modo boleiro e frases personalizadas, Gol por
+              voz, Histórico, Ranking, Carta do Jogador, múltiplos ADMs e Logs).
+            </p>
+            <p>
+              <strong className="text-white">Vencimento e carência:</strong>{" "}
+              após o vencimento do Trial ou do ciclo pago, o grupo conta com{" "}
+              <strong className="text-white">
+                3 (três) dias corridos de tolerância
+              </strong>{" "}
+              com aviso no aplicativo. Após esse prazo sem renovação, a
+              abertura e as inscrições em novas listas ficam bloqueadas até a
+              regularização do pagamento, permanecendo todos os dados e
+              históricos preservados conforme estes Termos.
+            </p>
+            <p>
+              <strong className="text-white">
+                Cancelamento, arrependimento e troca de plano:
+              </strong>{" "}
+              não há fidelidade nem multa de cancelamento. O contratante pode
+              exercer o direito de arrependimento com{" "}
+              <strong className="text-white">reembolso integral</strong> em até{" "}
+              <strong className="text-white">7 (sete) dias corridos</strong> a
+              contar do pagamento da contratação inicial (Art. 49 do Código de
+              Defesa do Consumidor) pelo canal oficial de atendimento{" "}
               <a
                 href={CANAL_PRIVACIDADE_WHATSAPP_URL}
                 target="_blank"
@@ -235,7 +271,13 @@ export default function TermosPage() {
               >
                 {CANAL_PRIVACIDADE_TELEFONE}
               </a>
-              .
+              . Após 7 dias, o cancelamento interrompe apenas a renovação futura,
+              mantendo o plano ativo até o término dos 30 dias já pagos, sem
+              reembolso proporcional de dias não utilizados. Em caso de{" "}
+              <em>upgrade</em> (Basic → PRO), a liberação ocorre após a
+              confirmação do pagamento; em caso de <em>downgrade</em> (PRO →
+              Basic), os dados históricos permanecem salvos no sistema, ficando
+              restritos apenas à visualização/uso do plano contratado.
             </p>
           </section>
 
