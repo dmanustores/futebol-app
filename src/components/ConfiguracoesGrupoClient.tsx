@@ -871,7 +871,7 @@ export function ConfiguracoesGrupoClient() {
               <div className="space-y-4">
                 {(() => {
                   const setupGrupo = avaliarPendenciasSetupGrupo(
-                    form,
+                    { ...form, whatsapp_bot_ativo: whatsappBotAtivo },
                     planoGrupo,
                   );
                   if (setupGrupo.completo) return null;
