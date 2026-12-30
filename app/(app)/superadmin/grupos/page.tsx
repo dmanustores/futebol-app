@@ -28,9 +28,8 @@ interface GrupoResumo {
 }
 
 const OPCOES_PLANO: { valor: PlanoGrupo; label: string }[] = [
-  { valor: "free", label: "Plano Free" },
   { valor: "basic", label: "Plano Basic" },
-  { valor: "pro", label: "Plano Pro" },
+  { valor: "pro", label: "Plano PRO" },
 ];
 
 function PlanoSelect({

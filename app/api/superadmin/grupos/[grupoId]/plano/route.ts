@@ -5,7 +5,7 @@ import { exigirSuperadmin, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 
 const alterarPlanoSchema = z.object({
-  plano: z.enum(["free", "basic", "pro"]),
+  plano: z.enum(["basic", "pro"]),
 });
 
 /** PATCH /api/superadmin/grupos/[grupoId]/plano: altera o plano do grupo (somente superadmin). */
@@ -27,7 +27,7 @@ export async function PATCH(
 
   const parsed = alterarPlanoSchema.safeParse(body);
   if (!parsed.success) {
-    return jsonErro("Plano inválido. Use free, basic ou pro.", 400, "validacao");
+    return jsonErro("Plano inválido. Use basic ou pro.", 400, "validacao");
   }
 
   const db = getDb();

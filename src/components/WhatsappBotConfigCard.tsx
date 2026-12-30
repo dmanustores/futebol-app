@@ -264,16 +264,16 @@ export function WhatsappBotConfigCard({
               Envio automático no grupo do WhatsApp e comandos (!lista, !times, !pix, !local).
             </p>
           </div>
-          <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-bold text-zinc-700">
-            Plano Free
+          <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-bold text-zinc-700 dark:bg-[#071633] dark:text-[#c5d5e9]">
+            Plano {PLANOS_LABEL[plano]}
           </span>
         </div>
-        <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] p-3.5 text-xs text-[#1a1a2e]">
-          <p className="font-bold text-[#0066e6]">
-            Recurso disponível a partir do Plano Basic
+        <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] p-3.5 text-xs text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#e2e8f0]">
+          <p className="font-bold text-[#0066e6] dark:text-[#38c6ff]">
+            Recurso exclusivo do Plano PRO
           </p>
-          <p className="mt-1 text-[#475569]">
-            No plano <strong>Free</strong> o grupo usa mural interno, notificações Push e compartilhamento manual no WhatsApp. No <strong>Basic</strong> o bot envia mensagens padrão automaticamente; e no <strong>Pro</strong> libera o modo <strong>Boleiro Aleatório</strong> com personalização livre das frases.
+          <p className="mt-1 text-[#475569] dark:text-[#9fb3d1]">
+            No plano <strong>Basic</strong> o grupo utiliza mural interno, notificações Push e compartilhamento manual no WhatsApp. No plano <strong>PRO</strong> libera o Bot de WhatsApp automático, modo <strong>Boleiro Aleatório</strong> e personalização livre das frases.
           </p>
         </div>
       </section>
