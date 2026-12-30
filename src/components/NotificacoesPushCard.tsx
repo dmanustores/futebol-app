@@ -1,7 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, CheckCircle2, Mic } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { Bell, CheckCircle2, Mic, X } from "lucide-react";
 import { NativeSwitch } from "@/src/components/NativeSwitch";
 import { Toast } from "@/src/components/Toast";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
@@ -12,6 +18,50 @@ const MAX_AVISOS_PUSH = 3;
 const STORAGE_CONTADOR_PUSH_KEY = "futebol_app_push_avisos_count_v1";
 const STORAGE_SESSAO_PUSH_KEY = "futebol_app_push_aviso_sessao_v1";
 const STORAGE_MICROFONE_KEY = "futebol_app_microfone_status_v1";
+const STORAGE_PUSH_CARD_DISMISS_DAY_KEY = "futebol_app_push_card_dismiss_day_v1";
+const EVENTO_PUSH_CARD_HOJE = "futebol_app_push_card_day_change";
+
+function obterDataLocalHoje(): string {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, "0");
+  const dia = String(agora.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+function assinarPushCardHoje(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(EVENTO_PUSH_CARD_HOJE, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(EVENTO_PUSH_CARD_HOJE, onChange);
+  };
+}
+
+function lerPushCardDispensadoHoje(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return (
+      window.localStorage.getItem(STORAGE_PUSH_CARD_DISMISS_DAY_KEY) ===
+      obterDataLocalHoje()
+    );
+  } catch {
+    return false;
+  }
+}
+
+function dispensarPushCardHoje() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      STORAGE_PUSH_CARD_DISMISS_DAY_KEY,
+      obterDataLocalHoje(),
+    );
+    window.dispatchEvent(new Event(EVENTO_PUSH_CARD_HOJE));
+  } catch {
+    // Ignora falha de storage em navegação privada restrita
+  }
+}
 
 type StatusMicrofone = "desconhecido" | "pendente" | "concedido" | "negado" | "indisponivel";
 
@@ -512,6 +562,11 @@ function classificarErroPush(err: unknown): {
 
 export function NotificacoesPushCard() {
   const { modalAberto: modalPendentesAberto } = usePendentesNotificacao();
+  const cardDispensadoHoje = useSyncExternalStore(
+    assinarPushCardHoje,
+    lerPushCardDispensadoHoje,
+    () => true,
+  );
   const [ambiente, setAmbiente] = useState<AmbienteDetectado | null>(null);
   const [suportaPush, setSuportaPush] = useState(false);
   const [configurado, setConfigurado] = useState(false);
@@ -927,36 +982,59 @@ export function NotificacoesPushCard() {
         </div>
       )}
 
-      <section
-        className={`rounded-2xl border p-4 ${
-          !inscrito && suportaPush && configurado && !isIosNaoInstalado
-            ? "border-[#bfdbfe] bg-[#e8f4ff]"
-            : "border-[#e2e8f0] bg-white"
-        }`}
-      >
-      <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
+      {(!cardDispensadoHoje || inscrito) && (
+        <section
+          className={`rounded-2xl border p-4 ${
+            !inscrito && suportaPush && configurado && !isIosNaoInstalado
+              ? "border-[#bfdbfe] bg-[#e8f4ff]"
+              : "border-[#e2e8f0] bg-white"
+          }`}
+        >
+        <Toast mensagem={toastMsg} tipo={toastTipo} onFechar={fecharToast} />
 
-      {!configurado && !isIosNaoInstalado ? (
-        <p className="text-xs text-[#5a6270]">
-          Notificações push ainda não configuradas (chaves VAPID pendentes no
-          servidor).
-        </p>
-      ) : isIosNaoInstalado || !suportaPush ? (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a2e]">
-              <Bell size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0 text-[#0066e6]" aria-hidden="true" />
-              <span>
-                {isIosNaoInstalado
-                  ? "Ative os avisos no iPhone/iPad"
-                  : "Notificações neste navegador"}
-              </span>
+        {!configurado && !isIosNaoInstalado ? (
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs text-[#5a6270]">
+              Notificações push ainda não configuradas (chaves VAPID pendentes no
+              servidor).
             </p>
-            <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-semibold text-[#5a6270]">
-              {ambiente.dispositivo === "mobile" ? "Celular" : "Computador"} ·{" "}
-              {nomeSO(ambiente.so)} · {nomeNavegador(ambiente.navegador)}
-            </span>
+            <button
+              type="button"
+              onClick={dispensarPushCardHoje}
+              aria-label="Fechar aviso por hoje"
+              title="Fechar por hoje"
+              className="tap-target -mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+            >
+              <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+            </button>
           </div>
+        ) : isIosNaoInstalado || !suportaPush ? (
+          <div className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a2e]">
+                  <Bell size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} className="shrink-0 text-[#0066e6]" aria-hidden="true" />
+                  <span>
+                    {isIosNaoInstalado
+                      ? "Ative os avisos no iPhone/iPad"
+                      : "Notificações neste navegador"}
+                  </span>
+                </p>
+                <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-xs font-semibold text-[#5a6270]">
+                  {ambiente.dispositivo === "mobile" ? "Celular" : "Computador"} ·{" "}
+                  {nomeSO(ambiente.so)} · {nomeNavegador(ambiente.navegador)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={dispensarPushCardHoje}
+                aria-label="Fechar aviso por hoje"
+                title="Fechar por hoje"
+                className="tap-target -mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+              >
+                <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              </button>
+            </div>
           {guia && (
             <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs text-[#334155]">
               <p className="font-semibold text-[#1a1a2e]">{guia.resumo}</p>
@@ -1020,6 +1098,17 @@ export function NotificacoesPushCard() {
                   }
                 />
               </div>
+              {!inscrito && (
+                <button
+                  type="button"
+                  onClick={dispensarPushCardHoje}
+                  aria-label="Fechar aviso por hoje"
+                  title="Fechar por hoje"
+                  className="tap-target inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-black/5 hover:text-[#1a1a2e]"
+                >
+                  <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -1046,7 +1135,8 @@ export function NotificacoesPushCard() {
           )}
         </div>
       )}
-      </section>
+        </section>
+      )}
     </>
   );
 }
