@@ -19,6 +19,7 @@ import { useGestaoVoltarOverride } from "@/src/components/GestaoTabs";
 import { useSelecaoGrupoSincronizada } from "@/src/components/GrupoSeletorTopo";
 import { useGrupos } from "@/src/components/GruposProvider";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
+import { avaliarPendenciasSetupGrupo } from "@/src/domain/grupo-setup";
 import {
   sugerirAjusteHorariosGrupo,
   validarRegrasHorariosGrupo,
@@ -867,51 +868,92 @@ export function ConfiguracoesGrupoClient() {
                 </p>
               </section>
             ) : secaoEfetiva === null ? (
-              <section className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-                {cardsSecoes.map((card, idx) => {
-                  const expandirUltimaLinhaMobile =
-                    cardsSecoes.length % 2 === 1 &&
-                    idx === cardsSecoes.length - 1;
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => {
-                        setErro(null);
-                        setMensagem(null);
-                        setMsgConvidados(null);
-                        setErroConvidados(null);
-                        setSubsecaoBot(null);
-                        setAcordeaoSuplentesAberto(false);
-                        setSecaoAtiva(card.id);
-                      }}
-                      className={`group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98] ${
-                        expandirUltimaLinhaMobile
-                          ? "col-span-2 xl:col-span-1"
-                          : ""
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
-                          {renderIconeSecao(card.id)}
-                        </span>
-                        <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
-                          →
-                        </span>
-                      </div>
-
-                      <div className="min-w-0">
-                        <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
-                          {card.label}
-                        </p>
-                        <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
-                          {card.descricao}
-                        </p>
-                      </div>
-                    </button>
+              <div className="space-y-4">
+                {(() => {
+                  const setupGrupo = avaliarPendenciasSetupGrupo(
+                    form,
+                    planoGrupo,
                   );
-                })}
-              </section>
+                  if (setupGrupo.completo) return null;
+                  return (
+                    <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 dark:border-amber-500/80 dark:bg-[#2a1f07] dark:text-amber-100">
+                      <p className="text-sm font-extrabold">
+                        Primeiros passos do grupo (obrigatório para liberar a 1ª lista)
+                      </p>
+                      <p className="mt-0.5 text-xs">
+                        Preencha os itens abaixo para que a lista semanal possa ser aberta:
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {setupGrupo.pendencias.map((p) => (
+                          <button
+                            key={p.chave}
+                            type="button"
+                            onClick={() => setSecaoAtiva(p.secao)}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100 dark:border-amber-500/40 dark:bg-[#1a1304] dark:text-amber-100"
+                          >
+                            <span>• {p.label}</span>
+                            <span className="text-[#0066e6] dark:text-[#38c6ff]">
+                              Configurar →
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      {setupGrupo.sugestoesPlano.length > 0 && (
+                        <div className="mt-2.5 border-t border-amber-300/60 pt-2 text-[11px]">
+                          <span className="font-bold">Recursos do seu plano: </span>
+                          {setupGrupo.sugestoesPlano.map((s) => s.label).join(" · ")}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                <section className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+                  {cardsSecoes.map((card, idx) => {
+                    const expandirUltimaLinhaMobile =
+                      cardsSecoes.length % 2 === 1 &&
+                      idx === cardsSecoes.length - 1;
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() => {
+                          setErro(null);
+                          setMensagem(null);
+                          setMsgConvidados(null);
+                          setErroConvidados(null);
+                          setSubsecaoBot(null);
+                          setAcordeaoSuplentesAberto(false);
+                          setSecaoAtiva(card.id);
+                        }}
+                        className={`group relative flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 text-left transition hover:border-[#cbd5e1] active:scale-[0.98] ${
+                          expandirUltimaLinhaMobile
+                            ? "col-span-2 xl:col-span-1"
+                            : ""
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f4ff] text-[#0066e6]">
+                            {renderIconeSecao(card.id)}
+                          </span>
+                          <span className="text-xs font-bold text-[#475569] transition group-hover:translate-x-0.5 group-hover:text-[#0066e6]">
+                            →
+                          </span>
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="text-sm leading-snug font-extrabold text-[#1a1a2e]">
+                            {card.label}
+                          </p>
+                          <p className="mt-0.5 text-xs leading-snug text-[#5a6270]">
+                            {card.descricao}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </section>
+              </div>
             ) : (
               <>
                 {secaoEfetiva === "dados" && podeEditarDados && (

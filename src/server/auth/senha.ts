@@ -41,19 +41,23 @@ export function slugificarNomeGrupo(nome: string): string {
 }
 
 /**
- * Gera código de convite amigável para URL (`/convite/<slug>-<sufixo>`).
- * Quando o nome do grupo não é informado, gera código aleatório de 10 chars.
+ * Gera código de convite amigável para URL (`/convite/<slug>`).
+ * Por padrão usa apenas o slug do nome do grupo; quando `comSufixoAleatorio` for true
+ * (ex.: ao renovar manualmente o link), adiciona sufixo curto de 4 chars.
  */
 export function gerarCodigoConvite(
   nomeGrupo?: string,
-  tamanhoSufixo = 4,
+  comSufixoAleatorio = false,
 ): string {
-  const tamanho = nomeGrupo ? tamanhoSufixo : 10;
+  const slug = nomeGrupo ? slugificarNomeGrupo(nomeGrupo) : "";
+  if (slug && !comSufixoAleatorio) {
+    return slug;
+  }
+  const tamanho = slug ? 4 : 10;
   const bytes = randomBytes(tamanho);
   let sufixo = "";
   for (let i = 0; i < tamanho; i++) {
     sufixo += ALFABETO_CONVITE[bytes[i] % ALFABETO_CONVITE.length];
   }
-  const slug = nomeGrupo ? slugificarNomeGrupo(nomeGrupo) : "";
   return slug ? `${slug}-${sufixo}` : sufixo;
 }

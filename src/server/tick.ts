@@ -14,6 +14,7 @@ import {
   avaliarLembreteVagasAbertas,
   obterChavePeriodoLocal,
 } from "@/src/domain/lembrete-vagas";
+import { avaliarPendenciasSetupGrupo } from "@/src/domain/grupo-setup";
 import {
   calcularLimitesListaGrupo,
   extrairConfigGrupo,
@@ -207,11 +208,11 @@ export async function executarTickGrupo(
 
   const { data: grupo } = await db
     .from("grupos")
-    .select("id, nome, fuso, codigo_convite, config")
+    .select("id, nome, fuso, codigo_convite, config, bloqueado")
     .eq("id", grupoId)
     .maybeSingle();
 
-  if (!grupo) {
+  if (!grupo || grupo.bloqueado) {
     return {
       grupoId,
       jogoId: null,
@@ -316,7 +317,9 @@ export async function executarTickGrupo(
 
   if (jogo.status === "agendado" && rodada.deveEstarAberto) {
     const ctxPlano = await obterContextoPlanoGrupo(grupo.id);
-    if (ctxPlano?.situacao.listaBloqueada) {
+    const configGrupo = extrairConfigGrupo(grupo.config);
+    const setupGrupo = avaliarPendenciasSetupGrupo(configGrupo);
+    if (ctxPlano?.situacao.listaBloqueada || !setupGrupo.completo) {
       return {
         grupoId: grupo.id,
         jogoId: jogo.id,

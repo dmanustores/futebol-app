@@ -1,3 +1,5 @@
+import { avaliarPendenciasSetupGrupo } from "@/src/domain/grupo-setup";
+import { extrairConfigGrupo } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
 import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
@@ -33,6 +35,21 @@ export async function POST(
   const ctxPlano = await obterContextoPlanoGrupo(jogo.grupo_id);
   if (ctxPlano?.situacao.listaBloqueada) {
     return respostaListaBloqueadaPlano();
+  }
+
+  const { data: grupoRow } = await db
+    .from("grupos")
+    .select("config")
+    .eq("id", jogo.grupo_id)
+    .maybeSingle();
+  const configGrupo = extrairConfigGrupo(grupoRow?.config);
+  const setupGrupo = avaliarPendenciasSetupGrupo(configGrupo);
+  if (!setupGrupo.completo) {
+    return jsonErro(
+      `Complete as configurações obrigatórias do grupo antes de liberar a 1ª lista: ${setupGrupo.pendencias.map((p) => p.label).join("; ")}.`,
+      409,
+      "setup_incompleto",
+    );
   }
 
   if (jogo.status === "aberto") {

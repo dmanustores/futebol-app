@@ -12,7 +12,9 @@ export async function GET() {
   const [gruposRes, membrosRes] = await Promise.all([
     db
       .from("grupos")
-      .select("id, nome, codigo_convite, fuso, config, criado_em")
+      .select(
+        "id, nome, codigo_convite, fuso, config, criado_em, bloqueado, bloqueado_motivo",
+      )
       .order("criado_em", { ascending: false })
       .limit(200),
     db

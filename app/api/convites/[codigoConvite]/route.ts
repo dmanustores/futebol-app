@@ -33,7 +33,7 @@ export async function GET(
   const [{ data: grupo, error }, sessao] = await Promise.all([
     db
       .from("grupos")
-      .select("id, nome")
+      .select("id, nome, bloqueado")
       .eq("codigo_convite", codigoConvite)
       .maybeSingle(),
     obterSessao().catch(() => null),
@@ -44,6 +44,13 @@ export async function GET(
   }
   if (!grupo) {
     return jsonErro("convite_invalido", 404);
+  }
+  if (grupo.bloqueado) {
+    return jsonErro(
+      "Este grupo está temporariamente bloqueado.",
+      403,
+      "grupo_bloqueado",
+    );
   }
 
   let usuarioLogado: {

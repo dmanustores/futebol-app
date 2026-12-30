@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Copy } from "lucide-react";
+import { Check, ChevronDown, Copy, Lock, Trash2, Unlock } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
-import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import {
   PLANOS_LABEL,
   type PlanoGrupo,
@@ -13,11 +14,6 @@ import {
   formatarDiaSemana,
   type GrupoConfigDados,
 } from "@/src/schemas/grupos";
-import {
-  GRUPO_FORM_INICIAL,
-  GrupoDadosFields,
-  type GrupoFormValores,
-} from "@/src/components/GrupoDadosFields";
 
 interface GrupoResumo {
   id: string;
@@ -27,6 +23,8 @@ interface GrupoResumo {
   config: GrupoConfigDados;
   ativos: number;
   pendentes: number;
+  bloqueado?: boolean;
+  bloqueado_motivo?: string | null;
 }
 
 const OPCOES_PLANO: { valor: PlanoGrupo; label: string }[] = [
@@ -131,21 +129,100 @@ function PlanoSelect({
 
 export default function SuperadminGruposPage() {
   const [grupos, setGrupos] = useState<GrupoResumo[]>([]);
-  const [novoGrupo, setNovoGrupo] =
-    useState<GrupoFormValores>(GRUPO_FORM_INICIAL);
-  const [mostrarCamposExtrasCriacao, setMostrarCamposExtrasCriacao] =
-    useState(false);
+  const [nomeNovo, setNomeNovo] = useState("");
+  const [responsavelNome, setResponsavelNome] = useState("");
+  const [responsavelTelefone, setResponsavelTelefone] = useState("");
+  const [planoNovo, setPlanoNovo] = useState<PlanoGrupo>("pro");
+  const [acessoCriado, setAcessoCriado] = useState<{
+    grupoNome: string;
+    codigoConvite: string;
+    responsavelNome: string;
+    responsavelTelefone: string;
+    usuarioNovo: boolean;
+    senhaTemporaria: string | null;
+  } | null>(null);
 
-  const [editandoId, setEditandoId] = useState<string | null>(null);
-  const [formEdicao, setFormEdicao] =
-    useState<GrupoFormValores>(GRUPO_FORM_INICIAL);
-  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
   const [alterandoPlanoId, setAlterandoPlanoId] = useState<string | null>(null);
 
   const [carregando, setCarregando] = useState(true);
   const [criando, setCriando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [acaoPendente, setAcaoPendente] = useState<{
+    tipo: "bloquear" | "desbloquear" | "excluir";
+    grupo: GrupoResumo;
+  } | null>(null);
+  const [motivoBloqueio, setMotivoBloqueio] = useState("");
+  const [confirmarNomeExclusao, setConfirmarNomeExclusao] = useState("");
+  const [processandoAcao, setProcessandoAcao] = useState(false);
+
+  async function confirmarBloqueioOuDesbloqueio() {
+    if (!acaoPendente || acaoPendente.tipo === "excluir") return;
+    setProcessandoAcao(true);
+    setErro(null);
+    setMensagem(null);
+    try {
+      const res = await fetch(
+        `/api/superadmin/grupos/${acaoPendente.grupo.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            acaoPendente.tipo === "bloquear"
+              ? { acao: "bloquear", motivo: motivoBloqueio.trim() || undefined }
+              : { acao: "desbloquear" },
+          ),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível alterar o status do grupo.");
+        return;
+      }
+      setMensagem(
+        acaoPendente.tipo === "bloquear"
+          ? `Grupo "${acaoPendente.grupo.nome}" bloqueado.`
+          : `Grupo "${acaoPendente.grupo.nome}" desbloqueado.`,
+      );
+      setAcaoPendente(null);
+      setMotivoBloqueio("");
+      await carregar();
+    } catch {
+      setErro("Erro de conexão.");
+    } finally {
+      setProcessandoAcao(false);
+    }
+  }
+
+  async function confirmarExclusaoGrupo() {
+    if (!acaoPendente || acaoPendente.tipo !== "excluir") return;
+    setProcessandoAcao(true);
+    setErro(null);
+    setMensagem(null);
+    try {
+      const res = await fetch(
+        `/api/superadmin/grupos/${acaoPendente.grupo.id}`,
+        {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmarNome: confirmarNomeExclusao }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível excluir o grupo.");
+        return;
+      }
+      setMensagem(`Grupo "${acaoPendente.grupo.nome}" excluído definitivamente.`);
+      setAcaoPendente(null);
+      setConfirmarNomeExclusao("");
+      await carregar();
+    } catch {
+      setErro("Erro de conexão.");
+    } finally {
+      setProcessandoAcao(false);
+    }
+  }
   const [copiadoChave, setCopiadoChave] = useState<string | null>(null);
 
   async function carregar() {
@@ -191,21 +268,39 @@ export default function SuperadminGruposPage() {
     e.preventDefault();
     setErro(null);
     setMensagem(null);
+    setAcessoCriado(null);
     setCriando(true);
 
     try {
       const res = await fetch("/api/grupos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(novoGrupo),
+        body: JSON.stringify({
+          nome: nomeNovo,
+          responsavel_nome: responsavelNome,
+          responsavel_telefone: responsavelTelefone,
+          plano: planoNovo,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setErro(data.erro || "Não foi possível criar o grupo.");
         return;
       }
-      setNovoGrupo(GRUPO_FORM_INICIAL);
-      setMostrarCamposExtrasCriacao(false);
+      setNomeNovo("");
+      setResponsavelNome("");
+      setResponsavelTelefone("");
+      setPlanoNovo("pro");
+      if (data.responsavel) {
+        setAcessoCriado({
+          grupoNome: data.grupo.nome,
+          codigoConvite: data.grupo.codigo_convite,
+          responsavelNome: data.responsavel.nome,
+          responsavelTelefone: data.responsavel.telefone,
+          usuarioNovo: Boolean(data.responsavel.usuarioNovo),
+          senhaTemporaria: data.responsavel.senhaTemporaria ?? null,
+        });
+      }
       setMensagem(`Grupo "${data.grupo.nome}" criado com sucesso!`);
       await carregar();
     } catch {
@@ -245,68 +340,20 @@ export default function SuperadminGruposPage() {
     }
   }
 
-  function iniciarEdicao(g: GrupoResumo) {
-    setErro(null);
-    setMensagem(null);
-    setEditandoId(g.id);
-    setFormEdicao({
-      nome: g.nome,
-      chave_pix: g.config?.chave_pix ?? "",
-      formas_pagamento_aceitas:
-        g.config?.formas_pagamento_aceitas ?? ["pix", "dinheiro", "cartao"],
-      dia_jogo: g.config?.dia_jogo ?? null,
-      hora_jogo: g.config?.hora_jogo ?? "",
-      hora_fim_jogo: g.config?.hora_fim_jogo ?? "",
-      dias_abertura_lista: g.config?.dias_abertura_lista ?? 3,
-      hora_prazo_pagamento: g.config?.hora_prazo_pagamento ?? "16:00",
-      hora_fechamento_lista:
-        g.config?.hora_fechamento_lista ?? g.config?.hora_sorteio ?? "16:30",
-      hora_sorteio: g.config?.hora_sorteio ?? "16:30",
-      local_nome: g.config?.local_nome ?? "",
-      local_url: g.config?.local_url ?? "",
-      local_lat: g.config?.local_lat ?? null,
-      local_lng: g.config?.local_lng ?? null,
-      quantidade_times: g.config?.quantidade_times ?? 3,
-      jogadores_linha_por_time: g.config?.jogadores_linha_por_time ?? 4,
-      vagas_suplentes: g.config?.vagas_suplentes ?? 5,
-      tempo_partida_minutos: g.config?.tempo_partida_minutos ?? 10,
-      limite_gols: g.config?.limite_gols ?? null,
-      retencao_logs_dias: g.config?.retencao_logs_dias ?? 30,
-      regra_empate: g.config?.regra_empate ?? "sai_quem_estava_ganhando",
-    });
-  }
-
-  function cancelarEdicao() {
-    setEditandoId(null);
-    setFormEdicao(GRUPO_FORM_INICIAL);
-  }
-
-  async function salvarEdicao(e: React.FormEvent, grupoId: string) {
-    e.preventDefault();
-    setErro(null);
-    setMensagem(null);
-    setSalvandoEdicao(true);
-
-    try {
-      const res = await fetch(`/api/grupos/${grupoId}/config`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formEdicao),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErro(data.erro || "Não foi possível salvar os dados do grupo.");
-        return;
-      }
-
-      setEditandoId(null);
-      setMensagem(`Dados do grupo "${data.grupo.nome}" atualizados!`);
-      await carregar();
-    } catch {
-      setErro("Erro de conexão.");
-    } finally {
-      setSalvandoEdicao(false);
-    }
+  function abrirWhatsappResponsavel(
+    telefone: string | undefined,
+    texto: string,
+  ) {
+    const digitos = (telefone ?? "").replace(/\D/g, "");
+    const numero = digitos
+      ? digitos.startsWith("55")
+        ? digitos
+        : `55${digitos}`
+      : "";
+    const url = numero
+      ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`
+      : `https://wa.me/?text=${encodeURIComponent(texto)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   async function copiarTexto(texto: string, aviso: string, chave?: string) {
@@ -328,70 +375,163 @@ export default function SuperadminGruposPage() {
           Grupos
         </h1>
         <p className="mt-1 text-sm text-[#5a6270]">
-          Crie grupos e gerencie nome, chave Pix, dia/horário e local dos jogos.
+          Crie grupos com o responsável ADM e gerencie acessos, planos e bloqueios.
         </p>
       </div>
 
       <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
-            Criar novo grupo
-          </h2>
-          <button
-            type="button"
-            onClick={() => setMostrarCamposExtrasCriacao((v) => !v)}
-            className="text-xs font-bold text-[#0066e6] hover:underline"
-          >
-            {mostrarCamposExtrasCriacao
-              ? "Ocultar dados opcionais"
-              : "Informar Pix, horário e local agora"}
-          </button>
-        </div>
+        <h2 className="text-base font-bold tracking-tight text-[#1a1a2e]">
+          Criar novo grupo
+        </h2>
 
-        <form onSubmit={criarGrupo} className="mt-3 space-y-3">
-          {mostrarCamposExtrasCriacao ? (
-            <>
-              <GrupoDadosFields
-                valores={novoGrupo}
-                onChange={setNovoGrupo}
-                disabled={criando}
-                idPrefixo="novo-grupo"
-              />
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={criando}
-                  className="rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
-                >
-                  {criando ? "Criando..." : "Criar grupo"}
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                type="text"
-                required
-                minLength={2}
-                maxLength={100}
-                placeholder="Nome do grupo (ex.: Futebol de Segunda)"
-                value={novoGrupo.nome}
-                onChange={(e) =>
-                  setNovoGrupo({ ...novoGrupo, nome: e.target.value })
-                }
-                className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white"
-              />
-              <button
-                type="submit"
-                disabled={criando}
-                className="rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
-              >
-                {criando ? "Criando..." : "Criar grupo"}
-              </button>
-            </div>
-          )}
+        <form onSubmit={criarGrupo} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="novo-grupo-nome"
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
+              Nome do grupo *
+            </label>
+            <input
+              id="novo-grupo-nome"
+              type="text"
+              required
+              minLength={2}
+              maxLength={100}
+              disabled={criando}
+              placeholder="Ex.: Futebol de Segunda"
+              value={nomeNovo}
+              onChange={(e) => setNomeNovo(e.target.value)}
+              className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="novo-grupo-resp-nome"
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
+              Nome do responsável (ADM) *
+            </label>
+            <input
+              id="novo-grupo-resp-nome"
+              type="text"
+              required
+              minLength={2}
+              maxLength={100}
+              disabled={criando}
+              placeholder="Ex.: João Silva"
+              value={responsavelNome}
+              onChange={(e) => setResponsavelNome(e.target.value)}
+              className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="novo-grupo-resp-tel"
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
+              Telefone (WhatsApp) *
+            </label>
+            <input
+              id="novo-grupo-resp-tel"
+              type="tel"
+              required
+              disabled={criando}
+              placeholder="(14) 99999-9999"
+              value={responsavelTelefone}
+              onChange={(e) => setResponsavelTelefone(e.target.value)}
+              className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="novo-grupo-plano"
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
+              Plano inicial
+            </label>
+            <select
+              id="novo-grupo-plano"
+              disabled={criando}
+              value={planoNovo}
+              onChange={(e) => setPlanoNovo(e.target.value as PlanoGrupo)}
+              className="w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#1a1a2e] outline-none transition focus:border-[#0066e6] focus:bg-white"
+            >
+              {OPCOES_PLANO.map((op) => (
+                <option key={op.valor} value={op.valor}>
+                  {op.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-end">
+            <button
+              type="submit"
+              disabled={criando}
+              className="min-h-11 w-full rounded-xl bg-[#0066e6] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
+            >
+              {criando ? "Criando..." : "Criar grupo"}
+            </button>
+          </div>
         </form>
       </section>
+
+      {acessoCriado && (
+        <section className="space-y-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 text-emerald-950">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-sm font-extrabold">
+                Acesso do responsável pronto — {acessoCriado.grupoNome}
+              </p>
+              <p className="mt-0.5 text-xs">
+                <strong>ADM:</strong> {acessoCriado.responsavelNome} ·{" "}
+                <strong>Tel:</strong> {acessoCriado.responsavelTelefone}
+              </p>
+              {acessoCriado.usuarioNovo && acessoCriado.senhaTemporaria ? (
+                <p className="mt-1 text-xs">
+                  <strong>Senha temporária (1º acesso):</strong>{" "}
+                  <code className="rounded bg-white px-2 py-0.5 font-bold text-emerald-900">
+                    {acessoCriado.senhaTemporaria}
+                  </code>
+                </p>
+              ) : (
+                <p className="mt-1 text-xs">
+                  Usuário já tinha conta e foi promovido a ADM deste grupo (mantendo a senha atual).
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setAcessoCriado(null)}
+              className="text-xs font-bold text-emerald-800 hover:underline"
+            >
+              Fechar
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const origin = window.location.origin;
+                const conviteUrl = `${origin}/convite/${acessoCriado.codigoConvite}`;
+                const msg = acessoCriado.usuarioNovo && acessoCriado.senhaTemporaria
+                  ? `⚽ Olá ${acessoCriado.responsavelNome}! Seu grupo *${acessoCriado.grupoNome}* já está criado no Peneira FC.\n\n📲 Acesse: ${origin}/login\n📱 Telefone: ${acessoCriado.responsavelTelefone}\n🔑 Senha temporária: ${acessoCriado.senhaTemporaria}\n\nNo 1º acesso você vai trocar sua senha e preencher os dados do jogo (dia, hora, local e Pix).\n🔗 Link de convite para os jogadores: ${conviteUrl}`
+                  : `⚽ Olá ${acessoCriado.responsavelNome}! Você já é ADM do grupo *${acessoCriado.grupoNome}* no Peneira FC.\n\n📲 Acesse com sua conta: ${origin}/login\n🔗 Link de convite para os jogadores: ${conviteUrl}`;
+                abrirWhatsappResponsavel(acessoCriado.responsavelTelefone, msg);
+              }}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#1fb858]"
+            >
+              <WhatsappIcon className="h-4 w-4" />
+              Enviar acesso no WhatsApp
+            </button>
+          </div>
+        </section>
+      )}
 
       {mensagem && (
         <div className="rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-3.5 py-2.5 text-sm font-semibold text-[#0066e6]">
@@ -414,7 +554,6 @@ export default function SuperadminGruposPage() {
         ) : (
           <ul className="divide-y divide-[#f1f5f9]">
             {grupos.map((g) => {
-              const emEdicao = editandoId === g.id;
               const diaTexto = formatarDiaSemana(g.config?.dia_jogo ?? null);
               const horarioTexto = [
                 diaTexto,
@@ -437,108 +576,125 @@ export default function SuperadminGruposPage() {
                             void alterarPlanoGrupo(g.id, novoPlano)
                           }
                         />
+                        {g.bloqueado && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                            <Lock size={11} aria-hidden="true" />
+                            Bloqueado
+                          </span>
+                        )}
                       </div>
+                      {g.bloqueado && g.bloqueado_motivo && (
+                        <p className="text-xs font-medium text-red-600 dark:text-red-300">
+                          Motivo do bloqueio: {g.bloqueado_motivo}
+                        </p>
+                      )}
 
                       <p className="text-xs text-[#5a6270]">
                         {g.ativos} ativo(s) · {g.pendentes} pendente(s)
+                        {horarioTexto ? ` · Jogo: ${horarioTexto}` : ""}
                       </p>
 
-                      <div className="space-y-1.5 text-xs text-[#5a6270]">
-                        {horarioTexto && (
-                          <div>
-                            <strong className="font-semibold text-[#1a1a2e]">
-                              Jogo:
-                            </strong>{" "}
-                            {horarioTexto}
-                          </div>
-                        )}
+                      {g.config?.responsavel_nome && (
+                        <p className="text-xs text-[#5a6270]">
+                          <strong className="font-semibold text-[#1a1a2e]">
+                            Responsável:
+                          </strong>{" "}
+                          {g.config.responsavel_nome}
+                          {g.config.responsavel_telefone
+                            ? ` (${g.config.responsavel_telefone})`
+                            : ""}
+                        </p>
+                      )}
 
-                        {(g.config?.local_nome || g.config?.local_url) && (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <strong className="shrink-0 font-semibold text-[#1a1a2e]">
-                              Local:
-                            </strong>
-                            <span className="min-w-0 break-words">
-                              {g.config?.local_nome || "Localização cadastrada"}
-                            </span>
-                            <MapaLinksIcones
-                              localUrl={g.config?.local_url}
-                              localLat={g.config?.local_lat}
-                              localLng={g.config?.local_lng}
-                              localNome={g.config?.local_nome}
-                            />
-                          </div>
-                        )}
-
-                        {g.config?.chave_pix && (
-                          <div className="flex items-center gap-1.5">
-                            <strong className="shrink-0 font-semibold text-[#1a1a2e]">
-                              Pix:
-                            </strong>
-                            <code className="min-w-0 truncate rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
-                              {g.config.chave_pix}
-                            </code>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                copiarTexto(
-                                  g.config.chave_pix,
-                                  "Chave Pix copiada!",
-                                  `pix-${g.id}`,
-                                )
-                              }
-                              aria-label="Copiar chave Pix"
-                              title="Copiar chave Pix"
-                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white text-[#0066e6] transition hover:bg-[#e8f4ff]"
-                            >
-                              {copiadoChave === `pix-${g.id}` ? (
-                                <Check size={14} aria-hidden="true" />
-                              ) : (
-                                <Copy size={14} aria-hidden="true" />
-                              )}
-                            </button>
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-1.5">
-                          <strong className="shrink-0 font-semibold text-[#1a1a2e]">
-                            Convite:
-                          </strong>
-                          <code className="min-w-0 truncate rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
-                            /convite/{g.codigo_convite}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copiarTexto(
-                                `${window.location.origin}/convite/${g.codigo_convite}`,
-                                "Link de convite copiado!",
-                                `convite-${g.id}`,
-                              )
-                            }
-                            aria-label="Copiar link de convite"
-                            title="Copiar link de convite"
-                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white text-[#0066e6] transition hover:bg-[#e8f4ff]"
-                          >
-                            {copiadoChave === `convite-${g.id}` ? (
-                              <Check size={14} aria-hidden="true" />
-                            ) : (
-                              <Copy size={14} aria-hidden="true" />
-                            )}
-                          </button>
-                        </div>
+                      <div className="flex items-center gap-1.5 text-xs text-[#5a6270]">
+                        <strong className="shrink-0 font-semibold text-[#1a1a2e]">
+                          Convite:
+                        </strong>
+                        <code className="min-w-0 truncate rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
+                          /convite/{g.codigo_convite}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copiarTexto(
+                              `${window.location.origin}/convite/${g.codigo_convite}`,
+                              "Link de convite copiado!",
+                              `convite-${g.id}`,
+                            )
+                          }
+                          aria-label="Copiar link de convite"
+                          title="Copiar link de convite"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white text-[#0066e6] transition hover:bg-[#e8f4ff]"
+                        >
+                          {copiadoChave === `convite-${g.id}` ? (
+                            <Check size={14} aria-hidden="true" />
+                          ) : (
+                            <Copy size={14} aria-hidden="true" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const conviteUrl = `${window.location.origin}/convite/${g.codigo_convite}`;
+                            const msg = `⚽ Link de convite do grupo *${g.nome}* no Peneira FC:\n${conviteUrl}`;
+                            abrirWhatsappResponsavel(
+                              g.config?.responsavel_telefone,
+                              msg,
+                            );
+                          }}
+                          aria-label="Enviar link de convite no WhatsApp"
+                          title="Enviar no WhatsApp do responsável"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#25D366] text-white transition hover:bg-[#1fb858]"
+                        >
+                          <WhatsappIcon className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          emEdicao ? cancelarEdicao() : iniciarEdicao(g)
-                        }
+                      <Link
+                        href={`/gestao/configuracoes?grupoId=${g.id}`}
                         className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] sm:min-w-[7.25rem]"
                       >
-                        {emEdicao ? "Fechar edição" : "Editar dados"}
+                        Editar dados
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMotivoBloqueio("");
+                          setAcaoPendente({
+                            tipo: g.bloqueado ? "desbloquear" : "bloquear",
+                            grupo: g,
+                          });
+                        }}
+                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                          g.bloqueado
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                        }`}
+                      >
+                        {g.bloqueado ? (
+                          <>
+                            <Unlock size={13} aria-hidden="true" />
+                            Desbloquear
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={13} aria-hidden="true" />
+                            Bloquear
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmarNomeExclusao("");
+                          setAcaoPendente({ tipo: "excluir", grupo: g });
+                        }}
+                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                        Excluir
                       </button>
                       {g.pendentes > 0 && (
                         <Link
@@ -550,50 +706,92 @@ export default function SuperadminGruposPage() {
                       )}
                     </div>
                   </div>
-
-                  {emEdicao && (
-                    <form
-                      onSubmit={(e) => salvarEdicao(e, g.id)}
-                      className="mt-4 w-full min-w-0 space-y-4 rounded-2xl border border-[#e2e8f0] bg-[#f4f7fc] p-4"
-                    >
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-bold text-[#1a1a2e]">
-                          Editar dados do grupo
-                        </h3>
-                      </div>
-
-                      <GrupoDadosFields
-                        valores={formEdicao}
-                        onChange={setFormEdicao}
-                        disabled={salvandoEdicao}
-                        idPrefixo={`editar-${g.id}`}
-                      />
-
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={cancelarEdicao}
-                          disabled={salvandoEdicao}
-                          className="rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f8fafc] disabled:opacity-60"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={salvandoEdicao}
-                          className="rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd] disabled:opacity-60"
-                        >
-                          {salvandoEdicao ? "Salvando..." : "Salvar alterações"}
-                        </button>
-                      </div>
-                    </form>
-                  )}
                 </li>
               );
             })}
           </ul>
         )}
       </section>
+
+      <ConfirmDialog
+        aberto={
+          acaoPendente?.tipo === "bloquear" ||
+          acaoPendente?.tipo === "desbloquear"
+        }
+        titulo={
+          acaoPendente?.tipo === "bloquear"
+            ? `Bloquear "${acaoPendente.grupo.nome}"?`
+            : `Desbloquear "${acaoPendente?.grupo.nome ?? ""}"?`
+        }
+        descricao={
+          acaoPendente?.tipo === "bloquear"
+            ? "O grupo fica travado: membros e ADMs não acessam lista, partidas ou convites, e os agendamentos automáticos ficam pausados. Nenhum dado é apagado."
+            : "O grupo voltará a funcionar normalmente para todos os membros."
+        }
+        labelConfirmar={
+          acaoPendente?.tipo === "bloquear" ? "Bloquear grupo" : "Desbloquear"
+        }
+        variante={acaoPendente?.tipo === "bloquear" ? "destrutivo" : "primario"}
+        processando={processandoAcao}
+        onCancelar={() => {
+          if (!processandoAcao) setAcaoPendente(null);
+        }}
+        onConfirmar={() => void confirmarBloqueioOuDesbloqueio()}
+      >
+        {acaoPendente?.tipo === "bloquear" && (
+          <div>
+            <label
+              htmlFor="motivo-bloqueio-grupo"
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
+              Motivo (opcional)
+            </label>
+            <input
+              id="motivo-bloqueio-grupo"
+              type="text"
+              maxLength={240}
+              placeholder="Ex.: Pendência de assinatura / manutenção"
+              value={motivoBloqueio}
+              onChange={(e) => setMotivoBloqueio(e.target.value)}
+              className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
+            />
+          </div>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        aberto={acaoPendente?.tipo === "excluir"}
+        titulo={`Excluir "${acaoPendente?.grupo.nome ?? ""}" definitivamente?`}
+        descricao="Esta ação apaga permanentemente o grupo, membros, jogos, sorteios, financeiro e histórico vinculados. Não pode ser desfeita."
+        labelConfirmar="Excluir grupo"
+        variante="destrutivo"
+        processando={processandoAcao}
+        desabilitarConfirmar={
+          confirmarNomeExclusao.trim().toLowerCase() !==
+          (acaoPendente?.grupo.nome ?? "").trim().toLowerCase()
+        }
+        onCancelar={() => {
+          if (!processandoAcao) setAcaoPendente(null);
+        }}
+        onConfirmar={() => void confirmarExclusaoGrupo()}
+      >
+        <div>
+          <label
+            htmlFor="confirmar-exclusao-grupo"
+            className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+          >
+            Digite <strong>{acaoPendente?.grupo.nome}</strong> para confirmar
+          </label>
+          <input
+            id="confirmar-exclusao-grupo"
+            type="text"
+            placeholder={acaoPendente?.grupo.nome ?? ""}
+            value={confirmarNomeExclusao}
+            onChange={(e) => setConfirmarNomeExclusao(e.target.value)}
+            className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e] outline-none focus:border-red-500 focus:bg-white"
+          />
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }

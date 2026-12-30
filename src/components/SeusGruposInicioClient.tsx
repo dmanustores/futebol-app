@@ -32,6 +32,13 @@ interface Props {
   isSuperadmin: boolean;
 }
 
+function resumirNomeLocal(localNome: string): string {
+  const limpo = localNome.trim();
+  if (!limpo) return "";
+  const primeiro = limpo.split(/\s+-\s+|,/)[0]?.trim();
+  return primeiro || limpo;
+}
+
 function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
   const searchParams = useSearchParams();
   const grupoSalvo = useGrupoSalvo();
@@ -98,7 +105,8 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
           {grupos.map((g) => {
             const aberto = expandidoId === g.id;
             const ehAtivo = grupos.length > 1 && g.id === grupoAtivoId;
-            const resumoLinha = [g.horarioTexto, g.localNome]
+            const localCurto = resumirNomeLocal(g.localNome);
+            const resumoLinha = [g.horarioTexto, localCurto]
               .filter(Boolean)
               .join(" · ");
 
@@ -178,8 +186,7 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                     {(g.horarioTexto ||
                       g.chavePix ||
                       g.localNome ||
-                      g.localUrl ||
-                      g.saldoCaixaTexto) && (
+                      g.localUrl) && (
                       <div className="grid gap-3 rounded-xl bg-white p-3.5 text-xs text-[#5a6270] ring-1 ring-[#e2e8f0] sm:grid-cols-2 dark:bg-[#081636] dark:text-[#9fb3d1] dark:ring-[#1e3a6e]">
                         {g.horarioTexto && (
                           <div>
@@ -198,7 +205,7 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                             </p>
                             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#1a1a2e] dark:text-white">
                               <span>
-                                {g.localNome || "Localização cadastrada"}
+                                {localCurto || "Localização cadastrada"}
                               </span>
                               <MapaLinksIcones
                                 localUrl={g.localUrl}
@@ -210,29 +217,13 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                           </div>
                         )}
                         {g.chavePix && (
-                          <div>
+                          <div className="sm:col-span-2">
                             <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#9fb3d1]">
                               Chave Pix
                             </p>
-                            <code className="mt-1 inline-block break-all rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 text-xs font-semibold text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0b1e47] dark:text-white">
+                            <code className="mt-1 block w-fit break-all rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 text-xs font-semibold text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0b1e47] dark:text-white">
                               {g.chavePix}
                             </code>
-                          </div>
-                        )}
-                        {g.saldoCaixaTexto && g.saldoCaixaMesLabel && (
-                          <div>
-                            <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#9fb3d1]">
-                              Caixa · {g.saldoCaixaMesLabel}
-                            </p>
-                            <p
-                              className={`mt-1 text-sm font-extrabold ${
-                                g.saldoCaixaPositivo
-                                  ? "text-[#0066e6] dark:text-[#38c6ff]"
-                                  : "text-red-700 dark:text-red-400"
-                              }`}
-                            >
-                              {g.saldoCaixaTexto}
-                            </p>
                           </div>
                         )}
                       </div>

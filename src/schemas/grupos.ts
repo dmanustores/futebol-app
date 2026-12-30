@@ -198,6 +198,8 @@ export interface GrupoConfigDados {
   whatsapp_comandos_variantes?: WhatsappComandosVariantesConfig;
   whatsapp_eventos?: WhatsappEventosAtivosConfig;
   whatsapp_lembrete_config?: LembreteVagasConfig;
+  responsavel_nome?: string;
+  responsavel_telefone?: string;
   plano?: PlanoGrupo;
   permissoes?: PermissoesGrupoConfig;
 }
@@ -696,6 +698,28 @@ export const criarGrupoComConfigSchema = camposConfigGrupoSchema
   })
   .superRefine(aplicarValidacaoHorarios);
 
+export const criarGrupoRapidoSchema = z.object({
+  nome: z
+    .string()
+    .trim()
+    .min(2, "O nome do grupo deve ter pelo menos 2 caracteres.")
+    .max(100, "O nome do grupo deve ter no máximo 100 caracteres."),
+  responsavel_nome: z
+    .string()
+    .trim()
+    .min(2, "Informe o nome do responsável (mínimo 2 caracteres).")
+    .max(100, "Nome do responsável muito longo."),
+  responsavel_telefone: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\D/g, ""))
+    .refine((v) => v.length === 10 || v.length === 11, {
+      message: "Informe um telefone válido com DDD (10 ou 11 dígitos).",
+    }),
+  plano: z.enum(["free", "basic", "pro"]).optional().default("pro"),
+  fuso: z.string().trim().min(1).default("America/Sao_Paulo"),
+});
+
 export const atualizarGrupoConfigSchema = camposConfigGrupoSchema
   .extend({
     nome: z
@@ -1128,6 +1152,14 @@ export function extrairConfigGrupo(raw: unknown): GrupoConfigDados {
       obj.whatsapp_lembrete_config,
     ),
     plano: normalizarPlanoGrupo(obj.plano),
+    responsavel_nome:
+      typeof obj.responsavel_nome === "string"
+        ? obj.responsavel_nome.trim()
+        : undefined,
+    responsavel_telefone:
+      typeof obj.responsavel_telefone === "string"
+        ? obj.responsavel_telefone.trim()
+        : undefined,
     permissoes: resolverPermissoesGrupo(obj.permissoes),
   };
 }

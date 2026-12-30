@@ -153,9 +153,40 @@ export async function exigirPermissaoGrupo(
   if (!res.ok) return res;
 
   const usuario = res.dados;
-  const membroTipado = await obterMembroDoGrupo(grupoId, usuario.id);
+  const [membroTipado, bloqueio] = await Promise.all([
+    obterMembroDoGrupo(grupoId, usuario.id),
+    obterBloqueioDoGrupo(grupoId),
+  ]);
+  if (bloqueio.bloqueado && (!usuario.is_superadmin || ehModoJogadorSimulado(usuario))) {
+    return {
+      ok: false,
+      resposta: jsonErro(
+        bloqueio.motivo
+          ? `Grupo bloqueado: ${bloqueio.motivo}`
+          : "Este grupo está temporariamente bloqueado.",
+        403,
+        "grupo_bloqueado",
+      ),
+    };
+  }
   return verificarPermissaoMembro(usuario, membroTipado, papel);
 }
+
+const obterBloqueioDoGrupo = cache(
+  async (
+    grupoId: string,
+  ): Promise<{ bloqueado: boolean; motivo: string | null }> => {
+    const { data } = await getDb()
+      .from("grupos")
+      .select("bloqueado, bloqueado_motivo")
+      .eq("id", grupoId)
+      .maybeSingle();
+    return {
+      bloqueado: Boolean(data?.bloqueado),
+      motivo: (data?.bloqueado_motivo as string | null) ?? null,
+    };
+  },
+);
 
 export const obterPermissoesDoGrupo = cache(
   async (grupoId: string): Promise<PermissoesGrupoConfig> => {
@@ -242,10 +273,23 @@ export async function exigirPermissaoAcao(
   if (!res.ok) return res;
 
   const usuario = res.dados;
-  const [membroTipado, permissoes] = await Promise.all([
+  const [membroTipado, permissoes, bloqueio] = await Promise.all([
     obterMembroDoGrupo(grupoId, usuario.id),
     obterPermissoesDoGrupo(grupoId),
+    obterBloqueioDoGrupo(grupoId),
   ]);
+  if (bloqueio.bloqueado && (!usuario.is_superadmin || ehModoJogadorSimulado(usuario))) {
+    return {
+      ok: false,
+      resposta: jsonErro(
+        bloqueio.motivo
+          ? `Grupo bloqueado: ${bloqueio.motivo}`
+          : "Este grupo está temporariamente bloqueado.",
+        403,
+        "grupo_bloqueado",
+      ),
+    };
+  }
 
   return verificarPermissaoAcaoMembro(usuario, membroTipado, permissoes, chave);
 }
@@ -265,10 +309,23 @@ export async function exigirPermissaoAlgumaAcao(
   if (!res.ok) return res;
 
   const usuario = res.dados;
-  const [membroTipado, permissoes] = await Promise.all([
+  const [membroTipado, permissoes, bloqueio] = await Promise.all([
     obterMembroDoGrupo(grupoId, usuario.id),
     obterPermissoesDoGrupo(grupoId),
+    obterBloqueioDoGrupo(grupoId),
   ]);
+  if (bloqueio.bloqueado && (!usuario.is_superadmin || ehModoJogadorSimulado(usuario))) {
+    return {
+      ok: false,
+      resposta: jsonErro(
+        bloqueio.motivo
+          ? `Grupo bloqueado: ${bloqueio.motivo}`
+          : "Este grupo está temporariamente bloqueado.",
+        403,
+        "grupo_bloqueado",
+      ),
+    };
+  }
 
   if (usuario.is_superadmin && !ehModoJogadorSimulado(usuario)) {
     return {

@@ -21,7 +21,7 @@ export async function POST(
   if (erroBusca) return jsonErro("falha_banco", 500);
   if (!grupoAtual) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
 
-  const novoCodigo = gerarCodigoConvite(grupoAtual.nome);
+  const novoCodigo = gerarCodigoConvite(grupoAtual.nome, true);
   const { data: grupo, error } = await db
     .from("grupos")
     .update({ codigo_convite: novoCodigo })
