@@ -15,6 +15,13 @@ import {
   type GrupoConfigDados,
 } from "@/src/schemas/grupos";
 
+interface MembroGrupoResumo {
+  usuario_id: string;
+  nome: string;
+  telefone: string;
+  papel_adm: boolean;
+}
+
 interface GrupoResumo {
   id: string;
   nome: string;
@@ -25,6 +32,7 @@ interface GrupoResumo {
   pendentes: number;
   bloqueado?: boolean;
   bloqueado_motivo?: string | null;
+  membros_ativos?: MembroGrupoResumo[];
 }
 
 const OPCOES_PLANO: { valor: PlanoGrupo; label: string }[] = [
@@ -155,6 +163,8 @@ export default function SuperadminGruposPage() {
   const [confirmarNomeExclusao, setConfirmarNomeExclusao] = useState("");
   const [responsavelNomeEdicao, setResponsavelNomeEdicao] = useState("");
   const [responsavelTelefoneEdicao, setResponsavelTelefoneEdicao] =
+    useState("");
+  const [responsavelUsuarioIdEdicao, setResponsavelUsuarioIdEdicao] =
     useState("");
   const [processandoAcao, setProcessandoAcao] = useState(false);
 
@@ -650,6 +660,15 @@ export default function SuperadminGruposPage() {
                         <button
                           type="button"
                           onClick={() => {
+                            const telAtual = (
+                              g.config?.responsavel_telefone ?? ""
+                            ).replace(/\D/g, "");
+                            const membroMatch = (g.membros_ativos ?? []).find(
+                              (m) => m.telefone.replace(/\D/g, "") === telAtual,
+                            );
+                            setResponsavelUsuarioIdEdicao(
+                              membroMatch?.usuario_id ?? "",
+                            );
                             setResponsavelNomeEdicao(
                               g.config?.responsavel_nome ?? "",
                             );
@@ -874,6 +893,40 @@ export default function SuperadminGruposPage() {
         onConfirmar={() => void confirmarEdicaoResponsavel()}
       >
         <div className="space-y-3">
+          {(acaoPendente?.grupo.membros_ativos?.length ?? 0) > 0 && (
+            <div>
+              <label
+                htmlFor="selecionar-membro-responsavel"
+                className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+              >
+                Selecionar membro do grupo
+              </label>
+              <select
+                id="selecionar-membro-responsavel"
+                value={responsavelUsuarioIdEdicao}
+                onChange={(e) => {
+                  const uid = e.target.value;
+                  setResponsavelUsuarioIdEdicao(uid);
+                  const escolhido = (
+                    acaoPendente?.grupo.membros_ativos ?? []
+                  ).find((m) => m.usuario_id === uid);
+                  if (escolhido) {
+                    setResponsavelNomeEdicao(escolhido.nome);
+                    setResponsavelTelefoneEdicao(escolhido.telefone);
+                  }
+                }}
+                className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
+              >
+                <option value="">Digitar manualmente</option>
+                {(acaoPendente?.grupo.membros_ativos ?? []).map((m) => (
+                  <option key={m.usuario_id} value={m.usuario_id}>
+                    {m.nome} ({m.telefone})
+                    {m.papel_adm ? " · ADM" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label
               htmlFor="editar-responsavel-nome"
@@ -887,7 +940,10 @@ export default function SuperadminGruposPage() {
               maxLength={100}
               placeholder="Ex.: João Silva"
               value={responsavelNomeEdicao}
-              onChange={(e) => setResponsavelNomeEdicao(e.target.value)}
+              onChange={(e) => {
+                setResponsavelUsuarioIdEdicao("");
+                setResponsavelNomeEdicao(e.target.value);
+              }}
               className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
             />
           </div>
@@ -905,7 +961,10 @@ export default function SuperadminGruposPage() {
               maxLength={16}
               placeholder="(14) 99999-9999"
               value={responsavelTelefoneEdicao}
-              onChange={(e) => setResponsavelTelefoneEdicao(e.target.value)}
+              onChange={(e) => {
+                setResponsavelUsuarioIdEdicao("");
+                setResponsavelTelefoneEdicao(e.target.value);
+              }}
               className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
             />
           </div>

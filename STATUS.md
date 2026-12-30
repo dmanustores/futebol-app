@@ -88,9 +88,10 @@
 ## Correções Recentes Consolidadas `[CONCLUÍDO]`
 
 - **Edição visual do responsável nos cards do SuperAdmin (`30/12/2026`) `[CONCLUÍDO]`:**
+  - `app/api/superadmin/grupos/route.ts`: retornados os `membros_ativos` de cada grupo (ordenados por `papel_adm` e nome).
   - `app/api/superadmin/grupos/[grupoId]/route.ts`: adicionada ação `atualizar_responsavel` no `PATCH` (validando `responsavel_nome` e `responsavel_telefone` com 10 ou 11 dígitos e registrando log `grupo_responsavel_atualizado`).
-  - `app/(app)/superadmin/grupos/page.tsx`: exibida a linha `Responsável` em todos os cards de grupo (inclusive quando não definido) com botão `Editar` / `Definir` e modal `ConfirmDialog` para alterar nome e WhatsApp diretamente pela interface.
-  - **Validações:** `npx tsc --noEmit` (0 erros), `npx eslint` nos arquivos alterados (0 erros/warnings) e `npm test` (`222/222` em 48 suítes) aprovados.
+  - `app/(app)/superadmin/grupos/page.tsx`: exibida a linha `Responsável` em todos os cards de grupo com botão `Editar` / `Definir` e modal `ConfirmDialog` contendo seletor de membros ativos do grupo (preenchimento automático) e campos manuais de nome e WhatsApp.
+  - **Validações:** `npx tsc --noEmit` (0 erros), `npx eslint` nos arquivos alterados (0 erros/warnings), `npm test` (`222/222` em 48 suítes) e `npm run build` (`73/73` páginas) aprovados.
 
 - **Validação completa das 33 permissões (Gestão + Jogador) e correção de UI (`30/12/2026`) `[CONCLUÍDO]`:**
   - `src/components/FinanceiroGestaoClient.tsx`: incluída `fin.caixa_excluir` em `podeVerCaixa` e repassado `isSuperadmin` ao contexto de permissões, garantindo que quem tem apenas `fin.caixa_excluir` acesse o card **Caixa Mensal** em `/gestao/financeiro`.
