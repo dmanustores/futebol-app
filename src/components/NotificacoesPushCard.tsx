@@ -40,27 +40,38 @@ function assinarPushCardHoje(onChange: () => void) {
 
 function lerPushCardDispensadoHoje(): boolean {
   if (typeof window === "undefined") return true;
+  const hoje = obterDataLocalHoje();
   try {
-    return (
-      window.localStorage.getItem(STORAGE_PUSH_CARD_DISMISS_DAY_KEY) ===
-      obterDataLocalHoje()
-    );
+    if (window.localStorage.getItem(STORAGE_PUSH_CARD_DISMISS_DAY_KEY) === hoje) {
+      return true;
+    }
   } catch {
-    return false;
+    // ignora falha de localStorage
   }
+  try {
+    if (window.sessionStorage.getItem(STORAGE_PUSH_CARD_DISMISS_DAY_KEY) === hoje) {
+      return true;
+    }
+  } catch {
+    // ignora falha de sessionStorage
+  }
+  return false;
 }
 
 function dispensarPushCardHoje() {
   if (typeof window === "undefined") return;
+  const hoje = obterDataLocalHoje();
   try {
-    window.localStorage.setItem(
-      STORAGE_PUSH_CARD_DISMISS_DAY_KEY,
-      obterDataLocalHoje(),
-    );
-    window.dispatchEvent(new Event(EVENTO_PUSH_CARD_HOJE));
+    window.localStorage.setItem(STORAGE_PUSH_CARD_DISMISS_DAY_KEY, hoje);
   } catch {
     // Ignora falha de storage em navegação privada restrita
   }
+  try {
+    window.sessionStorage.setItem(STORAGE_PUSH_CARD_DISMISS_DAY_KEY, hoje);
+  } catch {
+    // Ignora falha de sessionStorage
+  }
+  window.dispatchEvent(new Event(EVENTO_PUSH_CARD_HOJE));
 }
 
 type StatusMicrofone = "desconhecido" | "pendente" | "concedido" | "negado" | "indisponivel";
@@ -567,6 +578,12 @@ export function NotificacoesPushCard() {
     lerPushCardDispensadoHoje,
     () => true,
   );
+  const [fechadoLocal, setFechadoLocal] = useState(false);
+
+  const handleFecharCardHoje = useCallback(() => {
+    setFechadoLocal(true);
+    dispensarPushCardHoje();
+  }, []);
   const [ambiente, setAmbiente] = useState<AmbienteDetectado | null>(null);
   const [suportaPush, setSuportaPush] = useState(false);
   const [configurado, setConfigurado] = useState(false);
@@ -982,7 +999,7 @@ export function NotificacoesPushCard() {
         </div>
       )}
 
-      {(!cardDispensadoHoje || inscrito) && (
+      {((!cardDispensadoHoje && !fechadoLocal) || inscrito) && (
         <section
           className={`rounded-2xl border p-4 ${
             !inscrito && suportaPush && configurado && !isIosNaoInstalado
@@ -1000,10 +1017,10 @@ export function NotificacoesPushCard() {
             </p>
             <button
               type="button"
-              onClick={dispensarPushCardHoje}
+              onClick={handleFecharCardHoje}
               aria-label="Fechar aviso por hoje"
               title="Fechar por hoje"
-              className="tap-target -mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+              className="tap-target -mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:bg-white/10 dark:hover:text-white"
             >
               <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
             </button>
@@ -1027,10 +1044,10 @@ export function NotificacoesPushCard() {
               </div>
               <button
                 type="button"
-                onClick={dispensarPushCardHoje}
+                onClick={handleFecharCardHoje}
                 aria-label="Fechar aviso por hoje"
                 title="Fechar por hoje"
-                className="tap-target -mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e]"
+                className="tap-target -mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-[#f1f5f9] hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
               </button>
@@ -1101,10 +1118,10 @@ export function NotificacoesPushCard() {
               {!inscrito && (
                 <button
                   type="button"
-                  onClick={dispensarPushCardHoje}
+                  onClick={handleFecharCardHoje}
                   aria-label="Fechar aviso por hoje"
                   title="Fechar por hoje"
-                  className="tap-target inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-black/5 hover:text-[#1a1a2e]"
+                  className="tap-target inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#5a6270] transition hover:bg-black/5 hover:text-[#1a1a2e] dark:text-[#9fb3d1] dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   <X size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 </button>
