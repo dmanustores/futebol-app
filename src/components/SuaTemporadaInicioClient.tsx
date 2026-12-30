@@ -3,8 +3,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { PlanoBadge } from "@/src/components/PlanoBadge";
 import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
-import { resolverGrupoId } from "@/src/components/GruposProvider";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import type { EstatisticasTemporada } from "@/src/domain/temporada";
 
 interface Props {
@@ -30,8 +31,11 @@ function SuaTemporadaConteudo({
     ? `/perfil?grupoId=${encodeURIComponent(grupoAtivoId)}`
     : "/perfil";
 
+  const { grupos: gruposCtx } = useGrupos();
+  const grupoCtxAtivo = gruposCtx.find((g) => g.id === grupoAtivoId);
   const nomeGrupoAtivo =
     grupos.find((g) => g.id === grupoAtivoId)?.nome ?? statsTemporada.grupoNome;
+  const situacaoPlano = grupoCtxAtivo?.situacaoPlano;
 
   return (
     <section className="flex flex-1 flex-col justify-between rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
@@ -41,9 +45,17 @@ function SuaTemporadaConteudo({
             Temporada {statsTemporada.ano}
           </p>
           {nomeGrupoAtivo ? (
-            <h2 className="truncate text-base font-extrabold tracking-tight text-[#1a1a2e]">
-              {nomeGrupoAtivo}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="truncate text-base font-extrabold tracking-tight text-[#1a1a2e]">
+                {nomeGrupoAtivo}
+              </h2>
+              {situacaoPlano && (
+                <PlanoBadge
+                  planoEfetivo={situacaoPlano.planoEfetivo}
+                  emTrial={situacaoPlano.emTrial}
+                />
+              )}
+            </div>
           ) : null}
         </div>
         <Link

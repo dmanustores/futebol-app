@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { PlanoBadge } from "@/src/components/PlanoBadge";
 import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { usePendentesNotificacao } from "@/src/components/PendentesNotificacaoProvider";
@@ -79,12 +80,28 @@ export default function GestaoHubPage() {
   return (
     <PageContainer variante="padrao" className="space-y-5">
       <section className="rounded-2xl border border-[#d5dbe6] bg-gradient-to-br from-white via-[#f8fbff] to-[#eaf2ff] p-5 text-[#0f172a] shadow-sm dark:border-[#1e3a6e] dark:from-[#021849] dark:via-[#06204f] dark:to-[#0a2a6b] dark:text-white">
-        <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#0066e6] dark:text-[#38c6ff]">
-          Administração
-        </p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#0f172a] dark:text-white">
-          Painel de Gestão
-        </h1>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-[#0066e6] dark:text-[#38c6ff]">
+              Administração
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#0f172a] dark:text-white">
+              Painel de Gestão
+            </h1>
+          </div>
+          {grupoAtivo?.situacaoPlano &&
+            (grupoAtivo.is_superadmin || grupoAtivo.papel_adm) && (
+              <Link
+                href={`/gestao/plano?grupoId=${encodeURIComponent(grupoAtivo.id)}`}
+                className="transition hover:opacity-90"
+              >
+                <PlanoBadge
+                  planoEfetivo={grupoAtivo.situacaoPlano.planoEfetivo}
+                  emTrial={grupoAtivo.situacaoPlano.emTrial}
+                />
+              </Link>
+            )}
+        </div>
         <p className="mt-1 text-xs text-[#475569] dark:text-[#c5d5e9]">
           {grupoAtivo
             ? `Área de gestão para ${grupoAtivo.nome}.`

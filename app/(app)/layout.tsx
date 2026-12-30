@@ -67,6 +67,10 @@ async function AppShell({ children }: { children: React.ReactNode }) {
   const gruposNav = gruposUsuario.map((g) => ({
     id: g.id,
     nome: g.nome,
+    situacaoPlano: {
+      planoEfetivo: g.situacaoPlano.planoEfetivo,
+      emTrial: g.situacaoPlano.emTrial,
+    },
   }));
 
   const pendentesIniciais = podeVerAlgumPendente ? pendentesBrutos : [];

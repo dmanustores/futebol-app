@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, ChevronRight, Shield, UserPlus } from "lucide-react";
 import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
-import { resolverGrupoId } from "@/src/components/GruposProvider";
+import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
 import { MapaLinksIcones } from "@/src/components/MapaLinksIcones";
+import { PlanoBadge } from "@/src/components/PlanoBadge";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 
 export interface GrupoInicioResumo {
@@ -40,6 +41,7 @@ function resumirNomeLocal(localNome: string): string {
 }
 
 function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
+  const { grupos: gruposCtx } = useGrupos();
   const searchParams = useSearchParams();
   const grupoSalvo = useGrupoSalvo();
   const grupoIdQuery = searchParams.get("grupoId") ?? "";
@@ -109,6 +111,14 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
             const resumoLinha = [g.horarioTexto, localCurto]
               .filter(Boolean)
               .join(" · ");
+            const grupoCtx = gruposCtx.find((item) => item.id === g.id);
+            const mostrarPlano =
+              Boolean(
+                isSuperadmin ||
+                  grupoCtx?.is_superadmin ||
+                  grupoCtx?.papel_adm ||
+                  grupoCtx?.papel_fiscal,
+              ) && Boolean(grupoCtx?.situacaoPlano);
 
             return (
               <article
@@ -164,7 +174,13 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                     </div>
                   </div>
 
-                  <span className="shrink-0 text-[#5a6270] dark:text-[#9fb3d1]">
+                  <div className="flex shrink-0 items-center gap-2 text-[#5a6270] dark:text-[#9fb3d1]">
+                    {mostrarPlano && grupoCtx?.situacaoPlano && (
+                      <PlanoBadge
+                        planoEfetivo={grupoCtx.situacaoPlano.planoEfetivo}
+                        emTrial={grupoCtx.situacaoPlano.emTrial}
+                      />
+                    )}
                     {aberto ? (
                       <ChevronDown
                         size={ICON_SIZE.sm}
@@ -178,7 +194,7 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                         aria-hidden="true"
                       />
                     )}
-                  </span>
+                  </div>
                 </button>
 
                 {aberto && (

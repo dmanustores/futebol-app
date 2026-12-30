@@ -10,12 +10,17 @@ import {
 import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import { PlanoBadge } from "@/src/components/PlanoBadge";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import { useDialogA11y } from "@/src/components/useDialogA11y";
 
 export interface GrupoResumoNav {
   id: string;
   nome: string;
+  situacaoPlano?: {
+    planoEfetivo: "basic" | "pro";
+    emTrial?: boolean;
+  };
 }
 
 const STORAGE_KEY = "peneira_fc_grupo_ativo";
@@ -157,11 +162,18 @@ function GrupoSeletorConteudo({
           onChange={(e) => selecionarGrupo(e.target.value)}
           className="w-full rounded-lg border border-[#d5dbe6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#0f172a] outline-none transition focus:border-[#0066e6] dark:border-[#3c506f]/80 dark:bg-[#021849] dark:text-white dark:focus:border-[#38c6ff]"
         >
-          {grupos.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.nome}
-            </option>
-          ))}
+          {grupos.map((g) => {
+            const labelPlano = g.situacaoPlano
+              ? g.situacaoPlano.planoEfetivo === "pro"
+                ? "PRO"
+                : "Basic"
+              : null;
+            return (
+              <option key={g.id} value={g.id}>
+                {labelPlano ? `${g.nome} · ${labelPlano}` : g.nome}
+              </option>
+            );
+          })}
         </select>
       </div>
     );
@@ -232,7 +244,15 @@ function GrupoSeletorConteudo({
                           : "border-[#e2e8f0] bg-[#f8fafc] text-[#1a1a2e] active:bg-[#f1f5f9] dark:border-[#1e3a6e] dark:bg-[#081636] dark:text-white dark:active:bg-[#102857]"
                       }`}
                     >
-                      <span className="truncate text-sm font-bold">{g.nome}</span>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-bold">{g.nome}</span>
+                        {g.situacaoPlano && (
+                          <PlanoBadge
+                            planoEfetivo={g.situacaoPlano.planoEfetivo}
+                            emTrial={g.situacaoPlano.emTrial}
+                          />
+                        )}
+                      </div>
                       {ativo && (
                         <span className="shrink-0 rounded-full bg-[#0066e6] px-2.5 py-0.5 text-xs font-extrabold text-white">
                           Ativo
