@@ -44,6 +44,18 @@ export async function POST(
     );
   }
 
+  if (
+    alvo.papel_adm &&
+    !auth.dados.usuario.is_superadmin &&
+    !auth.dados.membro?.papel_adm
+  ) {
+    return jsonErro(
+      "Apenas um ADM do grupo ou Superadmin pode inativar outro ADM.",
+      403,
+      "sem_permissao",
+    );
+  }
+
   // Evita deixar o grupo sem nenhum ADM ativo
   if (alvo.papel_adm) {
     const { count } = await db

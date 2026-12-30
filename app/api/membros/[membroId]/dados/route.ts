@@ -35,7 +35,7 @@ export async function PATCH(
   const { data: alvo, error: erroBusca } = await db
     .from("membros")
     .select(
-      "id, grupo_id, usuario_id, apelido, posicao, status, usuarios!inner(id, nome, telefone, status, is_superadmin)",
+      "id, grupo_id, usuario_id, apelido, posicao, status, papel_adm, usuarios!inner(id, nome, telefone, status, is_superadmin)",
     )
     .eq("id", membroId)
     .maybeSingle();
@@ -63,6 +63,18 @@ export async function PATCH(
   if (usuarioAlvo.is_superadmin && !auth.dados.usuario.is_superadmin) {
     return jsonErro(
       "Apenas um superadmin pode editar os dados de outro superadmin.",
+      403,
+      "sem_permissao",
+    );
+  }
+
+  if (
+    alvo.papel_adm &&
+    !auth.dados.usuario.is_superadmin &&
+    !auth.dados.membro?.papel_adm
+  ) {
+    return jsonErro(
+      "Apenas um ADM do grupo ou Superadmin pode editar os dados de outro ADM.",
       403,
       "sem_permissao",
     );

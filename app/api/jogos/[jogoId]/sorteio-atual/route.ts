@@ -55,20 +55,18 @@ export async function GET(
   let modoRapido = Boolean(sorteioIdParam) || searchParams.get("rapido") === "1";
   const db = getDb();
 
-  let sessaoRes: Awaited<ReturnType<typeof exigirSessao>>;
+  const sessaoRes = await exigirSessao();
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+
   if (jogoId === "atual" && grupoIdParam) {
-    const [tick, sessao] = await Promise.all([
-      executarTickGrupo(grupoIdParam),
-      exigirSessao(),
-    ]);
-    sessaoRes = sessao;
-    if (!sessaoRes.ok) return sessaoRes.resposta;
+    const membroPre = await obterMembroDoGrupo(grupoIdParam, sessaoRes.dados.id);
+    const authPre = verificarPermissaoMembro(sessaoRes.dados, membroPre, "membro");
+    if (!authPre.ok) return authPre.resposta;
+
+    const tick = await executarTickGrupo(grupoIdParam);
     if (!tick.jogoId) return jsonErro("jogo_nao_encontrado", 404);
     jogoId = tick.jogoId;
     modoRapido = true;
-  } else {
-    sessaoRes = await exigirSessao();
-    if (!sessaoRes.ok) return sessaoRes.resposta;
   }
 
   const { data: jogo, error } = await db
@@ -80,13 +78,13 @@ export async function GET(
   if (error) return jsonErro("falha_banco", 500);
   if (!jogo) return jsonErro("jogo_nao_encontrado", 404);
 
-  const [membro] = await Promise.all([
-    obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id),
-    modoRapido ? Promise.resolve(null) : executarTickGrupo(jogo.grupo_id),
-  ]);
-
+  const membro = await obterMembroDoGrupo(jogo.grupo_id, sessaoRes.dados.id);
   const auth = verificarPermissaoMembro(sessaoRes.dados, membro, "membro");
   if (!auth.ok) return auth.resposta;
+
+  if (!modoRapido) {
+    await executarTickGrupo(jogo.grupo_id);
+  }
 
   const grupo = Array.isArray(jogo.grupos) ? jogo.grupos[0] : jogo.grupos;
   const grupoInfo = grupo as { nome?: string; fuso?: string; config?: unknown } | null;

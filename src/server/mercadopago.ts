@@ -414,6 +414,37 @@ export async function confirmarPagamentoMpNoBanco(
           : [];
 
     if (inscIds.length > 0) {
+      const { data: inscRows } = await db
+        .from("inscricoes")
+        .select("id, situacao, jogos!inner(status)")
+        .in("id", inscIds);
+
+      const todasElegiveis =
+        (inscRows ?? []).length === inscIds.length &&
+        (inscRows ?? []).every((row) => {
+          const jogoRel = Array.isArray(row.jogos) ? row.jogos[0] : row.jogos;
+          return (
+            row.situacao === "ativa" &&
+            jogoRel?.status !== "cancelado" &&
+            jogoRel?.status !== "encerrado"
+          );
+        });
+
+      if (!todasElegiveis) {
+        await registrarLog({
+          grupoId: reg.grupo_id,
+          usuarioId: reg.usuario_id,
+          acao: "mercadopago.pagamento_tardio_jogo_inativo",
+          entidade: "pagamentos_mp",
+          entidadeId: reg.id,
+          depois: {
+            mp_payment_id: mpPaymentIdStr,
+            inscricoes_ids: inscIds,
+          },
+        });
+        return { ok: false };
+      }
+
       const partesLiquidas = ratearValorEmPartes(valorLiquido, inscIds.length);
       const partesBrutas = ratearValorEmPartes(valorBruto, inscIds.length);
       const partesTaxas = ratearValorEmPartes(taxaMp, inscIds.length);

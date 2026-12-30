@@ -151,10 +151,12 @@ export function calcularCotaSorteiosAutomaticos(
  */
 export function sanitizarAvaliacaoPorPermissao<
   TAloc extends { estrelas: number | null },
+  TTitular extends { estrelas: number | null },
   TSorteio extends { penalidade_total?: number | null } | null | undefined,
   T extends {
     sorteio?: TSorteio;
     alocacoes: TAloc[];
+    titulares?: TTitular[];
     penalidades: unknown;
   },
 >(avaliacao: T, podeVerEstrelas: boolean): T {
@@ -165,6 +167,9 @@ export function sanitizarAvaliacaoPorPermissao<
       ? { sorteio: { ...avaliacao.sorteio, penalidade_total: 0 } }
       : {}),
     alocacoes: avaliacao.alocacoes.map((a) => ({ ...a, estrelas: null })),
+    ...(Array.isArray(avaliacao.titulares)
+      ? { titulares: avaliacao.titulares.map((t) => ({ ...t, estrelas: null })) }
+      : {}),
     penalidades: null,
   };
 }

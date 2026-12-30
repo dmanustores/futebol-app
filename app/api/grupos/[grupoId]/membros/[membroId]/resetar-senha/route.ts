@@ -16,7 +16,7 @@ export async function POST(
   const db = getDb();
   const { data: membro, error: erroBusca } = await db
     .from("membros")
-    .select("id, usuario_id, status, usuarios!inner(is_superadmin, telefone)")
+    .select("id, usuario_id, status, papel_adm, usuarios!inner(is_superadmin, telefone)")
     .eq("id", membroId)
     .eq("grupo_id", grupoId)
     .maybeSingle();
@@ -31,6 +31,18 @@ export async function POST(
   if (usuarioAlvo?.is_superadmin && !auth.dados.usuario.is_superadmin) {
     return jsonErro(
       "Apenas um superadmin pode resetar a senha de outro superadmin.",
+      403,
+      "sem_permissao",
+    );
+  }
+
+  if (
+    membro.papel_adm &&
+    !auth.dados.usuario.is_superadmin &&
+    !auth.dados.membro?.papel_adm
+  ) {
+    return jsonErro(
+      "Apenas um ADM do grupo ou Superadmin pode resetar a senha de outro ADM.",
       403,
       "sem_permissao",
     );

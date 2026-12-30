@@ -16,31 +16,18 @@ async function extrairTextoPdf(bytes: Uint8Array): Promise<string> {
  */
 export async function analisarComprovantePdfLocal(
   bytes: Uint8Array,
-  valorEsperado?: number,
+  _valorEsperado?: number,
   tom: TomMensagens = "padrao",
 ): Promise<AnaliseComprovanteIA> {
   const texto = await extrairTextoPdf(bytes);
   const parsed = interpretarTextoComprovantePix(texto, tom);
-
-  let valorSelecionado = parsed.valor;
-  if (
-    valorEsperado !== undefined &&
-    parsed.valores_encontrados.length > 1
-  ) {
-    const correspondente = parsed.valores_encontrados.find(
-      (v) => Math.abs(v - valorEsperado) <= 0.01,
-    );
-    if (correspondente !== undefined) {
-      valorSelecionado = correspondente;
-    }
-  }
 
   return {
     eh_comprovante_pix: parsed.eh_comprovante_pix,
     status: parsed.status,
     codigo_transacao: parsed.codigo_transacao,
     codigo_valido_e2e: parsed.codigo_valido_e2e,
-    valor: valorSelecionado,
+    valor: parsed.valor,
     data_hora_iso: parsed.data_hora_iso,
     pagador_nome: null,
     destinatario_nome: parsed.destinatario_nome,

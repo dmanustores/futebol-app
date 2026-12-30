@@ -4,7 +4,12 @@ import {
   extrairConfigGrupo,
 } from "@/src/schemas/grupos";
 import { getDb } from "@/src/server/db";
-import { exigirPermissaoAcao, jsonErro, jsonOk } from "@/src/server/guards";
+import {
+  exigirPermissaoAcao,
+  jsonErro,
+  jsonOk,
+  verificarPermissaoAcaoMembro,
+} from "@/src/server/guards";
 import { registrarLog } from "@/src/server/logs";
 import { verificarERecalcularListaGrupo } from "@/src/server/recalcular-lista";
 
@@ -35,6 +40,22 @@ export async function PATCH(
       400,
       "validacao",
     );
+  }
+
+  const alteraEstruturaGrupo =
+    parsed.data.promover_suplente_antes_prazo !== undefined ||
+    parsed.data.quantidade_times !== undefined ||
+    parsed.data.vagas_suplentes !== undefined ||
+    parsed.data.confirmar_zerar_sorteio !== undefined;
+
+  if (alteraEstruturaGrupo) {
+    const permGrupo = verificarPermissaoAcaoMembro(
+      auth.dados.usuario,
+      auth.dados.membro,
+      auth.dados.permissoes,
+      "cfg.grupo",
+    );
+    if (!permGrupo.ok) return permGrupo.resposta;
   }
 
   const db = getDb();

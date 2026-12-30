@@ -58,19 +58,17 @@ export async function GET(
   const grupoIdParam = new URL(request.url).searchParams.get("grupoId");
   const db = getDb();
 
-  let sessaoRes: Awaited<ReturnType<typeof exigirSessao>>;
+  const sessaoRes = await exigirSessao();
+  if (!sessaoRes.ok) return sessaoRes.resposta;
+
   if (jogoId === "atual" && grupoIdParam) {
-    const [tick, sessao] = await Promise.all([
-      executarTickGrupo(grupoIdParam),
-      exigirSessao(),
-    ]);
-    sessaoRes = sessao;
-    if (!sessaoRes.ok) return sessaoRes.resposta;
+    const membroPre = await obterMembroDoGrupo(grupoIdParam, sessaoRes.dados.id);
+    const authPre = verificarPermissaoMembro(sessaoRes.dados, membroPre, "membro");
+    if (!authPre.ok) return authPre.resposta;
+
+    const tick = await executarTickGrupo(grupoIdParam);
     if (!tick.jogoId) return jsonErro("jogo_nao_encontrado", 404);
     jogoId = tick.jogoId;
-  } else {
-    sessaoRes = await exigirSessao();
-    if (!sessaoRes.ok) return sessaoRes.resposta;
   }
 
   const { data: jogo, error } = await db
