@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Copy, Lock, Trash2, Unlock } from "lucide-react";
+import { Check, ChevronDown, Copy, Lock, Pencil, Trash2, Unlock } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
@@ -148,11 +148,14 @@ export default function SuperadminGruposPage() {
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [acaoPendente, setAcaoPendente] = useState<{
-    tipo: "bloquear" | "desbloquear" | "excluir";
+    tipo: "bloquear" | "desbloquear" | "excluir" | "responsavel";
     grupo: GrupoResumo;
   } | null>(null);
   const [motivoBloqueio, setMotivoBloqueio] = useState("");
   const [confirmarNomeExclusao, setConfirmarNomeExclusao] = useState("");
+  const [responsavelNomeEdicao, setResponsavelNomeEdicao] = useState("");
+  const [responsavelTelefoneEdicao, setResponsavelTelefoneEdicao] =
+    useState("");
   const [processandoAcao, setProcessandoAcao] = useState(false);
 
   async function confirmarBloqueioOuDesbloqueio() {
@@ -215,6 +218,41 @@ export default function SuperadminGruposPage() {
       setMensagem(`Grupo "${acaoPendente.grupo.nome}" excluído definitivamente.`);
       setAcaoPendente(null);
       setConfirmarNomeExclusao("");
+      await carregar();
+    } catch {
+      setErro("Erro de conexão.");
+    } finally {
+      setProcessandoAcao(false);
+    }
+  }
+
+  async function confirmarEdicaoResponsavel() {
+    if (!acaoPendente || acaoPendente.tipo !== "responsavel") return;
+    setProcessandoAcao(true);
+    setErro(null);
+    setMensagem(null);
+    try {
+      const res = await fetch(
+        `/api/superadmin/grupos/${acaoPendente.grupo.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            acao: "atualizar_responsavel",
+            responsavel_nome: responsavelNomeEdicao,
+            responsavel_telefone: responsavelTelefoneEdicao,
+          }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setErro(data.erro || "Não foi possível atualizar o responsável.");
+        return;
+      }
+      setMensagem(
+        `Responsável de "${acaoPendente.grupo.nome}" atualizado com sucesso!`,
+      );
+      setAcaoPendente(null);
       await carregar();
     } catch {
       setErro("Erro de conexão.");
@@ -593,17 +631,44 @@ export default function SuperadminGruposPage() {
                         {horarioTexto ? ` · Jogo: ${horarioTexto}` : ""}
                       </p>
 
-                      {g.config?.responsavel_nome && (
-                        <p className="text-xs text-[#5a6270]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#5a6270]">
+                        <span>
                           <strong className="font-semibold text-[#1a1a2e]">
                             Responsável:
                           </strong>{" "}
-                          {g.config.responsavel_nome}
-                          {g.config.responsavel_telefone
-                            ? ` (${g.config.responsavel_telefone})`
-                            : ""}
-                        </p>
-                      )}
+                          {g.config?.responsavel_nome ? (
+                            <>
+                              {g.config.responsavel_nome}
+                              {g.config.responsavel_telefone
+                                ? ` (${g.config.responsavel_telefone})`
+                                : ""}
+                            </>
+                          ) : (
+                            <span className="italic">Não definido</span>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResponsavelNomeEdicao(
+                              g.config?.responsavel_nome ?? "",
+                            );
+                            setResponsavelTelefoneEdicao(
+                              g.config?.responsavel_telefone ?? "",
+                            );
+                            setAcaoPendente({
+                              tipo: "responsavel",
+                              grupo: g,
+                            });
+                          }}
+                          aria-label={`Editar responsável de ${g.nome}`}
+                          title="Editar responsável"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#e2e8f0] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0066e6] transition hover:bg-[#e8f4ff] dark:border-[#1e3a6e] dark:bg-[#08183a] dark:text-[#93c5fd] dark:hover:bg-[#132952]"
+                        >
+                          <Pencil size={11} aria-hidden="true" />
+                          {g.config?.responsavel_nome ? "Editar" : "Definir"}
+                        </button>
+                      </div>
 
                       <div className="flex items-center gap-1.5 text-xs text-[#5a6270]">
                         <strong className="shrink-0 font-semibold text-[#1a1a2e]">
@@ -789,6 +854,61 @@ export default function SuperadminGruposPage() {
             onChange={(e) => setConfirmarNomeExclusao(e.target.value)}
             className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e] outline-none focus:border-red-500 focus:bg-white"
           />
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        aberto={acaoPendente?.tipo === "responsavel"}
+        titulo={`Responsável de "${acaoPendente?.grupo.nome ?? ""}"`}
+        descricao="Defina o nome e o WhatsApp do administrador responsável por este grupo."
+        labelConfirmar="Salvar responsável"
+        variante="primario"
+        processando={processandoAcao}
+        desabilitarConfirmar={
+          responsavelNomeEdicao.trim().length < 2 ||
+          ![10, 11].includes(responsavelTelefoneEdicao.replace(/\D/g, "").length)
+        }
+        onCancelar={() => {
+          if (!processandoAcao) setAcaoPendente(null);
+        }}
+        onConfirmar={() => void confirmarEdicaoResponsavel()}
+      >
+        <div className="space-y-3">
+          <div>
+            <label
+              htmlFor="editar-responsavel-nome"
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
+              Nome do responsável (ADM) *
+            </label>
+            <input
+              id="editar-responsavel-nome"
+              type="text"
+              maxLength={100}
+              placeholder="Ex.: João Silva"
+              value={responsavelNomeEdicao}
+              onChange={(e) => setResponsavelNomeEdicao(e.target.value)}
+              className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="editar-responsavel-telefone"
+              className="mb-1 block text-xs font-semibold text-[#1a1a2e]"
+            >
+              Telefone (WhatsApp) *
+            </label>
+            <input
+              id="editar-responsavel-telefone"
+              type="tel"
+              inputMode="numeric"
+              maxLength={16}
+              placeholder="(14) 99999-9999"
+              value={responsavelTelefoneEdicao}
+              onChange={(e) => setResponsavelTelefoneEdicao(e.target.value)}
+              className="h-10 w-full rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-sm text-[#1a1a2e] outline-none focus:border-[#0066e6] focus:bg-white"
+            />
+          </div>
         </div>
       </ConfirmDialog>
     </div>

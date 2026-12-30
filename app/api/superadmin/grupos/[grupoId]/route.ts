@@ -11,6 +11,21 @@ const patchSchema = z.discriminatedUnion("acao", [
   z.object({
     acao: z.literal("desbloquear"),
   }),
+  z.object({
+    acao: z.literal("atualizar_responsavel"),
+    responsavel_nome: z
+      .string()
+      .trim()
+      .min(2, "Informe o nome do responsável (mínimo 2 caracteres).")
+      .max(100, "Nome do responsável muito longo."),
+    responsavel_telefone: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/\D/g, ""))
+      .refine((v) => v.length === 10 || v.length === 11, {
+        message: "Informe um telefone válido com DDD (10 ou 11 dígitos).",
+      }),
+  }),
 ]);
 
 const deleteSchema = z.object({
@@ -46,6 +61,64 @@ export async function PATCH(
   }
 
   const db = getDb();
+
+  if (parsed.data.acao === "atualizar_responsavel") {
+    const { data: atual, error: erroBusca } = await db
+      .from("grupos")
+      .select("id, nome, config")
+      .eq("id", grupoId)
+      .maybeSingle();
+
+    if (erroBusca) return jsonErro("falha_banco", 500);
+    if (!atual) return jsonErro("Grupo não encontrado.", 404, "nao_encontrado");
+
+    const configAtual =
+      atual.config &&
+      typeof atual.config === "object" &&
+      !Array.isArray(atual.config)
+        ? (atual.config as Record<string, unknown>)
+        : {};
+
+    const novaConfig = {
+      ...configAtual,
+      responsavel_nome: parsed.data.responsavel_nome,
+      responsavel_telefone: parsed.data.responsavel_telefone,
+    };
+
+    const { data: atualizado, error: erroUpdate } = await db
+      .from("grupos")
+      .update({ config: novaConfig })
+      .eq("id", grupoId)
+      .select("id, nome, config")
+      .single();
+
+    if (erroUpdate || !atualizado) {
+      return jsonErro(
+        "Não foi possível atualizar o responsável do grupo.",
+        500,
+        "falha_banco",
+      );
+    }
+
+    await registrarLog({
+      grupoId,
+      usuarioId: auth.dados.id,
+      acao: "grupo_responsavel_atualizado",
+      entidade: "grupos",
+      entidadeId: grupoId,
+      antes: {
+        responsavel_nome: configAtual.responsavel_nome ?? null,
+        responsavel_telefone: configAtual.responsavel_telefone ?? null,
+      },
+      depois: {
+        responsavel_nome: parsed.data.responsavel_nome,
+        responsavel_telefone: parsed.data.responsavel_telefone,
+      },
+    });
+
+    return jsonOk({ ok: true, grupo: atualizado });
+  }
+
   const { data: atual, error: erroBusca } = await db
     .from("grupos")
     .select("id, nome, bloqueado, bloqueado_motivo")
