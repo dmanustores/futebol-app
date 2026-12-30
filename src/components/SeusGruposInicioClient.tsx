@@ -238,29 +238,29 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                       </div>
                     )}
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-3 gap-2">
                       <Link
                         href={`/lista?grupoId=${g.id}`}
-                        className="inline-flex min-h-11 items-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0052bd]"
+                        className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl bg-[#0066e6] px-2 py-2 text-center text-[11px] font-bold text-white transition hover:bg-[#0052bd] sm:px-3 sm:text-xs"
                       >
                         Lista
                       </Link>
                       <Link
                         href={`/minha-inscricao?grupoId=${g.id}`}
-                        className="inline-flex min-h-11 items-center rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-4 py-2 text-xs font-bold text-[#0066e6] transition hover:bg-[#d6ebff]"
+                        className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-[#bfdbfe] bg-[#e8f4ff] px-2 py-2 text-center text-[11px] font-bold text-[#0066e6] transition hover:bg-[#d6ebff] sm:px-3 sm:text-xs"
                       >
                         Inscrição
                       </Link>
                       <Link
                         href={`/times?grupoId=${g.id}`}
-                        className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
+                        className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-2 py-2 text-center text-[11px] font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] sm:px-3 sm:text-xs"
                       >
                         Times
                       </Link>
                       {g.podeConfigurar && (
                         <Link
                           href={`/gestao/configuracoes?grupoId=${g.id}`}
-                          className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
+                          className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-2 py-2 text-center text-[11px] font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e] sm:px-3 sm:text-xs"
                         >
                           Configurações
                         </Link>
@@ -268,7 +268,7 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                       {g.podeVerPendentes && (
                         <Link
                           href={`/gestao/pendentes?grupoId=${g.id}`}
-                          className="inline-flex min-h-11 items-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e]"
+                          className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-2 py-2 text-center text-[11px] font-semibold text-[#5a6270] transition hover:bg-[#f4f7fc] hover:text-[#1a1a2e] sm:px-3 sm:text-xs"
                         >
                           Pendentes
                         </Link>
@@ -280,7 +280,7 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                             copiarConviteGrupo(g.id, g.codigoConvite!)
                           }
                           title={`Copiar link de convite (${g.codigoConvite})`}
-                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                          className={`inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-2 py-2 text-center text-[11px] font-semibold transition sm:px-3 sm:text-xs ${
                             conviteCopiadoId === g.id
                               ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
                               : "border-[#e2e8f0] bg-white text-[#5a6270] hover:bg-[#f4f7fc] hover:text-[#1a1a2e] dark:border-[#1e3a6e] dark:bg-[#0b1e47] dark:text-[#c5d5e9] dark:hover:bg-[#132957] dark:hover:text-white"
@@ -293,7 +293,7 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                                 strokeWidth={ICON_STROKE}
                                 aria-hidden="true"
                               />
-                              Convite copiado!
+                              Copiado!
                             </>
                           ) : (
                             <>
