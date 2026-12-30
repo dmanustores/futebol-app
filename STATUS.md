@@ -87,6 +87,10 @@
 
 ## Correções Recentes Consolidadas `[CONCLUÍDO]`
 
+- **Validação completa das 33 permissões (Gestão + Jogador) e correção de UI (`30/12/2026`) `[CONCLUÍDO]`:**
+  - `src/components/FinanceiroGestaoClient.tsx`: incluída `fin.caixa_excluir` em `podeVerCaixa` e repassado `isSuperadmin` ao contexto de permissões, garantindo que quem tem apenas `fin.caixa_excluir` acesse o card **Caixa Mensal** em `/gestao/financeiro`.
+  - `src/components/ConfiguracoesGrupoClient.tsx`: repassado `isSuperadmin` em `podeVerCardPermissoes`, exibindo o card de **Permissões** mesmo quando a conta Superadmin não possui `papel_adm` no grupo.
+
 - **Auditoria de Segurança (`cloudflare/security-audit-skill` — escopo focado, 21 unidades, `30/12/2026`) `[CONCLUÍDO]`:**
   - **Proteção Fiscal → ADM (`mem.admin` / `mem.editar`):** `app/api/grupos/[grupoId]/membros/[membroId]/resetar-senha/route.ts`, `app/api/membros/[membroId]/dados/route.ts` e `app/api/membros/[membroId]/inativar/route.ts` passam a exigir `papel_adm` ou `is_superadmin` para resetar senha, editar dados globais ou inativar outro ADM.
   - **Permissões granulares (`cfg.grupo` e `sort.ver_estrelas`):** `app/api/grupos/[grupoId]/config/convidados/route.ts` exige `cfg.grupo` ao alterar `quantidade_times`, `vagas_suplentes`, `promover_suplente_antes_prazo` ou `confirmar_zerar_sorteio`; `src/domain/sorteio/tipos.ts` (`sanitizarAvaliacaoPorPermissao`) passa a redigir também `titulares[].estrelas` quando `podeVerEstrelas = false`.

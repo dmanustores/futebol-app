@@ -31,6 +31,7 @@ interface GrupoItem {
   nome: string;
   papel_adm: boolean;
   papel_fiscal: boolean;
+  is_superadmin?: boolean;
   config?: GrupoConfigDados;
 }
 
@@ -162,6 +163,7 @@ export function FinanceiroGestaoClient() {
     () =>
       (gruposCtx as GrupoItem[]).filter((g) =>
         temAcessoTelaFinanceiro({
+          isSuperadmin: Boolean(g.is_superadmin),
           papelAdm: Boolean(g.papel_adm),
           papelFiscal: Boolean(g.papel_fiscal),
           permissoes: resolverPermissoesGrupo(g.config?.permissoes),
@@ -191,6 +193,7 @@ export function FinanceiroGestaoClient() {
       };
     }
     const ctx = {
+      isSuperadmin: Boolean(grupoSelecionado.is_superadmin),
       papelAdm: Boolean(grupoSelecionado.papel_adm),
       papelFiscal: Boolean(grupoSelecionado.papel_fiscal),
       permissoes: resolverPermissoesGrupo(grupoSelecionado.config?.permissoes),
@@ -199,8 +202,9 @@ export function FinanceiroGestaoClient() {
     const aprovar = temPermissaoGestao(ctx, "fin.aprovar_pix");
     const contestar = temPermissaoGestao(ctx, "fin.contestar_estornar");
     const caixa = temPermissaoGestao(ctx, "fin.caixa");
+    const caixaExcluir = temPermissaoGestao(ctx, "fin.caixa_excluir");
     return {
-      podeVerCaixa: telaFin || caixa,
+      podeVerCaixa: telaFin || caixa || caixaExcluir,
       podeVerJogo: telaFin || aprovar || contestar,
       podeVerCreditos: telaFin,
       podeVerMensalidades: telaFin,

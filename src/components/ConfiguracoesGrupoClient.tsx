@@ -64,6 +64,7 @@ interface GrupoItem {
   nome: string;
   papel_adm: boolean;
   papel_fiscal?: boolean;
+  is_superadmin?: boolean;
   config?: GrupoConfigDados;
 }
 
@@ -123,6 +124,7 @@ export function ConfiguracoesGrupoClient() {
     () =>
       (gruposCtx as GrupoItem[]).filter((g) =>
         temAcessoTelaConfiguracoes({
+          isSuperadmin: Boolean(g.is_superadmin),
           papelAdm: Boolean(g.papel_adm),
           papelFiscal: Boolean(g.papel_fiscal),
           permissoes: resolverPermissoesGrupo(g.config?.permissoes),
@@ -201,9 +203,11 @@ export function ConfiguracoesGrupoClient() {
   const grupoAtualObj = grupos.find((g) => g.id === grupoId);
   const permsGrupo = resolverPermissoesGrupo(grupoAtualObj?.config?.permissoes);
   const podeVerCardPermissoes =
+    Boolean(grupoAtualObj?.is_superadmin) ||
     Boolean(grupoAtualObj?.papel_adm) ||
     temPermissaoGestao(
       {
+        isSuperadmin: Boolean(grupoAtualObj?.is_superadmin),
         papelAdm: Boolean(grupoAtualObj?.papel_adm),
         papelFiscal: Boolean(grupoAtualObj?.papel_fiscal),
         permissoes: permsGrupo,
