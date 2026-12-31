@@ -641,19 +641,12 @@ export default function SuperadminGruposPage() {
                         {horarioTexto ? ` · Jogo: ${horarioTexto}` : ""}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#5a6270]">
-                        <span>
-                          <strong className="font-semibold text-[#1a1a2e]">
-                            Responsável:
-                          </strong>{" "}
-                          {g.config?.responsavel_nome ? (
-                            <>
-                              {g.config.responsavel_nome}
-                              {g.config.responsavel_telefone
-                                ? ` (${g.config.responsavel_telefone})`
-                                : ""}
-                            </>
-                          ) : (
+                      <div className="flex items-center gap-1.5 text-xs text-[#5a6270]">
+                        <strong className="shrink-0 font-semibold text-[#1a1a2e]">
+                          Resp.:
+                        </strong>
+                        <span className="min-w-0 truncate">
+                          {g.config?.responsavel_nome || (
                             <span className="italic">Não definido</span>
                           )}
                         </span>
@@ -682,10 +675,9 @@ export default function SuperadminGruposPage() {
                           }}
                           aria-label={`Editar responsável de ${g.nome}`}
                           title="Editar responsável"
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#e2e8f0] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0066e6] transition hover:bg-[#e8f4ff] dark:border-[#1e3a6e] dark:bg-[#08183a] dark:text-[#93c5fd] dark:hover:bg-[#132952]"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white text-[#0066e6] transition hover:bg-[#e8f4ff] dark:border-[#1e3a6e] dark:bg-[#08183a] dark:text-[#93c5fd] dark:hover:bg-[#132952]"
                         >
-                          <Pencil size={11} aria-hidden="true" />
-                          {g.config?.responsavel_nome ? "Editar" : "Definir"}
+                          <Pencil size={13} aria-hidden="true" />
                         </button>
                       </div>
 
