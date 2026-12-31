@@ -112,13 +112,6 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
               .filter(Boolean)
               .join(" · ");
             const grupoCtx = gruposCtx.find((item) => item.id === g.id);
-            const mostrarPlano =
-              Boolean(
-                isSuperadmin ||
-                  grupoCtx?.is_superadmin ||
-                  grupoCtx?.papel_adm ||
-                  grupoCtx?.papel_fiscal,
-              ) && Boolean(grupoCtx?.situacaoPlano);
 
             return (
               <article
@@ -175,7 +168,7 @@ function SeusGruposConteudo({ grupos, isSuperadmin }: Props) {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2 text-[#5a6270] dark:text-[#9fb3d1]">
-                    {mostrarPlano && grupoCtx?.situacaoPlano && (
+                    {grupoCtx?.situacaoPlano && (
                       <PlanoBadge
                         planoEfetivo={grupoCtx.situacaoPlano.planoEfetivo}
                         emTrial={grupoCtx.situacaoPlano.emTrial}

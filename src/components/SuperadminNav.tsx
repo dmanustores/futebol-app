@@ -28,7 +28,7 @@ export function SuperadminNav() {
     <div className="mb-4 flex items-center">
       <Link
         href="/superadmin"
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-bold text-[#021849] shadow-xs transition hover:border-[#cbd5e1] hover:bg-[#f8fafc] active:scale-[0.98]"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-bold text-[#021849] shadow-xs transition hover:border-[#cbd5e1] hover:bg-[#f8fafc] active:scale-[0.98] dark:border-[#1e3a6e] dark:bg-[#081636] dark:text-[#e2e8f0] dark:hover:border-[#274884] dark:hover:bg-[#0b1e47]"
       >
         <ChevronLeft size={ICON_SIZE.sm} strokeWidth={ICON_STROKE} aria-hidden="true" />
         <span>Voltar para Superadmin</span>

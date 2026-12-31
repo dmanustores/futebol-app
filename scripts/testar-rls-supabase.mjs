@@ -77,6 +77,7 @@ const TABELAS = [
   "grupos_mercadopago",
   "pagamentos_mp",
   "configuracoes_sistema",
+  "assinaturas_pagamentos",
 ];
 
 const supabaseAnon = createClient(url, anonKey, {

@@ -1,7 +1,7 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 27/12/2026  
-**Último commit de referência:** `21b9ca0` (`main`)  
+**Última atualização:** 30/12/2026  
+**Último commit de referência:** `89cd2ce` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
 ---
@@ -9,11 +9,11 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 202/202 testes aprovados em 44 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 223/223 testes aprovados em 48 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros e 0 warnings)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`, `index.mjs`, `whatsapp.mjs`):** aprovado
-- **Isolamento RLS (`npm run test:rls`):** aprovado (31/31 tabelas sem exposição via chave `anon`)
+- **Isolamento RLS (`npm run test:rls`):** aprovado (32/32 tabelas sem exposição via chave `anon`)
 
 ---
 
@@ -86,6 +86,14 @@
 ---
 
 ## Correções Recentes Consolidadas `[CONCLUÍDO]`
+
+- **Auditoria E2E completa de acessos, permissões e telas novas — Desktop & Mobile (`30/12/2026`) `[CONCLUÍDO]`:**
+  - Varredura estática das 134 rotas de API (`app/api/**/route.ts`) confirmando cobertura de autenticação/autorização (`exigirSessao`, `exigirSuperadmin`, `exigirPermissao*`, `exigirVisibilidadeJogador`, `validarSegredoTick`, webhook MP) e validação de entrada.
+  - Revisão das chaves de permissão (`src/domain/permissoes.ts`, `src/server/guards.ts`, `src/server/auth/sessao.ts`) para **Jogador**, **ADM**, **Fiscal** (presets e permissões granulares), **Superadmin** e **Modo Jogador Simulado** (confirmado que `is_superadmin` vira `false` quando `modo_visualizacao === "jogador"`).
+  - Inclusão da tabela `assinaturas_pagamentos` em `scripts/testar-rls-supabase.mjs` (elevando a cobertura ativa de RLS para 32/32 tabelas).
+  - QA visual e funcional **read-only** no grupo **Teste** (`39c1a695-002c-4f7b-9296-8d424d160389`, sem tocar em produção/Barber Fut) cobrindo **22 rotas em Desktop (`1280×800`)**, **7 rotas críticas/novas em Mobile (`390×844`)** (sem overflow horizontal e sem sobreposição no `AppNav`) e alternância de **Modo Jogador Simulado** com retorno para **Modo Superadmin**, com 0 erros de console e 0 respostas `4xx/5xx`.
+  - Simulação mutante ponta a ponta pelas APIs reais no grupo **Teste** (com criação e limpeza integral dos dados temporários `[QA]` ao final): entrada na lista como Jogador, troca de pagamento (`pix` ↔ `dinheiro`), aprovação de recebimento Pix (`aprovar-pix`), conferência financeira, fechamento da lista, sorteio automático de 3 times, definição de cores por Fiscal (`times-cores`), confirmação do sorteio, início de partida, gol com assistência, gol contra (pontuando para o adversário), desfazer evento (`DELETE`), encerramento automático por limite de gols (`2×1`), cancelamento de partida (`cancelar`), encerramento do dia (`encerrar-dia`) e leitura de histórico/ranking.
+  - **Validações:** `npm run test:rls` (32/32 tabelas), `npx tsc --noEmit` (0 erros), `npx eslint app src tests` (0 erros/warnings), `npm test` (`223/223` em 48 suítes), `node --check bot/src/*.mjs` e `npm run build` aprovados.
 
 - **Planos (`/gestao/plano`) recolhíveis e tela enxuta (`30/12/2026`) `[CONCLUÍDO]`:**
   - `src/components/PlanoGrupoClient.tsx`: recolhido por padrão o comparativo `Basic × PRO` (botão clicável *"Ver diferenças entre Basic e PRO"*) e o resumo de condições da assinatura (botão clicável *"Ler resumo das condições (ciclo, carência e cancelamento)"*), mantendo o link dos Termos de Uso clicável.
@@ -296,7 +304,7 @@
 - **Seletor de grupo no topo mobile (`src/components/GrupoSeletorTopo.tsx`):** renderizado o bottom sheet de seleção de grupo via `createPortal(..., document.body)` para escapar do contexto de empilhamento (`z-30`) do `<header>` em `AppNav.tsx`, evitando que a barra inferior (`z-40`) cubra os demais grupos da lista; adicionada rolagem interna (`max-h-[65vh] overflow-y-auto`) e suporte ao tema escuro. Validado com `npx tsc --noEmit` e `npx eslint src/components/GrupoSeletorTopo.tsx`.
 - **Mural de avisos sincronizado com o grupo ativo e alinhamento interno (`src/components/MuralAvisosClient.tsx`):** removido o `<select>` independente de grupo do cabeçalho do Mural, sincronizado o carregamento de avisos exclusivamente com o grupo selecionado no seletor global do topo (`?grupoId=` / `useGrupoSalvo`), encapsulada a lista de avisos em um card interno alinhado ao bloco de **Novidades do sistema** (`rounded-xl border p-3.5`) e movido o selo do grupo ativo para o cabeçalho do Mural (ao lado de **Mural de avisos**) para permanecer visível independentemente da quantidade de avisos. Validado com `npx tsc --noEmit` e `npx eslint src/components/MuralAvisosClient.tsx`.
 - **Limpeza garantida de avisos pré-jogo no Mural após término ou mudança de dia (`src/domain/mural.ts`, `app/api/grupos/[grupoId]/avisos/route.ts`, `tests/unit/mural.test.ts`):** limitado `inicioMinimoPreJogoMs` pelo maior valor entre `inicioCicloMs`, o término da rodada anterior (`- 7 dias`) e o término do último jogo `encerrado`/`cancelado` anterior à rodada atual (`ultimoJogoEncerradoDataHora`), impedindo que avisos como `times_confirmados` da rodada anterior permaneçam no mural quando `dias_abertura_lista` é maior (até 7 dias) ou quando o dia do jogo do grupo é alterado após o encerramento. Validado com `npx tsc --noEmit`, `npm test` (`123/123`) e `npx eslint`.
-- **Seus grupos em cards compactos expansíveis (`src/components/SeusGruposInicioClient.tsx`, `app/(app)/inicio/page.tsx`):** substituídos os cards extensos de cada grupo em `/inicio` por cards compactos clicáveis no padrão de `Eventos`/`Frases` (ícone, nome, selo `Ativo`/papel, resumo em 1 linha de horário e primeiro nome do local e seta); o grupo selecionado na barra superior recebe destaque visual com borda azul/ciano, fundo sutil e escudo preenchido em azul (`#0066e6`), diferenciando-o dos demais grupos; ao clicar no card, expande os detalhes enxutos do grupo (horário, primeiro nome do local seguido dos ícones de Maps/Waze, chave Pix abaixo do rótulo — sem exibir saldo de Caixa — e atalhos alinhados em grade `Lista`, `Inscrição`, `Times`, `Configurações`, `Pendentes` e `Convidar` conforme o papel). Validado com `npx tsc --noEmit` e `npx eslint`.
+- **Seus grupos em cards compactos expansíveis (`src/components/SeusGruposInicioClient.tsx`, `app/(app)/inicio/page.tsx`):** substituídos os cards extensos de cada grupo em `/inicio` por cards compactos clicáveis no padrão de `Eventos`/`Frases` (ícone, nome, selo `Ativo`/papel, selo do plano `PRO`/`Basic` à direita via `PlanoBadge`, resumo em 1 linha de horário e primeiro nome do local e seta); o grupo selecionado na barra superior recebe destaque visual com borda azul/ciano, fundo sutil e escudo preenchido em azul (`#0066e6`), diferenciando-o dos demais grupos; ao clicar no card, expande os detalhes enxutos do grupo (horário, primeiro nome do local seguido dos ícones de Maps/Waze, chave Pix abaixo do rótulo — sem exibir saldo de Caixa — e atalhos alinhados em grade `Lista`, `Inscrição`, `Times`, `Configurações`, `Pendentes` e `Convidar` conforme o papel). Validado com `npx tsc --noEmit` e `npx eslint`.
 - **Atalho de convite do grupo na tela inicial (`src/components/SeusGruposInicioClient.tsx`, `app/(app)/inicio/page.tsx`):** adicionado `codigoConvite` ao resumo dos grupos (para `Superadmin` e `ADM`, oculto no modo jogador simulado) e incluído o botão **Convidar** dentro do card expandido em **Seus grupos**, copiando o link `/cadastro/[codigoConvite]` com confirmação visual (`Copiado!`) e alinhamento uniforme dos botões em grade (`grid-cols-3`). Validado com `npx tsc --noEmit` e `npx eslint`.
 - **Permissão dedicada de convite para ADM e Fiscal (`src/domain/permissoes.ts`, `src/server/grupos-usuario.ts`, `app/api/auth/me/route.ts`, `app/api/grupos/[grupoId]/jogo-atual/route.ts`, `tests/unit/permissoes.test.ts`):** adicionada a chave `grupo.convidar` (*"Convidar: copiar e compartilhar link de convite do grupo"*) na categoria **Lista e Pendentes** (padrão ativo para ADM e Fiscal no preset `operacao_dia`), liberando o `codigo_convite` também para o Fiscal em `/inicio`, `/lista` e `/gestao/pendentes` quando habilitada. Validado com `npx tsc --noEmit`, `npm test` (`213/213`) e `npx eslint`.
 - **Centralização da tela de login no desktop (`app/(publico)/login/page.tsx`):** eliminado o vão vertical excessivo no desktop (`md:justify-center`, `md:flex-none` no bloco do logo) e agrupados logo, banner de instalação e botões dentro de um card centralizado (`md:max-w-[440px]`), preservando o layout original no mobile. Validado com `npx tsc --noEmit` e `npx eslint`.
