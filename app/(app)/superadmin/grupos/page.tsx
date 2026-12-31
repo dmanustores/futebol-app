@@ -101,7 +101,7 @@ function PlanoSelect({
         <div
           role="listbox"
           aria-label={`Selecionar plano de ${grupoNome}`}
-          className="absolute left-0 z-30 mt-1.5 min-w-[9.5rem] rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-lg dark:border-[#1e3a6e] dark:bg-[#08183a]"
+          className="absolute right-0 z-30 mt-1.5 min-w-[9.5rem] rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-lg dark:border-[#1e3a6e] dark:bg-[#08183a]"
         >
           {OPCOES_PLANO.map((opcao) => {
             const selecionado = opcao.valor === value;
@@ -611,24 +611,28 @@ export default function SuperadminGruposPage() {
 
               return (
                 <li key={g.id} className="min-w-0 py-4 first:pt-0 last:pb-0">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-bold text-[#1a1a2e]">{g.nome}</p>
-                        <PlanoSelect
-                          grupoNome={g.nome}
-                          value={(g.config?.plano as PlanoGrupo) ?? "pro"}
-                          disabled={alterandoPlanoId === g.id}
-                          onChange={(novoPlano) =>
-                            void alterarPlanoGrupo(g.id, novoPlano)
-                          }
-                        />
-                        {g.bloqueado && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
-                            <Lock size={11} aria-hidden="true" />
-                            Bloqueado
-                          </span>
-                        )}
+                  <div className="flex flex-col gap-3">
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="min-w-0 truncate font-bold text-[#1a1a2e]">
+                          {g.nome}
+                        </p>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {g.bloqueado && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                              <Lock size={11} aria-hidden="true" />
+                              Bloqueado
+                            </span>
+                          )}
+                          <PlanoSelect
+                            grupoNome={g.nome}
+                            value={(g.config?.plano as PlanoGrupo) ?? "pro"}
+                            disabled={alterandoPlanoId === g.id}
+                            onChange={(novoPlano) =>
+                              void alterarPlanoGrupo(g.id, novoPlano)
+                            }
+                          />
+                        </div>
                       </div>
                       {g.bloqueado && g.bloqueado_motivo && (
                         <p className="text-xs font-medium text-red-600 dark:text-red-300">
@@ -641,15 +645,17 @@ export default function SuperadminGruposPage() {
                         {horarioTexto ? ` · Jogo: ${horarioTexto}` : ""}
                       </p>
 
-                      <div className="flex items-center gap-1.5 text-xs text-[#5a6270]">
-                        <strong className="shrink-0 font-semibold text-[#1a1a2e]">
-                          Resp.:
-                        </strong>
-                        <span className="min-w-0 truncate">
-                          {g.config?.responsavel_nome || (
-                            <span className="italic">Não definido</span>
-                          )}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#5a6270]">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <strong className="shrink-0 font-semibold text-[#1a1a2e]">
+                            Resp.:
+                          </strong>
+                          <span className="min-w-0 truncate">
+                            {g.config?.responsavel_nome || (
+                              <span className="italic">Não definido</span>
+                            )}
+                          </span>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
@@ -681,55 +687,59 @@ export default function SuperadminGruposPage() {
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-xs text-[#5a6270]">
-                        <strong className="shrink-0 font-semibold text-[#1a1a2e]">
-                          Convite:
-                        </strong>
-                        <code className="min-w-0 truncate rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
-                          /convite/{g.codigo_convite}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            copiarTexto(
-                              `${window.location.origin}/convite/${g.codigo_convite}`,
-                              "Link de convite copiado!",
-                              `convite-${g.id}`,
-                            )
-                          }
-                          aria-label="Copiar link de convite"
-                          title="Copiar link de convite"
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white text-[#0066e6] transition hover:bg-[#e8f4ff]"
-                        >
-                          {copiadoChave === `convite-${g.id}` ? (
-                            <Check size={14} aria-hidden="true" />
-                          ) : (
-                            <Copy size={14} aria-hidden="true" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const conviteUrl = `${window.location.origin}/convite/${g.codigo_convite}`;
-                            const msg = `⚽ Link de convite do grupo *${g.nome}* no Peneira FC:\n${conviteUrl}`;
-                            abrirWhatsappResponsavel(
-                              g.config?.responsavel_telefone,
-                              msg,
-                            );
-                          }}
-                          aria-label="Enviar link de convite no WhatsApp"
-                          title="Enviar no WhatsApp do responsável"
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#25D366] text-white transition hover:bg-[#1fb858]"
-                        >
-                          <WhatsappIcon className="h-3.5 w-3.5" />
-                        </button>
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#5a6270]">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <strong className="shrink-0 font-semibold text-[#1a1a2e]">
+                            Convite:
+                          </strong>
+                          <code className="min-w-0 truncate rounded bg-[#f4f7fc] px-1.5 py-0.5 text-[#1a1a2e]">
+                            /convite/{g.codigo_convite}
+                          </code>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copiarTexto(
+                                `${window.location.origin}/convite/${g.codigo_convite}`,
+                                "Link de convite copiado!",
+                                `convite-${g.id}`,
+                              )
+                            }
+                            aria-label="Copiar link de convite"
+                            title="Copiar link de convite"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white text-[#0066e6] transition hover:bg-[#e8f4ff]"
+                          >
+                            {copiadoChave === `convite-${g.id}` ? (
+                              <Check size={14} aria-hidden="true" />
+                            ) : (
+                              <Copy size={14} aria-hidden="true" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const conviteUrl = `${window.location.origin}/convite/${g.codigo_convite}`;
+                              const msg = `⚽ Link de convite do grupo *${g.nome}* no Peneira FC:\n${conviteUrl}`;
+                              abrirWhatsappResponsavel(
+                                g.config?.responsavel_telefone,
+                                msg,
+                              );
+                            }}
+                            aria-label="Enviar link de convite no WhatsApp"
+                            title="Enviar no WhatsApp do responsável"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#25D366] text-white transition hover:bg-[#1fb858]"
+                          >
+                            <WhatsappIcon className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <div className="grid w-full grid-cols-3 gap-2">
                       <Link
                         href={`/gestao/configuracoes?grupoId=${g.id}`}
-                        className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc] sm:min-w-[7.25rem]"
+                        className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[#e2e8f0] bg-white px-2.5 py-2 text-center text-xs font-semibold text-[#1a1a2e] transition hover:bg-[#f4f7fc]"
                       >
                         Editar dados
                       </Link>
@@ -742,7 +752,7 @@ export default function SuperadminGruposPage() {
                             grupo: g,
                           });
                         }}
-                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        className={`inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
                           g.bloqueado
                             ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                             : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
@@ -766,7 +776,7 @@ export default function SuperadminGruposPage() {
                           setConfirmarNomeExclusao("");
                           setAcaoPendente({ tipo: "excluir", grupo: g });
                         }}
-                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                        className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
                       >
                         <Trash2 size={13} aria-hidden="true" />
                         Excluir
@@ -774,7 +784,7 @@ export default function SuperadminGruposPage() {
                       {g.pendentes > 0 && (
                         <Link
                           href={`/gestao/pendentes?grupoId=${g.id}`}
-                          className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
+                          className="col-span-3 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0052bd]"
                         >
                           Pendentes ({g.pendentes})
                         </Link>
