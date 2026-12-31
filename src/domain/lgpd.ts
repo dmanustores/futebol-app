@@ -1,5 +1,5 @@
 export const VERSAO_TERMO_LGPD = "2026-12-v4";
-export const CONTROLADOR_LGPD = "DmanuStores/Peneira-FC";
+export const CONTROLADOR_LGPD = "Peneira-FC";
 export const CANAL_PRIVACIDADE_TELEFONE = "(14) 99615-8430";
 export const CANAL_PRIVACIDADE_WHATSAPP_URL =
   "https://wa.me/5514996158430?text=Ol%C3%A1%2C%20preciso%20de%20atendimento%20sobre%20privacidade%20e%20LGPD%20no%20Peneira%20FC.";
