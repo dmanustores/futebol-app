@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Copy, Crown, ShieldAlert, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Crown, ShieldAlert, X } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { useGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { resolverGrupoId, useGrupos } from "@/src/components/GruposProvider";
@@ -122,6 +122,8 @@ export function PlanoGrupoClient() {
   const [erro, setErro] = useState<string | null>(null);
   const [cobrancaPix, setCobrancaPix] = useState<CobrancaPixAtiva | null>(null);
   const [copiouPix, setCopiouPix] = useState(false);
+  const [mostrarComparativo, setMostrarComparativo] = useState(false);
+  const [mostrarResumoTermos, setMostrarResumoTermos] = useState(false);
 
   const carregar = useCallback(async () => {
     if (!grupoId) return;
@@ -400,43 +402,66 @@ export function PlanoGrupoClient() {
           </div>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#e2e8f0] text-[#5a6270] dark:border-[#1e3a6e] dark:text-[#9fb3d1]">
-                <th className="py-2 pr-2 font-bold">Recurso</th>
-                <th className="px-2 py-2 font-bold">Basic</th>
-                <th className="py-2 pl-2 font-bold">PRO</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a6e]">
-              {RECURSOS_COMPARATIVO.map((item) => (
-                <tr key={item.nome}>
-                  <td className="py-2 pr-2 font-medium text-[#1a1a2e] dark:text-[#e2e8f0]">
-                    {item.nome}
-                  </td>
-                  <td className="px-2 py-2 text-[#475569] dark:text-[#9fb3d1]">
-                    {item.basic === true ? (
-                      <Check className="h-4 w-4 text-emerald-600" />
-                    ) : item.basic === false ? (
-                      <X className="h-4 w-4 text-zinc-400" />
-                    ) : (
-                      item.basic
-                    )}
-                  </td>
-                  <td className="py-2 pl-2 font-semibold text-[#021849] dark:text-white">
-                    {item.pro === true ? (
-                      <Check className="h-4 w-4 text-emerald-600" />
-                    ) : item.pro === false ? (
-                      <X className="h-4 w-4 text-zinc-400" />
-                    ) : (
-                      item.pro
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mt-4">
+          <button
+            type="button"
+            aria-expanded={mostrarComparativo}
+            onClick={() => setMostrarComparativo((v) => !v)}
+            className="flex w-full items-center justify-between rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-left text-xs font-bold text-[#021849] transition hover:bg-[#f1f5f9] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#e2e8f0] dark:hover:bg-[#0c234d]"
+          >
+            <span>
+              {mostrarComparativo
+                ? "Ocultar comparativo Basic × PRO"
+                : "Ver diferenças entre Basic e PRO"}
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform ${
+                mostrarComparativo ? "rotate-180" : ""
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {mostrarComparativo && (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#e2e8f0] text-[#5a6270] dark:border-[#1e3a6e] dark:text-[#9fb3d1]">
+                    <th className="py-2 pr-2 font-bold">Recurso</th>
+                    <th className="px-2 py-2 font-bold">Basic</th>
+                    <th className="py-2 pl-2 font-bold">PRO</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e2e8f0] dark:divide-[#1e3a6e]">
+                  {RECURSOS_COMPARATIVO.map((item) => (
+                    <tr key={item.nome}>
+                      <td className="py-2 pr-2 font-medium text-[#1a1a2e] dark:text-[#e2e8f0]">
+                        {item.nome}
+                      </td>
+                      <td className="px-2 py-2 text-[#475569] dark:text-[#9fb3d1]">
+                        {item.basic === true ? (
+                          <Check className="h-4 w-4 text-emerald-600" />
+                        ) : item.basic === false ? (
+                          <X className="h-4 w-4 text-zinc-400" />
+                        ) : (
+                          item.basic
+                        )}
+                      </td>
+                      <td className="py-2 pl-2 font-semibold text-[#021849] dark:text-white">
+                        {item.pro === true ? (
+                          <Check className="h-4 w-4 text-emerald-600" />
+                        ) : item.pro === false ? (
+                          <X className="h-4 w-4 text-zinc-400" />
+                        ) : (
+                          item.pro
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </section>
 
@@ -445,17 +470,40 @@ export function PlanoGrupoClient() {
         <h2 className="text-base font-extrabold text-[#021849] dark:text-white">
           Contratação e Aceite dos Termos
         </h2>
-        <div className="mt-2 space-y-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 text-xs leading-relaxed text-[#475569] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#c5d5e9]">
-          <p>
-            • <strong>Plano selecionado:</strong> {NOMES_PLANOS[planoSelecionado]} —{" "}
-            {formatarMoeda(regras.precos[planoSelecionado])} por ciclo de {regras.cicloDias} dias corridos (Pix via Mercado Pago).
-          </p>
-          <p>
-            • <strong>Tolerância e bloqueio:</strong> após o vencimento há {regras.carenciaDias} dias corridos de carência com aviso. Após o prazo, novas listas ficam travadas até o pagamento, mantendo todos os dados salvos.
-          </p>
-          <p>
-            • <strong>Cancelamento e arrependimento:</strong> sem multa ou fidelidade. Reembolso integral garantido em até {regras.arrependimentoDias} dias corridos da contratação inicial (Art. 49 do CDC). Após 7 dias, cancelamentos interrompem apenas renovações futuras, mantendo o acesso até o fim dos {regras.cicloDias} dias pagos.
-          </p>
+        <div className="mt-3">
+          <button
+            type="button"
+            aria-expanded={mostrarResumoTermos}
+            onClick={() => setMostrarResumoTermos((v) => !v)}
+            className="flex w-full items-center justify-between rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-left text-xs font-bold text-[#021849] transition hover:bg-[#f1f5f9] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#e2e8f0] dark:hover:bg-[#0c234d]"
+          >
+            <span>
+              {mostrarResumoTermos
+                ? "Ocultar resumo das condições"
+                : "Ler resumo das condições (ciclo, carência e cancelamento)"}
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform ${
+                mostrarResumoTermos ? "rotate-180" : ""
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {mostrarResumoTermos && (
+            <div className="mt-2 space-y-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 text-xs leading-relaxed text-[#475569] dark:border-[#1e3a6e] dark:bg-[#071633] dark:text-[#c5d5e9]">
+              <p>
+                • <strong>Plano selecionado:</strong> {NOMES_PLANOS[planoSelecionado]} —{" "}
+                {formatarMoeda(regras.precos[planoSelecionado])} por ciclo de {regras.cicloDias} dias corridos (Pix via Mercado Pago).
+              </p>
+              <p>
+                • <strong>Tolerância e bloqueio:</strong> após o vencimento há {regras.carenciaDias} dias corridos de carência com aviso. Após o prazo, novas listas ficam travadas até o pagamento, mantendo todos os dados salvos.
+              </p>
+              <p>
+                • <strong>Cancelamento e arrependimento:</strong> sem multa ou fidelidade. Reembolso integral garantido em até {regras.arrependimentoDias} dias corridos da contratação inicial (Art. 49 do CDC). Após 7 dias, cancelamentos interrompem apenas renovações futuras, mantendo o acesso até o fim dos {regras.cicloDias} dias pagos.
+              </p>
+            </div>
+          )}
         </div>
 
         <form onSubmit={solicitarAssinatura} className="mt-4 space-y-3">

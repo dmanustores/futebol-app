@@ -87,6 +87,9 @@
 
 ## Correções Recentes Consolidadas `[CONCLUÍDO]`
 
+- **Planos (`/gestao/plano`) recolhíveis e tela enxuta (`30/12/2026`) `[CONCLUÍDO]`:**
+  - `src/components/PlanoGrupoClient.tsx`: recolhido por padrão o comparativo `Basic × PRO` (botão clicável *"Ver diferenças entre Basic e PRO"*) e o resumo de condições da assinatura (botão clicável *"Ler resumo das condições (ciclo, carência e cancelamento)"*), mantendo o link dos Termos de Uso clicável.
+
 - **Edição visual do responsável nos cards do SuperAdmin (`30/12/2026`) `[CONCLUÍDO]`:**
   - `app/api/superadmin/grupos/route.ts`: retornados os `membros_ativos` de cada grupo (ordenados por `papel_adm` e nome).
   - `app/api/superadmin/grupos/[grupoId]/route.ts`: adicionada ação `atualizar_responsavel` no `PATCH` (validando `responsavel_nome` e `responsavel_telefone` com 10 ou 11 dígitos e registrando log `grupo_responsavel_atualizado`).
