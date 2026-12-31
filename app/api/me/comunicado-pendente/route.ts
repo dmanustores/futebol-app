@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { z } from "zod";
+import { processarComunicadosAgendados } from "@/src/server/comunicados-agendados";
 import { getDb } from "@/src/server/db";
 import { exigirSessao, jsonErro, jsonOk } from "@/src/server/guards";
 
@@ -27,6 +28,8 @@ export async function GET() {
   await connection();
   const auth = await exigirSessao();
   if (!auth.ok) return auth.resposta;
+
+  await processarComunicadosAgendados().catch(() => 0);
 
   const db = getDb();
   const limiteData = new Date(

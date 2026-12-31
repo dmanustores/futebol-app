@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   classificarCategoriaEntrega,
+  converterDataHoraFusoParaIso,
   deduplicarEntregasSimilares,
   extrairEntregasRecentesStatusMd,
   inferirCaminhoMenuLocal,
@@ -359,5 +360,12 @@ describe("Sugestões de novidades a partir do STATUS.md", () => {
     assert.equal(pushVarios.titulo, "✨ 3 novidades fresquinhas no app!");
     assert.match(pushVarios.mensagem, /Toque para conferir!/);
     assert.ok(!pushVarios.mensagem.includes("...") && !pushVarios.mensagem.includes("…"));
+  });
+
+  it("converte data e hora local de Brasília para ISO UTC corretamente", () => {
+    const iso = converterDataHoraFusoParaIso("2026-12-31", "09:30");
+    assert.equal(iso, "2026-12-31T12:30:00.000Z");
+    assert.equal(converterDataHoraFusoParaIso("2026-12-31", "99:00"), null);
+    assert.equal(converterDataHoraFusoParaIso("31/12/2026", "09:30"), null);
   });
 });

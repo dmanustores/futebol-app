@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, ChevronRight, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { Bell, CalendarClock, ChevronRight, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { AppLoader } from "@/src/components/AppLoader";
 import { AutoGrowTextarea } from "@/src/components/AutoGrowTextarea";
 import { Toast } from "@/src/components/Toast";
@@ -9,12 +9,41 @@ import { useDialogA11y } from "@/src/components/useDialogA11y";
 import { WhatsappIcon } from "@/src/components/WhatsappIcon";
 import { ICON_SIZE, ICON_STROKE } from "@/src/components/uiTokens";
 import {
+  converterDataHoraFusoParaIso,
   montarPublicacoesNovidadeSelecionada,
   sugerirTextoPushNovidade,
   type CategoriaSugestaoNovidade,
   type SugestaoNovidadeItem,
 } from "@/src/domain/novidades-sugestoes";
-import { formatarDataHoraFuso } from "@/src/domain/tempo";
+import { formatarDataHoraFuso, obterPartesNoFuso, somarDiasCivis } from "@/src/domain/tempo";
+
+function sugerirDataHoraPadraoSp(): { data: string; hora: string } {
+  const partes = obterPartesNoFuso(new Date(), "America/Sao_Paulo");
+  let ano = partes.ano;
+  let mes = partes.mes;
+  let dia = partes.dia;
+  let hora = partes.hora + 1;
+  if (hora >= 24) {
+    hora = 0;
+    const prox = somarDiasCivis(ano, mes, dia, 1);
+    ano = prox.ano;
+    mes = prox.mes;
+    dia = prox.dia;
+  }
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    data: `${ano}-${pad(mes)}-${pad(dia)}`,
+    hora: `${pad(hora)}:00`,
+  };
+}
+
+function validarAgendamentoFuturo(data: string, hora: string): string | null {
+  const iso = converterDataHoraFusoParaIso(data, hora);
+  if (!iso || new Date(iso).getTime() <= Date.now() + 15_000) {
+    return null;
+  }
+  return iso;
+}
 
 interface RascunhoFormItem {
   id: string;
@@ -38,6 +67,8 @@ interface ComunicadoItem {
   mensagem: string;
   versao: string | null;
   ativo: boolean;
+  agendado_para?: string | null;
+  push_pendente?: boolean;
   criado_em: string;
   lidos: number;
   whatsappUrl: string;
@@ -54,6 +85,9 @@ export default function SuperadminNovidadesPage() {
   const [pushTitulo, setPushTitulo] = useState("");
   const [pushMensagem, setPushMensagem] = useState("");
   const [pushEditadoManual, setPushEditadoManual] = useState(false);
+  const [agendarPublicacao, setAgendarPublicacao] = useState(false);
+  const [dataAgendada, setDataAgendada] = useState("");
+  const [horaAgendada, setHoraAgendada] = useState("");
   const [carregando, setCarregando] = useState(true);
   const [publicando, setPublicando] = useState(false);
   const [acaoId, setAcaoId] = useState<string | null>(null);
@@ -70,6 +104,9 @@ export default function SuperadminNovidadesPage() {
   const fecharModalMaisRef = useRef<HTMLButtonElement>(null);
   const [itemParaReativar, setItemParaReativar] =
     useState<ComunicadoItem | null>(null);
+  const [agendarReativacao, setAgendarReativacao] = useState(false);
+  const [dataReativar, setDataReativar] = useState("");
+  const [horaReativar, setHoraReativar] = useState("");
   const modalReativarRef = useRef<HTMLDivElement>(null);
   const btnReativarNotificarRef = useRef<HTMLButtonElement>(null);
   const [fonteSugestoes, setFonteSugestoes] = useState<"ia" | "local" | null>(
@@ -164,6 +201,20 @@ export default function SuperadminNovidadesPage() {
   async function publicar(e: React.FormEvent) {
     e.preventDefault();
     if (rascunhos.length === 0) return;
+
+    let agendadoParaIso: string | undefined;
+    if (agendarPublicacao) {
+      const iso = validarAgendamentoFuturo(dataAgendada, horaAgendada);
+      if (!iso) {
+        setToastTipo("erro");
+        setToastMsg(
+          "Escolha uma data e hora futura válida para o agendamento.",
+        );
+        return;
+      }
+      agendadoParaIso = iso;
+    }
+
     setPublicando(true);
     let publicados = 0;
     try {
@@ -177,6 +228,7 @@ export default function SuperadminNovidadesPage() {
             titulo: item.titulo,
             versao: versao || undefined,
             mensagem: item.mensagem,
+            agendadoPara: agendadoParaIso,
             enviarPush: notificarPush && ehUltimo,
             ...(notificarPush && ehUltimo
               ? {
@@ -209,11 +261,18 @@ export default function SuperadminNovidadesPage() {
       setPushMensagem("");
       setPushEditadoManual(false);
       setEditarPushAberto(false);
+      setAgendarPublicacao(false);
+      setDataAgendada("");
+      setHoraAgendada("");
       setToastTipo("sucesso");
       setToastMsg(
-        publicados > 1
-          ? `${publicados} novidades publicadas! Aparecerão agrupadas para cada usuário.`
-          : "Novidade publicada! Aparecerá 1x para cada usuário.",
+        agendadoParaIso
+          ? publicados > 1
+            ? `${publicados} novidades agendadas para ${formatarDataHoraFuso(agendadoParaIso)}!`
+            : `Novidade agendada para ${formatarDataHoraFuso(agendadoParaIso)}!`
+          : publicados > 1
+            ? `${publicados} novidades publicadas! Aparecerão agrupadas para cada usuário.`
+            : "Novidade publicada! Aparecerá 1x para cada usuário.",
       );
       await carregar();
     } catch {
@@ -231,7 +290,21 @@ export default function SuperadminNovidadesPage() {
   async function executarAlternarAtivo(
     item: ComunicadoItem,
     notificarNovamente = false,
+    agendar = false,
   ) {
+    let agendadoParaIso: string | undefined;
+    if (!item.ativo && agendar) {
+      const iso = validarAgendamentoFuturo(dataReativar, horaReativar);
+      if (!iso) {
+        setToastTipo("erro");
+        setToastMsg(
+          "Escolha uma data e hora futura válida para agendar a reabertura.",
+        );
+        return;
+      }
+      agendadoParaIso = iso;
+    }
+
     setAcaoId(item.id);
     try {
       const res = await fetch(`/api/superadmin/comunicados/${item.id}`, {
@@ -239,18 +312,28 @@ export default function SuperadminNovidadesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ativo: !item.ativo,
-          ...(item.ativo ? {} : { notificarNovamente }),
+          ...(item.ativo
+            ? {}
+            : {
+                notificarNovamente,
+                agendadoPara: agendadoParaIso ?? null,
+              }),
         }),
       });
       if (res.ok) {
         setItemParaReativar(null);
+        setAgendarReativacao(false);
         setToastTipo("sucesso");
         setToastMsg(
           item.ativo
-            ? "Comunicado encerrado."
-            : notificarNovamente
-              ? "Comunicado reativado e notificado para todos!"
-              : "Comunicado reativado no Mural.",
+            ? item.agendado_para
+              ? "Agendamento cancelado."
+              : "Comunicado encerrado."
+            : agendadoParaIso
+              ? `Reabertura agendada para ${formatarDataHoraFuso(agendadoParaIso)}!`
+              : notificarNovamente
+                ? "Comunicado reativado e notificado para todos!"
+                : "Comunicado reativado no Mural.",
         );
         await carregar();
       } else {
@@ -267,6 +350,10 @@ export default function SuperadminNovidadesPage() {
       void executarAlternarAtivo(item, false);
       return;
     }
+    const padrao = sugerirDataHoraPadraoSp();
+    setAgendarReativacao(false);
+    setDataReativar(padrao.data);
+    setHoraReativar(padrao.hora);
     setItemParaReativar(item);
   }
 
@@ -880,16 +967,93 @@ export default function SuperadminNovidadesPage() {
             )}
           </div>
 
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3.5 dark:border-[#1e3a6e] dark:bg-[#09162e]">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={agendarPublicacao}
+                onChange={(e) => {
+                  const ativo = e.target.checked;
+                  setAgendarPublicacao(ativo);
+                  if (ativo && (!dataAgendada || !horaAgendada)) {
+                    const padrao = sugerirDataHoraPadraoSp();
+                    setDataAgendada(padrao.data);
+                    setHoraAgendada(padrao.hora);
+                  }
+                }}
+                className="mt-0.5 h-4 w-4 accent-[#0066e6]"
+              />
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#021849] dark:text-[#f0f4f9]">
+                  <CalendarClock
+                    size={14}
+                    strokeWidth={ICON_STROKE}
+                    className="text-[#0066e6] dark:text-[#7cc4ff]"
+                    aria-hidden="true"
+                  />
+                  Agendar disparo para data e hora
+                </span>
+                <p className="mt-0.5 text-[11px] text-[#475569] dark:text-[#9fb3d1]">
+                  Se marcar, a novidade (e o Push, se ativo) só será exibida no
+                  horário programado.
+                </p>
+              </div>
+            </label>
+
+            {agendarPublicacao && (
+              <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-[#e2e8f0] pt-3 dark:border-[#1e3a6e]">
+                <div>
+                  <label
+                    htmlFor="novidade-agendar-data"
+                    className="mb-1 block text-[11px] font-semibold text-[#1a1a2e]"
+                  >
+                    Data
+                  </label>
+                  <input
+                    id="novidade-agendar-data"
+                    type="date"
+                    required={agendarPublicacao}
+                    value={dataAgendada}
+                    onChange={(e) => setDataAgendada(e.target.value)}
+                    className="w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs outline-none focus:border-[#0066e6] dark:bg-[#071633]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="novidade-agendar-hora"
+                    className="mb-1 block text-[11px] font-semibold text-[#1a1a2e]"
+                  >
+                    Hora (Brasília)
+                  </label>
+                  <input
+                    id="novidade-agendar-hora"
+                    type="time"
+                    required={agendarPublicacao}
+                    value={horaAgendada}
+                    onChange={(e) => setHoraAgendada(e.target.value)}
+                    className="w-full rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs outline-none focus:border-[#0066e6] dark:bg-[#071633]"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="submit"
             disabled={publicando}
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
           >
             {publicando
-              ? "Publicando..."
-              : rascunhos.length > 1
-                ? `Publicar ${rascunhos.length} novidades`
-                : "Publicar novidade para todos"}
+              ? agendarPublicacao
+                ? "Agendando..."
+                : "Publicando..."
+              : agendarPublicacao
+                ? rascunhos.length > 1
+                  ? `Agendar ${rascunhos.length} novidades`
+                  : "Agendar novidade"
+                : rascunhos.length > 1
+                  ? `Publicar ${rascunhos.length} novidades`
+                  : "Publicar novidade para todos"}
           </button>
         </form>
       </section>
@@ -929,16 +1093,35 @@ export default function SuperadminNovidadesPage() {
                       className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold uppercase ${
                         c.ativo
                           ? "bg-emerald-100 text-emerald-800"
-                          : "bg-zinc-100 text-zinc-500"
+                          : c.agendado_para
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-zinc-100 text-zinc-500"
                       }`}
                     >
-                      {c.ativo ? "Ativo" : "Encerrado"}
+                      {c.ativo
+                        ? "Ativo"
+                        : c.agendado_para
+                          ? "Agendado"
+                          : "Encerrado"}
                     </span>
                     <p className="text-xs text-[#475569]">
-                      <span className="capitalize">
-                        {formatarDataHoraFuso(c.criado_em)}
-                      </span>{" "}
-                      · Visualizado por <strong>{c.lidos}</strong> usuário(s)
+                      {c.agendado_para && !c.ativo ? (
+                        <>
+                          Agendado para{" "}
+                          <span className="capitalize">
+                            {formatarDataHoraFuso(c.agendado_para)}
+                          </span>
+                          {c.push_pendente ? " · com Push" : ""}
+                        </>
+                      ) : (
+                        <>
+                          <span className="capitalize">
+                            {formatarDataHoraFuso(c.criado_em)}
+                          </span>{" "}
+                          · Visualizado por <strong>{c.lidos}</strong>{" "}
+                          usuário(s)
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -953,13 +1136,32 @@ export default function SuperadminNovidadesPage() {
                     <WhatsappIcon className="h-4.5 w-4.5 shrink-0" />
                     <span>WhatsApp</span>
                   </a>
+                  {!c.ativo && c.agendado_para && (
+                    <button
+                      type="button"
+                      disabled={acaoId === c.id}
+                      onClick={() =>
+                        void executarAlternarAtivo(
+                          { ...c, ativo: true },
+                          false,
+                        )
+                      }
+                      className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] px-3 py-2 text-xs font-medium text-[#5a6270] hover:bg-[#f1f5f9] disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={acaoId === c.id}
                     onClick={() => alternarAtivo(c)}
                     className="inline-flex min-h-11 items-center rounded-lg border border-[#cbd5e1] px-3 py-2 text-xs font-medium text-[#5a6270] hover:bg-[#f1f5f9] disabled:opacity-50"
                   >
-                    {c.ativo ? "Encerrar" : "Reativar"}
+                    {c.ativo
+                      ? "Encerrar"
+                      : c.agendado_para
+                        ? "Liberar / Remarcar"
+                        : "Reativar"}
                   </button>
                 </div>
               </li>
@@ -1038,27 +1240,98 @@ export default function SuperadminNovidadesPage() {
               </p>
             </div>
 
+            <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 dark:border-[#1e3a6e] dark:bg-[#09162e]">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={agendarReativacao}
+                  onChange={(e) => setAgendarReativacao(e.target.checked)}
+                  className="h-4 w-4 accent-[#0066e6]"
+                />
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#021849] dark:text-[#f0f4f9]">
+                  <CalendarClock
+                    size={14}
+                    strokeWidth={ICON_STROKE}
+                    className="text-[#0066e6] dark:text-[#7cc4ff]"
+                    aria-hidden="true"
+                  />
+                  Agendar reabertura para data e hora
+                </span>
+              </label>
+
+              {agendarReativacao && (
+                <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-[#e2e8f0] pt-2.5 dark:border-[#1e3a6e]">
+                  <div>
+                    <label
+                      htmlFor="reativar-agendar-data"
+                      className="mb-1 block text-[11px] font-semibold text-[#1a1a2e]"
+                    >
+                      Data
+                    </label>
+                    <input
+                      id="reativar-agendar-data"
+                      type="date"
+                      value={dataReativar}
+                      onChange={(e) => setDataReativar(e.target.value)}
+                      className="w-full rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#0066e6] dark:bg-[#071633]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="reativar-agendar-hora"
+                      className="mb-1 block text-[11px] font-semibold text-[#1a1a2e]"
+                    >
+                      Hora (Brasília)
+                    </label>
+                    <input
+                      id="reativar-agendar-hora"
+                      type="time"
+                      value={horaReativar}
+                      onChange={(e) => setHoraReativar(e.target.value)}
+                      className="w-full rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#0066e6] dark:bg-[#071633]"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="flex flex-col gap-2">
               <button
                 ref={btnReativarNotificarRef}
                 type="button"
                 disabled={Boolean(acaoId)}
                 onClick={() =>
-                  void executarAlternarAtivo(itemParaReativar, true)
+                  void executarAlternarAtivo(
+                    itemParaReativar,
+                    true,
+                    agendarReativacao,
+                  )
                 }
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0066e6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052bd] disabled:opacity-60"
               >
-                {acaoId ? "Reativando..." : "Reativar e notificar todos de novo"}
+                {acaoId
+                  ? agendarReativacao
+                    ? "Agendando..."
+                    : "Reativando..."
+                  : agendarReativacao
+                    ? "Agendar e notificar todos"
+                    : "Reativar e notificar todos de novo"}
               </button>
               <button
                 type="button"
                 disabled={Boolean(acaoId)}
                 onClick={() =>
-                  void executarAlternarAtivo(itemParaReativar, false)
+                  void executarAlternarAtivo(
+                    itemParaReativar,
+                    false,
+                    agendarReativacao,
+                  )
                 }
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#bfdbfe] bg-[#eef6ff] px-4 py-2.5 text-sm font-semibold text-[#0066e6] transition hover:bg-[#dbeafe] disabled:opacity-60 dark:border-[#1e3a6e] dark:bg-[#09162e] dark:text-[#7cc4ff]"
               >
-                Só reativar no Mural (sem Push)
+                {agendarReativacao
+                  ? "Agendar só no Mural (sem Push)"
+                  : "Só reativar no Mural (sem Push)"}
               </button>
               <button
                 type="button"

@@ -34,6 +34,7 @@ import {
   BUCKET_COMPROVANTES,
   executarLimpezaComprovantesGrupo,
 } from "@/src/server/storage";
+import { processarComunicadosAgendados } from "@/src/server/comunicados-agendados";
 
 export interface GrupoTick {
   id: string;
@@ -938,6 +939,7 @@ export async function executarTickTodosGrupos(agora = new Date()) {
       .from("erros_sistema")
       .delete()
       .lt("ultimo_visto_em", limite180Dias),
+    processarComunicadosAgendados(agora),
   ]);
 
   const pathsFeedbacks = (feedbacksLimpos.data ?? [])

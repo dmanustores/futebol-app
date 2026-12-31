@@ -1,3 +1,5 @@
+import { criarDataNoFuso } from "./tempo.ts";
+
 export interface MenuOficialApp {
   caminho: string;
   rota: string;
@@ -899,4 +901,28 @@ export function sugerirTextoPushNovidade(
     titulo: `✨ ${validos.length} novidades fresquinhas no app!`,
     mensagem: `Acabamos de liberar ${validos.length} melhorias no Peneira FC pra deixar a pelada ainda melhor. Toque para conferir!`,
   };
+}
+
+/**
+ * Converte data (YYYY-MM-DD) e hora (HH:mm) no fuso informado para ISO UTC.
+ * Retorna null se o formato for inválido.
+ */
+export function converterDataHoraFusoParaIso(
+  data: string,
+  hora: string,
+  fuso = "America/Sao_Paulo",
+): string | null {
+  const mData = data.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const mHora = hora.trim().match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!mData || !mHora) return null;
+
+  const ano = Number(mData[1]);
+  const mes = Number(mData[2]);
+  const dia = Number(mData[3]);
+  const h = Number(mHora[1]);
+  const min = Number(mHora[2]);
+
+  const dt = criarDataNoFuso(ano, mes, dia, h, min, fuso);
+  if (Number.isNaN(dt.getTime())) return null;
+  return dt.toISOString();
 }

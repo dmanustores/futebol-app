@@ -28,6 +28,11 @@ const criarComunicadoSchema = z.object({
   enviarPush: z.boolean().optional().default(false),
   pushTitulo: z.string().trim().max(80).optional(),
   pushMensagem: z.string().trim().max(160).optional(),
+  agendadoPara: z
+    .string()
+    .datetime({ offset: true, message: "Data e hora de agendamento inválidas." })
+    .optional()
+    .nullable(),
 });
 
 function textoWhatsappComunicado(c: {
@@ -49,7 +54,9 @@ export async function GET() {
   const db = getDb();
   const { data: comunicados, error } = await db
     .from("comunicados_sistema")
-    .select("id, titulo, mensagem, versao, ativo, criado_em")
+    .select(
+      "id, titulo, mensagem, versao, ativo, agendado_para, push_pendente, criado_em",
+    )
     .order("criado_em", { ascending: false })
     .limit(30);
 
@@ -102,8 +109,23 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
-  const { titulo, mensagem, versao, enviarPush, pushTitulo, pushMensagem } =
-    parsed.data;
+  const {
+    titulo,
+    mensagem,
+    versao,
+    enviarPush,
+    pushTitulo,
+    pushMensagem,
+    agendadoPara,
+  } = parsed.data;
+
+  const dataAgendada = agendadoPara ? new Date(agendadoPara) : null;
+  const agendarParaFuturo = Boolean(
+    dataAgendada &&
+      !Number.isNaN(dataAgendada.getTime()) &&
+      dataAgendada.getTime() > Date.now() + 15_000,
+  );
+  const agendadoIso = agendarParaFuturo ? dataAgendada!.toISOString() : null;
 
   const { data: criado, error } = await db
     .from("comunicados_sistema")
@@ -111,10 +133,16 @@ export async function POST(request: Request) {
       titulo,
       mensagem,
       versao,
-      ativo: true,
+      ativo: !agendarParaFuturo,
+      agendado_para: agendadoIso,
+      push_pendente: agendarParaFuturo ? enviarPush : false,
+      push_titulo: agendarParaFuturo ? pushTitulo || null : null,
+      push_mensagem: agendarParaFuturo ? pushMensagem || null : null,
       criado_por: auth.dados.id,
     })
-    .select("id, titulo, mensagem, versao, ativo, criado_em")
+    .select(
+      "id, titulo, mensagem, versao, ativo, agendado_para, push_pendente, criado_em",
+    )
     .single();
 
   if (error || !criado) {
@@ -124,13 +152,15 @@ export async function POST(request: Request) {
   after(async () => {
     await registrarLog({
       usuarioId: auth.dados.id,
-      acao: "comunicado_novidade_publicado",
+      acao: agendarParaFuturo
+        ? "comunicado_novidade_agendado"
+        : "comunicado_novidade_publicado",
       entidade: "comunicados_sistema",
       entidadeId: criado.id,
-      depois: { titulo, versao, enviarPush },
+      depois: { titulo, versao, enviarPush, agendadoPara: agendadoIso },
     });
 
-    if (enviarPush) {
+    if (!agendarParaFuturo && enviarPush) {
       await notificarComunicadoNovidadePush({
         titulo: pushTitulo || `✨ ${titulo}`,
         mensagem: pushMensagem || mensagem,

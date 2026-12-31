@@ -9,6 +9,11 @@ import { notificarComunicadoNovidadePush } from "@/src/server/notificacoes";
 const atualizarComunicadoSchema = z.object({
   ativo: z.boolean(),
   notificarNovamente: z.boolean().optional().default(false),
+  agendadoPara: z
+    .string()
+    .datetime({ offset: true, message: "Data e hora de agendamento inválidas." })
+    .optional()
+    .nullable(),
 });
 
 export async function PATCH(
@@ -29,24 +34,68 @@ export async function PATCH(
 
   const parsed = atualizarComunicadoSchema.safeParse(body);
   if (!parsed.success) {
-    return jsonErro("dados_invalidos", 400, "validacao");
+    return jsonErro(
+      parsed.error.issues[0]?.message ?? "dados_invalidos",
+      400,
+      "validacao",
+    );
   }
 
   const db = getDb();
-  const { ativo, notificarNovamente } = parsed.data;
-  const renotificar = ativo && notificarNovamente;
+  const { ativo, notificarNovamente, agendadoPara } = parsed.data;
+  const dataAgendada = agendadoPara ? new Date(agendadoPara) : null;
+  const agendarParaFuturo = Boolean(
+    ativo &&
+      dataAgendada &&
+      !Number.isNaN(dataAgendada.getTime()) &&
+      dataAgendada.getTime() > Date.now() + 15_000,
+  );
+  const agendadoIso = agendarParaFuturo ? dataAgendada!.toISOString() : null;
+  const renotificarImediato = ativo && !agendarParaFuturo && notificarNovamente;
 
-  const { data: comunicado, error } = await db
+  const { data: atual, error: erroBusca } = await db
     .from("comunicados_sistema")
-    .update({ ativo })
-    .eq("id", comunicadoId)
     .select("id, titulo, mensagem")
+    .eq("id", comunicadoId)
     .maybeSingle();
 
-  if (error) return jsonErro("falha_banco", 500);
-  if (!comunicado) return jsonErro("comunicado_nao_encontrado", 404);
+  if (erroBusca) return jsonErro("falha_banco", 500);
+  if (!atual) return jsonErro("comunicado_nao_encontrado", 404);
 
-  if (renotificar) {
+  const pushAgendado =
+    agendarParaFuturo && notificarNovamente
+      ? sugerirTextoPushNovidade([
+          { titulo: atual.titulo, mensagem: atual.mensagem },
+        ])
+      : null;
+
+  const { error } = await db
+    .from("comunicados_sistema")
+    .update(
+      agendarParaFuturo
+        ? {
+            ativo: false,
+            agendado_para: agendadoIso,
+            push_pendente: notificarNovamente,
+            push_titulo: pushAgendado?.titulo ?? null,
+            push_mensagem: pushAgendado?.mensagem ?? null,
+            renotificar_ao_ativar: notificarNovamente,
+            push_enviado_em: null,
+          }
+        : {
+            ativo,
+            agendado_para: null,
+            push_pendente: false,
+            push_titulo: null,
+            push_mensagem: null,
+            renotificar_ao_ativar: false,
+          },
+    )
+    .eq("id", comunicadoId);
+
+  if (error) return jsonErro("falha_banco", 500);
+
+  if (renotificarImediato) {
     const { error: erroLimpar } = await db
       .from("comunicados_lidos")
       .delete()
@@ -57,25 +106,36 @@ export async function PATCH(
   after(async () => {
     await registrarLog({
       usuarioId: auth.dados.id,
-      acao: ativo
-        ? "comunicado_novidade_reativado"
-        : "comunicado_novidade_encerrado",
+      acao: agendarParaFuturo
+        ? "comunicado_novidade_reativacao_agendada"
+        : ativo
+          ? "comunicado_novidade_reativado"
+          : "comunicado_novidade_encerrado",
       entidade: "comunicados_sistema",
       entidadeId: comunicadoId,
-      depois: renotificar ? { ativo, notificarNovamente: true } : { ativo },
+      depois: agendarParaFuturo
+        ? { agendadoPara: agendadoIso, notificarNovamente }
+        : renotificarImediato
+          ? { ativo, notificarNovamente: true }
+          : { ativo },
     });
 
-    if (renotificar) {
+    if (renotificarImediato) {
       const push = sugerirTextoPushNovidade([
-        { titulo: comunicado.titulo, mensagem: comunicado.mensagem },
+        { titulo: atual.titulo, mensagem: atual.mensagem },
       ]);
       await notificarComunicadoNovidadePush({
-        titulo: push.titulo || `✨ ${comunicado.titulo}`,
-        mensagem: push.mensagem || comunicado.mensagem,
+        titulo: push.titulo || `✨ ${atual.titulo}`,
+        mensagem: push.mensagem || atual.mensagem,
         url: "/inicio",
       });
     }
   });
 
-  return jsonOk({ ok: true, ativo, renotificado: renotificar });
+  return jsonOk({
+    ok: true,
+    ativo: agendarParaFuturo ? false : ativo,
+    agendadoPara: agendadoIso,
+    renotificado: renotificarImediato,
+  });
 }
