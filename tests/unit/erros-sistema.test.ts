@@ -8,6 +8,7 @@ import {
   normalizarRotaParaAssinatura,
   sanitizarTextoTecnico,
 } from "../../src/schemas/erros-sistema.ts";
+import { montarDetalheTecnicoErroNavegador } from "../../src/lib/radar-erros-cliente.ts";
 
 describe("Schema e sanitização do Radar de Erros", () => {
   it("valida payload completo de erro do navegador", () => {
@@ -95,5 +96,71 @@ describe("Schema e sanitização do Radar de Erros", () => {
       listarErrosSistemaQuerySchema.safeParse({ origem: "desconhecida" }).success,
       false,
     );
+  });
+
+  it("preserva árvore de componentes e linha do arquivo além das 10 primeiras linhas na captura do navegador", () => {
+    const stackHidratacao = [
+      "Error: Hydration failed because the server rendered HTML didn't match the client.",
+      "",
+      "- A server/client branch `if (typeof window !== 'undefined')`.",
+      "- Variable input such as `Date.now()`.",
+      "- Date formatting in a user's locale.",
+      "- External changing data.",
+      "- Invalid HTML tag nesting.",
+      "",
+      "It can also happen if the client has a browser extension installed.",
+      "",
+      "https://react.dev/link/hydration-mismatch",
+      "  <InnerLayoutRouter url=\"/gestao\">",
+      "    <SegmentViewNode>",
+      "      <GestaoHubPage>",
+      "        at GestaoHubPage (app/(app)/gestao/page.tsx:42:11)",
+    ].join("\n");
+
+    const detalhe = montarDetalheTecnicoErroNavegador({
+      mensagem: "Uncaught Error: Hydration failed",
+      stack: stackHidratacao,
+      filename: "http://localhost:3000/_next/static/chunks/react-dom.js",
+      lineno: 3142,
+      colno: 56,
+    });
+
+    assert.ok(detalhe);
+    assert.ok(detalhe.includes("<SegmentViewNode>"));
+    assert.ok(detalhe.includes("<GestaoHubPage>"));
+    assert.ok(detalhe.includes("at GestaoHubPage (app/(app)/gestao/page.tsx:42:11)"));
+    assert.ok(
+      detalhe.endsWith(
+        "Arquivo: http://localhost:3000/_next/static/chunks/react-dom.js:3142:56",
+      ),
+    );
+  });
+
+  it("inclui continuação de mensagem longa quando a stack não a contém e respeita o limite de 4000 caracteres", () => {
+    const mensagemLonga = `${"A".repeat(950)}<SegmentViewNode><GestaoHubPage>`;
+    const stackGigante = Array.from({ length: 40 }, (_, i) => `at fn${i} (${"x".repeat(120)})`).join("\n");
+
+    const detalheSemStack = montarDetalheTecnicoErroNavegador({
+      mensagem: mensagemLonga,
+      stack: null,
+      filename: "http://localhost:3000/app.js",
+      lineno: 10,
+      colno: 2,
+    });
+    assert.ok(detalheSemStack);
+    assert.ok(detalheSemStack.includes("Mensagem completa:"));
+    assert.ok(detalheSemStack.includes("<SegmentViewNode><GestaoHubPage>"));
+    assert.ok(detalheSemStack.endsWith("Arquivo: http://localhost:3000/app.js:10:2"));
+
+    const detalheTruncado = montarDetalheTecnicoErroNavegador({
+      mensagem: mensagemLonga,
+      stack: stackGigante,
+      filename: "http://localhost:3000/app.js",
+      lineno: 99,
+      colno: 1,
+    });
+    assert.ok(detalheTruncado);
+    assert.ok(detalheTruncado.length <= 4000);
+    assert.ok(detalheTruncado.endsWith("Arquivo: http://localhost:3000/app.js:99:1"));
   });
 });

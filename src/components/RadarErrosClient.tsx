@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { lerGrupoSalvo } from "@/src/components/GrupoSeletorTopo";
 import { lerRotasRecentes } from "@/src/components/RotaRastreador";
+import { montarDetalheTecnicoErroNavegador } from "@/src/lib/radar-erros-cliente";
 
 const MAX_ENVIOS_SESSAO = 10;
 const INTERVALO_MINIMO_MS = 1500;
@@ -123,18 +124,21 @@ export function RadarErrosClient() {
 
     const onError = (event: ErrorEvent) => {
       const err = event.error instanceof Error ? event.error : null;
-      const detalhe = [
-        err?.stack ? err.stack.split("\n").slice(0, 10).join("\n") : null,
-        event.filename ? `Arquivo: ${event.filename}:${event.lineno}:${event.colno}` : null,
-      ]
-        .filter(Boolean)
-        .join("\n");
+      const mensagem =
+        event.message || err?.message || "Erro JavaScript no navegador";
+      const detalhe = montarDetalheTecnicoErroNavegador({
+        mensagem,
+        stack: err?.stack ?? null,
+        filename: event.filename ?? null,
+        lineno: event.lineno,
+        colno: event.colno,
+      });
 
       reportarErroRadarCliente({
         origem: "client_js",
         codigo: err?.name || "Error",
-        mensagem: event.message || err?.message || "Erro JavaScript no navegador",
-        detalheTecnico: detalhe || null,
+        mensagem,
+        detalheTecnico: detalhe,
         fetchOriginal,
       });
     };
@@ -153,9 +157,10 @@ export function RadarErrosClient() {
         origem: "client_js",
         codigo: err?.name || "UnhandledRejection",
         mensagem,
-        detalheTecnico: err?.stack
-          ? err.stack.split("\n").slice(0, 10).join("\n")
-          : null,
+        detalheTecnico: montarDetalheTecnicoErroNavegador({
+          mensagem,
+          stack: err?.stack ?? null,
+        }),
         fetchOriginal,
       });
     };

@@ -9,7 +9,7 @@
 ## Validação Técnica Atual
 
 - **Typecheck (`npx tsc --noEmit`):** aprovado (0 erros)
-- **Testes unitários (`npm test`):** 223/223 testes aprovados em 48 suítes (`tests/unit/*.test.ts`)
+- **Testes unitários (`npm test`):** 225/225 testes aprovados em 48 suítes (`tests/unit/*.test.ts`)
 - **Lint (`npx eslint app src tests`):** aprovado (0 erros e 0 warnings)
 - **Build de produção (`npm run build`):** aprovado (geração completa sem erros)
 - **Sintaxe do Bot (`node --check bot/src/comandos.mjs`, `index.mjs`, `whatsapp.mjs`):** aprovado
@@ -86,6 +86,11 @@
 ---
 
 ## Correções Recentes Consolidadas `[CONCLUÍDO]`
+
+- **Captura completa de stack/árvore de componentes no Radar de Erros do navegador (`30/12/2026`) `[CONCLUÍDO]`:**
+  - `src/lib/radar-erros-cliente.ts` (`montarDetalheTecnicoErroNavegador`) e `src/components/RadarErrosClient.tsx`: removida a limitação rígida de 10 linhas em `err.stack` (que cortava erros longos como `Hydration failed` antes da árvore de componentes React e dos frames JS), ampliando para até 45 linhas dentro do orçamento de 4.000 caracteres, incluindo a continuação de mensagens longas (> 900 chars) quando a stack não as contém e preservando a linha `Arquivo: ...` ao final.
+  - `tests/unit/erros-sistema.test.ts`: adicionados 2 testes unitários cobrindo preservação da árvore de componentes React, continuação de mensagens longas e respeito ao limite de 4.000 caracteres.
+  - **Validações:** `npx tsc --noEmit` (0 erros), `npx eslint src/lib/radar-erros-cliente.ts src/components/RadarErrosClient.tsx tests/unit/erros-sistema.test.ts` (0 erros/warnings) e `npm test` (`225/225` em 48 suítes) aprovados.
 
 - **Auditoria E2E completa de acessos, permissões e telas novas — Desktop & Mobile (`30/12/2026`) `[CONCLUÍDO]`:**
   - Varredura estática das 134 rotas de API (`app/api/**/route.ts`) confirmando cobertura de autenticação/autorização (`exigirSessao`, `exigirSuperadmin`, `exigirPermissao*`, `exigirVisibilidadeJogador`, `validarSegredoTick`, webhook MP) e validação de entrada.
