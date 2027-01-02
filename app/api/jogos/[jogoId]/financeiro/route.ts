@@ -72,7 +72,7 @@ export async function GET(
     db
       .from("inscricoes")
       .select(
-        "id, membro_id, eh_convidado, convidado_nome, tipo, situacao, forma_pagamento, status_pagamento, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome))",
+        "id, membro_id, eh_convidado, convidado_nome, tipo, situacao, forma_pagamento, status_pagamento, credito_utilizado_id, criado_em, membro:membros!inscricoes_membro_id_fkey(apelido, usuarios(nome))",
       )
       .eq("jogo_id", jogoId),
     db
@@ -255,6 +255,25 @@ export async function GET(
     };
   });
 
+  const titulares = (inscricoes ?? [])
+    .filter((i) => i.situacao === "ativa" && i.tipo === "titular")
+    .map((i) => {
+      const m = Array.isArray(i.membro) ? i.membro[0] : i.membro;
+      const apelido = i.eh_convidado
+        ? `${(i.convidado_nome as string | null) ?? "Convidado"} (convidado)`
+        : (m?.apelido ?? "Jogador");
+      const infoPag = pagPorInscricao.get(i.id as string);
+      return {
+        inscricao_id: i.id as string,
+        apelido,
+        eh_convidado: Boolean(i.eh_convidado),
+        forma_pagamento: i.forma_pagamento as string,
+        status_pagamento: i.status_pagamento as string,
+        usou_credito: Boolean(i.credito_utilizado_id),
+        tem_pix_ativo: Boolean(infoPag?.ativo),
+      };
+    });
+
   const podeGerenciarCaixa = temPermissaoGestao(ctxPerm, "fin.caixa");
   const podeGerenciarAdm = podeAprovarPix || podeContestarEstornar;
 
@@ -265,6 +284,7 @@ export async function GET(
     },
     resumo,
     pagamentos,
+    titulares,
     desistentes,
     permissoes: {
       podeGerenciarAdm,

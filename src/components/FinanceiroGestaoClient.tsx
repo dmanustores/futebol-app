@@ -71,6 +71,16 @@ function ehPagamentoParaAprovar(p: PagamentoItem): boolean {
   );
 }
 
+interface TitularFinanceiroItem {
+  inscricao_id: string;
+  apelido: string;
+  eh_convidado: boolean;
+  forma_pagamento: string;
+  status_pagamento: string;
+  usou_credito: boolean;
+  tem_pix_ativo: boolean;
+}
+
 interface DesistenteFinanceiroItem {
   inscricao_id: string;
   apelido: string;
@@ -100,6 +110,7 @@ interface FinanceiroResponse {
     quantidadeMensalistas?: number;
   };
   pagamentos: PagamentoItem[];
+  titulares?: TitularFinanceiroItem[];
   desistentes?: DesistenteFinanceiroItem[];
   permissoes: {
     podeGerenciarAdm: boolean;
@@ -278,7 +289,13 @@ export function FinanceiroGestaoClient() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastTipo, setToastTipo] = useState<"sucesso" | "erro">("sucesso");
   const [filtroPagamentos, setFiltroPagamentos] = useState<
-    "todos" | "para_aprovar" | "desistentes"
+    | "todos"
+    | "pix"
+    | "local"
+    | "pendentes"
+    | "para_aprovar"
+    | "estornados"
+    | "desistentes"
   >("todos");
   const [filtroCreditos, setFiltroCreditos] = useState<
     "disponivel" | "utilizado" | "todos"
@@ -1694,129 +1711,214 @@ export function FinanceiroGestaoClient() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                Pix arrecadado
-              </p>
-              <p className="mt-1.5 text-xl font-extrabold text-[#0066e6]">
-                {real(dados.resumo.totalPixArrecadado)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#5a6270]">
-                {dados.resumo.quantidadePagosPix} pago(s)
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                No local
-              </p>
-              <p className="mt-1.5 text-xl font-extrabold text-[#021849]">
-                {real(dados.resumo.totalLocalPrevisto)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#5a6270]">
-                {dados.resumo.quantidadeLocal} titular(es)
-              </p>
-            </div>
-            {(() => {
-              const paraAprovarCount = dados.pagamentos.filter(
-                ehPagamentoParaAprovar,
-              ).length;
+          {(() => {
+            const paraAprovarCount = dados.pagamentos.filter(
+              ehPagamentoParaAprovar,
+            ).length;
+            const estornadosCount = dados.pagamentos.filter(
+              (p) => p.estornado,
+            ).length;
+            const alternarFiltroCard = (
+              alvo: "pix" | "local" | "pendentes" | "estornados",
+            ) => {
+              const proximo = filtroPagamentos === alvo ? "todos" : alvo;
+              setFiltroPagamentos(proximo);
+              if (proximo !== "todos") {
+                document
+                  .getElementById("comprovantes-pix-enviados")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            };
+            const pendenciasCardAtivo =
+              filtroPagamentos === "pendentes" ||
+              filtroPagamentos === "para_aprovar";
 
-              return (
+            return (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <button
                   type="button"
-                  disabled={paraAprovarCount === 0}
-                  onClick={() => {
-                    if (paraAprovarCount === 0) return;
-                    const proximo =
-                      filtroPagamentos === "para_aprovar"
-                        ? "todos"
-                        : "para_aprovar";
-                    setFiltroPagamentos(proximo);
-                    if (proximo === "para_aprovar") {
-                      document
-                        .getElementById("comprovantes-pix-enviados")
-                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }
-                  }}
+                  onClick={() => alternarFiltroCard("pix")}
                   className={`rounded-2xl border bg-white p-4 text-left transition dark:bg-[#0d1c36] ${
-                    paraAprovarCount > 0
-                      ? filtroPagamentos === "para_aprovar"
-                        ? "cursor-pointer border-emerald-500 ring-1 ring-emerald-500/40 dark:border-emerald-400"
-                        : "cursor-pointer border-emerald-300 hover:border-emerald-500 dark:border-emerald-500/40 dark:hover:border-emerald-400"
-                      : "cursor-default border-[#e2e8f0] dark:border-[#1e3a5f]"
+                    filtroPagamentos === "pix"
+                      ? "border-[#0066e6] ring-1 ring-[#0066e6]/40 dark:border-[#38bdf8] dark:ring-[#38bdf8]/40"
+                      : "border-[#e2e8f0] hover:border-[#0066e6]/50 dark:border-[#1e3a5f] dark:hover:border-[#38bdf8]/50"
                   }`}
                 >
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                    Pix arrecadado
+                  </p>
+                  <p className="mt-1.5 text-xl font-extrabold text-[#0066e6] dark:text-[#38bdf8]">
+                    {real(dados.resumo.totalPixArrecadado)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                    {dados.resumo.quantidadePagosPix} pago(s)
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => alternarFiltroCard("local")}
+                  className={`rounded-2xl border bg-white p-4 text-left transition dark:bg-[#0d1c36] ${
+                    filtroPagamentos === "local"
+                      ? "border-[#0066e6] ring-1 ring-[#0066e6]/40 dark:border-[#38bdf8] dark:ring-[#38bdf8]/40"
+                      : "border-[#e2e8f0] hover:border-[#0066e6]/50 dark:border-[#1e3a5f] dark:hover:border-[#38bdf8]/50"
+                  }`}
+                >
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                    No local
+                  </p>
+                  <p className="mt-1.5 text-xl font-extrabold text-[#021849] dark:text-white">
+                    {real(dados.resumo.totalLocalPrevisto)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                    {dados.resumo.quantidadeLocal} titular(es)
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => alternarFiltroCard("pendentes")}
+                  className={`rounded-2xl border bg-white p-4 text-left transition dark:bg-[#0d1c36] ${
+                    pendenciasCardAtivo
+                      ? "border-amber-500 ring-1 ring-amber-500/40 dark:border-amber-400"
+                      : paraAprovarCount > 0
+                        ? "border-emerald-300 hover:border-emerald-500 dark:border-emerald-500/40 dark:hover:border-emerald-400"
+                        : "border-[#e2e8f0] hover:border-amber-400/60 dark:border-[#1e3a5f] dark:hover:border-amber-400/60"
+                  }`}
+                >
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
                     Pendentes / Contest.
                   </p>
-                  <p className="mt-1.5 text-xl font-extrabold text-amber-600">
+                  <p className="mt-1.5 text-xl font-extrabold text-amber-600 dark:text-amber-400">
                     {dados.resumo.quantidadePendentes} /{" "}
                     {dados.resumo.quantidadeContestados}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#5a6270]">titulares</p>
+                  <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                    titulares
+                  </p>
                   {paraAprovarCount > 0 && (
                     <p className="mt-1 inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                       {filtroPagamentos === "para_aprovar"
-                        ? `Filtrando ${paraAprovarCount} · Ver todos`
+                        ? `Filtrando ${paraAprovarCount}`
                         : `${paraAprovarCount} para aprovar ↓`}
                     </p>
                   )}
                 </button>
-              );
-            })()}
-            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270]">
-                Estornados
-              </p>
-              <p className="mt-1.5 text-xl font-extrabold text-[#1a1a2e]">
-                {real(dados.resumo.totalEstornado)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#5a6270]">histórico</p>
-            </div>
-          </div>
+
+                <button
+                  type="button"
+                  onClick={() => alternarFiltroCard("estornados")}
+                  className={`rounded-2xl border bg-white p-4 text-left transition dark:bg-[#0d1c36] ${
+                    filtroPagamentos === "estornados"
+                      ? "border-amber-500 ring-1 ring-amber-500/40 dark:border-amber-400"
+                      : "border-[#e2e8f0] hover:border-[#0066e6]/50 dark:border-[#1e3a5f] dark:hover:border-[#38bdf8]/50"
+                  }`}
+                >
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                    Estornados
+                  </p>
+                  <p className="mt-1.5 text-xl font-extrabold text-[#1a1a2e] dark:text-white">
+                    {real(dados.resumo.totalEstornado)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                    {estornadosCount > 0
+                      ? `${estornadosCount} estorno(s)`
+                      : "histórico"}
+                  </p>
+                </button>
+              </div>
+            );
+          })()}
 
           <section
             id="comprovantes-pix-enviados"
-            className="rounded-2xl border border-[#e2e8f0] bg-white p-5"
+            className="rounded-2xl border border-[#e2e8f0] bg-white p-5 dark:border-[#1e3a5f] dark:bg-[#0d1c36]"
           >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e]">
-                Comprovantes Pix enviados ({dados.pagamentos.length})
-              </h2>
-              <span className="rounded-full bg-[#f4f7fc] px-2.5 py-1 text-xs font-semibold text-[#5a6270]">
-                Jogo: {formatarDataHoraFuso(dados.jogo.data_hora, fuso)}
-              </span>
-            </div>
-
             {(() => {
+              const titularesLista = dados.titulares ?? [];
               const paraAprovar = dados.pagamentos.filter(
                 ehPagamentoParaAprovar,
+              );
+              const pixValidos = dados.pagamentos.filter(
+                (p) => !p.contestado && !p.estornado,
+              );
+              const estornadosLista = dados.pagamentos.filter(
+                (p) => p.estornado,
+              );
+              const contestadosLista = dados.pagamentos.filter(
+                (p) => p.contestado && !p.estornado,
               );
               const desistentesComPix = dados.pagamentos.filter(
                 (p) =>
                   p.situacao_inscricao &&
                   p.situacao_inscricao !== "ativa",
               );
-              const listaFiltrada =
-                filtroPagamentos === "para_aprovar"
-                  ? paraAprovar
-                  : filtroPagamentos === "desistentes"
-                    ? desistentesComPix
-                    : dados.pagamentos;
+              const titularesNoLocal = titularesLista.filter(
+                (t) => t.status_pagamento === "local",
+              );
+              const titularesPendentes = titularesLista.filter(
+                (t) =>
+                  t.status_pagamento === "pendente" ||
+                  t.status_pagamento === "contestado",
+              );
+              const titularesPagosCredito = titularesLista.filter(
+                (t) =>
+                  t.status_pagamento === "pago" &&
+                  t.usou_credito &&
+                  !t.tem_pix_ativo,
+              );
 
-              if (dados.pagamentos.length === 0) {
-                return (
-                  <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270]">
-                    Nenhum comprovante Pix enviado neste jogo ainda.
-                  </p>
-                );
-              }
+              const listaFiltrada =
+                filtroPagamentos === "pix"
+                  ? pixValidos
+                  : filtroPagamentos === "estornados"
+                    ? estornadosLista
+                    : filtroPagamentos === "para_aprovar"
+                      ? paraAprovar
+                      : filtroPagamentos === "pendentes"
+                        ? [
+                            ...paraAprovar,
+                            ...contestadosLista.filter(
+                              (c) => !paraAprovar.some((p) => p.id === c.id),
+                            ),
+                          ]
+                        : filtroPagamentos === "desistentes"
+                          ? desistentesComPix
+                          : filtroPagamentos === "local"
+                            ? []
+                            : dados.pagamentos;
+
+              const tituloSecao =
+                filtroPagamentos === "pix"
+                  ? `Pix arrecadado (${pixValidos.length})`
+                  : filtroPagamentos === "local"
+                    ? `Pagamento no local (${titularesNoLocal.length})`
+                    : filtroPagamentos === "pendentes"
+                      ? `Pendentes e contestados (${titularesPendentes.length})`
+                      : filtroPagamentos === "para_aprovar"
+                        ? `Para aprovar (${paraAprovar.length})`
+                        : filtroPagamentos === "estornados"
+                          ? `Estornados (${estornadosLista.length})`
+                          : filtroPagamentos === "desistentes"
+                            ? `Desistiram / saíram (${desistentesComPix.length})`
+                            : `Comprovantes Pix enviados (${dados.pagamentos.length})`;
+
+              const temFiltroAtivo = filtroPagamentos !== "todos";
 
               return (
                 <>
-                  {(desistentesComPix.length > 0 ||
-                    filtroPagamentos === "para_aprovar") && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-[#1a1a2e] dark:text-white">
+                      {tituloSecao}
+                    </h2>
+                    <span className="rounded-full bg-[#f4f7fc] px-2.5 py-1 text-xs font-semibold text-[#5a6270] dark:bg-[#081326] dark:text-[#94a3b8]">
+                      Jogo: {formatarDataHoraFuso(dados.jogo.data_hora, fuso)}
+                    </span>
+                  </div>
+
+                  {(temFiltroAtivo ||
+                    paraAprovar.length > 0 ||
+                    desistentesComPix.length > 0) && (
                     <div className="mb-3 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -1829,15 +1931,35 @@ export function FinanceiroGestaoClient() {
                       >
                         Todos ({dados.pagamentos.length})
                       </button>
-                      {filtroPagamentos === "para_aprovar" && (
-                        <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                          Mostrando {paraAprovar.length} para aprovar
-                        </span>
+                      {paraAprovar.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFiltroPagamentos(
+                              filtroPagamentos === "para_aprovar"
+                                ? "todos"
+                                : "para_aprovar",
+                            )
+                          }
+                          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                            filtroPagamentos === "para_aprovar"
+                              ? "bg-emerald-600 text-white"
+                              : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                          }`}
+                        >
+                          Para aprovar ({paraAprovar.length})
+                        </button>
                       )}
                       {desistentesComPix.length > 0 && (
                         <button
                           type="button"
-                          onClick={() => setFiltroPagamentos("desistentes")}
+                          onClick={() =>
+                            setFiltroPagamentos(
+                              filtroPagamentos === "desistentes"
+                                ? "todos"
+                                : "desistentes",
+                            )
+                          }
                           className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                             filtroPagamentos === "desistentes"
                               ? "bg-amber-600 text-white"
@@ -1849,8 +1971,115 @@ export function FinanceiroGestaoClient() {
                       )}
                     </div>
                   )}
-                  <ul className="divide-y divide-[#f1f5f9]">
-                    {listaFiltrada.map((p) => (
+
+                  {filtroPagamentos === "local" && (
+                    titularesNoLocal.length === 0 ? (
+                      <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270] dark:bg-[#081326] dark:text-[#94a3b8]">
+                        Nenhum titular com pagamento no local neste jogo.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]/60">
+                        {titularesNoLocal.map((t) => (
+                          <li
+                            key={t.inscricao_id}
+                            className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                          >
+                            <div>
+                              <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
+                                {t.apelido}
+                              </p>
+                              <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                                Pagamento no local
+                              </p>
+                            </div>
+                            <span className="text-sm font-extrabold text-[#021849] dark:text-[#38bdf8]">
+                              {real(dados.jogo.valor)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  )}
+
+                  {filtroPagamentos === "pendentes" && (
+                    <div className="space-y-4">
+                      {titularesPendentes.length === 0 &&
+                      listaFiltrada.length === 0 ? (
+                        <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270] dark:bg-[#081326] dark:text-[#94a3b8]">
+                          Nenhum titular pendente ou contestado neste jogo.
+                        </p>
+                      ) : (
+                        <>
+                          {titularesPendentes.length > 0 && (
+                            <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]/60">
+                              {titularesPendentes.map((t) => (
+                                <li
+                                  key={t.inscricao_id}
+                                  className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                                >
+                                  <div>
+                                    <p className="text-sm font-bold text-[#1a1a2e] dark:text-white">
+                                      {t.apelido}
+                                    </p>
+                                    <p className="text-xs text-[#5a6270] dark:text-[#94a3b8]">
+                                      {t.status_pagamento === "contestado"
+                                        ? "Pagamento contestado"
+                                        : `Aguardando pagamento (${t.forma_pagamento === "local" ? "no local" : "Pix"})`}
+                                    </p>
+                                  </div>
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                      t.status_pagamento === "contestado"
+                                        ? "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300"
+                                        : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                    }`}
+                                  >
+                                    {t.status_pagamento === "contestado"
+                                      ? "Contestado"
+                                      : "Pendente"}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {listaFiltrada.length > 0 && (
+                            <div className="border-t border-[#e2e8f0] pt-3 dark:border-[#1e3a5f]">
+                              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#5a6270] dark:text-[#94a3b8]">
+                                Comprovantes para conferir / contestados ({listaFiltrada.length})
+                              </p>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {filtroPagamentos === "pix" &&
+                    titularesPagosCredito.length > 0 && (
+                      <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-500/30 dark:bg-emerald-950/30">
+                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                          Quitados com crédito ({titularesPagosCredito.length})
+                        </p>
+                        <p className="mt-1 text-xs text-emerald-900 dark:text-emerald-200">
+                          {titularesPagosCredito.map((t) => t.apelido).join(", ")}
+                        </p>
+                      </div>
+                    )}
+
+                  {filtroPagamentos !== "local" &&
+                    (listaFiltrada.length === 0 &&
+                    filtroPagamentos !== "pendentes" ? (
+                      <p className="rounded-xl bg-[#f4f7fc] p-4 text-center text-sm text-[#5a6270] dark:bg-[#081326] dark:text-[#94a3b8]">
+                        {filtroPagamentos === "estornados"
+                          ? "Nenhum pagamento estornado neste jogo."
+                          : filtroPagamentos === "pix" &&
+                              titularesPagosCredito.length > 0
+                            ? "Nenhum comprovante Pix avulso além dos créditos acima."
+                            : "Nenhum comprovante Pix encontrado para este filtro."}
+                      </p>
+                    ) : listaFiltrada.length > 0 ? (
+                      <ul className="divide-y divide-[#f1f5f9] dark:divide-[#1e3a5f]/60">
+                        {listaFiltrada.map((p) => (
                   <li
                     key={p.id}
                     className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
@@ -2029,6 +2258,7 @@ export function FinanceiroGestaoClient() {
                   </li>
                 ))}
                   </ul>
+                    ) : null)}
                 </>
               );
             })()}
