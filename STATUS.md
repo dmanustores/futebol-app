@@ -1,6 +1,6 @@
 # Status do Projeto — Peneira FC (Lista de Futebol)
 
-**Última atualização:** 30/12/2026  
+**Última atualização:** 02/01/2027  
 **Último commit de referência:** `89cd2ce` (`main`)  
 **Stack:** Next.js 16.4.6 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, Supabase, Web Push e Bot WhatsApp (Baileys / Node 22).
 
@@ -86,6 +86,13 @@
 ---
 
 ## Correções Recentes Consolidadas `[CONCLUÍDO]`
+
+- **Resiliência de cold start, restauração sob demanda e espera de conexão no Bot WhatsApp (`02/01/2027`) `[CONCLUÍDO]`:**
+  - `bot/src/index.mjs`: adicionada espera de `promessaRestauracao` antes de responder às rotas de instância (`/status`, `/grupos`, `/enviar-grupo`, `/enviar-privado`, `/reconectar`) e criada `obterInstanciaComRestauracaoSobDemanda` para restaurar instâncias com `creds` salvas em `whatsapp_bot_sessoes` mesmo durante ou após cold start.
+  - `bot/src/whatsapp.mjs`: adicionada `aguardarConexaoSeConectando` (até 10s) em `listarGrupos` e `enfileirarEnvio` quando a instância está em `status === "conectando"`, e protegido `iniciar()` contra reinício destrutivo quando já está `conectado` ou `conectando` com `sock` ativo.
+  - `src/server/whatsapp-bot.ts` e `app/api/tick/route.ts`: ampliado `TIMEOUT_MS` de `10_000` para `20_000`, aplicado `executarConsultaBotComRetry` em `reconectarBotWhatsapp` (idempotente) para suportar `502/503/504` em cold start e adicionada `pingarHealthBotWhatsapp` no `/api/tick` como keep-alive automático do servidor do bot a cada 5 minutos.
+  - `src/domain/whatsapp-envio.ts` e `tests/unit/whatsapp-envio.test.ts`: ampliada a espera de reconexão em `classificarErroWhatsapp` de `3000` para `5000` ms e atualizado o teste unitário correspondente.
+  - **Validações:** `node --check bot/src/index.mjs`, `node --check bot/src/whatsapp.mjs`, `npx tsc --noEmit`, `npx eslint src/domain/whatsapp-envio.ts src/server/whatsapp-bot.ts tests/unit/whatsapp-envio.test.ts` e `npm test` (`225/225` em 48 suítes) aprovados.
 
 - **Captura completa de stack/árvore de componentes no Radar de Erros do navegador (`30/12/2026`) `[CONCLUÍDO]`:**
   - `src/lib/radar-erros-cliente.ts` (`montarDetalheTecnicoErroNavegador`) e `src/components/RadarErrosClient.tsx`: removida a limitação rígida de 10 linhas em `err.stack` (que cortava erros longos como `Hydration failed` antes da árvore de componentes React e dos frames JS), ampliando para até 45 linhas dentro do orçamento de 4.000 caracteres, incluindo a continuação de mensagens longas (> 900 chars) quando a stack não as contém e preservando a linha `Arquivo: ...` ao final.

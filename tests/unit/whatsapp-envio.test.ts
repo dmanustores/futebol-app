@@ -74,6 +74,7 @@ describe("executarEnvioWhatsappComRetry", () => {
   it("aciona reconexão antes de tentar novamente quando bot está desconectado", async () => {
     let tentativas = 0;
     let reconectou = 0;
+    let esperouMs = 0;
 
     const res = await executarEnvioWhatsappComRetry({
       enviar: async () => {
@@ -86,12 +87,15 @@ describe("executarEnvioWhatsappComRetry", () => {
       reconectar: async () => {
         reconectou += 1;
       },
-      aguardar: async () => {},
+      aguardar: async (ms) => {
+        esperouMs += ms;
+      },
     });
 
     assert.equal(res.ok, true);
     assert.equal(res.tentativas, 2);
     assert.equal(reconectou, 1);
+    assert.equal(esperouMs, 5000);
   });
 
   it("não tenta novamente em erro permanente e retorna o erro", async () => {

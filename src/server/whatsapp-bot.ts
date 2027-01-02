@@ -5,7 +5,7 @@ import {
 } from "@/src/domain/whatsapp-envio";
 import { getEnv } from "@/src/server/env";
 
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 20_000;
 
 export interface GrupoWhatsappItem {
   id: string;
@@ -175,10 +175,16 @@ export async function enviarMensagemPrivadaBotWhatsapp(params: {
 }
 
 export async function reconectarBotWhatsapp(instancia: string) {
-  return chamarBot<StatusBotWhatsapp>("/reconectar", {
-    method: "POST",
-    body: { instancia },
+  const res = await executarConsultaBotComRetry({
+    consultar: () =>
+      chamarBotUmaVez<StatusBotWhatsapp>("/reconectar", {
+        method: "POST",
+        body: { instancia },
+      }),
+    maxTentativas: 2,
+    esperaMs: 1200,
   });
+  return res.ok ? res : { ok: false as const, erro: res.erro };
 }
 
 export async function desconectarBotWhatsapp(instancia: string) {
@@ -186,4 +192,27 @@ export async function desconectarBotWhatsapp(instancia: string) {
     method: "POST",
     body: { instancia },
   });
+}
+
+/**
+ * Envia um ping leve ao endpoint `/health` do servidor do bot (sem falhar o chamador)
+ * para manter a instância ativa entre execuções do cron.
+ */
+export async function pingarHealthBotWhatsapp(timeoutMs = 3_000): Promise<void> {
+  const cfg = obterConfigBot();
+  if (!cfg) return;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    await fetch(`${cfg.url}/health`, {
+      method: "GET",
+      signal: controller.signal,
+      cache: "no-store",
+    });
+  } catch {
+    // Keep-alive não deve interromper o fluxo principal do /api/tick.
+  } finally {
+    clearTimeout(timer);
+  }
 }

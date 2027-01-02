@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
 import { getEnv } from "@/src/server/env";
 import { executarTickTodosGrupos } from "@/src/server/tick";
+import { pingarHealthBotWhatsapp } from "@/src/server/whatsapp-bot";
 
 const semCache = { "Cache-Control": "no-store" };
 
@@ -40,6 +41,7 @@ export async function GET(request: Request) {
 
   const agora = new Date();
   try {
+    await pingarHealthBotWhatsapp();
     const resultados = await executarTickTodosGrupos(agora);
     return Response.json(
       {

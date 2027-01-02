@@ -84,7 +84,7 @@ export function classificarErroWhatsapp(
     return {
       recuperavel: true,
       precisaReconectar: true,
-      esperaMs: 3000,
+      esperaMs: 5000,
     };
   }
   if (PADROES_TRANSITORIOS.test(texto)) {

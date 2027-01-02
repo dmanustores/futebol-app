@@ -41,6 +41,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 
 /** Mapa de instâncias independentes por grupoId: Map<string, ReturnType<typeof criarGerenciadorWhatsapp>> */
 const instancias = new Map();
+let promessaRestauracao = Promise.resolve();
 
 function normalizarInstancia(valor) {
   const limpo = String(valor || "")
@@ -142,6 +143,26 @@ function lerJsonBody(req) {
   });
 }
 
+async function obterInstanciaComRestauracaoSobDemanda(instanciaId) {
+  await promessaRestauracao;
+  let ger = instancias.get(instanciaId);
+  if (ger) return ger;
+
+  const { data } = await supabase
+    .from("whatsapp_bot_sessoes")
+    .select("instancia")
+    .eq("instancia", instanciaId)
+    .eq("chave", "creds")
+    .maybeSingle();
+
+  if (data?.instancia) {
+    ger = obterOuCriarInstancia(instanciaId);
+    void ger.iniciar();
+    return ger;
+  }
+  return null;
+}
+
 const server = http.createServer(async (req, res) => {
   let url;
   try {
@@ -179,6 +200,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (method === "GET" && path === "/status") {
+      await promessaRestauracao;
       const instanciaId = normalizarInstancia(url.searchParams.get("instancia"));
       const ger = instancias.get(instanciaId);
       if (!ger) {
@@ -196,7 +218,7 @@ const server = http.createServer(async (req, res) => {
 
     if (method === "GET" && path === "/grupos") {
       const instanciaId = normalizarInstancia(url.searchParams.get("instancia"));
-      const ger = instancias.get(instanciaId);
+      const ger = await obterInstanciaComRestauracaoSobDemanda(instanciaId);
       if (!ger) {
         return responderJson(res, 400, {
           erro: "Este grupo ainda não conectou um número de WhatsApp.",
@@ -209,7 +231,7 @@ const server = http.createServer(async (req, res) => {
     if (method === "POST" && path === "/enviar-grupo") {
       const body = await lerJsonBody(req);
       const instanciaId = normalizarInstancia(body.instancia);
-      const ger = instancias.get(instanciaId);
+      const ger = await obterInstanciaComRestauracaoSobDemanda(instanciaId);
       if (!ger) {
         return responderJson(res, 400, {
           erro: "Este grupo ainda não conectou um número de WhatsApp.",
@@ -222,7 +244,7 @@ const server = http.createServer(async (req, res) => {
     if (method === "POST" && path === "/enviar-privado") {
       const body = await lerJsonBody(req);
       const instanciaId = normalizarInstancia(body.instancia);
-      const ger = instancias.get(instanciaId);
+      const ger = await obterInstanciaComRestauracaoSobDemanda(instanciaId);
       if (!ger) {
         return responderJson(res, 400, {
           erro: "Instância do WhatsApp não conectada.",
@@ -233,6 +255,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === "POST" && path === "/reconectar") {
+      await promessaRestauracao;
       const body = await lerJsonBody(req);
       const instanciaId = normalizarInstancia(body.instancia);
       const ger = obterOuCriarInstancia(instanciaId);
@@ -273,5 +296,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`[bot] Servidor Baileys multi-instância rodando na porta ${PORT}`);
-  void restaurarInstanciasSalvas();
+  promessaRestauracao = restaurarInstanciasSalvas();
 });

@@ -45,7 +45,9 @@ export function criarGerenciadorWhatsapp({
   }
 
   async function iniciar() {
-    if (iniciando) return;
+    if (iniciando || status === "conectado" || (status === "conectando" && sock)) {
+      return;
+    }
     iniciando = true;
     status = "conectando";
     ultimoErro = null;
@@ -205,7 +207,16 @@ export function criarGerenciadorWhatsapp({
     };
   }
 
+  async function aguardarConexaoSeConectando(timeoutMs = 10_000) {
+    if (status !== "conectando" && !iniciando) return;
+    const limite = Date.now() + timeoutMs;
+    while ((status === "conectando" || iniciando) && Date.now() < limite) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
   async function listarGrupos() {
+    await aguardarConexaoSeConectando();
     if (!sock || status !== "conectado") {
       throw new Error("Bot não está conectado ao WhatsApp.");
     }
@@ -225,6 +236,7 @@ export function criarGerenciadorWhatsapp({
     if (!msg) {
       throw new Error("Mensagem vazia.");
     }
+    await aguardarConexaoSeConectando();
     if (!sock || status !== "conectado") {
       throw new Error("Bot não está conectado ao WhatsApp.");
     }
