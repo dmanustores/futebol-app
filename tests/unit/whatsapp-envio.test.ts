@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   classificarErroWhatsapp,
+  deveFazerKeepAliveBot,
   ehStatusHttpTransitorioBot,
   executarConsultaBotComRetry,
   executarEnvioWhatsappComRetry,
@@ -19,6 +20,10 @@ describe("classificarErroWhatsapp", () => {
     const c2 = classificarErroWhatsapp("Servidor do bot retornou HTTP 502.");
     assert.equal(c2.recuperavel, true);
     assert.equal(c2.precisaReconectar, false);
+
+    const c3 = classificarErroWhatsapp("Connection Closed");
+    assert.equal(c3.recuperavel, true);
+    assert.equal(c3.precisaReconectar, false);
   });
 
   it("solicita reconexão quando instância ainda não conectou ou desconectou", () => {
@@ -169,5 +174,18 @@ describe("ehStatusHttpTransitorioBot e executarConsultaBotComRetry", () => {
 
     assert.equal(res.ok, false);
     assert.equal(tentativas, 1);
+  });
+});
+
+describe("deveFazerKeepAliveBot", () => {
+  it("pausa keep-alive entre 00:00 e 04:59 BRT e ativa entre 05:00 e 23:59 BRT", () => {
+    // 00:00 BRT = 03:00 UTC
+    assert.equal(deveFazerKeepAliveBot(new Date("2027-01-02T03:00:00.000Z")), false);
+    // 04:59 BRT = 07:59 UTC
+    assert.equal(deveFazerKeepAliveBot(new Date("2027-01-02T07:59:00.000Z")), false);
+    // 05:00 BRT = 08:00 UTC
+    assert.equal(deveFazerKeepAliveBot(new Date("2027-01-02T08:00:00.000Z")), true);
+    // 23:59 BRT = 02:59 UTC do dia seguinte
+    assert.equal(deveFazerKeepAliveBot(new Date("2027-01-03T02:59:00.000Z")), true);
   });
 });

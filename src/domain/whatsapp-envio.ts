@@ -9,6 +9,21 @@ export type ResultadoConsultaBot<T> =
 const STATUS_HTTP_TRANSITORIOS_BOT = new Set([502, 503, 504]);
 
 /**
+ * Indica se está na janela ativa de keep-alive do bot WhatsApp (05:00–23:59 BRT).
+ * Entre 00:00 e 04:59 o `/api/tick` não envia `/health`, permitindo que o serviço
+ * hiberne na madrugada (~150h/mês economizadas).
+ */
+export function deveFazerKeepAliveBot(agora = new Date()): boolean {
+  const horaStr = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    hour12: false,
+  }).format(agora);
+  const hora = Number(horaStr) % 24;
+  return hora >= 5;
+}
+
+/**
  * Indica se um código HTTP retornado pelo proxy/servidor do bot é transitório
  * (ex.: cold start, reinício ou indisponibilidade momentânea no Render).
  */
@@ -70,7 +85,7 @@ const PADROES_RECONEXAO =
   /ainda não conectou|não está conectado|desconectad/i;
 
 const PADROES_TRANSITORIOS =
-  /tempo esgotado|não foi possível conectar|HTTP 5\d\d|ECONNRESET|ETIMEDOUT|fetch failed|network/i;
+  /tempo esgotado|não foi possível conectar|HTTP 5\d\d|ECONNRESET|ETIMEDOUT|fetch failed|network|connection closed|timed out|stream errored/i;
 
 /**
  * Classifica o erro retornado pelo servidor do bot para decidir se vale tentar

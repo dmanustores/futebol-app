@@ -164,6 +164,7 @@ export function criarGerenciadorWhatsapp({
             lastDisconnect?.error?.output?.statusCode ??
             lastDisconnect?.error?.statusCode;
           const deslogado = statusCode === DisconnectReason.loggedOut;
+          const substituida = statusCode === DisconnectReason.connectionReplaced;
 
           qrDataUrl = null;
           numeroConectado = null;
@@ -179,6 +180,10 @@ export function criarGerenciadorWhatsapp({
             // Reinicia automaticamente já pronto para exibir um novo QR Code
             tentativasReconexao = 0;
             agendarReconexao();
+          } else if (substituida) {
+            status = "desconectado";
+            ultimoErro = "Conexão substituída por outra instância (código 440).";
+            console.warn("[bot] Conexão substituída por outra instância (440). Aguardando sem loop.");
           } else {
             status = "conectando";
             ultimoErro = `Conexão interrompida (código ${statusCode ?? "desconhecido"}). Reconectando...`;
@@ -242,7 +247,23 @@ export function criarGerenciadorWhatsapp({
     }
 
     const tarefa = filaEnvio.then(async () => {
-      await sock.sendMessage(jid, { text: msg });
+      if (!sock || status !== "conectado") {
+        throw new Error("Bot não está conectado ao WhatsApp.");
+      }
+      let timerEnvio;
+      try {
+        await Promise.race([
+          sock.sendMessage(jid, { text: msg }),
+          new Promise((_, reject) => {
+            timerEnvio = setTimeout(
+              () => reject(new Error("Tempo esgotado ao enviar mensagem pelo WhatsApp.")),
+              15_000,
+            );
+          }),
+        ]);
+      } finally {
+        if (timerEnvio) clearTimeout(timerEnvio);
+      }
       await new Promise((r) => setTimeout(r, INTERVALO_FILA_MS));
     });
 
@@ -296,6 +317,23 @@ export function criarGerenciadorWhatsapp({
     tentativasReconexao = 0;
   }
 
+  function encerrarSemDeslogar() {
+    if (timerReconexao) {
+      clearTimeout(timerReconexao);
+      timerReconexao = null;
+    }
+    if (sock) {
+      try {
+        sock.ev.removeAllListeners();
+        sock.end(undefined);
+      } catch {
+        // ignora
+      }
+      sock = null;
+    }
+    status = "desconectado";
+  }
+
   return {
     iniciar,
     obterStatus,
@@ -303,5 +341,6 @@ export function criarGerenciadorWhatsapp({
     enviarParaGrupo,
     enviarParaNumero,
     desconectar,
+    encerrarSemDeslogar,
   };
 }

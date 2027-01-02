@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  deveFazerKeepAliveBot,
   ehStatusHttpTransitorioBot,
   executarConsultaBotComRetry,
 } from "@/src/domain/whatsapp-envio";
@@ -198,7 +199,11 @@ export async function desconectarBotWhatsapp(instancia: string) {
  * Envia um ping leve ao endpoint `/health` do servidor do bot (sem falhar o chamador)
  * para manter a instância ativa entre execuções do cron.
  */
-export async function pingarHealthBotWhatsapp(timeoutMs = 3_000): Promise<void> {
+export async function pingarHealthBotWhatsapp(
+  timeoutMs = 3_000,
+  agora = new Date(),
+): Promise<void> {
+  if (!deveFazerKeepAliveBot(agora)) return;
   const cfg = obterConfigBot();
   if (!cfg) return;
 

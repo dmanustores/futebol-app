@@ -298,3 +298,17 @@ server.listen(PORT, () => {
   console.log(`[bot] Servidor Baileys multi-instância rodando na porta ${PORT}`);
   promessaRestauracao = restaurarInstanciasSalvas();
 });
+
+function encerrarProcesso(sinal) {
+  console.log(`[bot] Recebido ${sinal}. Encerrando instâncias sem deslogar...`);
+  for (const ger of instancias.values()) {
+    ger.encerrarSemDeslogar();
+  }
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 3_000).unref();
+}
+
+process.on("SIGTERM", () => encerrarProcesso("SIGTERM"));
+process.on("SIGINT", () => encerrarProcesso("SIGINT"));
